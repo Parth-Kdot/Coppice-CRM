@@ -8,18 +8,22 @@ import { notFoundMessage } from "@/lib/messages";
 import { fill, placeholderProblem, type Names } from "@/lib/placeholders";
 import { acceptBriefItem } from "@/lib/research/accept";
 import { loadBrief } from "@/lib/research/brief";
-import { addSource, archiveSource, listSources, renameSource } from "@/lib/research/sources";
+import { acceptProspect, listProspects, setProspectAside } from "@/lib/research/prospects";
+import { addSource, archiveSource, listSources, renameSource, setSourceLane } from "@/lib/research/sources";
 import { parseSourceUrl, SKIP_MESSAGES } from "@/lib/research/urls";
 import { STAGE_LABELS, TERMINAL_STAGES } from "@/lib/stages";
 import { activeTemplates, archiveTemplate, createTemplate, listTemplates, unarchiveTemplate, updateTemplate } from "@/lib/templates";
 import { workspaceRow } from "@/lib/workspaces";
 import {
   addResearchSourceSchema,
+  companyFieldsSchema,
   factTextSchema,
   MCP_LIST_LIMIT,
   renameResearchSourceSchema,
   templateFieldsSchema,
   type mcpAcceptBriefItemSchema,
+  type mcpDecideProspectSchema,
+  type mcpListProspectsSchema,
   type mcpListFactsSchema,
   type mcpListTemplatesSchema,
   type mcpPrepareEmailSchema,
@@ -48,9 +52,11 @@ import {
   type McpPrincipal,
   type ToolResult,
 } from "./shared";
+import { lookAlikes } from "./companies";
 
 // Group K, knowledge: the fact sheet, templates, an email filled in from a template and checked
-// by the claim rules, research sources and the brief items a person asked for in the app. Nothing
+// by the claim rules, research sources, the brief items a person asked for in the app, and Prospect
+// Scout's suggestions (list and decide; a run is an AI feature, so no tool starts one). Nothing
 // here asks a model for anything: facts, templates and sources are plain rows, and prepare_email
 // is code (lib/placeholders.ts and lib/claim-rules.ts). Coppice sends nothing.
 
@@ -272,12 +278,21 @@ export async function saveResearchSourceTool(principal: McpPrincipal, args: z.in
   // Renaming: the app's own label rule. A source's address is never changed.
   if (args.sourceId) {
     if (args.url !== undefined) return fail("A source's address cannot be changed. Add the new address as a new source.");
-    const label = formCheck(renameResearchSourceSchema.shape.label, args.label ?? "");
-    if (label.refused) return label.refused;
+    // A label, a Scout lane, or both. The label is checked first, so nothing changes on a bad one.
+    let label: string | null = null;
+    if (args.label !== undefined || args.scoutLane === undefined) {
+      const checked = formCheck(renameResearchSourceSchema.shape.label, args.label ?? "");
+      if (checked.refused) return checked.refused;
+      label = checked.data;
+    }
     const gate = await openWorkspace(principal, args.workspaceId, "action", { owner: true });
     if (gate.refused) return gate.refused;
     const sourceId = args.sourceId;
-    const result = await renameSource(gate.member, sourceId, label.data);
+    if (label !== null) {
+      const renamed = await renameSource(gate.member, sourceId, label);
+      if (!renamed.ok) return fromResult(renamed, async () => ok({}));
+    }
+    const result = args.scoutLane === undefined ? ({ ok: true, data: undefined } as const) : await setSourceLane(gate.member, sourceId, args.scoutLane);
     return fromResult(result, async () => {
       await recordActivity(principal, gate.member, { tool: "save_research_source", action: "updated", targetId: sourceId });
       return ok({ saved: true, sourceId });
@@ -291,7 +306,7 @@ export async function saveResearchSourceTool(principal: McpPrincipal, args: z.in
   if (label.refused) return label.refused;
   const gate = await openWorkspace(principal, args.workspaceId, "action", { owner: true });
   if (gate.refused) return gate.refused;
-  const result = await addSource(gate.member, checked.url.href, label.data);
+  const result = await addSource(gate.member, checked.url.href, label.data, args.scoutLane ?? null);
   return fromResult(result, async (data) => {
     await recordActivity(principal, gate.member, { tool: "save_research_source", action: "added", targetId: data.sourceId });
     return ok({ saved: true, sourceId: data.sourceId, address: untrusted(checked.url.href) });
@@ -338,5 +353,72 @@ export async function acceptBriefItemTool(principal: McpPrincipal, args: z.infer
   return fromResult(result, async () => {
     if (!already) await recordActivity(principal, member, { tool: "accept_brief_item", action: "updated", companyId: args.companyId });
     return ok({ added: !already, alreadyThere: already });
+  });
+}
+
+// ----- Prospect Scout -----
+
+const AI_OFF_PROSPECTS = "Prospect Scout's suggestions are shown only while AI is on for the workspace. An owner can turn it on in Coppice's Settings.";
+
+// The suggestions the Find prospects page shows: new ones (or the set-aside ones), newest first.
+// The same visibility as the page: nothing while AI is off.
+export async function listProspectsTool(principal: McpPrincipal, args: z.infer<typeof mcpListProspectsSchema>): Promise<ToolResult> {
+  const offset = decodeCursor(args.cursor);
+  if (offset === null) return fail(BAD_CURSOR);
+  const gate = await openWorkspace(principal, args.workspaceId, "read");
+  if (gate.refused) return gate.refused;
+  const { member } = gate;
+  if (!(await aiUsage(member)).enabled) return ok({ prospects: [], note: AI_OFF_PROSPECTS });
+  const list = await listProspects(member, { lane: args.lane });
+  const rows = args.setAside ? list.setAside : list.prospects;
+  return ok({
+    prospects: rows.slice(offset, offset + MCP_LIST_LIMIT).map((p) => ({
+      id: p.id,
+      name: untrusted(p.name),
+      website: untrusted(p.website),
+      lane: p.lane,
+      quote: untrusted(p.quote),
+      page: untrusted(p.pageLabel),
+      pageUrl: untrusted(p.pageUrl),
+      pageTriedToInstructAi: p.flagged,
+      looksLike: p.lookalikes.map((c) => ({ companyId: c.id, name: untrusted(c.name) })),
+      foundAt: iso(p.createdAt),
+    })),
+    ...moreFields(rows.length > offset + MCP_LIST_LIMIT, offset, MCP_LIST_LIMIT, "Decide some with decide_prospect first."),
+    note: "Suggestions only: each quotes the page that names it. Nothing is a company until the person agrees and you add it with decide_prospect. You cannot run Prospect Scout.",
+  });
+}
+
+// add: the normal company save (look-alikes come back to ask about, exactly like create_company),
+// then the suggestion is marked added. set_aside and bring_back hide or show it again.
+export async function decideProspectTool(principal: McpPrincipal, args: z.infer<typeof mcpDecideProspectSchema>): Promise<ToolResult> {
+  if (args.decision !== "add" && [args.name, args.industry, args.website, args.notes, args.separateFrom].some((v) => v !== undefined)) {
+    return fail("Only add takes company fields and separateFrom.");
+  }
+  let overrides: { name?: string; industry?: string | null; website?: string | null; notes?: string | null } = {};
+  if (args.decision === "add") {
+    const fields = formCheck(companyFieldsSchema.partial(), { name: args.name, industry: args.industry, website: args.website, notes: args.notes });
+    if (fields.refused) return fields.refused;
+    overrides = Object.fromEntries(Object.entries(fields.data).filter(([, v]) => v !== undefined));
+  }
+  const gate = await openWorkspace(principal, args.workspaceId, "action");
+  if (gate.refused) return gate.refused;
+  const { member } = gate;
+  if (!(await aiUsage(member)).enabled) return fail(AI_OFF_PROSPECTS);
+
+  if (args.decision === "add") {
+    const result = await acceptProspect(member, args.prospectId, overrides, args.separateFrom ?? []);
+    return fromResult(result, async (data) => {
+      if (data.status === "possible-duplicates") return lookAlikes(data);
+      if (data.status !== "saved") return fail("The company could not be saved.");
+      await recordActivity(principal, member, { tool: "decide_prospect", action: "added", companyId: data.companyId, targetId: args.prospectId });
+      return ok({ saved: true, companyId: data.companyId });
+    });
+  }
+  const aside = args.decision === "set_aside";
+  const result = await setProspectAside(member, args.prospectId, aside);
+  return fromResult(result, async (data) => {
+    if (data.changed) await recordActivity(principal, member, { tool: "decide_prospect", action: aside ? "archived" : "unarchived", targetId: args.prospectId });
+    return ok({ prospectId: args.prospectId, setAside: aside, changed: data.changed });
   });
 }

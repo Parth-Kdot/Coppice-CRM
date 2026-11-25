@@ -113,7 +113,7 @@ export const ACTIVITY_LINES: Record<string, Partial<Record<ActivityAction, Line>
   set_fact_verified: { verified: line("verified", "fact"), unverified: line("took the verified mark off", "fact") },
   save_template: { added: line("added", "template"), updated: line("edited", "template") },
   set_template_archived: { archived: line("archived", "template"), unarchived: line("unarchived", "template") },
-  save_research_source: { added: line("added", "source"), updated: line("renamed", "source") },
+  save_research_source: { added: line("added", "source"), updated: line("edited", "source") },
   set_research_source_archived: { archived: line("archived", "source") },
   accept_brief_item: { updated: line("added a research item to the notes of", "company") },
   start_experiment: { started: line("started", "experiment") },
@@ -130,6 +130,13 @@ export const ACTIVITY_LINES: Record<string, Partial<Record<ActivityAction, Line>
   reopen_for_next_year: { reopened: line("reopened for next year:", "company") },
   set_handoff_published: { published: line("published", "report"), unpublished: line("unpublished", "report") },
   run_import: { imported: line("ran", "import") },
+  // Prospect Scout. Setting aside and bringing back reuse the archived and unarchived keys, so the
+  // table's CHECK list needs no change; their lines stand alone and never show the suggestion's name.
+  decide_prospect: {
+    added: line("added", "company", " from Prospect Scout"),
+    archived: line("set aside a Prospect Scout suggestion", "none"),
+    unarchived: line("brought back a Prospect Scout suggestion", "none"),
+  },
 };
 
 // The words for an unknown pair. The list shows the company's name after it when the row has one.
