@@ -43,7 +43,35 @@ function tagName(html: string, at: number): string {
   return html.slice(at, end).toLowerCase();
 }
 
-export function htmlToText(html: string): string {
+// The most of one image's alt text kept, and the longest tag searched for an attribute, so a 2 MB
+// tag can't make the attribute match slow.
+const ALT_MAX = 120;
+const TAG_SCAN_MAX = 4_000;
+const LINK_HOSTS_MAX = 500;
+
+// One attribute's value in a tag ("<img src=x alt='Acme'>"), or null. The tag is cut first.
+function attribute(tag: string, name: string): string | null {
+  const match = tag.slice(0, TAG_SCAN_MAX).match(new RegExp(`\\s${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s"'>]+))`, "i"));
+  return match ? (match[1] ?? match[2] ?? match[3] ?? "") : null;
+}
+
+// An image's alt text as one line of page text: decoded, line breaks and control characters made
+// spaces, cut to ALT_MAX. Written back with "&" escaped, since the whole output is decoded once more.
+function altLine(tag: string): string | null {
+  const alt = attribute(tag, "alt");
+  if (alt === null) return null;
+  const text = decodeEntities(alt)
+    .replace(/[\u0000-\u001f\u007f-\u009f]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, ALT_MAX)
+    .trim();
+  return text ? text.replace(/&/g, "&amp;") : null;
+}
+
+// With imageAlt, each image's alt text becomes a line of its own (Prospect Scout reads logo walls).
+// Off by default, so research briefs read exactly what they always did.
+export function htmlToText(html: string, { imageAlt = false }: { imageAlt?: boolean } = {}): string {
   const lower = html.toLowerCase();
   const out: string[] = [];
   let i = 0;
@@ -85,10 +113,44 @@ export function htmlToText(html: string): string {
       i = closeEnd < 0 ? html.length : closeEnd + 1;
       continue;
     }
+    if (imageAlt && !closing && name === "img") {
+      const alt = altLine(html.slice(lt, tagEnd));
+      if (alt) out.push(`\n${alt}\n`);
+      continue;
+    }
     if (BLOCK.has(name)) out.push("\n");
     else if (name === "td" || name === "th") out.push(" ");
   }
   return tidy(decodeEntities(out.join("")));
+}
+
+// The hosts a page links to: every absolute http(s) <a href>, lowercased, without a trailing dot,
+// deduplicated, at most LINK_HOSTS_MAX. One pass from tag to tag, so a 2 MB page stays linear.
+// Prospect Scout uses them to tell a company ("Morgan Stanley", linked to morganstanley.com) from a
+// person, and to suggest a company's site. Never fetched.
+export function pageLinkHosts(html: string): string[] {
+  const lower = html.toLowerCase();
+  const hosts = new Set<string>();
+  let i = 0;
+  while (hosts.size < LINK_HOSTS_MAX) {
+    const lt = lower.indexOf("<a", i);
+    if (lt < 0) break;
+    const tagEnd = lower.indexOf(">", lt);
+    if (tagEnd < 0) break;
+    i = tagEnd + 1;
+    if (!/\s/.test(lower[lt + 2] ?? "")) continue;
+    const href = attribute(html.slice(lt, tagEnd), "href");
+    if (!href) continue;
+    try {
+      const url = new URL(decodeEntities(href).trim());
+      if (url.protocol !== "http:" && url.protocol !== "https:") continue;
+      const host = url.hostname.toLowerCase().replace(/\.$/, "");
+      if (host) hosts.add(host);
+    } catch {
+      // Relative or broken: not a link to another site.
+    }
+  }
+  return [...hosts];
 }
 
 // Compatibility forms made plain first (NFKC: fullwidth "０３－１２３４" becomes "03-1234", so it is

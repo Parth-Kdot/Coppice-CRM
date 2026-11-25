@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import { z } from "zod";
 import type { Prisma } from "@/generated/prisma/client";
 import type { BriefStatus } from "@/generated/prisma/enums";
@@ -12,9 +11,8 @@ import { domainKey } from "@/lib/duplicates";
 import { notFound } from "@/lib/messages";
 import { checkItems, checkPassages, type BriefItem } from "@/lib/research/checks";
 import { DOORS } from "@/lib/research/doors";
-import { defaultDeps, fetchResearchPage, LIMITS, type FetchDeps, type Limits } from "@/lib/research/fetch";
-import { htmlToText, tidy } from "@/lib/research/html";
-import { injectionFlags, maskPage, pageHead, teamInboxes } from "@/lib/research/scan";
+import { defaultDeps, LIMITS } from "@/lib/research/fetch";
+import { readPage, type FetchOptions, type PageRecord } from "@/lib/research/read-page";
 import { SKIP_MESSAGES, type SkipReason } from "@/lib/research/urls";
 import type { ActionResult } from "@/lib/validation";
 
@@ -98,52 +96,7 @@ const StoredBrief = z.object({
   ),
 });
 
-// ----- Reading the pages -----
-
-type PageRecord = {
-  position: number;
-  url: string;
-  finalUrl: string | null;
-  fetchedAt: Date | null;
-  skipReason: SkipReason | null;
-  sha256: string | null;
-  text: string | null;
-  injection: string[];
-  inboxes: string[];
-};
-
-// The team inboxes found on a page, written as "[team inbox]" in the text the AI reads, so a
-// passage about one isn't mistaken for one about a person's address (which reads "[email]").
-function markInboxes(head: string, inboxes: string[]): string {
-  return inboxes.reduce((text, email) => text.replace(new RegExp(email.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi"), "[team inbox]"), head);
-}
-
-async function readPage(position: number, url: string, approvedHosts: string[], companySite: string | null, fetchOptions: FetchOptions): Promise<PageRecord> {
-  const skipped = (reason: SkipReason): PageRecord => ({ position, url, finalUrl: null, fetchedAt: null, skipReason: reason, sha256: null, text: null, injection: [], inboxes: [] });
-  const page = await fetchResearchPage(url, { approvedHosts, ...fetchOptions });
-  if (!page.ok) return skipped(page.reason);
-  const head = pageHead(page.contentType === "text/plain" ? tidy(page.body) : htmlToText(page.body));
-  const sites = [new URL(page.finalUrl).hostname, ...(companySite ? [companySite] : [])];
-  const inboxes = teamInboxes(head, sites);
-  // What the AI is shown is also what is stored, to check its quotes against.
-  const text = maskPage(markInboxes(head, inboxes));
-  if (!text.trim()) return skipped("empty");
-  return {
-    position,
-    url,
-    finalUrl: page.finalUrl,
-    fetchedAt: new Date(),
-    skipReason: null,
-    sha256: createHash("sha256").update(text).digest("hex"),
-    text,
-    injection: injectionFlags(head),
-    inboxes,
-  };
-}
-
 // ----- Asking for a brief -----
-
-type FetchOptions = { deps?: FetchDeps; limits?: Limits; robots?: Map<string, Promise<string | null | "unreachable">> };
 
 // How long a brief can be running. Vercel stops a function after at most 300 seconds (the company
 // page asks for 240), so a RUNNING row older than this was cut off and no longer holds anyone up.
