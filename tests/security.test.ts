@@ -14,7 +14,8 @@ vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
 // Source-code guards: these read the code itself and fail the build if a dangerous pattern
 // appears. They turn the raw SQL allowlist and the claim-writing rule into something CI enforces, not something to remember.
 const APP_CODE = ["app/**/*.{ts,tsx}", "lib/**/*.ts", "components/**/*.tsx", "proxy.ts"];
-const ALL_CODE = [...APP_CODE, "scripts/**/*.ts"];
+// evals/ (npm run eval) is not on the raw SQL allowlist: it reaches the database only through lib.
+const ALL_CODE = [...APP_CODE, "scripts/**/*.ts", "evals/**/*.ts"];
 const files = (patterns: string[]) => patterns.flatMap((pattern) => globSync(pattern));
 const source = (file: string) => readFileSync(file, "utf8");
 
