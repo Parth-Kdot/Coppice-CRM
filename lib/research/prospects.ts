@@ -1,3 +1,4 @@
+import type { Prisma } from "@/generated/prisma/client";
 import type { BriefStatus, ProspectLane, ProspectStatus } from "@/generated/prisma/enums";
 import { clampText } from "@/lib/ai/schema";
 import { dbNow } from "@/lib/claims";
@@ -49,41 +50,48 @@ const readSummary = (value: unknown): ScoutSummary => {
   return out;
 };
 
+// The fields of a suggestion the list shows, plus what it needs to find its page and look-alikes.
+const CANDIDATE_SELECT = {
+  id: true,
+  runId: true,
+  page: true,
+  name: true,
+  nameKey: true,
+  website: true,
+  domainKey: true,
+  lane: true,
+  quote: true,
+  flagged: true,
+  status: true,
+  lookalikeIds: true,
+  createdAt: true,
+} as const;
+
+// The new suggestions no company matches yet, by name key or site (someone may have added one by
+// hand since the run).
+async function withoutSavedCompanies<T extends { nameKey: string; domainKey: string | null }>(tx: Prisma.TransactionClient, tenant: Tenant, fresh: T[]): Promise<T[]> {
+  const domains = fresh.flatMap((c) => (c.domainKey ? [c.domainKey] : []));
+  const matching = await tx.company.findMany({
+    where: { workspaceId: tenant.workspaceId, OR: [{ nameKey: { in: fresh.map((c) => c.nameKey) } }, ...(domains.length > 0 ? [{ domainKey: { in: domains } }] : [])] },
+    select: { nameKey: true, domainKey: true },
+  });
+  const takenNames = new Set(matching.map((c) => c.nameKey));
+  const takenSites = new Set(matching.flatMap((c) => (c.domainKey ? [c.domainKey] : [])));
+  return fresh.filter((c) => !takenNames.has(c.nameKey) && !(c.domainKey && takenSites.has(c.domainKey)));
+}
+
 // New suggestions newest first, the set-aside ones, and the latest finished run. A new suggestion
 // whose name or site now matches a company (someone added it by hand since) is hidden.
 export async function listProspects(tenant: Tenant, { lane }: { lane?: ProspectLane } = {}): Promise<ProspectList> {
   return withTenant(tenant, async (tx) => {
     const where = { workspaceId: tenant.workspaceId, ...(lane ? { lane } : {}) };
-    const select = {
-      id: true,
-      runId: true,
-      page: true,
-      name: true,
-      nameKey: true,
-      website: true,
-      domainKey: true,
-      lane: true,
-      quote: true,
-      flagged: true,
-      status: true,
-      lookalikeIds: true,
-      createdAt: true,
-    } as const;
     const order = [{ createdAt: "desc" as const }, { id: "desc" as const }];
     const [fresh, aside] = await Promise.all([
-      tx.prospectCandidate.findMany({ where: { ...where, status: "NEW" }, select, orderBy: order, take: PROSPECTS_SHOWN_MAX }),
-      tx.prospectCandidate.findMany({ where: { ...where, status: "SET_ASIDE" }, select, orderBy: order, take: PROSPECTS_SHOWN_MAX }),
+      tx.prospectCandidate.findMany({ where: { ...where, status: "NEW" }, select: CANDIDATE_SELECT, orderBy: order, take: PROSPECTS_SHOWN_MAX }),
+      tx.prospectCandidate.findMany({ where: { ...where, status: "SET_ASIDE" }, select: CANDIDATE_SELECT, orderBy: order, take: PROSPECTS_SHOWN_MAX }),
     ]);
 
-    // Companies that now match a new suggestion, by name key or site.
-    const domains = fresh.flatMap((c) => (c.domainKey ? [c.domainKey] : []));
-    const matching = await tx.company.findMany({
-      where: { workspaceId: tenant.workspaceId, OR: [{ nameKey: { in: fresh.map((c) => c.nameKey) } }, ...(domains.length > 0 ? [{ domainKey: { in: domains } }] : [])] },
-      select: { nameKey: true, domainKey: true },
-    });
-    const takenNames = new Set(matching.map((c) => c.nameKey));
-    const takenSites = new Set(matching.flatMap((c) => (c.domainKey ? [c.domainKey] : [])));
-    const open = fresh.filter((c) => !takenNames.has(c.nameKey) && !(c.domainKey && takenSites.has(c.domainKey)));
+    const open = await withoutSavedCompanies(tx, tenant, fresh);
 
     const all = [...open, ...aside];
     const runIds = [...new Set(all.map((c) => c.runId))];
@@ -113,37 +121,39 @@ export async function listProspects(tenant: Tenant, { lane }: { lane?: ProspectL
       };
     };
 
-    const run = await tx.prospectRun.findFirst({
-      where: { workspaceId: tenant.workspaceId, status: { in: ["READY", "NO_PAGES", "FAILED"] } },
-      select: { id: true, status: true, createdAt: true, summary: true, createdBy: { select: { name: true } } },
-      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-    });
-    let latest: LatestRun | null = null;
-    if (run) {
-      const runPages = await tx.prospectRunPage.findMany({
-        where: { workspaceId: tenant.workspaceId, runId: run.id },
-        select: { position: true, label: true, lane: true, url: true, finalUrl: true, skipReason: true, injection: true },
-        orderBy: { position: "asc" },
-      });
-      latest = {
-        id: run.id,
-        status: run.status,
-        createdAt: run.createdAt,
-        createdBy: run.createdBy.name,
-        summary: readSummary(run.summary),
-        pages: runPages.map((p) => ({
-          position: p.position,
-          label: p.label,
-          lane: p.lane,
-          url: p.url,
-          finalUrl: p.finalUrl,
-          skipped: p.skipReason ? (SKIP_MESSAGES[p.skipReason as SkipReason] ?? "The page couldn't be read.") : null,
-          injection: p.injection,
-        })),
-      };
-    }
-    return { prospects: open.map(view), setAside: aside.map(view), latest };
+    return { prospects: open.map(view), setAside: aside.map(view), latest: await latestRun(tx, tenant) };
   });
+}
+
+// The latest finished run (READY, NO_PAGES or FAILED) with the pages it read, for the summary box.
+async function latestRun(tx: Prisma.TransactionClient, tenant: Tenant): Promise<LatestRun | null> {
+  const run = await tx.prospectRun.findFirst({
+    where: { workspaceId: tenant.workspaceId, status: { in: ["READY", "NO_PAGES", "FAILED"] } },
+    select: { id: true, status: true, createdAt: true, summary: true, createdBy: { select: { name: true } } },
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+  });
+  if (!run) return null;
+  const runPages = await tx.prospectRunPage.findMany({
+    where: { workspaceId: tenant.workspaceId, runId: run.id },
+    select: { position: true, label: true, lane: true, url: true, finalUrl: true, skipReason: true, injection: true },
+    orderBy: { position: "asc" },
+  });
+  return {
+    id: run.id,
+    status: run.status,
+    createdAt: run.createdAt,
+    createdBy: run.createdBy.name,
+    summary: readSummary(run.summary),
+    pages: runPages.map((p) => ({
+      position: p.position,
+      label: p.label,
+      lane: p.lane,
+      url: p.url,
+      finalUrl: p.finalUrl,
+      skipped: p.skipReason ? (SKIP_MESSAGES[p.skipReason as SkipReason] ?? "The page couldn't be read.") : null,
+      injection: p.injection,
+    })),
+  };
 }
 
 // This person's runs in the last 24 hours, as the daily limit counts them (for the page).

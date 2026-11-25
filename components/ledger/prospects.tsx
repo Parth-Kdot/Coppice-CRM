@@ -1,23 +1,21 @@
 "use client";
 
 import Link from "next/link";
-import { startTransition, useActionState, useEffect, useId, useRef, useState } from "react";
+import { useId, useRef } from "react";
 import { ActionForm } from "@/components/action-form";
-import { focusSoon } from "@/components/ledger/focus";
-import { AiDraftIcon, DuplicateIcon, ExternalIcon, WarningIcon } from "@/components/ledger/icons";
-import { QuillWait } from "@/components/ledger/marks";
+import { DuplicateIcon, ExternalIcon, WarningIcon } from "@/components/ledger/icons";
 import { OverflowMenu } from "@/components/ledger/overflow-menu";
-import { ErrorLine } from "@/components/ledger/shared";
+import { RunPanel, type ScoutPageChoice } from "@/components/ledger/scout-run-panel";
 import { ShowMore } from "@/components/ledger/show-more";
 import { when } from "@/lib/dates";
-import { LANE_LABELS, SCOUT_PAGES_MAX, type ProspectLaneName } from "@/lib/limits";
+import { LANE_LABELS, type ProspectLaneName } from "@/lib/limits";
 import type { ActionResult } from "@/lib/validation";
 import "@/components/ledger/research.css";
 import "@/components/ledger/prospects.css";
 
 // Plain shapes from the server page (lib/research/prospects.ts and lib/research/scout.ts), copied
 // here so this client file pulls in no server code.
-export type ScoutPageChoice = { id: string; label: string; lane: ProspectLaneName; url: string };
+export type { ScoutPageChoice } from "@/components/ledger/scout-run-panel";
 type Summary = { pagesRead: number; found: number; kept: number; alreadyInWorkspace: number; archivedInWorkspace: number; alreadySuggested: number; maybePerson: number; dropped: number };
 export type Prospect = {
   id: string;
@@ -75,89 +73,19 @@ export function summaryLine(run: Pick<RunView, "status" | "summary" | "pages">):
 // the suggestions. A suggestion becomes a company only through the normal Add form.
 export function ProspectsScreen(props: Props) {
   const id = useId();
-  const [state, startAction, pending] = useActionState(props.actions.start, null);
-  const [picked, setPicked] = useState(() => new Set(props.scoutPages.slice(0, SCOUT_PAGES_MAX).map((p) => p.id)));
-  const runButton = useRef<HTMLButtonElement>(null);
   const list = useRef<HTMLElement>(null);
-  useEffect(() => {
-    if (!state || document.activeElement !== document.body) return;
-    focusSoon(state.ok ? () => list.current?.querySelector<HTMLElement>("h2") ?? null : runButton.current);
-  }, [state]);
-
-  const toggle = (pageId: string, on: boolean) =>
-    setPicked((now) => {
-      const next = new Set(now);
-      if (on) next.add(pageId);
-      else next.delete(pageId);
-      return next;
-    });
-  const blocked = props.runsLeft <= 0 || props.callsLeft < 1;
 
   return (
     <>
       {props.isOwner && (
-        <section className="lg-draftpanel lg-scout" aria-labelledby={`${id}-run`}>
-          <div className="lg-draft-head">
-            <h2 id={`${id}-run`} className="lg-h2">
-              Look on Scout pages
-            </h2>
-            <p className="lg-hint">
-              Coppice reads only pages you marked for Scout in Settings, masks emails and phone numbers, and asks Google&apos;s AI which
-              organizations they name. One AI call per run. {plural(props.runsLeft, "run", "runs")} left for you today.
-            </p>
-          </div>
-          {props.scoutPages.length === 0 ? (
-            <p className="lg-draftoff">
-              No Scout pages yet. In{" "}
-              <Link href={`/${props.workspaceId}/settings#research-sources`} className="lg-link">
-                Settings
-              </Link>
-              , give a research page a lane, such as another club&apos;s sponsor page.
-            </p>
-          ) : (
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                const data = new FormData(e.currentTarget);
-                startTransition(() => startAction(data));
-              }}
-              className="lg-briefform"
-            >
-              <input type="hidden" name="workspaceId" value={props.workspaceId} />
-              <fieldset className="lg-chipset">
-                <legend className="lg-label">
-                  Scout pages to read ({picked.size} of up to {SCOUT_PAGES_MAX})
-                </legend>
-                <div className="lg-chips">
-                  {props.scoutPages.map((p) => (
-                    <label key={p.id} className="lg-chipx" title={p.url}>
-                      <input
-                        type="checkbox"
-                        name="sourceId"
-                        value={p.id}
-                        checked={picked.has(p.id)}
-                        disabled={!picked.has(p.id) && picked.size >= SCOUT_PAGES_MAX}
-                        onChange={(e) => toggle(p.id, e.target.checked)}
-                      />
-                      <span>
-                        {p.label} <small className="lg-scout-chiplane">({LANE_LABELS[p.lane]})</small>
-                      </span>
-                    </label>
-                  ))}
-                </div>
-              </fieldset>
-              <div className="lg-draftgo">
-                <button ref={runButton} type="submit" disabled={pending || picked.size === 0 || blocked} className="lg-btn lg-btn-primary">
-                  <AiDraftIcon size={18} />
-                  {pending ? "Reading... (up to a few minutes)" : "Look for prospects"}
-                </button>
-              </div>
-              {props.callsLeft < 1 && <ErrorLine>This workspace has no AI calls left for the last 30 days. An owner can raise the limit in Settings.</ErrorLine>}
-              {state && !state.ok && <ErrorLine>{state.error}</ErrorLine>}
-            </form>
-          )}
-          {pending && <QuillWait label="Reading the pages, then checking every name against them. This takes up to a few minutes." />}
-        </section>
+        <RunPanel
+          workspaceId={props.workspaceId}
+          scoutPages={props.scoutPages}
+          runsLeft={props.runsLeft}
+          callsLeft={props.callsLeft}
+          start={props.actions.start}
+          listRef={list}
+        />
       )}
 
       {props.latest && <LatestRun run={props.latest} />}
@@ -180,27 +108,32 @@ export function ProspectsScreen(props: Props) {
             ))}
           </ShowMore>
         )}
-        {props.setAside.length > 0 && (
-          <details className="lg-more lg-scout-aside">
-            <summary>Set aside ({props.setAside.length})</summary>
-            <ul>
-              {props.setAside.map((p) => (
-                <li key={p.id} className="lg-scout-asiderow">
-                  <span>
-                    <strong>{p.name}</strong> <span className="lg-hint">from {p.pageLabel}</span>
-                  </span>
-                  <ActionForm action={props.actions.aside} submitLabel="Bring back" submitAriaLabel={`Bring back ${p.name}`} successMessage={`${p.name} is back on the list.`} small>
-                    <input type="hidden" name="workspaceId" value={props.workspaceId} />
-                    <input type="hidden" name="prospectId" value={p.id} />
-                    <input type="hidden" name="aside" value="0" />
-                  </ActionForm>
-                </li>
-              ))}
-            </ul>
-          </details>
-        )}
+        {props.setAside.length > 0 && <SetAsideList setAside={props.setAside} workspaceId={props.workspaceId} aside={props.actions.aside} />}
       </section>
     </>
+  );
+}
+
+// The suggestions people set aside, folded away, each with Bring back.
+function SetAsideList({ setAside, workspaceId, aside }: { setAside: Prospect[]; workspaceId: string; aside: Action }) {
+  return (
+    <details className="lg-more lg-scout-aside">
+      <summary>Set aside ({setAside.length})</summary>
+      <ul>
+        {setAside.map((p) => (
+          <li key={p.id} className="lg-scout-asiderow">
+            <span>
+              <strong>{p.name}</strong> <span className="lg-hint">from {p.pageLabel}</span>
+            </span>
+            <ActionForm action={aside} submitLabel="Bring back" submitAriaLabel={`Bring back ${p.name}`} successMessage={`${p.name} is back on the list.`} small>
+              <input type="hidden" name="workspaceId" value={workspaceId} />
+              <input type="hidden" name="prospectId" value={p.id} />
+              <input type="hidden" name="aside" value="0" />
+            </ActionForm>
+          </li>
+        ))}
+      </ul>
+    </details>
   );
 }
 
