@@ -118,6 +118,17 @@ describe("template actions", () => {
     expect((await templateRow(created.id))?.archivedAt).toBeNull();
   });
 
+  it("saves a template the rules would flag: warnings never block a save", async () => {
+    const flagged = "Hi {{firstName}},\n\nOur 900 members loved it when you sponsored us last year. See www.example.org.\n\n{{senderName}}";
+    expect(await as("ownerA", () => createTemplate(null, fields({ name: "Flagged", body: flagged })))).toEqual(OK);
+    const [created] = await templates.listTemplates(OWNER);
+    expect(created).toMatchObject({ name: "Flagged", body: flagged });
+
+    const edited = `${flagged}\nNow 1,200 members.`;
+    expect(await as("ownerA", () => updateTemplate(null, fields({ templateId: created.id, name: "Flagged", body: edited })))).toEqual(OK);
+    expect(await templateRow(created.id)).toMatchObject({ body: edited });
+  });
+
   it("an officer can read templates but not manage them", async () => {
     const id = await template(OWNER, "Alumni angle");
     expect(await templates.activeTemplates(OFFICER)).toEqual([{ id, name: "Alumni angle", body: BODY }]);
