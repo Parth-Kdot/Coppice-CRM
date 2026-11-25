@@ -24,7 +24,8 @@ type Props = {
   // "Unarchive it instead" for an archived look-alike, when adding a company.
   unarchive: Action<undefined>;
 } & (
-  | { mode: "create" }
+  // initial and prospectId: opened from a Prospect Scout suggestion (companies/new?prospect=).
+  | { mode: "create"; initial?: CompanyValues; prospectId?: string }
   // "Same company: archive this one", when an edit makes this company look like another.
   | { mode: "edit"; companyId: string; initial: CompanyValues; archiveAsDuplicate: Action<undefined> }
 );
@@ -51,7 +52,7 @@ const reason = (matchedOn: ("name" | "website")[]) => (matchedOn.length === 2 ? 
 // header's ⋯ menu, with Cancel; it closes itself after a save.
 export function CompanyForm(props: Props) {
   const editor = useEditDetails();
-  const initial = props.mode === "edit" ? props.initial : EMPTY;
+  const initial = props.initial ?? EMPTY;
   const [values, setValues] = useState(initial);
   // The values this form was based on, sent with every edit so the server can tell whether
   // someone else changed a field in the meantime.
@@ -99,6 +100,7 @@ export function CompanyForm(props: Props) {
   return (
     <form action={formAction} className={props.mode === "create" ? "lg-newform" : "lg-detailsform"} aria-label={props.mode === "create" ? "Add a company" : "Company details"}>
       <input type="hidden" name="workspaceId" value={props.workspaceId} />
+      {props.mode === "create" && props.prospectId && <input type="hidden" name="prospectId" value={props.prospectId} />}
       {props.mode === "edit" && (
         <>
           <input type="hidden" name="companyId" value={props.companyId} />
@@ -142,7 +144,7 @@ export function CompanyForm(props: Props) {
         <IndustryField value={values.industry} onChange={set("industry")} suggestions={props.industries} maxLength={COMPANY_LIMITS.industry} />
       </div>
       {props.mode === "create" ? (
-        <LazyDisclosure summary="Add notes" variant="inline" className="lg-notesdisc">
+        <LazyDisclosure summary="Add notes" variant="inline" className="lg-notesdisc" defaultOpen={Boolean(props.initial?.notes)}>
           <NotesBox id={id} value={values.notes} onChange={set("notes")} />
         </LazyDisclosure>
       ) : (

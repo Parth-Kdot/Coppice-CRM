@@ -9,6 +9,7 @@ import { changeStage } from "@/lib/claims";
 import * as companies from "@/lib/companies";
 import type { ReplyChoice, SaveResult } from "@/lib/companies";
 import { markSeparate, resolveAsDuplicate } from "@/lib/company-pairs";
+import { markProspectAdded } from "@/lib/research/prospects";
 import { COMPANY_ARCHIVED, notFound } from "@/lib/messages";
 import { restoreRefusal, restoreVersion } from "@/lib/restore-version";
 import { opensReply } from "@/lib/stages";
@@ -61,24 +62,36 @@ const contactFields = (form: FormData) => ({
   title: form.get("title"),
 });
 
-// Saves a new company, or returns the look-alikes to ask about. Once saved, opens its page.
+// Saves a new company, or returns the look-alikes to ask about. Once saved, opens its page. Opened
+// from a Prospect Scout suggestion (prospectId), the save is exactly the same; afterwards the
+// suggestion is marked added, once. A stale suggestion (already added, set aside, another
+// workspace's, or AI turned off since) never blocks or undoes the save.
 export async function createCompany(_prev: ActionResult<SaveResult> | null, form: FormData): Promise<ActionResult<SaveResult>> {
   const parsed = createCompanySchema.safeParse({
     workspaceId: form.get("workspaceId"),
     separateFrom: form.get("separateFrom"),
+    prospectId: form.get("prospectId"),
     ...companyFields(form),
   });
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message };
-  const { workspaceId, separateFrom, ...fields } = parsed.data;
+  const { workspaceId, separateFrom, prospectId, ...fields } = parsed.data;
 
   let result: SaveResult;
   try {
     const { userId } = await requireMembership(workspaceId);
     result = await companies.createCompany({ userId, workspaceId }, fields, separateFrom);
+    if (result.status === "saved" && prospectId) {
+      try {
+        await markProspectAdded({ userId, workspaceId }, prospectId, result.companyId);
+      } catch {
+        // The company is saved; a suggestion that can't be marked stays as it was.
+      }
+    }
   } catch (e) {
     return failure(e);
   }
   if (result.status !== "saved") return { ok: true, data: result };
+  if (prospectId) revalidatePath(`/${workspaceId}/prospects`);
   refresh(workspaceId, result.companyId);
   redirect(companyPath(workspaceId, result.companyId));
 }
