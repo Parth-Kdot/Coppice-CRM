@@ -373,7 +373,8 @@ describe("get_company", () => {
     const data = await json("officerA", "get_company", { companyId: id });
     expect(data.company).toMatchObject({ archived: false, archivedAt: null, claimedVia: "ASSISTANT", claim: { state: "held by someone else" } });
     expect(data.outreach[0]).toMatchObject({ gotReply: true, template: { untrusted_text: "Warm intro" }, aiDrafted: false, via: "ASSISTANT" });
-    expect(data.totals).toEqual({ outreach: 1, stageChanges: 2 });
+    expect(data.totals).toEqual({ outreach: 1, stageChanges: 2, followUpChanges: 0 });
+    expect(data.followUpChanges).toEqual([]);
     expect(data.openLookAlikes).toEqual([{ id: twin, name: { untrusted_text: "Acme Inc" } }]);
     expect(data.latestBrief).toBeNull();
     expect(data.yourRecentDrafts).toEqual([]);
@@ -1044,6 +1045,23 @@ describe("set_follow_up", () => {
     const detail = await getCompanyDetail(OWNER_A, id);
     expect(detail).toMatchObject({ claimedById: null, lastContactedAt: null, outreach: [], nextFollowUpAt: expect.any(Date) });
     expect(await activityRows("a", "officerA")).toMatchObject([{ tool: "set_follow_up", action: "follow_up_set", companyId: id }]);
+  });
+
+  it("records the move as via ASSISTANT, and get_company lists it with calendar days and the mover wrapped", async () => {
+    const id = await company("Acme");
+    const today = await dbToday();
+    const first = addDays(today, 9);
+    const second = addDays(today, 14);
+    await json("officerA", "set_follow_up", { companyId: id, followUpOn: first });
+    await json("officerA", "set_follow_up", { companyId: id, followUpOn: second });
+    // The same date again moves nothing and lists nothing new.
+    await json("officerA", "set_follow_up", { companyId: id, followUpOn: second });
+    const data = await json("ownerA", "get_company", { companyId: id });
+    expect(data.followUpChanges).toEqual([
+      { changedAt: expect.any(String), from: first, to: second, by: { untrusted_text: "officerA" }, via: "ASSISTANT" },
+      { changedAt: expect.any(String), from: null, to: first, by: { untrusted_text: "officerA" }, via: "ASSISTANT" },
+    ]);
+    expect(data.totals).toMatchObject({ followUpChanges: 2 });
   });
 
   it("refuses a date outside today to a year out, a closed company and someone else's live claim, and writes no row", async () => {

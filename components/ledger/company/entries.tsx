@@ -227,13 +227,56 @@ function StageMoves({ changes, total, thisYear, olderHref, older }: { changes: C
   );
 }
 
-// "History", collapsed at the bottom with its count: the stage moves, and for an archived company
-// the outreach log too (`outreach`), since nothing else on its page is in play.
+type FollowUpData = { id: string; fromAt: Date | null; toAt: Date; changedAt: Date; via?: Via; changedBy: { name: string } };
+
+// Each move of the next follow-up date, newest first, in the stage moves' style: "Dana moved the
+// follow-up to Dec 4 (was Nov 30)", or "Dana set the follow-up to Dec 4" when there was no date
+// before. The dates are calendar days in West Lafayette, with the year when it isn't this year.
+function FollowUpMoves({ changes, total, thisYear, olderHref, older }: { changes: FollowUpData[]; total: number; thisYear: number; olderHref: string; older: boolean }) {
+  const shared = sharedDays(changes.map((c) => c.changedAt));
+  return (
+    <>
+      <ShowMore initial={10} label="follow-up date changes" as="ol" listClassName="lg-entries lg-history">
+        {changes.map((f, i) => (
+          <li key={f.id} className="lg-entry">
+            {turnoverBefore(f.changedAt, changes[i - 1]?.changedAt)}
+            <div className="lg-entryline">
+              <time className="lg-entrydate" dateTime={f.changedAt.toISOString()}>
+                {dateLabel(f.changedAt, thisYear, shared.has(dayKey(f.changedAt)))}
+              </time>
+              <p className="lg-entrybody">
+                {f.fromAt
+                  ? `${f.changedBy.name} moved the follow-up to ${dateLabel(f.toAt, thisYear, false)} (was ${dateLabel(f.fromAt, thisYear, false)})`
+                  : `${f.changedBy.name} set the follow-up to ${dateLabel(f.toAt, thisYear, false)}`}
+                {f.via === "ASSISTANT" && <span className="lg-via">via assistant</span>}
+              </p>
+            </div>
+          </li>
+        ))}
+      </ShowMore>
+      {(total > changes.length || older) && (
+        <>
+          {total > changes.length && (
+            <p className="lg-hint lg-older">
+              Showing the latest {changes.length.toLocaleString("en-US")} of {total.toLocaleString("en-US")}.
+            </p>
+          )}
+          <MoreLink href={olderHref} shown={changes.length} total={total} step={450} cap={500} />
+        </>
+      )}
+    </>
+  );
+}
+
+// "History", collapsed at the bottom with its count: the stage moves, the follow-up date moves
+// (`followUps`, a section only once there is one), and for an archived company the outreach log too
+// (`outreach`), since nothing else on its page is in play. The count adds up everything it can list.
 export function HistoryBlock({
   changes,
   total,
   thisYear,
   olderHref,
+  followUps,
   outreach,
   defaultOpen = false,
 }: {
@@ -241,10 +284,13 @@ export function HistoryBlock({
   total: number;
   thisYear: number;
   olderHref: string;
+  followUps?: { list: FollowUpData[]; total: number };
   outreach?: { list: OutreachData[]; total: number; olderHref: string; older: boolean };
   defaultOpen?: boolean;
 }) {
-  const count = total + (outreach?.total ?? 0);
+  const followUpTotal = followUps?.total ?? 0;
+  const count = total + followUpTotal + (outreach?.total ?? 0);
+  const withFollowUps = followUps !== undefined && followUps.list.length > 0;
   return (
     <Disclosure summary="History" count={count} id="history" defaultOpen={defaultOpen} className="lg-codisc">
       {outreach && (
@@ -255,10 +301,16 @@ export function HistoryBlock({
           ) : (
             <OutreachList outreach={outreach.list} total={outreach.total} thisYear={thisYear} olderHref={outreach.olderHref} older={outreach.older} />
           )}
-          <h3 className="lg-h3 lg-subhead">Stage moves</h3>
         </>
       )}
+      {(outreach || withFollowUps) && <h3 className="lg-h3 lg-subhead">Stage moves</h3>}
       <StageMoves changes={changes} total={total} thisYear={thisYear} olderHref={olderHref} older={defaultOpen} />
+      {withFollowUps && (
+        <>
+          <h3 className="lg-h3 lg-subhead">Follow-up date changes</h3>
+          <FollowUpMoves changes={followUps.list} total={followUps.total} thisYear={thisYear} olderHref={olderHref} older={defaultOpen} />
+        </>
+      )}
     </Disclosure>
   );
 }
