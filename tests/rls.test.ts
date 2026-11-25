@@ -30,6 +30,9 @@ const TENANT_TABLES = [
   "OnboardingProgress",
   "AssistantActivity",
   "PreviousVersion",
+  "ProspectRun",
+  "ProspectRunPage",
+  "ProspectCandidate",
 ] as const;
 
 async function seedTenantRows(tenant: Tenant, suffix: string) {
@@ -343,6 +346,84 @@ describe("research tables", () => {
     expect((await withTenant(OFFICER_A, (tx) => tx.researchSource.updateMany({ data: { archivedAt: new Date() } }))).count).toBe(0);
     expect((await withTenant(OFFICER_A, (tx) => tx.researchSource.deleteMany({}))).count).toBe(0);
     expect((await withTenant(A, (tx) => tx.researchSource.updateMany({ data: { label: "renamed" } }))).count).toBe(1);
+  });
+});
+
+describe("Prospect Scout tables", () => {
+  // A run, a run page and a candidate in each workspace, written as its owner.
+  async function seedScout(tenant: Tenant, suffix: string) {
+    await withTenant(tenant, async (tx) => {
+      const { workspaceId, userId } = tenant;
+      await tx.prospectRun.create({ data: { id: `pr-${suffix}`, workspaceId, createdById: userId, status: "READY", summary: {} } });
+      await tx.prospectRunPage.create({ data: { id: `pp-${suffix}`, workspaceId, runId: `pr-${suffix}`, position: 1, lane: "PEER_SPONSORS", label: suffix, url: `https://${suffix}.example/` } });
+      await tx.prospectCandidate.create({
+        data: { id: `pc-${suffix}`, workspaceId, runId: `pr-${suffix}`, page: 1, name: `Acme ${suffix}`, nameKey: `acme ${suffix}`, lane: "PEER_SPONSORS", quote: `Acme ${suffix}` },
+      });
+    });
+  }
+  const scoutIds = (tenant: Tenant) =>
+    withTenant(tenant, async (tx) => ({
+      runs: (await tx.prospectRun.findMany({ select: { id: true } })).map((r) => r.id),
+      pages: (await tx.prospectRunPage.findMany({ select: { id: true } })).map((r) => r.id),
+      candidates: (await tx.prospectCandidate.findMany({ select: { id: true } })).map((r) => r.id),
+    }));
+  const OWN_A = { runs: ["pr-a"], pages: ["pp-a"], candidates: ["pc-a"] };
+  const OWN_B = { runs: ["pr-b"], pages: ["pp-b"], candidates: ["pc-b"] };
+
+  beforeEach(async () => {
+    await seedScout(A, "a");
+    await seedScout(B, "b");
+  });
+
+  it("each workspace sees only its own runs, pages and candidates; outsiders and no tenant see nothing", async () => {
+    expect(await scoutIds(A)).toEqual(OWN_A);
+    expect(await scoutIds(OFFICER_A)).toEqual(OWN_A);
+    expect(await scoutIds(B)).toEqual(OWN_B);
+    expect(await scoutIds({ userId: "ownerB", workspaceId: "a" })).toEqual({ runs: [], pages: [], candidates: [] });
+    expect(await prisma.prospectRun.count()).toBe(0);
+    expect(await prisma.prospectRunPage.count()).toBe(0);
+    expect(await prisma.prospectCandidate.count()).toBe(0);
+  });
+
+  it("A can't change or remove B's rows", async () => {
+    await withTenant(A, async (tx) => {
+      expect((await tx.prospectRun.updateMany({ where: { id: "pr-b" }, data: { status: "FAILED" } })).count).toBe(0);
+      expect((await tx.prospectRunPage.deleteMany({ where: { id: "pp-b" } })).count).toBe(0);
+      expect((await tx.prospectCandidate.updateMany({ where: { id: "pc-b" }, data: { status: "SET_ASIDE" } })).count).toBe(0);
+    });
+    expect(await scoutIds(B)).toEqual(OWN_B);
+  });
+
+  const plant: [string, (tx: Prisma.TransactionClient) => Promise<unknown>][] = [
+    ["a run", (tx) => tx.prospectRun.create({ data: { workspaceId: "b", createdById: "ownerA", status: "READY", summary: {} } })],
+    ["a run page", (tx) => tx.prospectRunPage.create({ data: { workspaceId: "b", runId: "pr-b", position: 2, lane: "PEER_SPONSORS", label: "x", url: "https://evil.example/" } })],
+    ["a candidate", (tx) => tx.prospectCandidate.create({ data: { workspaceId: "b", runId: "pr-b", page: 1, name: "Evil", nameKey: "evil", lane: "PEER_SPONSORS", quote: "Evil" } })],
+  ];
+  test.for(plant)("A can't create %s in workspace B", async ([, create]) => {
+    await expect(withTenant(A, create)).rejects.toThrow(/row-level security/);
+    expect(await scoutIds(B)).toEqual(OWN_B);
+  });
+
+  it("a page or candidate can't point at another workspace's run", async () => {
+    await expect(
+      withTenant(A, (tx) => tx.prospectRunPage.create({ data: { workspaceId: "a", runId: "pr-b", position: 2, lane: "PEER_SPONSORS", label: "x", url: "https://a.example/" } })),
+    ).rejects.toThrow(/foreign key/i);
+    await expect(
+      withTenant(A, (tx) => tx.prospectCandidate.create({ data: { workspaceId: "a", runId: "pr-b", page: 1, name: "Other", nameKey: "other", lane: "PEER_SPONSORS", quote: "Other" } })),
+    ).rejects.toThrow(/foreign key/i);
+  });
+
+  it("only owners may write runs and run pages; an officer may decide a candidate", async () => {
+    await expect(
+      withTenant(OFFICER_A, (tx) => tx.prospectRun.create({ data: { workspaceId: "a", createdById: "officerA", status: "RUNNING", summary: {} } })),
+    ).rejects.toThrow(/row-level security/);
+    await expect(
+      withTenant(OFFICER_A, (tx) => tx.prospectRunPage.create({ data: { workspaceId: "a", runId: "pr-a", position: 2, lane: "PEER_SPONSORS", label: "x", url: "https://a.example/" } })),
+    ).rejects.toThrow(/row-level security/);
+    expect((await withTenant(OFFICER_A, (tx) => tx.prospectRun.updateMany({ data: { status: "FAILED" } }))).count).toBe(0);
+    expect((await withTenant(OFFICER_A, (tx) => tx.prospectRunPage.deleteMany({}))).count).toBe(0);
+    expect((await withTenant(OFFICER_A, (tx) => tx.prospectCandidate.updateMany({ data: { status: "SET_ASIDE" } }))).count).toBe(1);
+    expect((await withTenant(A, (tx) => tx.prospectRun.updateMany({ data: { status: "FAILED" } }))).count).toBe(1);
   });
 });
 

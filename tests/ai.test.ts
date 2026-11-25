@@ -170,6 +170,8 @@ describe("generate (the Gemini client)", () => {
       TEMPLATE_LAB: ["gemini-3.6-flash", "gemini-3.8-flash", undefined],
       CAPSULE_CARDS: ["openai/gpt-oss-120b"],
       ARCHIVE_ASK: ["openai/gpt-oss-120b"],
+      // Prospect Scout: Flash-Lite first, to spare 3.6 Flash's small free quota (lib/ai/client.ts).
+      SCOUT_READ: ["gemini-3.5-flash-lite", "gemini-3.6-flash", undefined],
     });
     fakeGemini(answer(JSON.stringify(GOOD)));
     await generate({ ...request, feature: "CLAIM_CHECK" });

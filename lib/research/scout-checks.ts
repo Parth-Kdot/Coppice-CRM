@@ -80,14 +80,15 @@ export function quoteNames(quote: string, name: string): boolean {
 
 const hasTitle = (name: string) => words(name).some((w) => TITLES.has(w));
 
-// A host label (not "www", not the last one) that is the name without spaces: morganstanley.com
-// for "Morgan Stanley", careers.acme.com for "Acme". Its index, or -1.
+// A host label (not "www", not the last one) that is the name without spaces, ignoring hyphens in
+// the label: morganstanley.com for "Morgan Stanley", duke-energy.com for "Duke Energy",
+// careers.acme.com for "Acme". Its index, or -1.
 function labelIndex(host: string, name: string): number {
   const squeezed = nameKey(name).replace(/ /g, "");
   if (squeezed.length < NAME_MIN) return -1;
   const labels = host.toLowerCase().split(".");
   for (let i = 0; i < labels.length - 1; i++) {
-    if (labels[i] !== "www" && labels[i] === squeezed) return i;
+    if (labels[i] !== "www" && labels[i].replace(/-/g, "") === squeezed) return i;
   }
   return -1;
 }
