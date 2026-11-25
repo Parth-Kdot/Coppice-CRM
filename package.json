@@ -12,7 +12,8 @@
     "postinstall": "prisma generate",
     "test:coverage": "vitest run --coverage",
     "db:setup": "tsx scripts/db-setup.ts",
-    "db:seed": "tsx prisma/seed.ts"
+    "db:seed": "tsx prisma/seed.ts",
+    "screenshots": "tsx --tsconfig tsconfig.json --env-file=.env scripts/screenshots.ts"
   },
   "dependencies": {
     "@better-auth/cimd": "1.7.15",
