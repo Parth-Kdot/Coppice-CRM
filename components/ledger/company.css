@@ -1179,51 +1179,6 @@
     font-size: var(--fs-1);
     font-weight: 600;
   }
-  .lg-findings {
-    list-style: none;
-    display: grid;
-    gap: 8px;
-    margin-top: 6px;
-    font-size: var(--fs-2);
-  }
-  .lg-findings li {
-    display: grid;
-    grid-template-columns: 8.5rem minmax(0, 1fr);
-    column-gap: 10px;
-    row-gap: 2px;
-    align-items: baseline;
-  }
-  .lg-fkind {
-    display: inline-block;
-    justify-self: start;
-    padding: 1px 6px;
-    border: 1px solid var(--edge);
-    border-radius: 2px;
-    background: var(--sheet);
-    color: var(--ink);
-    font-size: var(--fs-1);
-    font-weight: 600;
-    text-align: center;
-    white-space: nowrap;
-  }
-  .lg-findings mark {
-    display: inline-block;
-    padding-bottom: 3px;
-  }
-  .lg-fwhy {
-    display: block;
-    margin-top: 2px;
-    color: var(--ink-2);
-    font-size: var(--fs-2);
-  }
-  .lg-flag {
-    background: transparent;
-    color: inherit;
-    font-weight: 600;
-    text-decoration: underline wavy var(--rust);
-    text-decoration-thickness: 1.5px;
-    text-underline-offset: 4px;
-  }
   .lg-cc-actions {
     display: flex;
     flex-wrap: wrap;
@@ -1309,11 +1264,6 @@
       grid-template-columns: minmax(0, 1fr);
     }
   }
-  @container aitools (max-width: 520px) {
-    .lg-findings li {
-      grid-template-columns: minmax(0, 1fr);
-    }
-  }
   @media (max-width: 359px) {
     .lg-route-stop:not([data-state="current"]) .lg-route-name {
       position: absolute;
@@ -1389,12 +1339,6 @@
     }
     .lg-letter {
       padding: 14px 14px 16px;
-    }
-    .lg-fkind {
-      justify-self: start;
-    }
-    .lg-findings li {
-      grid-template-columns: minmax(0, 1fr);
     }
     .lg-send-label {
       flex-basis: 100%;
