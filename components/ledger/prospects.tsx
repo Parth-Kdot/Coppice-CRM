@@ -140,7 +140,7 @@ export function ProspectsScreen(props: Props) {
                         onChange={(e) => toggle(p.id, e.target.checked)}
                       />
                       <span>
-                        {p.label} <span className="lg-hint">({LANE_LABELS[p.lane]})</span>
+                        {p.label} <small className="lg-scout-chiplane">({LANE_LABELS[p.lane]})</small>
                       </span>
                     </label>
                   ))}

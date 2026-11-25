@@ -5,6 +5,13 @@
    ========================================================================================== */
 
 @layer components {
+  /* The page's lane inside its chip: a quieter note in the chip's own colors. */
+  .lg-scout-chiplane {
+    margin-left: 0.35em;
+    font-size: inherit;
+    font-weight: 400;
+    opacity: 0.8;
+  }
   .lg-scout {
     margin-top: 8px;
   }
