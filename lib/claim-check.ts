@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { Membership } from "@/lib/authz";
 import type { GenerateRequest } from "@/lib/ai/client";
 import { runAi } from "@/lib/ai/run";
 import { clamped, keptItems } from "@/lib/ai/schema";
@@ -8,6 +9,8 @@ import { withTenant, type Tenant } from "@/lib/db";
 import { verifiedFacts } from "@/lib/facts";
 import { notFound } from "@/lib/messages";
 import { fill, unfill, type Names } from "@/lib/placeholders";
+import { templateProblem } from "@/lib/template-lab/check";
+import { restore, TEMPLATE_GONE } from "@/lib/template-lab/propose";
 import type { ActionResult } from "@/lib/validation";
 
 // The Claim Checker's AI pass. Flash-Lite reads each draft against the verified facts and lists the
@@ -55,25 +58,27 @@ export type CheckNames = Omit<Names, "firstName"> & { firstName: string | null }
 
 const whole = (t: Text) => `Subject: ${t.subject}\n\n${t.body}`;
 
-// Checks one or more drafts in one AI call. Never fails the caller: if the AI can't answer, every
-// draft gets no AI findings and the reason, and the rule checks still stand.
-// `quick`: a shorter deadline and no fallback model, for the check right after a Draft click.
-export async function aiCheck(
-  tenant: Tenant,
-  drafts: Text[],
-  names: CheckNames,
-  quick: Pick<GenerateRequest<typeof Issues>, "deadlineMs" | "fallback"> = {},
-): Promise<DraftCheck[]> {
-  // What the AI sees: names back to placeholders, contact details masked.
-  const masked = drafts.map((d) => promptSafe(unfill(whole(d), names)));
+type Quick = Pick<GenerateRequest<typeof Issues>, "deadlineMs" | "fallback">;
+
+// The one AI call behind every claim check: the verified facts and the texts, numbered, which the
+// caller has already made prompt-safe. Shared by the draft check and the template check.
+async function askIssues(tenant: Tenant, masked: string[], quick: Quick = {}) {
   const facts = await verifiedFacts(tenant);
   const prompt = [
     `<facts>\n${facts.length ? facts.map((f, i) => `${i + 1}. ${promptSafe(f.text)}`).join("\n") : "(none verified)"}\n</facts>`,
     ...masked.map((text, i) => `<email number="${i + 1}">\n${text}\n</email>`),
     "List the unsupported statements.",
   ].join("\n\n");
+  return runAi(tenant, { feature: "CLAIM_CHECK", system: SYSTEM, prompt, schema: Issues, ...quick });
+}
 
-  const result = await runAi(tenant, { feature: "CLAIM_CHECK", system: SYSTEM, prompt, schema: Issues, ...quick });
+// Checks one or more drafts in one AI call. Never fails the caller: if the AI can't answer, every
+// draft gets no AI findings and the reason, and the rule checks still stand.
+// `quick`: a shorter deadline and no fallback model, for the check right after a Draft click.
+export async function aiCheck(tenant: Tenant, drafts: Text[], names: CheckNames, quick: Quick = {}): Promise<DraftCheck[]> {
+  // What the AI sees: names back to placeholders, contact details masked.
+  const masked = drafts.map((d) => promptSafe(unfill(whole(d), names)));
+  const result = await askIssues(tenant, masked, quick);
   const shown = { ...names, firstName: names.firstName ?? "there" };
   return drafts.map(({ subject, body }, i) => {
     if (!result.ok) return { subject, body, ai: [], error: result.error };
@@ -86,6 +91,37 @@ export async function aiCheck(
       .map((issue) => ({ kind: "unsupported" as const, quote: fill(issue.quote.trim(), shown), reason: issue.problem.trim() }));
     return { subject, body, ai, error: null };
   });
+}
+
+// "Check with AI" on a template in Settings (owners only, never on save). The saved text goes to
+// the AI as one email, placeholders and all, against the verified facts. A template with contact
+// details is refused before any call, as in the Template Lab, so masking is never relied on. The
+// result is not stored: the AiRun row is the only write, and `body` is the exact text that was
+// checked, so the page can hide the findings once the template changes.
+export type TemplateCheck = { templateId: string; body: string; ai: Finding[] };
+const ownersOnly = { ok: false, error: "Only the workspace owner can do that." } as const;
+
+export async function checkTemplate(owner: Membership, templateId: string): Promise<ActionResult<TemplateCheck>> {
+  if (owner.role !== "owner") return ownersOnly;
+  const template = await withTenant(owner, (tx) =>
+    tx.template.findFirst({ where: { id: templateId, workspaceId: owner.workspaceId, archivedAt: null }, select: { body: true } }),
+  );
+  if (!template) return { ok: false, error: TEMPLATE_GONE };
+  const { body } = template;
+  const contact = templateProblem(body);
+  if (contact) return { ok: false, error: contact };
+
+  const result = await askIssues(owner, [promptSafe(body)]);
+  if (!result.ok) return { ok: false, error: result.error };
+  const fix = restore(body);
+  const key = matchKey(body);
+  const seen = new Set<string>();
+  const ai = result.data.issues
+    .map((issue) => ({ ...issue, quote: fix(issue.quote.trim()) }))
+    .filter((issue) => issue.email === 1 && issue.quote.length >= 4 && key.includes(matchKey(issue.quote)))
+    .filter((issue) => !seen.has(matchKey(issue.quote)) && seen.add(matchKey(issue.quote)))
+    .map((issue) => ({ kind: "unsupported" as const, quote: issue.quote, reason: issue.problem.trim() }));
+  return { ok: true, data: { templateId, body, ai } };
 }
 
 // "Check again" on an edited draft: checks the text as it is now and saves the result. Only the

@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { failure } from "@/lib/action-failure";
 import { requireOwner } from "@/lib/authz";
+import * as claimCheck from "@/lib/claim-check";
 import { notFound } from "@/lib/messages";
 import * as templates from "@/lib/templates";
 import { createTemplateSchema, templateRefSchema, updateTemplateSchema, type ActionResult } from "@/lib/validation";
@@ -84,4 +85,19 @@ export async function unarchiveTemplate(_prev: ActionResult | null, form: FormDa
   }
   refresh(workspaceId);
   return { ok: true, data: undefined };
+}
+
+// "Check with AI" on one saved template: the AI reads its text against the verified facts. Owners
+// only. Nothing is saved and nothing on the page changes, so there is no revalidatePath.
+export async function checkTemplate(_prev: ActionResult<claimCheck.TemplateCheck> | null, form: FormData): Promise<ActionResult<claimCheck.TemplateCheck>> {
+  const parsed = templateRefSchema.safeParse({ workspaceId: form.get("workspaceId"), templateId: form.get("templateId") });
+  if (!parsed.success) return notFound("Template");
+  const { workspaceId, templateId } = parsed.data;
+
+  try {
+    const owner = await requireOwner(workspaceId);
+    return await claimCheck.checkTemplate(owner, templateId);
+  } catch (e) {
+    return failure(e);
+  }
 }
