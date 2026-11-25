@@ -1,5 +1,5 @@
 import type { Membership } from "@/lib/authz";
-import type { Prisma } from "@/generated/prisma/client";
+import { Prisma } from "@/generated/prisma/client";
 import { advisoryXactLock, withTenant, type Tenant } from "@/lib/db";
 import { notFound } from "@/lib/messages";
 import { suggestArm } from "@/lib/template-lab/experiment";
@@ -104,19 +104,45 @@ export function listTemplates(tenant: Tenant): Promise<TemplateRow[]> {
   });
 }
 
-// Two templates with the same name would be impossible to tell apart in a picker or in the stats.
-// This is a read then a write with no unique index behind it, so two owners saving the same name at
-// the same instant could both get through. That race is accepted: a workspace has one or two
-// owners, and a duplicate is harmless and can be renamed or archived. A unique index on
-// ("workspaceId", lower(name)) in a migration would close it if it ever matters.
-const sameName = (name: string) => ({ equals: name, mode: "insensitive" as const });
+// Two templates with the same name would be impossible to tell apart in a picker or in the stats,
+// so a name is taken whatever its case, archived templates included. Two checks keep it that way:
+// - the read below, inside the save's transaction, which gives the friendly message and says
+//   whether the clash is archived;
+// - a unique index on ("workspaceId", lower(name)) (the template_name_unique migration), which
+//   refuses the second of two saves racing with the same name. isNameClash turns that refusal into
+//   the same message, so the losing owner never sees an error page.
+// Prisma runs this `equals` in insensitive mode as ILIKE, where _ and % are wildcards and \ escapes,
+// so those three are escaped: "Fall_pitch" must not count as taken by "FallXpitch".
+const likeLiteral = (text: string) => text.replace(/[\\%_]/g, "\\$&");
+const sameName = (name: string) => ({ equals: likeLiteral(name), mode: "insensitive" as const });
 const nameTaken = (name: string, archived: boolean) =>
   archived
     ? `An archived template is already called "${name}". Unarchive it, or pick another name.`
     : `A template is already called "${name}". Pick another name.`;
 
+// Whether a failed save lost the race to another save of the same name: Prisma's unique-violation
+// code (P2002) on that index. Through the pg driver adapter, the index name sits in
+// meta.driverAdapterError.cause.constraint.index. Anything else is rethrown by the caller.
+export const TEMPLATE_NAME_INDEX = "Template_workspaceId_lower_name_key";
+export function isNameClash(error: unknown): boolean {
+  if (!(error instanceof Prisma.PrismaClientKnownRequestError) || error.code !== "P2002") return false;
+  const cause = (error.meta?.driverAdapterError as { cause?: { constraint?: { index?: unknown } } } | undefined)?.cause;
+  return cause?.constraint?.index === TEMPLATE_NAME_INDEX;
+}
+
+// Runs a save, turning a lost race on the name into `refusal`. The transaction has already rolled
+// back when the error arrives here, so nothing was written.
+export async function refuseNameClash<T>(save: () => Promise<ActionResult<T>>, refusal: string): Promise<ActionResult<T>> {
+  try {
+    return await save();
+  } catch (error) {
+    if (isNameClash(error)) return { ok: false, error: refusal };
+    throw error;
+  }
+}
+
 export function createTemplate(owner: Membership, fields: TemplateFields): Promise<ActionResult<{ templateId: string }>> {
-  return withTenant(owner, async (tx) => {
+  return refuseNameClash(() => withTenant(owner, async (tx): Promise<ActionResult<{ templateId: string }>> => {
     if (owner.role !== "owner") return ownersOnly;
     const clash = await tx.template.findFirst({
       where: { workspaceId: owner.workspaceId, name: sameName(fields.name) },
@@ -128,12 +154,12 @@ export function createTemplate(owner: Membership, fields: TemplateFields): Promi
       select: { id: true },
     });
     return { ok: true, data: { templateId: template.id } };
-  });
+  }), nameTaken(fields.name, false));
 }
 
 // Edits apply to future outreach; what was already logged keeps counting for this template.
 export function updateTemplate(owner: Membership, templateId: string, fields: TemplateFields): Promise<ActionResult> {
-  return withTenant(owner, async (tx) => {
+  return refuseNameClash(() => withTenant(owner, async (tx): Promise<ActionResult> => {
     if (owner.role !== "owner") return ownersOnly;
     // A template in the running experiment can be renamed, but its body is fixed.
     if (await inRunningExperiment(tx, owner.workspaceId, templateId)) {
@@ -150,7 +176,7 @@ export function updateTemplate(owner: Membership, templateId: string, fields: Te
       data: { name: fields.name, body: fields.body },
     });
     return count === 1 ? { ok: true, data: undefined } : { ok: false, error: "Template not found, or it's archived. Unarchive it to edit it." };
-  });
+  }), nameTaken(fields.name, false));
 }
 
 export function archiveTemplate(owner: Membership, templateId: string): Promise<ActionResult> {

@@ -589,7 +589,7 @@ describe("log_outreach", () => {
     await callAs("ownerA", "claim_company", { companyId: id });
     await clearActivity();
     const make = (workspaceId: string, tenant: { userId: string; workspaceId: string }, archived: boolean) =>
-      withTenant(tenant, (tx) => tx.template.create({ data: { workspaceId, name: "T", body: "b", archivedAt: archived ? new Date() : null }, select: { id: true } }));
+      withTenant(tenant, (tx) => tx.template.create({ data: { workspaceId, name: archived ? "T old" : "T", body: "b", archivedAt: archived ? new Date() : null }, select: { id: true } }));
     const active = await make("a", OWNER_A, false);
     const old = await make("a", OWNER_A, true);
     const foreign = await make("b", B, false);

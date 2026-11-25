@@ -583,6 +583,10 @@ model Contact {
   @@index([workspaceId])
 }
 
+// Names are unique per workspace whatever the case, archived templates included: the
+// template_name_unique migration adds a unique index on ("workspaceId", lower(name)), which Prisma
+// can't express here. lib/templates.ts checks first, for a friendly message, and turns the index's
+// refusal into the same message when two saves race.
 model Template {
   id          String    @id @default(cuid())
   workspaceId String
