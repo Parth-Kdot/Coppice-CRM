@@ -263,6 +263,28 @@ export async function markReply(_prev: ActionResult | null, form: FormData): Pro
   return { ok: true, data: undefined };
 }
 
+// "Not the reply": takes a mark off the outreach picked (lib/claims.ts unmarkReply).
+export async function unmarkReply(_prev: ActionResult | null, form: FormData): Promise<ActionResult> {
+  const parsed = markReplySchema.safeParse({
+    workspaceId: form.get("workspaceId"),
+    companyId: form.get("companyId"),
+    outreachId: form.get("outreachId"),
+  });
+  if (!parsed.success) return { ok: false, error: "That outreach wasn't found on this company." };
+  const { workspaceId, companyId, outreachId } = parsed.data;
+
+  try {
+    const member = await requireMembership(workspaceId);
+    const result = await claims.unmarkReply(member, companyId, outreachId);
+    if (!result.ok) return result;
+  } catch (e) {
+    return failure(e);
+  }
+  refresh(workspaceId, companyId);
+  revalidatePath(`/${workspaceId}/stats`);
+  return { ok: true, data: undefined };
+}
+
 // ----- Claims and outreach. All the rules live in lib/claims.ts. -----
 
 export async function claimCompany(_prev: ActionResult | null, form: FormData): Promise<ActionResult> {

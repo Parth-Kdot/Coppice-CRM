@@ -433,6 +433,24 @@ export function markReply(actor: Membership, companyId: string, outreachId: stri
   });
 }
 
+// "Not the reply": takes a reply mark off an outreach that was marked by mistake, so template stats
+// stop counting it. Any stage, since a wrong mark is often noticed after the company has moved on.
+// Same claim rule as marking. The outreach must be this company's, in this workspace. Unmarking an
+// entry that isn't marked is fine and changes nothing.
+export function unmarkReply(actor: Membership, companyId: string, outreachId: string): Promise<ActionResult> {
+  return withTenant(actor, async (tx) => {
+    const row = await readClaim(tx, actor.workspaceId, companyId, { lock: true });
+    if (!row || row.archived) return NOT_FOUND;
+    const blocked = blockedBy(row, actor);
+    if (blocked) return { ok: false, error: blocked };
+    const { count } = await tx.outreach.updateMany({
+      where: { id: outreachId, companyId, workspaceId: actor.workspaceId },
+      data: { gotReply: false },
+    });
+    return count === 1 ? { ok: true, data: undefined } : { ok: false, error: "That outreach wasn't found on this company." };
+  });
+}
+
 // Called by lib/companies.ts inside its archive transaction, before archiving. Refuses if someone
 // else holds a live claim (unless the actor is an owner); otherwise clears the claim, so a
 // company never comes back from the archive still claimed. Returns an error message, or null.
