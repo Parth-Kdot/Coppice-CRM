@@ -6,6 +6,7 @@ import { dbNow } from "@/lib/claims";
 import { DAY_MS } from "@/lib/dates";
 import { advisoryXactLock, withTenant, type Tenant } from "@/lib/db";
 import { breakdownAiUsage, type AiBreakdown } from "@/lib/ai/usage";
+import { SCOUT_RUNS_PER_DAY } from "@/lib/limits";
 import type { ActionResult } from "@/lib/validation";
 import { workspaceRow } from "@/lib/workspaces";
 
@@ -34,6 +35,9 @@ export const DAILY_BRIEFS_PER_PERSON = 10;
 export const DAILY_COPILOT_PER_PERSON = 50;
 // Ask the Archive (lib/capsule/archive.ts) makes one call per question that has a match.
 export const DAILY_ARCHIVE_QUESTIONS_PER_PERSON = 30;
+// Prospect Scout (lib/research/scout.ts) fetches up to four outside pages and makes one call per
+// run, and only owners start runs. Kept in lib/limits for the page's "runs left today".
+export const DAILY_SCOUT_RUNS_PER_PERSON = SCOUT_RUNS_PER_DAY;
 
 
 // A failed call's code in AiRun: the client's codes, plus a reply the caller's checks refused.
@@ -147,6 +151,14 @@ async function gateIn(tx: Prisma.TransactionClient, tenant: Tenant, feature: AiF
   if (feature === "ARCHIVE_ASK") {
     if ((await tx.aiRun.count({ where: { ...mine, feature: "ARCHIVE_ASK", ...countsForPerson } })) >= DAILY_ARCHIVE_QUESTIONS_PER_PERSON) {
       return `You've asked ${DAILY_ARCHIVE_QUESTIONS_PER_PERSON} questions in the last 24 hours. Try again tomorrow.`;
+    }
+  }
+  // A run starts with its one SCOUT_READ call, so those count runs, failed ones included (each
+  // fetched outside pages). startScout (lib/research/scout.ts) also counts every run row, written as
+  // RUNNING before any page is fetched, which includes ones that read no page.
+  if (feature === "SCOUT_READ") {
+    if ((await tx.aiRun.count({ where: { ...mine, feature: "SCOUT_READ" } })) >= DAILY_SCOUT_RUNS_PER_PERSON) {
+      return `You've run Prospect Scout ${DAILY_SCOUT_RUNS_PER_PERSON} times in the last 24 hours. Try again tomorrow.`;
     }
   }
   return null;
