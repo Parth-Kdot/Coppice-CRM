@@ -74,8 +74,7 @@ function UnmarkReply({ unmark, outreachId, label }: { unmark: Unmark; outreachId
   const notify = useNotify();
   const go = async (button: HTMLButtonElement) => {
     const ok = await confirm({
-      title: "Unmark this entry?",
-      message: "Template stats will stop counting it as a reply.",
+      message: "Take the reply mark off this entry? Template stats will stop counting it as a reply.",
       confirmLabel: "Unmark",
       cancelLabel: "Keep",
     });
