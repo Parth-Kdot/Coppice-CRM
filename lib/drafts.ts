@@ -161,11 +161,14 @@ export async function draftEmail(tenant: Tenant, companyId: string, request: Dra
     }),
     // The latest move into Declined, so a reply that came before it reads as a no once the company
     // has been reopened (a reply mark alone can't tell a yes from a no).
-    lastDecline: await tx.stageChange.findFirst({
-      where: { companyId, workspaceId: tenant.workspaceId, toStage: "DECLINED" },
-      select: { changedAt: true },
-      orderBy: { changedAt: "desc" },
-    }),
+    lastDecline:
+      request.kind === "FOLLOW_UP"
+        ? await tx.stageChange.findFirst({
+            where: { companyId, workspaceId: tenant.workspaceId, toStage: "DECLINED" },
+            select: { changedAt: true },
+            orderBy: { changedAt: "desc" },
+          })
+        : null,
     workspace: await tx.workspace.findUniqueOrThrow({ where: { id: tenant.workspaceId }, select: { name: true } }),
     sender: await tx.user.findUniqueOrThrow({ where: { id: tenant.userId }, select: { name: true } }),
   }));
