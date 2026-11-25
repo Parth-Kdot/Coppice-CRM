@@ -23,6 +23,19 @@
     line-height: 1.45;
   }
 
+  /* "Check with AI" in an opened row (template-check.tsx). */
+  .lg-tplcheck {
+    display: grid;
+    gap: 8px;
+    margin-top: 10px;
+  }
+  .lg-tplcheck-form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 12px;
+  }
+
   /* ---------- The log form's picker ---------- */
   .lg-tplpick {
     display: grid;
