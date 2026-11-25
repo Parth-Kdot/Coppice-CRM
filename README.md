@@ -2,6 +2,42 @@
 
 Coppice is a shared sponsor outreach workspace for student clubs whose officers change every year. Each company has one officer holding it, a queue brings it back on its follow-up date, and the history stays with the workspace when the board turns over. The name comes from coppicing, the old forestry practice of cutting a tree back to its stump so new stems grow from the same roots.
 
+## Screenshots
+
+These come from the made-up demo workspace (`npm run db:seed`). Every person, company and email address in them is invented. `npm run screenshots` retakes them.
+
+![The queue: the company you hold that is due today, then overdue companies anyone can claim](docs/screenshots/queue.png)
+
+The queue, as an officer sees it: what you hold and is due, then what is up for grabs, most overdue first.
+
+![The board: every company in a column for its stage, with late follow-ups marked](docs/screenshots/board.png)
+
+The board shows every company by stage, with who holds it and when it comes back.
+
+![A company page for the officer who holds it, with the claim ticket and the log outreach form](docs/screenshots/company-claimed.png)
+
+A company you hold: the claim and its end date, the stage track, contacts and the form for logging outreach.
+
+![The same company page for another officer, showing who holds it and until when](docs/screenshots/company-held.png)
+
+The same company as another officer sees it: who holds it, until when, and no log form.
+
+![Template stats: reply rate per template with a likely range, and a best and worst named](docs/screenshots/stats.png)
+
+Template stats rank templates by reply rate and only name a best or worst when the ranges allow it.
+
+![Ask Coppice after the Who's overdue starter, listing overdue companies](docs/screenshots/ask.png)
+
+Ask Coppice answering a starter question. Starters run in code, with no AI call.
+
+![The Time Capsule: the year in numbers and the first step of the handoff to next year's board](docs/screenshots/capsule.png)
+
+The Time Capsule: the board year in numbers and the six-step handoff to the next board.
+
+![The queue on a phone, with the tab bar at the bottom](docs/screenshots/queue-phone.png)
+
+The queue at phone width (375 px).
+
 ## What it does
 
 ### The core pipeline
@@ -9,7 +45,7 @@ Coppice is a shared sponsor outreach workspace for student clubs whose officers 
 - **Workspaces and roles.** Each club gets its own workspace with Owners and Officers. Sign-in is Google. Coppice never sends email, so an Owner invites an officer by Google address in Settings, and the officer accepts under Your workspaces. Only the addresses listed in `WORKSPACE_CREATOR_EMAILS` can create a workspace.
 - **Companies.** Add one by hand (Coppice shows look-alikes, archived ones included, before saving), keep contacts and notes, move a company through its stages (Not contacted, Contacted, Replied, In conversation, Committed, Declined), archive it. Search opens with `/` or Ctrl K from any screen. When someone changes a company's name, industry, website or notes, or a contact's name, email or title, the company page keeps the value it replaced for one hour, with a Restore button for anyone who can edit it. Only the latest previous value of each field is kept. After the hour it is never shown again, and it is deleted, usually within minutes and otherwise by a daily cleanup.
 - **CSV import.** Bring in last year's spreadsheet. Coppice guesses the columns, lets you fix the mapping, rejects rows it cannot use with a reason, and shows look-alike companies (same name or same website, in the file or already in Coppice) so a person decides what counts as a duplicate.
-- **Claims.** Before you reach out to a company, you claim it. Everyone can see who holds it and until when. The claim lapses if nothing is logged within the workspace's claim window (14 days unless an Owner changes it). Two officers pressing Claim at the same moment cannot both win.
+- **Claims.** Before you reach out to a company, you claim it. Everyone can see who holds it and until when. The claim lapses if nothing is logged within the workspace's claim window (14 days unless an Owner changes it). Two officers pressing Claim at the same moment cannot both win. If your claim lapses and nobody has claimed it since, you can still log outreach on it, and logging claims it for you again. Once someone else claims it, your log is refused and nothing is saved.
 - **Queue and board.** The queue shows what is overdue, what is due, what is up for grabs and the companies never contacted, most overdue first. The board shows every company by stage.
 - **Logging outreach.** Record the channel, a note, the template used and the next follow-up date. Logging renews your claim and sends the company back to the queue on its date. Mark which entry got the reply.
 - **Templates and stats.** The stats page ranks email templates by reply rate with a likely range, and only names a best or worst when the ranges allow it. It can split by industry or by touch.
@@ -138,9 +174,20 @@ npm run typecheck    # generates route types, then runs tsc
 npm run build        # a production build (stop npm run dev first; both write .next)
 npm run db:setup     # apply migrations and set app_user's password, on a local database only
 npm run db:seed      # rebuild the demo workspace, on a local database only
+npm run screenshots  # retake the README screenshots from the demo workspace (see below)
 ```
 
 `npm test` creates and migrates its own database (`boilerpitch_test`) next to the dev one, so it never wipes the data you are clicking around in. CI (`.github/workflows/ci.yml`) runs `npm ci`, `db:setup`, typecheck, lint and tests against Postgres 17.
+
+`npm run screenshots` rebuilds the demo workspace (like `npm run db:seed`), signs in as the made-up people with the test session helper, and saves the PNGs in `docs/screenshots/` with headless Chrome. It needs the same `.env`, Chrome (set `CHROME_PATH` if it is not `google-chrome` on your path, and `CHROME_NO_SANDBOX=1` when running as root in a container) and a production server of this checkout on port 3000. Start that server with no Gemini key and a dummy Groq key aimed at a closed port, so no AI call can leave the machine and the "needs a Groq key" hint stays off the pictures:
+
+```bash
+npm run build
+GEMINI_API_KEY= GROQ_API_KEY=capture-dummy GROQ_BASE_URL=http://127.0.0.1:9 npm start
+npm run screenshots  # in a second terminal
+```
+
+It refuses to run unless both database URLs and the server address (`SCREENSHOT_BASE_URL`, default `http://localhost:3000`) are local. Before it finishes it deletes the sessions it made and the owner's Ask Coppice threads in the demo workspace, and puts the workspace's AI switch back where it was.
 
 ## Architecture
 
@@ -160,7 +207,7 @@ Every workspace is walled off twice. Every server action starts with `requireMem
 
 ### How a claim works
 
-Claiming is one conditional `UPDATE` in `lib/claims.ts`. It sets the holder and the new end time only where the company is not archived, is not Committed or Declined, and is either unclaimed, expired, or already yours. The caller then checks whether one row came back. Two people pressing Claim at the same moment both send that statement, Postgres locks the row for the first, and the second re-checks its condition after the first commits and matches nothing, so exactly one wins. It is never a read followed by a write in code, which could let both through. Every comparison uses the database clock (`now()` in SQL, `dbNow` and `dbToday` in code) and never `new Date()` in the app, so a server with a drifting clock cannot extend or shorten anyone's claim. Logging outreach, moving a stage and releasing a claim go through the same file, and a loser gets a message naming who holds the company and until when.
+Claiming is one conditional `UPDATE` in `lib/claims.ts`. It sets the holder and the new end time only where the company is not archived, is not Committed or Declined, and is either unclaimed, expired, or already yours. The caller then checks whether one row came back. Two people pressing Claim at the same moment both send that statement, Postgres locks the row for the first, and the second re-checks its condition after the first commits and matches nothing, so exactly one wins. It is never a read followed by a write in code, which could let both through. Every comparison uses the database clock (`now()` in SQL, `dbNow` and `dbToday` in code) and never `new Date()` in the app, so a server with a drifting clock cannot extend or shorten anyone's claim. Logging outreach, moving a stage and releasing a claim go through the same file, and a loser gets a message naming who holds the company and until when. Logging outreach matches on the holder alone, not on the end time, so you can still log on your own lapsed claim when nobody has claimed it since, and the log renews it; once someone else claims the company, your log matches nothing and nothing is saved (the owner chose this on Nov 23, 2026, and the test "your own expired claim that nobody took since: logging renews it" in `tests/claims.test.ts` pins it).
 
 ### How AI calls work
 
@@ -200,4 +247,4 @@ Vercel runs one cron a day (`vercel.json`): `/api/cron/purge-previous-versions` 
 
 ## Status
 
-The core workflow works end to end: import (with Smart import for messy notes), claims, the queue and board, the fact sheet, drafts, the claim checker, logging outreach, reply rates for each template with the Template Lab, research briefs from approved pages, Ask Coppice, and the Time Capsule with its handoff. Members can connect their own AI assistant, which can do most of what they can in the app. Coppice never sends email, takes payments or shows public sponsor pages.
+The core workflow works end to end: import (with Smart import for messy notes), claims, the queue and board, the fact sheet, drafts, the claim checker, logging outreach, reply rates for each template with the Template Lab, research briefs from approved pages, Ask Coppice, and the Time Capsule with its handoff. Members can connect their own AI assistant, which can do most of what they can in the app. Coppice never sends email, takes payments or shows public sponsor pages. The runbook for the first pilot week with a real club is in `docs/PILOT_NOTES.md`.
