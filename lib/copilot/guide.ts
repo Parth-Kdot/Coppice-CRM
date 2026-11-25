@@ -126,6 +126,7 @@ export const GUIDE: GuideTopic[] = [
       `A send counts toward a template's reply rate only once it is ${days(MATURITY_DAYS)} old, so a recent email with no answer yet isn't held against it.`,
       `A template is rated only after ${MIN_SENDS} counted sends. Each rate comes with a 95 percent range. Coppice names a best or worst template only when its whole range sits above or below every other rated template's range.`,
       "A reply counts only when someone marks which outreach got it. The stats page points out companies that replied with nothing marked.",
+      "Settings points out numbers, links and past-relationship lines in a template that your verified facts don't back. Saving is never blocked.",
     ],
   },
   {
