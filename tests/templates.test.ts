@@ -236,6 +236,110 @@ describe("template actions", () => {
   });
 });
 
+describe("template names under a race", () => {
+  const names = (tenant: Membership = OWNER) =>
+    withTenant(tenant, async (tx) => (await tx.template.findMany({ where: { workspaceId: tenant.workspaceId }, select: { name: true } })).map((t) => t.name));
+  const TAKEN = (name: string) => ({ ok: false, error: `A template is already called "${name}". Pick another name.` });
+
+  // Holds a transaction open after it inserted `name`, until release() is called, so another save
+  // can pass its own check (it can't see the uncommitted row) and then block on the unique index.
+  function holdInsert(name: string) {
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    let inserted!: () => void;
+    const ready = new Promise<void>((resolve) => (inserted = resolve));
+    const done = withTenant(OWNER, async (tx) => {
+      await tx.template.create({ data: { workspaceId: "a", name, body: BODY } });
+      inserted();
+      await gate;
+    });
+    return { ready, release, done };
+  }
+  // Waits until some statement is waiting on a lock (the second save, blocked on the index).
+  async function someoneWaits() {
+    for (let i = 0; i < 100; i++) {
+      const [{ waiting }] = await prisma.$queryRaw<{ waiting: number }[]>`SELECT count(*)::int AS waiting FROM pg_locks WHERE NOT granted`;
+      if (waiting > 0) return;
+      await new Promise((r) => setTimeout(r, 50));
+    }
+    throw new Error("nothing ever waited on the index");
+  }
+
+  it("two saves of the same name in different cases at the same moment leave one template, over 10 rounds", async () => {
+    for (let round = 0; round < 10; round++) {
+      const [x, y] = await Promise.all([
+        templates.createTemplate(OWNER, { name: `Fall pitch ${round}`, body: BODY }),
+        templates.createTemplate(OWNER, { name: `fall PITCH ${round}`, body: BODY }),
+      ]);
+      const results = [x, y];
+      expect(results.filter((r) => r.ok)).toHaveLength(1);
+      const lost = results.find((r) => !r.ok);
+      expect(lost?.ok === false && lost.error).toMatch(/^A template is already called "fall pitch \d+"\. Pick another name\.$/i);
+    }
+    expect(await names()).toHaveLength(10);
+  });
+
+  it("a create that passed its check but lost the race on the index gets the friendly refusal", async () => {
+    const held = holdInsert("Fall pitch");
+    await held.ready;
+    const racing = templates.createTemplate(OWNER, { name: "fall pitch", body: BODY });
+    await someoneWaits();
+    held.release();
+    await held.done;
+    expect(await racing).toEqual(TAKEN("fall pitch"));
+    expect(await names()).toEqual(["Fall pitch"]);
+  });
+
+  it("a rename that passed its check but lost the race on the index gets the friendly refusal", async () => {
+    const other = await template(OWNER, "Cold intro");
+    const held = holdInsert("Fall pitch");
+    await held.ready;
+    const racing = templates.updateTemplate(OWNER, other, { name: "FALL PITCH", body: BODY });
+    await someoneWaits();
+    held.release();
+    await held.done;
+    expect(await racing).toEqual(TAKEN("FALL PITCH"));
+    expect((await names()).sort()).toEqual(["Cold intro", "Fall pitch"]);
+  });
+
+  it("the database itself refuses a second name in another case, but not in another workspace", async () => {
+    await withTenant(OWNER, (tx) => tx.template.create({ data: { workspaceId: "a", name: "Fall", body: BODY } }));
+    const error = await withTenant(OWNER, (tx) => tx.template.create({ data: { workspaceId: "a", name: "fall", body: BODY } })).catch((e: unknown) => e);
+    expect(templates.isNameClash(error)).toBe(true);
+    await withTenant(OTHER_ORG, (tx) => tx.template.create({ data: { workspaceId: "b", name: "fall", body: BODY } }));
+    expect(await names(OTHER_ORG)).toEqual(["fall"]);
+  });
+
+  it("archived templates keep their name in the index too", async () => {
+    await withTenant(OWNER, (tx) => tx.template.create({ data: { workspaceId: "a", name: "Old", body: BODY, archivedAt: new Date() } }));
+    const error = await withTenant(OWNER, (tx) => tx.template.create({ data: { workspaceId: "a", name: "OLD", body: BODY } })).catch((e: unknown) => e);
+    expect(templates.isNameClash(error)).toBe(true);
+  });
+
+  test.for([
+    ["Fall_pitch", "FallXpitch"],
+    ["50% off", "50X off"],
+    ["Back\\slash", "Backslash"],
+    ["Back\\slash", "Back\\\\slash"],
+    ["100%", "100% sure"],
+  ] as const)("names that differ only by a wildcard character are both allowed: %s and %s", async ([first, second]) => {
+    expect((await templates.createTemplate(OWNER, { name: second, body: BODY })).ok).toBe(true);
+    expect((await templates.createTemplate(OWNER, { name: first, body: BODY })).ok).toBe(true);
+    expect((await names()).sort()).toEqual([first, second].sort());
+    // And the exact name, in another case, is still taken.
+    expect(await templates.createTemplate(OWNER, { name: first.toUpperCase(), body: BODY })).toMatchObject({ ok: false });
+  });
+
+  it("other errors are not mistaken for a name clash", () => {
+    expect(templates.isNameClash(new Error("boom"))).toBe(false);
+  });
+
+  it("the index exists as a unique index on the workspace and the lowercased name", async () => {
+    const [index] = await prisma.$queryRaw<{ indexdef: string }[]>`SELECT indexdef FROM pg_indexes WHERE indexname = ${templates.TEMPLATE_NAME_INDEX}`;
+    expect(index.indexdef).toBe('CREATE UNIQUE INDEX "Template_workspaceId_lower_name_key" ON public."Template" USING btree ("workspaceId", lower(name))');
+  });
+});
+
 describe("logging outreach with a template", () => {
   let acme: string;
   beforeEach(async () => {

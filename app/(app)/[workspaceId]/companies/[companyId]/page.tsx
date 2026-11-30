@@ -293,6 +293,7 @@ export default async function CompanyPage({ params, searchParams }: PageProps<"/
       total={company.stageChangeTotal}
       thisYear={thisYear}
       olderHref={olderHistoryHref}
+      followUps={{ list: company.followUpChanges, total: company.followUpChangeTotal }}
       defaultOpen={olderHistory}
       outreach={archived ? { list: company.outreach, total: company.outreachTotal, olderHref: olderOutreachHref, older: olderOutreach } : undefined}
     />

@@ -26,8 +26,8 @@ const DECLINED_LEFT_ALONE = "This company declined, so it is left alone.";
 // (each is its own database call, never inside another transaction). A Declined company is listed
 // as left alone without being touched. A Committed company is skipped quietly and counted in
 // skippedClosed: a closed deal can't take a date, and its row has "Reopen for next year".
-// Applying again is fine: it sets the same dates again. `via` is passed on to setFollowUp, which has no
-// history row to record it on yet.
+// Applying again is fine: it sets the same dates again, and only a date that really moves is recorded
+// in the company's follow-up history. `via` is passed on to setFollowUp, which records it there.
 export async function applyCalendar(actor: Membership, reportId: string, via: Via = "APP"): Promise<Done<AppliedDates>> {
   if (!isOwner(actor)) return fail(OWNER_ONLY);
   const cards = await withTenant(actor, async (tx) => {

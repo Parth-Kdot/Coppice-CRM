@@ -55,10 +55,11 @@ describe("setFollowUp", () => {
     const before = await row(id);
     const on = addDays(today, 9);
     const result = await setFollowUp(OFFICER, id, on);
-    expect(result).toEqual({ ok: true, data: { nextFollowUpAt: localMidnight(on) } });
+    expect(result).toEqual({ ok: true, data: { nextFollowUpAt: localMidnight(on), changed: true } });
     const after = await row(id);
     expect(after.nextFollowUpAt).toEqual(localMidnight(on));
-    // No claim, no renewed claim, no contact, no history, no outreach.
+    // No claim, no renewed claim, no contact, no stage history, no outreach (the follow-up history
+    // row is checked in "follow-up history" below).
     expect(after).toMatchObject({ stage: before.stage, claimedById: null, claimExpiresAt: null, lastContactedAt: null });
     expect(await counts()).toEqual({ outreach: 0, changes: 0 });
   });
@@ -171,6 +172,99 @@ describe("setFollowUp", () => {
     expect(x.ok && y.ok).toBe(true);
     const stored = (await row(id)).nextFollowUpAt;
     expect([localMidnight(addDays(today, 6)), localMidnight(addDays(today, 7))].map((d) => d.getTime())).toContain(stored!.getTime());
+  });
+});
+
+describe("follow-up history", () => {
+  const moves = (id: string, who: Membership = OWNER) =>
+    withTenant(who, (tx) =>
+      tx.followUpChange.findMany({
+        where: { companyId: id, workspaceId: who.workspaceId },
+        select: { fromAt: true, toAt: true, changedById: true, via: true, changedAt: true },
+        orderBy: [{ changedAt: "asc" }, { id: "asc" }],
+      }),
+    );
+
+  it("records a first date with no 'from', then each move with the date it replaced", async () => {
+    const id = await company();
+    const first = addDays(today, 9);
+    const second = addDays(today, 12);
+    await setFollowUp(OFFICER, id, first);
+    expect(await setFollowUp(OWNER, id, second)).toEqual({ ok: true, data: { nextFollowUpAt: localMidnight(second), changed: true } });
+    expect(await moves(id)).toMatchObject([
+      { fromAt: null, toAt: localMidnight(first), changedById: "officerA", via: "APP" },
+      { fromAt: localMidnight(first), toAt: localMidnight(second), changedById: "ownerA", via: "APP" },
+    ]);
+  });
+
+  it("stamps the row with the database's clock, during the transaction that moved the date", async () => {
+    const id = await company();
+    await setFollowUp(OFFICER, id, addDays(today, 3));
+    const [move] = await moves(id);
+    const { updatedAt } = await row(id);
+    const [{ now }] = await prisma.$queryRaw<{ now: Date }[]>`SELECT now()`;
+    // updatedAt is the transaction's now(), its start; changedAt is read during the UPDATE.
+    expect(move.changedAt.getTime()).toBeGreaterThanOrEqual(updatedAt.getTime());
+    expect(move.changedAt.getTime()).toBeLessThanOrEqual(now.getTime());
+  });
+
+  it("records via ASSISTANT when an assistant moves the date", async () => {
+    const id = await company();
+    await setFollowUp(OFFICER, id, addDays(today, 4), "ASSISTANT");
+    expect(await moves(id)).toMatchObject([{ via: "ASSISTANT", changedById: "officerA" }]);
+  });
+
+  it("writes nothing when the date is set to the one it already has", async () => {
+    const id = await company();
+    const on = addDays(today, 5);
+    await setFollowUp(OFFICER, id, on);
+    expect(await setFollowUp(OFFICER, id, on)).toEqual({ ok: true, data: { nextFollowUpAt: localMidnight(on), changed: false } });
+    expect(await moves(id)).toHaveLength(1);
+  });
+
+  it("writes nothing when the change is refused", async () => {
+    const id = await company();
+    await claimCompany(OWNER, id);
+    expect((await setFollowUp(OFFICER, id, addDays(today, 5))).ok).toBe(false);
+    expect((await setFollowUp(OFFICER, id, addDays(today, 400))).ok).toBe(false);
+    const closed = await company("Closed");
+    await setStage(closed, "COMMITTED");
+    expect((await setFollowUp(OWNER, closed, addDays(today, 5))).ok).toBe(false);
+    const archived = await company("Archived");
+    await archiveCompany(OWNER, archived);
+    expect((await setFollowUp(OWNER, archived, addDays(today, 5))).ok).toBe(false);
+    expect(await withTenant(OWNER, (tx) => tx.followUpChange.count())).toBe(0);
+  });
+
+  it("logging outreach sets a date but writes no follow-up history row (its Outreach row records it)", async () => {
+    const id = await company();
+    await claimCompany(OFFICER, id);
+    expect((await logOutreach(OFFICER, id, { channel: "EMAIL", note: null, followUpOn: addDays(today, 8) })).ok).toBe(true);
+    expect(await moves(id)).toEqual([]);
+  });
+
+  it("another workspace can't set a date on this company, and sees none of its history", async () => {
+    const id = await company();
+    await setFollowUp(OWNER, id, addDays(today, 5));
+    expect((await setFollowUp(OTHER_ORG, id, addDays(today, 6))).ok).toBe(false);
+    expect(await withTenant(OTHER_ORG, (tx) => tx.followUpChange.count())).toBe(0);
+    expect(await moves(id)).toHaveLength(1);
+  });
+
+  it("two people moving the date at once write two rows whose dates chain, over 10 rounds", async () => {
+    for (let round = 0; round < 10; round++) {
+      const id = await company(`Race ${round}`);
+      const [x, y] = await Promise.all([setFollowUp(OWNER, id, addDays(today, 6)), setFollowUp(OFFICER, id, addDays(today, 7))]);
+      expect(x.ok && y.ok).toBe(true);
+      const rows = await moves(id);
+      expect(rows).toHaveLength(2);
+      const [a, b] = rows;
+      expect(a.fromAt).toBeNull();
+      // The second move replaced exactly the date the first one set, and the last "to" is what the company holds.
+      expect(b.fromAt).toEqual(a.toAt);
+      expect(b.toAt).toEqual((await row(id)).nextFollowUpAt);
+      expect(b.toAt.getTime()).not.toBe(a.toAt.getTime());
+    }
   });
 });
 
