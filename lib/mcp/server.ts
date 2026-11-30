@@ -407,7 +407,7 @@ function registerKnowledgeTools(server: McpServer, principal: McpPrincipal) {
     {
       title: "Add or change a template",
       description:
-        "Owners only. Add an email template, or change one when you send templateId. The old text is not kept. Only the placeholders {{firstName}}, {{senderName}} and {{orgName}} are allowed.",
+        "Owners only. Add an email template, or change one when you send templateId. The old text is not kept. Only the placeholders {{firstName}}, {{senderName}} and {{orgName}} are allowed. The reply lists any number, link or past sponsorship line the verified facts don't back. It saves either way.",
       inputSchema: mcpSaveTemplateSchema,
       annotations: ACTION,
       scopeChallenge: needsWrite,
@@ -453,7 +453,7 @@ function registerKnowledgeTools(server: McpServer, principal: McpPrincipal) {
     {
       title: "Add a brief item to the notes",
       description:
-        "Add one item of a research brief that someone already requested in Coppice to the company's notes. Needs AI on, an open company and, for officers, no one else's live claim. You cannot ask for a brief.",
+        "Add one item of a research brief that someone already requested in Coppice (a door, campus tie, red flag, the outreach hook or the suggested ask) to the company's notes. A suggested ask whose tier fact changed is refused. Needs AI on, an open company and, for officers, no one else's live claim. You cannot ask for a brief.",
       inputSchema: mcpAcceptBriefItemSchema,
       annotations: { ...ACTION, idempotentHint: true },
       scopeChallenge: needsWrite,
@@ -469,7 +469,7 @@ function registerStatsTools(server: McpServer, principal: McpPrincipal) {
     {
       title: "Template stats",
       description:
-        "The numbers the stats page shows: each template's sends, replies and likely range, best and worst when the data allows, by touch, AI-drafted against hand-written, gaps, and the Template Lab experiment.",
+        "The numbers the stats page shows: each template's sends, replies and likely range, best and worst when the data allows, and code-computed chances, by touch, AI-drafted against hand-written, gaps, and the Template Lab experiment.",
       inputSchema: mcpGetStatsSchema,
       annotations: READ,
     },

@@ -123,9 +123,10 @@ export const GUIDE: GuideTopic[] = [
     title: "Templates and the stats rules",
     summary: "Which emails get replies, with care.",
     body: [
-      "Owners write templates in Settings, and every officer can pick one when logging outreach or drafting. A template can use only the {{firstName}}, {{senderName}} and {{orgName}} placeholders. A template that was used is archived, never deleted, so its history stays in the stats.",
+      "Owners write templates in Settings, and every officer can pick one when logging outreach or drafting. A template can use only the {{firstName}}, {{senderName}} and {{orgName}} placeholders. A template that was used is archived, never deleted, so its history stays in the stats. Settings points out numbers, links and past-relationship lines in a template that your verified facts don't back. Saving is never blocked.",
       `A send counts toward a template's reply rate only once it is ${days(MATURITY_DAYS)} old, so a recent email with no answer yet isn't held against it.`,
       `A template is rated only after ${MIN_SENDS} counted sends. Each rate comes with a 95 percent range. Coppice names a best or worst template only when its whole range sits above or below every other rated template's range.`,
+      "Next to the ranges, chance figures say how likely one template's true reply rate is to be higher than the other rated templates in use, worked out exactly by code from a uniform starting guess. They never decide best or worst.",
       "A reply counts only when someone marks which outreach got it. A mark on the wrong entry comes off with the Not the reply link beside it on the company page. The stats page points out companies that replied with nothing marked.",
     ],
   },
@@ -180,7 +181,7 @@ export const GUIDE: GuideTopic[] = [
     body: [
       `AI is off until an owner turns it on in Settings. A new workspace may make ${DEFAULT_AI_LIMIT} AI calls in ${AI_WINDOW_DAYS} days, and an owner can change that from 0 to ${AI_LIMIT_MAX}. Failed calls still count.`,
       `Each person also has limits for 24 hours: ${DAILY_DRAFTS_PER_PERSON} drafts, ${DAILY_BRIEFS_PER_PERSON} research briefs and ${DAILY_COPILOT_PER_PERSON} questions to Ask Coppice. A failure on the AI service's side doesn't count against the person.`,
-      "Google's free Gemini tier, which may use what it receives to improve Google's products, reads fact sheet pages, writes drafts with placeholders in place of names, reads research pages an owner approved and sees only the shape of most Smart import cells. Groq reads Smart import's free-text cells and answers Ask Coppice.",
+      "Google's free Gemini tier, which may use what it receives to improve Google's products, reads fact sheet pages, writes drafts with placeholders in place of names, reads research pages an owner approved (plus the verified facts that name a sponsorship tier or price, so a brief can suggest which tier to ask for) and sees only the shape of most Smart import cells. Groq reads Smart import's free-text cells and answers Ask Coppice.",
       "Ask Coppice sends Groq your question, your last few questions in that conversation, the names of companies it just showed you and the industry names your workspace uses. Notes, contacts and outreach history are not sent: the rows you see are read from your workspace by code. Email addresses and phone numbers are masked in everything sent.",
       `${WEEKLY_BRIEF_PRIVACY} Groq says it doesn't keep what it is sent by default, apart from logs it may hold for up to 30 days to look into errors or abuse.`,
     ],
