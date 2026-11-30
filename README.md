@@ -189,6 +189,7 @@ npm run build        # a production build (stop npm run dev first; both write .n
 npm run db:setup     # apply migrations and set app_user's password, on a local database only
 npm run db:seed      # rebuild the demo workspace, on a local database only
 npm run screenshots  # retake the README screenshots from the demo workspace (see below)
+npm run eval         # list the AI eval suites; add a suite id and --live to run one (evals/README.md)
 ```
 
 `npm test` creates and migrates its own database (`boilerpitch_test`) next to the dev one, so it never wipes the data you are clicking around in. CI (`.github/workflows/ci.yml`) runs `npm ci`, `db:setup`, typecheck, lint and tests against Postgres 17.
@@ -202,6 +203,8 @@ npm run screenshots  # in a second terminal
 ```
 
 It refuses to run unless both database URLs and the server address (`SCREENSHOT_BASE_URL`, default `http://localhost:3000`) are local. The Scout run, the Monday brief and the research brief in the pictures are stored rows that `scripts/screenshot-fixtures.ts` writes into the demo workspace, so no model is asked; this week's Monday brief for the demo workspace is replaced. Before it finishes it deletes those rows, the sessions it made and the owner's Ask Coppice threads in the demo workspace, and puts the workspace's AI switch back where it was.
+
+`npm run eval` is run by hand only: it makes live model calls on the free-tier keys, so it refuses to run in CI or under Vitest, and uses its own local database (`coppice_eval`). [evals/README.md](evals/README.md) has the suites, the flags and how many calls each one makes.
 
 ## Architecture
 
