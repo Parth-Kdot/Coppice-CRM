@@ -134,7 +134,7 @@ function registerCompanyTools(server: McpServer, principal: McpPrincipal) {
     {
       title: "Get a company",
       description:
-        "One company with its notes, contacts, outreach history, stage history, look-alikes, the values replaced in the last hour (previousVersions) and, while AI is on, its latest stored research brief and your recent drafts.",
+        "One company with its notes, contacts, outreach history, stage history, follow-up date history, look-alikes, the values replaced in the last hour (previousVersions) and, while AI is on, its latest stored research brief and your recent drafts.",
       inputSchema: mcpCompanySchema,
       annotations: READ,
     },
@@ -362,7 +362,7 @@ function registerKnowledgeTools(server: McpServer, principal: McpPrincipal) {
     {
       title: "Prepare an email",
       description:
-        "Fill a template, or check your own text, with the contact's first name, your name and the workspace name, then check numbers, links and past-sponsor claims against the verified facts. Coppice sends nothing: the person sends it, then you log it with log_outreach.",
+        "Fill a template, or check your own text, with the contact's first name, your name and the workspace name, then check numbers, links and past-sponsor claims against the verified facts, accepted research and the company's history. Coppice sends nothing: the person sends it, then you log it with log_outreach.",
       inputSchema: mcpPrepareEmailSchema,
       annotations: READ,
     },

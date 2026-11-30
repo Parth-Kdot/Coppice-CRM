@@ -90,6 +90,27 @@ describe("Apply: each saved date goes through setFollowUp", () => {
     expect(second.refused).toEqual([]);
   });
 
+  it("records each date that moved in the follow-up history, via ASSISTANT for an assistant's Apply, and nothing on a second Apply", async () => {
+    const reportId = await approvedHandoff();
+    const cedar = addDays(today, 30);
+    const echo = addDays(today, 90);
+    ok(await dates(reportId, [{ companyId: "co-cedar", date: cedar }, { companyId: "co-echo", date: echo }]));
+    const moves = () =>
+      withTenant(OWNER, (tx) => tx.followUpChange.findMany({ select: { companyId: true, toAt: true, via: true, changedById: true }, orderBy: { companyId: "asc" } }));
+    const before = await moves();
+    expect(ok(await capsule.applyCalendar(OWNER, reportId, "ASSISTANT")).set).toHaveLength(2);
+    const after = await moves();
+    expect(after.length - before.length).toBe(2);
+    const added = after.filter((m) => m.via === "ASSISTANT");
+    expect(added.map((m) => [m.companyId, dayString(m.toAt), m.changedById])).toEqual([
+      ["co-cedar", cedar, OWNER.userId],
+      ["co-echo", echo, OWNER.userId],
+    ]);
+    // Applying again sets the same dates, so nothing moved and nothing is recorded.
+    ok(await capsule.applyCalendar(OWNER, reportId, "ASSISTANT"));
+    expect(await moves()).toEqual(after);
+  });
+
   it("reports a company held by someone else as refused, with the holder's name, and sets the others", async () => {
     const reportId = await approvedHandoff();
     ok(await claimCompany(OFFICER, "co-cedar"));

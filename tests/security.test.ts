@@ -77,6 +77,10 @@ describe("source guards", () => {
     // The lookahead skips the spaces itself, so `claimedById: true` (a read) never matches.
     expect(source(file)).not.toMatch(/\b(claimedById|claimExpiresAt)\s*:(?!\s*true\b)|"(claimedById|claimExpiresAt)"\s*=/);
   });
+  // Only setFollowUp in lib/claims.ts writes follow-up history, in the same transaction as the move.
+  test.for(files(APP_CODE).filter((file) => file !== "lib/claims.ts"))("%s never writes follow-up history", (file) => {
+    expect(source(file)).not.toMatch(/followUpChange\.(create|createMany|createManyAndReturn|upsert|update|updateMany|delete|deleteMany)\b|INSERT\s+INTO\s+"FollowUpChange"/i);
+  });
 });
 
 // ----- No mail-sending libraries -----

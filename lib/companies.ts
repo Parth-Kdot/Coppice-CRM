@@ -217,9 +217,9 @@ export function unarchiveCompany(tenant: Tenant, companyId: string): Promise<Act
   });
 }
 
-// How much of a company's history the page loads: the latest 100 outreach entries and 50 stage
-// moves, or with "Show older" up to 500 of each. The totals are always counted, so the page can
-// say "the latest 100 of 200".
+// How much of a company's history the page loads: the latest 100 outreach entries, 50 stage moves
+// and 50 follow-up date moves, or with "Show older" up to 500 of each. The totals are always
+// counted, so the page can say "the latest 100 of 200".
 export const DETAIL_TAKE = { outreach: 100, history: 50, max: 500 } as const;
 export type DetailOptions = { outreach?: number; history?: number };
 
@@ -253,7 +253,7 @@ async function readCompanyDetail(tx: Tx, tenant: Tenant, companyId: string, opti
       claimExpiresAt: true,
       claimedVia: true,
       claimedBy: { select: { name: true } },
-      _count: { select: { outreach: true, stageChanges: true } },
+      _count: { select: { outreach: true, stageChanges: true, followUpChanges: true } },
     },
   });
   if (!company) return null;
@@ -284,8 +284,24 @@ async function readCompanyDetail(tx: Tx, tenant: Tenant, companyId: string, opti
     orderBy: [{ changedAt: "desc" }, { id: "desc" }],
     take: take(options.history, DETAIL_TAKE.history),
   });
+  // Follow-up date moves page with the stage moves: the same `history` option and the same cap.
+  const followUpChanges = await tx.followUpChange.findMany({
+    where: scope,
+    select: { id: true, fromAt: true, toAt: true, changedAt: true, via: true, changedBy: { select: { name: true } } },
+    orderBy: [{ changedAt: "desc" }, { id: "desc" }],
+    take: take(options.history, DETAIL_TAKE.history),
+  });
   const { _count, ...rest } = company;
-  return { ...rest, contacts, outreach, stageChanges, outreachTotal: _count.outreach, stageChangeTotal: _count.stageChanges };
+  return {
+    ...rest,
+    contacts,
+    outreach,
+    stageChanges,
+    followUpChanges,
+    outreachTotal: _count.outreach,
+    stageChangeTotal: _count.stageChanges,
+    followUpChangeTotal: _count.followUpChanges,
+  };
 }
 
 // Active companies that look like this one (same name or website, not marked separate), for the

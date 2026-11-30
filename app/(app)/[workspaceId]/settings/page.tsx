@@ -271,6 +271,9 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
               {" "}A &ldquo;Who to contact&rdquo; brief sends Gemini only the public text and addresses of the research pages an owner approved, with email
               addresses and phone numbers masked, plus the company&apos;s name and website and your verified facts that name a sponsorship tier or price,
               so the brief can suggest which tier to ask for; never your notes or contacts.
+              {" "}The claim check on a draft also sends the research brief items someone accepted for that company (the brief&apos;s own text,
+              written from public pages an owner approved, never the notes field itself) and a summary of the company&apos;s history by board
+              year: how many outreach entries and replies, and the month of any move to Committed or Declined. Never note text, names or who did what.
             </p>
             <p className="max-w-[66ch]">
               &ldquo;Explain these numbers&rdquo; on the stats page sends Gemini your template names and the numbers on that page (sends, replies and
@@ -344,7 +347,7 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
               make changes as them: companies, contacts, claims, outreach, follow-ups, stages, imports and, for owners, facts, templates, research
               pages, template experiments and the year-end handoff. It follows the same rules as the member. Permanent deletes need the member&apos;s
               agreement, and an assistant cannot change members, roles, invitations, the claim window, the AI settings or this switch. Claims,
-              outreach and stage moves are marked &quot;via assistant&quot; in a company&apos;s history, and every change is listed below. Lines about who is leaving show to owners only.
+              outreach, stage moves and follow-up dates are marked &quot;via assistant&quot; in a company&apos;s history, and every change is listed below. Lines about who is leaving show to owners only.
             </p>
             <p className="lg-mcp-privacy max-w-[66ch]">
               <WarningIcon size={16} />
