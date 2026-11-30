@@ -1,9 +1,9 @@
 import type { z } from "zod";
 import { aiUsage } from "@/lib/ai/run";
-import { checkRules, factNumbers, HISTORY_REASON, ruleSupport } from "@/lib/claim-rules";
+import { checkRules, checkTemplateRules, factNumbers, HISTORY_REASON, ruleSupport } from "@/lib/claim-rules";
 import { claimSupport } from "@/lib/claim-support";
 import { claimState, dbNow, dbToday } from "@/lib/claims";
-import { prisma, withTenant } from "@/lib/db";
+import { prisma, withTenant, type Tenant } from "@/lib/db";
 import { addFact, getFactSheet, hasMaskToken, isStale, setFactVerified, updateFact, verifiedFacts } from "@/lib/facts";
 import { notFoundMessage } from "@/lib/messages";
 import { fill, placeholderProblem, type Names } from "@/lib/placeholders";
@@ -166,6 +166,13 @@ export async function listTemplatesTool(principal: McpPrincipal, args: z.infer<t
   });
 }
 
+// Warnings for the person, never a refusal: the template is already saved when they are worked out.
+async function templateFindings(member: Tenant, body: string) {
+  const facts = await verifiedFacts(member);
+  const findings = checkTemplateRules(body, factNumbers(facts)).map((f) => ({ kind: f.kind, quote: untrusted(f.quote), reason: TEMPLATE_FINDING_REASONS[f.kind] }));
+  return { findings, ...(findings.length > 0 ? { note: "Saved. Findings are warnings for the person to review." } : {}) };
+}
+
 export async function saveTemplateTool(principal: McpPrincipal, args: z.infer<typeof mcpSaveTemplateSchema>): Promise<ToolResult> {
   // The app's own form rules: line breaks normalized, trimmed, only the three placeholders.
   const fields = formCheck(templateFieldsSchema, { name: args.name, body: args.body });
@@ -178,13 +185,13 @@ export async function saveTemplateTool(principal: McpPrincipal, args: z.infer<ty
     const result = await updateTemplate(member, templateId, fields.data);
     return fromResult(result, async () => {
       await recordActivity(principal, member, { tool: "save_template", action: "updated", targetId: templateId });
-      return ok({ saved: true, templateId });
+      return ok({ saved: true, templateId, ...(await templateFindings(member, fields.data.body)) });
     });
   }
   const result = await createTemplate(member, fields.data);
   return fromResult(result, async (data) => {
     await recordActivity(principal, member, { tool: "save_template", action: "added", targetId: data.templateId });
-    return ok({ saved: true, templateId: data.templateId });
+    return ok({ saved: true, templateId: data.templateId, ...(await templateFindings(member, fields.data.body)) });
   });
 }
 
@@ -211,6 +218,15 @@ const FINDING_REASONS = {
   link: "Links are not checked. Make sure it goes where you mean.",
   history: "Check this company really has a history with the organization.",
   unsupported: "Nothing in the verified facts supports this.",
+} as const;
+
+// save_template's findings: the same rules on the saved text, worded for a template, whose words
+// reach every email made from it. Links are worded as prepare_email words them.
+const TEMPLATE_FINDING_REASONS = {
+  number: "No verified fact has this number, and every email from this template will say it.",
+  link: FINDING_REASONS.link,
+  history: "Only use this template for companies that really have a history with the organization.",
+  unsupported: FINDING_REASONS.unsupported,
 } as const;
 
 // Fills a template (or checks the assistant's own text) with the names and runs the Claim

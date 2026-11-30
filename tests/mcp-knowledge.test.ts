@@ -465,6 +465,30 @@ describe("save_template", () => {
     expect(await activityRows("a")).toMatchObject([{ tool: "save_template", action: "added", targetId: data.templateId }]);
   });
 
+  it("lists rule findings on the saved text, and saves either way", async () => {
+    const added = await json("ownerA", "save_template", { name: "Numbers", body: "Hi {{firstName}}, 900 students came." });
+    expect(added).toMatchObject({ saved: true, templateId: expect.any(String) });
+    expect(added.findings).toEqual([
+      { kind: "number", quote: { untrusted_text: "900" }, reason: "No verified fact has this number, and every email from this template will say it." },
+    ]);
+    expect(added.note).toBe("Saved. Findings are warnings for the person to review.");
+    expect((await listTemplates(OWNER_A)).find((t) => t.id === added.templateId)).toMatchObject({ body: "Hi {{firstName}}, 900 students came." });
+
+    // Once a verified fact has the number, nothing is listed and there is no note.
+    const fact = await addFact(OWNER_A, "About 900 students came to the hackathon.");
+    if (!fact.ok) throw new Error("seed");
+    const backed = await json("ownerA", "save_template", { templateId: added.templateId, name: "Numbers", body: "Hi {{firstName}}, 900 students came." });
+    expect(backed).toMatchObject({ saved: true, templateId: added.templateId, findings: [] });
+    expect(backed).not.toHaveProperty("note");
+
+    // A past-sponsorship line uses the template history reason, and is saved too.
+    const history = await json("ownerA", "save_template", { templateId: added.templateId, name: "Numbers", body: "Thanks, you sponsored us before." });
+    expect(history.findings).toEqual([
+      { kind: "history", quote: { untrusted_text: "sponsored us before" }, reason: "Only use this template for companies that really have a history with the organization." },
+    ]);
+    expect((await listTemplates(OWNER_A)).find((t) => t.id === added.templateId)).toMatchObject({ body: "Thanks, you sponsored us before." });
+  });
+
   it("changes a template, and refuses what the app refuses: unknown placeholders, a taken name, an archived template", async () => {
     const id = await template("First");
     await template("Second");

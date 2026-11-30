@@ -2,7 +2,7 @@ import { afterAll, afterEach, beforeEach, describe, expect, it, test, vi } from 
 import { checkDraft as checkAction } from "@/app/(app)/[workspaceId]/companies/draft-actions";
 import type { Membership } from "@/lib/authz";
 import { aiCheck, checkDraft, readCheck } from "@/lib/claim-check";
-import { checkRules, factNumbers, HISTORY_REASON, repliedReason, type RuleSupport } from "@/lib/claim-rules";
+import { checkRules, checkTemplateRules, factNumbers, HISTORY_REASON, repliedReason, TEMPLATE_REASONS, type RuleSupport } from "@/lib/claim-rules";
 import { yearWindow } from "@/lib/capsule/year";
 import { dbToday } from "@/lib/claims";
 import { DAY_MS } from "@/lib/dates";
@@ -139,6 +139,29 @@ describe("checkRules with this company's support", () => {
     expect(quotes("Apply at https://other.example.com/giving.")).toEqual(["https://other.example.com/giving"]);
     expect(quotes("See https://sites.google.com/acme-giving/apply.")).toEqual([]);
     expect(quotes("See https://sites.google.com/other/apply.")).toEqual(["https://sites.google.com/other/apply"]);
+  });
+});
+
+describe("checkTemplateRules", () => {
+  const NUMBERS = ["600", "2500"];
+  test.for([
+    ["a number found in a verified fact", "Hi {{firstName}}, our hackathon draws 600 students.", []],
+    ["an unverified number", "Hi {{firstName}}, we have 900 members.", [["number", "900", TEMPLATE_REASONS.number]]],
+    // A template has no company, so there's no website a link could match.
+    ["a link, even one that looks like a company site", "See https://www.globex.com for more.", [["link", "https://www.globex.com", TEMPLATE_REASONS.link]]],
+    ["a past-sponsorship line", "Thanks again, you sponsored us last year.", [["history", "sponsored us last year", TEMPLATE_REASONS.history]]],
+    ["placeholders, a call length and a date", "Hi {{firstName}}, I'm {{senderName}} from {{orgName}}. Could we have a 15-minute call after Oct 26?", []],
+    ["a repeated number, once", "900 members, yes, 900 members.", [["number", "900", TEMPLATE_REASONS.number]]],
+  ] as const)("%s", ([, body, flagged]) => {
+    expect(checkTemplateRules(body, NUMBERS).map((f) => [f.kind, f.quote, f.reason])).toEqual(flagged);
+  });
+
+  it("finds what the draft rules find, worded for a template", () => {
+    const body = "We have 900 members. See acme.io. You sponsored us before.";
+    const draft = checkRules(body, { factNumbers: NUMBERS, website: null });
+    const tpl = checkTemplateRules(body, NUMBERS);
+    expect(tpl.map((f) => [f.kind, f.quote])).toEqual(draft.map((f) => [f.kind, f.quote]));
+    expect(tpl.map((f) => f.reason)).toEqual([TEMPLATE_REASONS.number, TEMPLATE_REASONS.link, TEMPLATE_REASONS.history]);
   });
 });
 
