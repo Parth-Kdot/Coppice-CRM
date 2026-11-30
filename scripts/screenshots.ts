@@ -9,10 +9,13 @@
 // - Both database URLs and the server address must be local, checked before the database client,
 //   a session or Chrome is loaded. The address of every page is checked again before it opens.
 // - No AI call can happen. Ask Coppice starter chips are fixed intents that code answers, and the
-//   capture server is started with no Gemini key and a dummy Groq key aimed at a closed port.
+//   capture server is started with dummy Gemini and Groq keys aimed at a closed port.
 // - Every shot gets its own browser context, so two people's sign-ins never mix.
+// - The three AI results it shows (a Scout run, the Monday brief, a company brief) are stored rows
+//   from scripts/screenshot-fixtures.ts, written the way a finished call leaves them.
 // - Whatever it changed is put back at the end, even after a failure: the sessions it made are
-//   deleted, Dana's demo Ask Coppice threads are deleted, and the AI switch goes back to how it was.
+//   deleted, Dana's demo Ask Coppice threads and the fixture rows are deleted, and the AI switch
+//   goes back to how it was.
 
 import { spawn, type ChildProcess } from "node:child_process";
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
@@ -44,8 +47,16 @@ type Shot = {
   viewport: Viewport;
   // Text that must be on the page before the picture is taken, so a loading skeleton never is.
   waitFor: string;
-  // Runs on the open page before the picture, then waits for `after`.
-  click?: { button: string; mustSeeFirst: string; after: string };
+  // Buttons pressed in order before the picture, each followed by text that must then appear.
+  // `mustSeeFirst` must already be on the page before the press.
+  clicks?: { button: string; exact: boolean; mustSeeFirst?: string; after: string }[];
+  // A closed <details> with this id is opened before the picture.
+  openDetails?: string;
+  // The element scrolled to the top of the window before the picture.
+  scrollTo?: string;
+  // Only this element is photographed, at its full height, with a small margin around it.
+  clip?: string;
+  // The workspace's AI switch is on for this shot only.
   ai?: boolean;
 };
 
@@ -65,7 +76,19 @@ const SHOTS: Shot[] = [
     path: `${W}/ask`,
     viewport: DESKTOP,
     waitFor: "Try one of these",
-    click: { button: "Who's overdue?", mustSeeFirst: "Try one of these", after: "These are the companies whose follow-up date has arrived." },
+    clicks: [{ button: "Who's overdue?", exact: true, mustSeeFirst: "Try one of these", after: "These are the companies whose follow-up date has arrived." }],
+    ai: true,
+  },
+  { file: "prospects.png", person: "dana", path: `${W}/prospects`, viewport: DESKTOP, waitFor: "Harrowgate Instruments", ai: true },
+  { file: "weekly-brief.png", person: "dana", path: W, viewport: DESKTOP, waitFor: "Last week the team logged", openDetails: "monday-brief", ai: true },
+  {
+    file: "company-brief.png",
+    person: "dana",
+    path: "", // filled in at run time: the brief's company is found by name
+    viewport: DESKTOP,
+    waitFor: "Copperleaf Energy",
+    clicks: [{ button: "AI tools", exact: false, after: "Campus ties" }],
+    clip: "article.lg-brief-card",
     ai: true,
   },
   { file: "capsule.png", person: "dana", path: `${W}/capsule`, viewport: DESKTOP, waitFor: "Time Capsule" },
@@ -235,24 +258,61 @@ async function takeShot(cdp: Cdp, base: URL, shot: Shot, cookie: string) {
     if (!title.includes("Riverbend")) throw new Error(`${shot.file}: the page is not in the demo workspace.`);
     await waitForText(cdp, sessionId, shot.waitFor, shot.file);
 
-    if (shot.click) {
-      // Proves the thread started empty, so the starter chips are what the picture shows.
-      if (!(await bodyText(cdp, sessionId)).includes(shot.click.mustSeeFirst)) throw new Error(`${shot.file}: the starter chips are not showing.`);
+    for (const click of shot.clicks ?? []) {
+      // For Ask Coppice this proves the thread started empty, so the starter chips are what the picture shows.
+      if (click.mustSeeFirst && !(await bodyText(cdp, sessionId)).includes(click.mustSeeFirst)) {
+        throw new Error(`${shot.file}: "${click.mustSeeFirst}" is not showing before the press.`);
+      }
+      const label = JSON.stringify(click.button);
+      const match = click.exact ? `el.innerText.trim() === ${label}` : `el.innerText.trim().startsWith(${label})`;
       const clicked = await evaluate<boolean>(
         cdp,
         sessionId,
-        `(() => { const b = [...document.querySelectorAll("button")].find((el) => el.innerText.trim() === ${JSON.stringify(shot.click.button)}); if (!b) return false; b.click(); return true; })()`,
+        `(() => { const b = [...document.querySelectorAll("button")].find((el) => ${match}); if (!b) return false; b.click(); return true; })()`,
       );
-      if (!clicked) throw new Error(`${shot.file}: no "${shot.click.button}" button.`);
-      await waitForText(cdp, sessionId, shot.click.after, shot.file);
+      if (!clicked) throw new Error(`${shot.file}: no "${click.button}" button.`);
+      await waitForText(cdp, sessionId, click.after, shot.file);
       await sleep(800);
+    }
+    if (shot.openDetails) {
+      const opened = await evaluate<boolean>(
+        cdp,
+        sessionId,
+        `(() => { const d = document.getElementById(${JSON.stringify(shot.openDetails)}); if (!(d instanceof HTMLDetailsElement)) return false; d.open = true; return true; })()`,
+      );
+      if (!opened) throw new Error(`${shot.file}: no section with the id ${shot.openDetails}.`);
+      await sleep(400);
+    }
+    if (shot.scrollTo) {
+      const found = await evaluate<boolean>(
+        cdp,
+        sessionId,
+        `(() => { const el = document.querySelector(${JSON.stringify(shot.scrollTo)}); if (!el) return false; el.scrollIntoView({ block: "start" }); return true; })()`,
+      );
+      if (!found) throw new Error(`${shot.file}: nothing matches ${shot.scrollTo} to scroll to.`);
+      await sleep(400);
     }
 
     if ((await bodyText(cdp, sessionId)).includes("need a Groq key")) {
       throw new Error(`${shot.file}: the page shows the Groq key hint. Start the server with the capture settings in the README.`);
     }
 
-    const { data } = await cdp.send<{ data: string }>("Page.captureScreenshot", { format: "png" }, sessionId);
+    let clip: { x: number; y: number; width: number; height: number; scale: number } | undefined;
+    if (shot.clip) {
+      const box = await evaluate<{ x: number; y: number; width: number; height: number } | null>(
+        cdp,
+        sessionId,
+        `(() => { const el = document.querySelector(${JSON.stringify(shot.clip)}); if (!el) return null; const r = el.getBoundingClientRect(); return { x: r.left + scrollX, y: r.top + scrollY, width: r.width, height: r.height }; })()`,
+      );
+      if (!box) throw new Error(`${shot.file}: nothing matches ${shot.clip} to photograph.`);
+      const margin = 16;
+      clip = { x: Math.max(0, box.x - margin), y: Math.max(0, box.y - margin), width: box.width + 2 * margin, height: box.height + 2 * margin, scale: 1 };
+    }
+    const { data } = await cdp.send<{ data: string }>(
+      "Page.captureScreenshot",
+      clip ? { format: "png", clip, captureBeyondViewport: true } : { format: "png" },
+      sessionId,
+    );
     const png = Buffer.from(data, "base64");
     if (png.length > MAX_BYTES) throw new Error(`${shot.file} is ${Math.round(png.length / 1024)} KB, over the 600 KB limit.`);
     writeFileSync(join(OUT_DIR, shot.file), png);
@@ -276,8 +336,9 @@ async function main() {
   const { seedDemo, DEMO_WORKSPACE_ID } = await import("../prisma/seed-demo");
   const { prisma, withTenant } = await import("@/lib/db");
   const { signedInHeaders } = await import("../tests/helpers/session");
+  const { addFixtures, removeFixtures, BRIEF_COMPANY_NAME } = await import("./screenshot-fixtures");
 
-  const dana = { userId: USER_IDS.dana, workspaceId: DEMO_WORKSPACE_ID };
+  const dana = { userId: USER_IDS.dana, workspaceId: DEMO_WORKSPACE_ID, role: "owner" as const };
   const deleteDanaThreads = () =>
     withTenant(dana, (tx) => tx.copilotThread.deleteMany({ where: { workspaceId: DEMO_WORKSPACE_ID, userId: USER_IDS.dana } }));
 
@@ -289,6 +350,13 @@ async function main() {
 
   try {
     await seedDemo();
+    // Rows a crashed earlier run may have left go first, so the fixed ids are free.
+    await removeFixtures(dana);
+    await addFixtures(dana);
+    const briefCompany = await withTenant(dana, (tx) =>
+      tx.company.findFirstOrThrow({ where: { workspaceId: DEMO_WORKSPACE_ID, name: BRIEF_COMPANY_NAME }, select: { id: true } }),
+    );
+    for (const shot of SHOTS) if (shot.file === "company-brief.png") shot.path = `${W}/companies/${briefCompany.id}`;
     const workspace = await prisma.workspace.findUniqueOrThrow({ where: { id: DEMO_WORKSPACE_ID }, select: { aiEnabled: true } });
     aiWas = workspace.aiEnabled;
 
@@ -336,6 +404,7 @@ async function main() {
       await prisma.session.deleteMany({ where: { userId: { in: Object.values(USER_IDS) }, token: { in: minted } } });
     }
     await deleteDanaThreads();
+    await removeFixtures(dana);
     if (aiWas !== null) await prisma.workspace.update({ where: { id: DEMO_WORKSPACE_ID }, data: { aiEnabled: aiWas } });
     await prisma.$disconnect();
   }
