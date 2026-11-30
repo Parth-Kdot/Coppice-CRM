@@ -245,6 +245,46 @@ describe("draftEmail", () => {
     expect(prompt).not.toMatch(/Hank|visit/);
   });
 
+  // A reply mark can't tell a yes from a no. A company that answered no, was declined and then
+  // reopened must not get "thanks for getting back to me".
+  it("tells a follow-up on a reopened decline that the reply was a no", async () => {
+    const followUpOn = addDays(await dbToday(), 7);
+    expect((await claimCompany(OWNER, companyId)).ok).toBe(true);
+    const logged = await logOutreach(OWNER, companyId, { channel: "EMAIL", note: null, followUpOn });
+    if (!logged.ok) throw new Error(logged.error);
+    expect((await changeStage(OWNER, companyId, "DECLINED")).ok).toBe(true);
+    expect((await markReply(OWNER, companyId, logged.data.outreachId)).ok).toBe(true);
+    expect((await changeStage(OWNER, companyId, "CONTACTED")).ok).toBe(true);
+
+    fakeGemini(...drafted(variant(1)));
+    expect((await draftEmail(OWNER, companyId, { kind: "FOLLOW_UP", contactId, note: null })).ok).toBe(true);
+    const prompt = promptOf();
+    expect(prompt).toMatch(/<earlier_outreach>\\n[A-Z][a-z]{2} \d{1,2}, Email, they replied and declined last time\\n<\/earlier_outreach>/);
+    expect(JSON.stringify(calls[0].body.systemInstruction)).toContain("that reply was a no");
+  });
+
+  // Only a reply sent before the decline was the no. A newer outreach that got an answer after the
+  // reopen is a plain reply.
+  it("a reply to outreach logged after the decline is a plain reply", async () => {
+    const followUpOn = addDays(await dbToday(), 7);
+    expect((await claimCompany(OWNER, companyId)).ok).toBe(true);
+    const first = await logOutreach(OWNER, companyId, { channel: "EMAIL", note: null, followUpOn });
+    if (!first.ok) throw new Error(first.error);
+    expect((await changeStage(OWNER, companyId, "DECLINED")).ok).toBe(true);
+    expect((await markReply(OWNER, companyId, first.data.outreachId)).ok).toBe(true);
+    expect((await changeStage(OWNER, companyId, "CONTACTED")).ok).toBe(true);
+    expect((await claimCompany(OWNER, companyId)).ok).toBe(true);
+    const second = await logOutreach(OWNER, companyId, { channel: "LINKEDIN", note: null, followUpOn });
+    if (!second.ok) throw new Error(second.error);
+    expect((await changeStage(OWNER, companyId, "REPLIED")).ok).toBe(true);
+    expect((await markReply(OWNER, companyId, second.data.outreachId)).ok).toBe(true);
+
+    fakeGemini(...drafted(variant(1)));
+    expect((await draftEmail(OWNER, companyId, { kind: "FOLLOW_UP", contactId, note: null })).ok).toBe(true);
+    const prompt = promptOf();
+    expect(prompt).toMatch(/LinkedIn, they replied\\n[A-Z][a-z]{2} \d{1,2}, Email, they replied and declined last time\\n<\/earlier_outreach>/);
+  });
+
   it("an outreach with no reply says nothing about one, and the stage is still given", async () => {
     expect((await claimCompany(OWNER, companyId)).ok).toBe(true);
     expect((await logOutreach(OWNER, companyId, { channel: "EMAIL", note: null, followUpOn: addDays(await dbToday(), 7) })).ok).toBe(true);

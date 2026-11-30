@@ -50,7 +50,9 @@ export function ReplyPrompt({ workspaceId, companyId, companyName, choices, onDo
     onDone();
     focusSoon(() => {
       if (document.querySelector("dialog.lg-replyask[open]")) return null;
-      if (before instanceof HTMLElement && before.isConnected) return before;
+      // <body> had focus when the opener was already gone (the phone stage menu is a sheet that
+      // closes before the move returns): that is no place to go back to, so onDone's target stands.
+      if (before instanceof HTMLElement && before !== document.body && before.isConnected) return before;
       return returnFocus?.() ?? null;
     });
   };
