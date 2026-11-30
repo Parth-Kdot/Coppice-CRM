@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { REQUEST_PATH_HEADER } from "@/lib/request-path";
 import { contentSecurityPolicy, createNonce } from "@/lib/security-headers";
 
 // Runs before every page request (Next.js 16's replacement for middleware). It creates a fresh
@@ -14,6 +15,9 @@ export function proxy(request: NextRequest) {
 
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set("Content-Security-Policy", policy);
+  // The page's own path and query, so requireUser can send a signed-out visitor back here after
+  // sign-in. Set on every request, so a value the browser sent is always replaced.
+  requestHeaders.set(REQUEST_PATH_HEADER, request.nextUrl.pathname + request.nextUrl.search);
 
   const response = NextResponse.next({ request: { headers: requestHeaders } });
   response.headers.set("Content-Security-Policy", policy);
@@ -23,8 +27,8 @@ export function proxy(request: NextRequest) {
 export const config = {
   matcher: [
     {
-      // Pages only: not the auth API, static files, images or the favicon, which run no scripts.
-      source: "/((?!api|_next/static|_next/image|favicon.ico).*)",
+      // Pages only: not /api/ routes, static files, images or the favicon, which run no scripts.
+      source: "/((?!api/|_next/static|_next/image|favicon.ico).*)",
       // Link prefetches don't render a page, so they don't need a nonce.
       missing: [
         { type: "header", key: "next-router-prefetch" },

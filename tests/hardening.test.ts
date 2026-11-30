@@ -9,7 +9,7 @@ import { notFound, redirect } from "next/navigation";
 import { Prisma } from "@/generated/prisma/client";
 import { APIError } from "better-auth";
 import { BUSY_MESSAGE, LAST_OWNER_MESSAGE, SAVE_FAILED_MESSAGE, failure } from "@/lib/action-failure";
-import { AuthzError } from "@/lib/authz";
+import { AuthzError, REQUEST_PATH_HEADER } from "@/lib/authz";
 import { DEFAULT_POOL_MAX, poolMax } from "@/lib/db";
 import * as limits from "@/lib/limits";
 import {
@@ -96,6 +96,23 @@ describe("proxy.ts", () => {
     expect(pattern.test("/abc123/settings")).toBe(true);
     expect(pattern.test("/api/auth/get-session")).toBe(false);
     expect(pattern.test("/_next/static/chunks/app.js")).toBe(false);
+  });
+
+  it("only skips /api/ itself, so a page whose path merely starts with api still gets the policy", () => {
+    const pattern = new RegExp(`^${proxyConfig.matcher[0].source}$`);
+    expect(pattern.test("/apixyz")).toBe(true);
+    expect(pattern.test("/apiary/board")).toBe(true);
+    expect(pattern.test("/api/health")).toBe(false);
+  });
+
+  it("tells the page its own path and query, so sign-in can send the visitor back", () => {
+    const response = run("/abc123/companies/c1?tab=history");
+    expect(response.headers.get(`x-middleware-request-${REQUEST_PATH_HEADER}`)).toBe("/abc123/companies/c1?tab=history");
+  });
+
+  it("replaces a path header the browser sent itself", () => {
+    const request = new NextRequest("http://localhost:3000/workspaces", { headers: { [REQUEST_PATH_HEADER]: "//evil.example" } });
+    expect(proxy(request).headers.get(`x-middleware-request-${REQUEST_PATH_HEADER}`)).toBe("/workspaces");
   });
 });
 
