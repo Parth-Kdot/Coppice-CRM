@@ -262,7 +262,7 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
               phone numbers in US or international (+) format are masked. A name in your packet, a note or an edited draft can still reach it, so leave those out. A
               template you base a draft on is sent too, masked the same way, so keep names out of templates. A draft request carries
               your verified facts, the company&apos;s name, industry, website and stage, the contact&apos;s job title and any note you add. For a
-              follow-up it also carries the date and channel of each of the last five earlier outreach entries, whether they replied, and the
+              follow-up it also carries the date and channel of each of the last five earlier outreach entries, whether they replied and whether that reply was followed by a decline, and the
               subject of its AI draft with the names put back to placeholders.
               {" "}A &ldquo;Who to contact&rdquo; brief sends Gemini only the public text and addresses of the research pages an owner approved, with email
               addresses and phone numbers masked, plus the company&apos;s name and website and your verified facts that name a sponsorship tier or price,

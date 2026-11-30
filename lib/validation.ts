@@ -781,6 +781,12 @@ export const mcpMarkReplySchema = z.object({
   outreachId: mcpId("The outreach entry that got the reply, from get_company."),
 });
 
+export const mcpUnmarkReplySchema = z.object({
+  workspaceId: mcpWorkspace,
+  companyId: mcpCompany,
+  outreachId: mcpId("The outreach entry marked by mistake, from get_company."),
+});
+
 export const mcpSetFollowUpSchema = z.object({
   workspaceId: mcpWorkspace,
   companyId: mcpCompany,

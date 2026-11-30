@@ -23,6 +23,7 @@ import {
   mcpListTemplatesSchema,
   mcpLogOutreachSchema,
   mcpMarkReplySchema,
+  mcpUnmarkReplySchema,
   mcpPrepareEmailSchema,
   mcpPreviewImportSchema,
   mcpQueueSchema,
@@ -261,12 +262,23 @@ function registerCompanyTools(server: McpServer, principal: McpPrincipal) {
     "mark_reply",
     {
       title: "Mark which outreach got the reply",
-      description: "Mark one outreach entry of a company in a reply stage as the one that got the answer, so template stats count it. A mark cannot be taken back.",
+      description: "Mark one outreach entry of a company in Replied, In conversation, Committed or Declined as the one that got the answer, so template stats count it. A no the company wrote counts as a reply. A mark put on the wrong entry can be taken off with unmark_reply.",
       inputSchema: mcpMarkReplySchema,
       annotations: { ...ACTION, idempotentHint: true },
       scopeChallenge: needsWrite,
     },
     (args) => tools.guarded(() => tools.markReplyTool(principal, args)),
+  );
+  server.registerTool(
+    "unmark_reply",
+    {
+      title: "Take a reply mark off an outreach entry",
+      description: "Take the reply mark off one outreach entry of a company, in any stage, when it was marked by mistake, so template stats stop counting it as a reply. Ask the person first which entry is wrong. Someone else's live claim blocks it unless the person is an Owner.",
+      inputSchema: mcpUnmarkReplySchema,
+      annotations: { ...ACTION, idempotentHint: true },
+      scopeChallenge: needsWrite,
+    },
+    (args) => tools.guarded(() => tools.unmarkReplyTool(principal, args)),
   );
   server.registerTool(
     "set_follow_up",
