@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useState, useTransition, type ReactNode } from "react";
+import { unmarkReply } from "@/app/(app)/[workspaceId]/companies/actions";
 import type { Channel, Stage, Via } from "@/generated/prisma/enums";
 import { CHANNEL_LABELS } from "@/lib/channels";
 import type { ReplyChoice } from "@/lib/companies";
@@ -12,6 +13,7 @@ import { focusSoon } from "../focus";
 import { TurnoverRule } from "../marks";
 import { ReplyPrompt } from "../reply-prompt";
 import { Empty } from "../shared";
+import { useConfirm, useNotify } from "../providers";
 import { MoreLink, ShowMore } from "../show-more";
 import { Clamp } from "./block";
 import "../company.css";
@@ -59,8 +61,51 @@ function turnoverBefore(at: Date, newer: Date | undefined): ReactNode {
   return <TurnoverRule endsYear={boardYear(at).long} />;
 }
 
+// Where "Not the reply" can be offered: the company page, when the person could mark a reply there
+// (not archived, and nobody else's live claim in the way).
+type Unmark = { workspaceId: string; companyId: string };
+
+// "Not the reply", beside an entry's "Got the reply" badge: asks first, then takes the mark off
+// (lib/claims.ts unmarkReply), so a reply marked on the wrong entry can be moved to the right one.
+// The button goes with the mark, so the block's heading takes focus.
+function UnmarkReply({ unmark, outreachId, label }: { unmark: Unmark; outreachId: string; label: string }) {
+  const [pending, startTransition] = useTransition();
+  const confirm = useConfirm();
+  const notify = useNotify();
+  const go = async (button: HTMLButtonElement) => {
+    const ok = await confirm({
+      message: "Take the reply mark off this entry? Template stats will stop counting it as a reply.",
+      confirmLabel: "Unmark",
+      cancelLabel: "Keep",
+    });
+    if (!ok) {
+      button.focus();
+      return;
+    }
+    startTransition(async () => {
+      const form = new FormData();
+      form.set("workspaceId", unmark.workspaceId);
+      form.set("companyId", unmark.companyId);
+      form.set("outreachId", outreachId);
+      const result = await unmarkReply(null, form);
+      if (!result.ok) {
+        notify(result.error, "error");
+        button.focus();
+        return;
+      }
+      notify("Reply mark taken off.");
+      focusSoon("#outreach-h");
+    });
+  };
+  return (
+    <button type="button" className="lg-linkbtn lg-unmark" disabled={pending} aria-label={`Not the reply: take the mark off the ${label} entry`} onClick={(e) => void go(e.currentTarget)}>
+      Not the reply
+    </button>
+  );
+}
+
 // One ledger line: the date in the margin, then who, how and the note.
-function OutreachEntry({ o, label, turnover }: { o: OutreachData; label: string; turnover: ReactNode }) {
+function OutreachEntry({ o, label, turnover, unmark }: { o: OutreachData; label: string; turnover: ReactNode; unmark?: Unmark }) {
   const by = [o.sender.name, CHANNEL_LABELS[o.channel], o.aiDraftId ? "from an AI draft" : null, o.template ? `template: ${o.template.name}` : null].filter(Boolean).join(" · ");
   return (
     <li className="lg-entry" data-entry-id={o.id}>
@@ -72,6 +117,7 @@ function OutreachEntry({ o, label, turnover }: { o: OutreachData; label: string;
         <div className="lg-entrybody">
           <p className="lg-entryby lg-wrap-any">
             {o.gotReply && <span className="lg-badge lg-replied">Got the reply</span>}
+            {o.gotReply && unmark && <UnmarkReply unmark={unmark} outreachId={o.id} label={label} />}
             {by}
             {o.via === "ASSISTANT" && <span className="lg-via">via assistant</span>}
           </p>
@@ -125,13 +171,27 @@ function MarkReply({ workspaceId, companyId, companyName, outreach, declined }: 
 
 // `older`: the page was asked for older entries (?outreach=all). The "Show more" link then stays in
 // place as "Showing all 200.", so the focus it had lands there instead of on <body>.
-function OutreachList({ outreach, total, thisYear, olderHref, older = false }: { outreach: OutreachData[]; total: number; thisYear: number; olderHref: string; older?: boolean }) {
+function OutreachList({
+  outreach,
+  total,
+  thisYear,
+  olderHref,
+  older = false,
+  unmark,
+}: {
+  outreach: OutreachData[];
+  total: number;
+  thisYear: number;
+  olderHref: string;
+  older?: boolean;
+  unmark?: Unmark;
+}) {
   const shared = sharedDays(outreach.map((o) => o.sentAt));
   return (
     <>
       <ShowMore initial={5} label="outreach entries" as="ol" listClassName="lg-entries">
         {outreach.map((o, i) => (
-          <OutreachEntry key={o.id} o={o} label={dateLabel(o.sentAt, thisYear, shared.has(dayKey(o.sentAt)))} turnover={turnoverBefore(o.sentAt, outreach[i - 1]?.sentAt)} />
+          <OutreachEntry key={o.id} o={o} label={dateLabel(o.sentAt, thisYear, shared.has(dayKey(o.sentAt)))} turnover={turnoverBefore(o.sentAt, outreach[i - 1]?.sentAt)} unmark={unmark} />
         ))}
       </ShowMore>
       {(total > outreach.length || older) && (
@@ -158,6 +218,7 @@ export function OutreachBlock({
   olderHref,
   older,
   canMarkReply,
+  canUnmarkReply = false,
   declined = false,
   claimable,
 }: {
@@ -171,6 +232,8 @@ export function OutreachBlock({
   olderHref: string;
   older: boolean;
   canMarkReply: boolean;
+  // "Not the reply" on marked entries, in any stage (the page passes canControl).
+  canUnmarkReply?: boolean;
   // The company is Declined, so the mark link uses the Declined wording.
   declined?: boolean;
 }) {
@@ -188,7 +251,7 @@ export function OutreachBlock({
       ) : (
         <>
           {canMarkReply && !outreach.some((o) => o.gotReply) && <MarkReply workspaceId={workspaceId} companyId={companyId} companyName={companyName} outreach={outreach} declined={declined} />}
-          <OutreachList outreach={outreach} total={total} thisYear={thisYear} olderHref={olderHref} older={older} />
+          <OutreachList outreach={outreach} total={total} thisYear={thisYear} olderHref={olderHref} older={older} unmark={canUnmarkReply ? { workspaceId, companyId } : undefined} />
         </>
       )}
     </section>

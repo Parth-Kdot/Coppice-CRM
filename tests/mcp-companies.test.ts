@@ -187,6 +187,21 @@ const ROWS: ToolRow<Ctx>[] = [
     activity: { tool: "mark_reply", action: "replied", company: true },
   },
   {
+    name: "unmark_reply",
+    kind: "action",
+    args: (c) => ({ companyId: c.repliedId, outreachId: c.outreachId }),
+    // Only taking a mark off writes a row, so the entry is marked first.
+    activity: {
+      tool: "unmark_reply",
+      action: "updated",
+      company: true,
+      success: async (c) => {
+        await markReply(OWNER_A, c.repliedId, c.outreachId);
+        return { companyId: c.repliedId, outreachId: c.outreachId };
+      },
+    },
+  },
+  {
     name: "set_follow_up",
     kind: "action",
     args: async (c) => ({ companyId: c.companyId, followUpOn: addDays(await dbToday(), 5) }),
@@ -1041,6 +1056,45 @@ describe("mark_reply", () => {
     expect((await callAs("ownerA", "mark_reply", { companyId: id, outreachId: logged.data.outreachId })).isError).toBeFalsy();
     expect((await getCompanyDetail(OWNER_A, id))?.outreach[0].gotReply).toBe(true);
     expect(await activityRows("a")).toHaveLength(1);
+  });
+});
+
+// ----- unmark_reply -----
+
+describe("unmark_reply", () => {
+  const marked = async () => {
+    const id = await company("Acme");
+    await claimCompany(OWNER_A, id);
+    const logged = await logOutreach(OWNER_A, id, { channel: "EMAIL", note: null, followUpOn: await dbToday() });
+    if (!logged.ok) throw new Error("seed");
+    await changeStage(OWNER_A, id, "REPLIED");
+    await markReply(OWNER_A, id, logged.data.outreachId);
+    return { id, outreachId: logged.data.outreachId };
+  };
+
+  it("takes the mark off, and unmarking it again writes no second row", async () => {
+    const { id, outreachId } = await marked();
+    expect((await callAs("ownerA", "unmark_reply", { companyId: id, outreachId })).isError).toBeFalsy();
+    expect((await getCompanyDetail(OWNER_A, id))?.outreach[0].gotReply).toBe(false);
+    expect((await callAs("ownerA", "unmark_reply", { companyId: id, outreachId })).isError).toBeFalsy();
+    expect(await activityRows("a")).toMatchObject([{ tool: "unmark_reply", action: "updated", companyId: id }]);
+  });
+
+  it("works after the company has moved out of the reply stages", async () => {
+    const { id, outreachId } = await marked();
+    await changeStage(OWNER_A, id, "CONTACTED");
+    expect((await callAs("ownerA", "unmark_reply", { companyId: id, outreachId })).isError).toBeFalsy();
+    expect((await getCompanyDetail(OWNER_A, id))?.outreach[0].gotReply).toBe(false);
+  });
+
+  it("refuses an entry of another company and a live claim for an officer", async () => {
+    const { id, outreachId } = await marked();
+    const wrongCompany = await callAs("ownerA", "unmark_reply", { companyId: id, outreachId: "not-an-entry" });
+    expect(said(wrongCompany)).toBe("That outreach wasn't found on this company.");
+    const blocked = await callAs("officerA", "unmark_reply", { companyId: id, outreachId });
+    expect(blocked.isError).toBe(true);
+    expect((await getCompanyDetail(OWNER_A, id))?.outreach[0].gotReply).toBe(true);
+    expect(await activityRows("a")).toEqual([]);
   });
 });
 

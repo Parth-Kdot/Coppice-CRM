@@ -264,6 +264,6 @@ export const RULES_NOTE = [
   "The likely range is a 95% Wilson interval: where the true reply rate probably sits. Small samples give wide ranges.",
   "The chance figures treat each reply rate as uncertain, starting from no opinion (as if one reply and one miss), and work out how likely one group's true rate is to be higher than another's. A template is compared only with the other rated templates people can still use. The figures never decide best or worst.",
   "Best and worst are named only when one template's whole range sits above (or below) every other rated template's range. Overlapping ranges mean the data can't tell them apart yet, so nothing is called. Retired templates are never named.",
-  "A reply counts when someone marks which outreach got it, and a no counts too. Coppice asks when a company moves into Replied, In conversation or Committed, or into Declined from Not contacted or Contacted, and the company page has a link to mark it.",
+  "A reply counts when someone marks which outreach got it, and a no counts too. Coppice asks when a company moves into Replied, In conversation or Committed, or into Declined from Not contacted or Contacted, and the company page has a link to mark it. A mark on the wrong entry comes off with “Not the reply” beside it.",
   "An AI draft based on a template is counted under AI-drafted, not under that template, so a template's sends are only the emails logged with it by hand.",
 ];
