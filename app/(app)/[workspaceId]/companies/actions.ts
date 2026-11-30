@@ -213,8 +213,9 @@ export async function archiveDuplicate(_prev: ActionResult | null, form: FormDat
   return { ok: true, data: undefined };
 }
 
-// A move into a reply stage (Replied, In conversation, Committed) from any other stage also
-// returns the company's latest outreach, so the page can ask "Which outreach got the reply?".
+// A move into Replied, In conversation or Committed from any other stage, or into Declined from Not
+// contacted or Contacted, also returns the company's latest outreach, so the page can ask which
+// outreach got the reply (lib/stages.ts opensReply). A no counts as a reply.
 export type MoveResult = { replyChoices: ReplyChoice[] } | undefined;
 
 export async function moveStage(_prev: ActionResult<MoveResult> | null, form: FormData): Promise<ActionResult<MoveResult>> {
@@ -253,6 +254,28 @@ export async function markReply(_prev: ActionResult | null, form: FormData): Pro
   try {
     const member = await requireMembership(workspaceId);
     const result = await claims.markReply(member, companyId, outreachId);
+    if (!result.ok) return result;
+  } catch (e) {
+    return failure(e);
+  }
+  refresh(workspaceId, companyId);
+  revalidatePath(`/${workspaceId}/stats`);
+  return { ok: true, data: undefined };
+}
+
+// "Not the reply": takes a mark off the outreach picked (lib/claims.ts unmarkReply).
+export async function unmarkReply(_prev: ActionResult | null, form: FormData): Promise<ActionResult> {
+  const parsed = markReplySchema.safeParse({
+    workspaceId: form.get("workspaceId"),
+    companyId: form.get("companyId"),
+    outreachId: form.get("outreachId"),
+  });
+  if (!parsed.success) return { ok: false, error: "That outreach wasn't found on this company." };
+  const { workspaceId, companyId, outreachId } = parsed.data;
+
+  try {
+    const member = await requireMembership(workspaceId);
+    const result = await claims.unmarkReply(member, companyId, outreachId);
     if (!result.ok) return result;
   } catch (e) {
     return failure(e);
