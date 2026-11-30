@@ -122,6 +122,33 @@ describe("discovery", () => {
     expect(metadata.registration_endpoint).toBeDefined();
   });
 
+  it.each(["/update-user", "/change-email", "/delete-user", "/link-social", "/unlink-account", "/update-session"])(
+    "the unused account endpoint %s is switched off",
+    async (path) => {
+      const response = await auth.handler(
+        new Request(new URL(`/api/auth${path}`, appUrl()), {
+          method: "POST",
+          headers: { ...Object.fromEntries(await signedInHeaders("ownerA")), "content-type": "application/json", origin: new URL(appUrl()).origin },
+          body: JSON.stringify({ name: "Jordan (Owner)" }),
+        }),
+      );
+      expect(response.status).toBe(404);
+    },
+  );
+
+  it("a member can't rename themselves through Better Auth", async () => {
+    const before = await prisma.user.findUniqueOrThrow({ where: { id: "ownerA" }, select: { name: true } });
+    await auth.handler(
+      new Request(new URL("/api/auth/update-user", appUrl()), {
+        method: "POST",
+        headers: { ...Object.fromEntries(await signedInHeaders("ownerA")), "content-type": "application/json", origin: new URL(appUrl()).origin },
+        body: JSON.stringify({ name: "Someone Else" }),
+      }),
+    );
+    const after = await prisma.user.findUniqueOrThrow({ where: { id: "ownerA" }, select: { name: true } });
+    expect(after.name).toBe(before.name);
+  });
+
   it("the JWT plugin's session-token endpoint is switched off", async () => {
     const response = await auth.handler(new Request(new URL("/api/auth/token", appUrl()), { headers: await signedInHeaders("ownerA") }));
     expect(response.status).toBe(404);

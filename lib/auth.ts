@@ -71,6 +71,21 @@ const workspaceHttpPaths = Object.values(workspaces.endpoints)
   .map((endpoint) => endpoint.path)
   .filter((path): path is string => typeof path === "string");
 
+// Account endpoints Better Auth turns on by default that Coppice never calls. Profiles come from
+// Google, so a person can't rename themselves here: /update-user would let any member set their
+// display name to "Owner", a teammate's name or a long block of text, and that name is shown to the
+// whole workspace and sent to Groq. The rest change or remove accounts and linked logins, which
+// Coppice doesn't offer either.
+const unusedAccountPaths = [
+  "/update-user",
+  "/change-email",
+  "/delete-user",
+  "/delete-user/callback",
+  "/link-social",
+  "/unlink-account",
+  "/update-session",
+];
+
 // The MCP server (app/api/mcp): outside AI assistants sign in here with OAuth and get a short-lived
 // token for Coppice. The plugins do all of the OAuth work (registration, consent, PKCE, signing);
 // nothing here is hand-written token logic. Choices that matter:
@@ -259,7 +274,7 @@ export const auth = betterAuth({
   },
   // /token hands out a session JWT signed with the same key as MCP access tokens. Nothing in the
   // app uses it, so it is off: a session JWT must never pass as an assistant's token.
-  disabledPaths: [...workspaceHttpPaths, "/token", ...oauthClientAdminPaths],
+  disabledPaths: [...workspaceHttpPaths, "/token", ...oauthClientAdminPaths, ...unusedAccountPaths],
   // Limits on what open registration and the scope lists of the OAuth flow accept
   // (lib/mcp/oauth-limits.ts), on top of the plugin's own.
   hooks: {
