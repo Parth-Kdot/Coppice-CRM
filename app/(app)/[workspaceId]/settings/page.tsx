@@ -279,7 +279,8 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
               &ldquo;Explain these numbers&rdquo; on the stats page sends Gemini your template names and the numbers on that page (sends, replies and
               rates), never a note, a company or a contact. The Template Lab, which proposes one-change variants of a template, sends Gemini that
               template&apos;s text, masked like a draft&apos;s, and up to 40 of your verified facts. A template with an email address or phone number in
-              it is not sent: take contact details out first.
+              it is not sent: take contact details out first. Check with AI on a template sends Gemini that template&apos;s text and your
+              verified facts. A template with an email address or phone number in it is not sent.
             </p>
             <p className="max-w-[66ch]">
               Smart import, an option on the CSV importer, sends Gemini a sheet&apos;s headers only when they are plain spreadsheet words (like

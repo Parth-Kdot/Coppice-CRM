@@ -35,6 +35,19 @@
     margin-top: 4px;
   }
 
+  /* "Check with AI" in an opened row (template-check.tsx). */
+  .lg-tplai {
+    display: grid;
+    gap: 8px;
+    margin-top: 10px;
+  }
+  .lg-tplai-form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 12px;
+  }
+
   /* ---------- The log form's picker ---------- */
   .lg-tplpick {
     display: grid;
