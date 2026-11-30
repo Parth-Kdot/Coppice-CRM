@@ -35,7 +35,7 @@ const row = (fields: Partial<RunRow>): RunRow => ({
 describe("the runner refuses before touching anything", () => {
   const run = (env: Record<string, string>, args: string[] = []) =>
     spawnSync(process.execPath, ["--import", "tsx", "evals/run.ts", ...args], {
-      env: { PATH: process.env.PATH ?? "", HOME: process.env.HOME ?? "", ...env },
+      env: { PATH: process.env.PATH ?? "", HOME: process.env.HOME ?? "", ...env } as unknown as NodeJS.ProcessEnv,
       encoding: "utf8",
       timeout: 60_000,
     });
@@ -115,8 +115,8 @@ describe("guards", () => {
 describe("arguments", () => {
   it("lists suites with no feature, and dry-runs a feature without --live", () => {
     expect(parseArgs([])).toEqual({ ok: true, args: { suites: [], live: false, caseId: null, verbose: false, json: null, gapSeconds: 15 } });
-    expect(parseArgs(["f1"])).toMatchObject({ ok: true, args: { suites: ["f1:facts", "f1:drafts", "f1:claim-check"], live: false } });
-    expect(parseArgs(["f6", "f6:copilot", "--live"])).toMatchObject({ ok: true, args: { suites: ["f6:copilot"], live: true } });
+    expect(parseArgs(["f1"])).toMatchObject({ ok: true, args: { suites: ["f1:facts", "f1:drafts", "f1:claim-check", "f1:template-check"], live: false } });
+    expect(parseArgs(["f6", "f6:copilot", "--live"])).toMatchObject({ ok: true, args: { suites: ["f6:copilot", "f6:weekly-brief"], live: true } });
   });
 
   it("parses --case, --gap, --json and --verbose", () => {
@@ -228,8 +228,8 @@ describe("plan", () => {
   it("adds up to the quota table in evals/README.md", () => {
     const main = totals(PLAN, "main");
     const fallback = totals(PLAN, "fallback");
-    expect(main).toEqual({ [MODELS.flash]: 7, [MODELS.lite]: 11, [MODELS.groq]: 14 });
-    expect(fallback).toEqual({ [MODELS.flash]: 6, [MODELS.flash38]: 7, [MODELS.lite]: 3 });
+    expect(main).toEqual({ [MODELS.flash]: 7, [MODELS.lite]: 15, [MODELS.groq]: 15 });
+    expect(fallback).toEqual({ [MODELS.flash]: 9, [MODELS.flash38]: 7, [MODELS.lite]: 3 });
     const table = new Map(
       [...source("evals/README.md").matchAll(/^\| `([^`]+)`[^|]*\| (\d+) \| (\d+) \|$/gm)].map((m) => [m[1], { main: Number(m[2]), fallback: Number(m[3]) }]),
     );

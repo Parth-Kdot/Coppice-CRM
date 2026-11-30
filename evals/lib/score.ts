@@ -26,8 +26,8 @@ export type FoundClaim = { draft: number; quote: string };
 
 // Claim Checker recall and false flags. A planted claim is caught when a finding on the same draft
 // contains it or is contained by it, compared with `key` (pass lib/ai/text.ts matchKey). A false
-// flag is a finding on a draft that has no planted claim, or one that matches none of that draft's
-// planted claims and is not in its `allowed` list (statements the labels accept as fine to flag).
+// flag is a finding that matches none of its draft's planted claims (on a clean draft, every
+// finding is one).
 export function claimCheckScores(
   planted: PlantedClaim[],
   found: FoundClaim[],

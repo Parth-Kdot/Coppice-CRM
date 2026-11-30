@@ -41,8 +41,10 @@ export const PLAN: PlanEntry[] = [
     // DRAFT falls back to 3.8 Flash, then to Flash-Lite as a last resort.
     fallback: { [flash38]: 3, [lite]: 3 },
   },
-  { id: "f1:claim-check", title: "Claim Checker on 4 planted-claim drafts, 2 per call (fallback off)", providers: ["gemini"], cases: 2, main: { [lite]: 2 }, fallback: {} },
-  { id: "f2:research", title: "Research briefs from approved pages", providers: ["gemini"], cases: 2, main: { [flash]: 2, [lite]: 2 }, fallback: { [flash38]: 2, [flash]: 2 } },
+  { id: "f1:claim-check", title: "Claim Checker on 6 planted-claim drafts, 2 per call (fallback off)", providers: ["gemini"], cases: 3, main: { [lite]: 3 }, fallback: {} },
+  { id: "f1:template-check", title: "Check with AI on 2 saved templates", providers: ["gemini"], cases: 2, main: { [lite]: 2 }, fallback: { [flash]: 2 } },
+  { id: "f2:research", title: "Research briefs from approved pages, with ties, flags, hook and ask", providers: ["gemini"], cases: 2, main: { [flash]: 2, [lite]: 2 }, fallback: { [flash38]: 2, [flash]: 2 } },
+  { id: "f2:scout", title: "Prospect Scout on a logo wall and a career fair list", providers: ["gemini"], cases: 1, main: { [lite]: 1 }, fallback: { [flash]: 1 } },
   {
     id: "f3:smart-import",
     title: "Smart import: columns, look-alikes and the row pass",
@@ -52,6 +54,7 @@ export const PLAN: PlanEntry[] = [
     fallback: { [flash]: 2 },
   },
   { id: "f6:copilot", title: "Ask Coppice intents", providers: ["groq"], cases: 8, main: { [groq]: 8 }, fallback: {} },
+  { id: "f6:weekly-brief", title: "Monday brief for the fixture week", providers: ["groq"], cases: 1, main: { [groq]: 1 }, fallback: {} },
   { id: "f7:explain", title: "Explain these numbers", providers: ["gemini"], cases: 2, main: { [lite]: 2 }, fallback: { [flash]: 2 } },
   { id: "f7:lab", title: "Template Lab variants", providers: ["gemini"], cases: 1, main: { [flash]: 1 }, fallback: { [flash38]: 1 } },
   { id: "f8:cards", title: "Time Capsule relationship cards", providers: ["groq"], cases: 1, main: { [groq]: 2 }, fallback: {} },
@@ -90,9 +93,9 @@ export function formatCalls(calls: Calls): string {
 export function planLines(entries: PlanEntry[]): string[] {
   const lines: string[] = [];
   for (const e of entries) {
-    lines.push(`${e.id.padEnd(16)} ${e.title} (${e.cases} ${e.cases === 1 ? "case" : "cases"})`);
-    lines.push(`${"".padEnd(16)} main calls: ${formatCalls(e.main)}`);
-    lines.push(`${"".padEnd(16)} most fallback calls: ${formatCalls(e.fallback)}`);
+    lines.push(`${e.id.padEnd(18)} ${e.title} (${e.cases} ${e.cases === 1 ? "case" : "cases"})`);
+    lines.push(`${"".padEnd(18)} main calls: ${formatCalls(e.main)}`);
+    lines.push(`${"".padEnd(18)} most fallback calls: ${formatCalls(e.fallback)}`);
   }
   lines.push("");
   lines.push(`Total main calls: ${formatCalls(totals(entries, "main"))}`);

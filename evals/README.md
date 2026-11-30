@@ -35,17 +35,17 @@ local, or when a suite's key is empty. Exit code 1 is a crash; low accuracy is n
 ## Run one feature at a time
 
 The free keys are shared with the live app. A full run is the table below; run one feature at a
-time, spread the 3.6 Flash suites (f1:facts, f1:drafts, f2, f7:lab) over the day, and never run
+time, spread the 3.6 Flash suites (f1:facts, f1:drafts, f2:research, f7:lab) over the day, and never run
 evals on a demo day. Gemini's free-tier limits are on
 [aistudio.google.com/rate-limit](https://aistudio.google.com/rate-limit), Groq's on
 [console.groq.com/settings/limits](https://console.groq.com/settings/limits).
 
 | Model | Main calls | Most fallback calls on top |
 | --- | --- | --- |
-| `gemini-3.6-flash` | 7 | 6 |
+| `gemini-3.6-flash` | 7 | 9 |
 | `gemini-3.8-flash` | 0 | 7 |
-| `gemini-3.5-flash-lite` | 11 | 3 |
-| `openai/gpt-oss-120b` (Groq) | 14 | 0 |
+| `gemini-3.5-flash-lite` | 15 | 3 |
+| `openai/gpt-oss-120b` (Groq) | 15 | 0 |
 
 Main calls are what a run makes when every model answers first time. A model that is rate limited
 or slow moves the call to its fallback model (lib/ai/client.ts ROUTES), which adds up to the last
@@ -58,10 +58,13 @@ this table against that file.
 | --- | --- | --- |
 | `f1:facts` | 1 on 3.6 Flash | Label recall on the sample packet, quotes found, facts with a number not on their page |
 | `f1:drafts` | 3 on 3.6 Flash, 3 on Flash-Lite | Drafts come back, names filled, no unsupported number or history line, a follow-up thanks a reply, injected claims left out |
-| `f1:claim-check` | 2 on Flash-Lite (fallback off) | Planted claims caught and false flags, on four drafts |
-| `f2:research` | 2 on 3.6 Flash, 2 on Flash-Lite | Doors found, the deadline found, no person's name, contact detail or foreign link |
+| `f1:claim-check` | 3 on Flash-Lite (fallback off) | Planted claims caught and false flags, on six drafts: four to a company with no history, two to one whose logged history backs one past sponsorship |
+| `f1:template-check` | 2 on Flash-Lite | Check with AI on two saved templates: the planted claim caught, no false flag, no placeholder flagged |
+| `f2:research` | 2 on 3.6 Flash, 2 on Flash-Lite | Doors found, the deadline found, the campus tie and the eligibility red flag, an ask that names a verified fact, no person's name, contact detail or foreign link anywhere in the brief |
+| `f2:scout` | 1 on Flash-Lite | Recall of the companies code should keep from a logo wall and a fair list, kept names not on the pages, a saved company counted as already in the workspace, no person or heading kept |
 | `f3:smart-import` | 2 on Flash-Lite, 1 on Groq | Column mapping, look-alike pairs, per-field accuracy, false-Declined and false-Committed, invented contacts, the planted row |
 | `f6:copilot` | 8 on Groq | The stored intent against the label; false-Declined |
+| `f6:weekly-brief` | 1 on Groq | The Monday brief for the fixture week: paragraphs kept, fact chips, each chip showing the fixture's number, no digit or name outside a chip |
 | `f7:explain` | 2 on Flash-Lite | Accepted, sentences dropped, fact chips, the verdict chip |
 | `f7:lab` | 1 on 3.6 Flash | Variants kept and dropped, kinds of change |
 | `f8:cards` | 2 on Groq | AI cards, bullets kept and dropped by reason, expected topics, no contact detail or planted text |
