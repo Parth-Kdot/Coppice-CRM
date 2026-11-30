@@ -140,9 +140,12 @@ npm run typecheck    # generates route types, then runs tsc
 npm run build        # a production build (stop npm run dev first; both write .next)
 npm run db:setup     # apply migrations and set app_user's password, on a local database only
 npm run db:seed      # rebuild the demo workspace, on a local database only
+npm run eval         # list the AI eval suites; add a suite id and --live to run one (evals/README.md)
 ```
 
 `npm test` creates and migrates its own database (`boilerpitch_test`) next to the dev one, so it never wipes the data you are clicking around in. CI (`.github/workflows/ci.yml`) runs `npm ci`, `db:setup`, typecheck, lint and tests against Postgres 17.
+
+`npm run eval` is run by hand only: it makes live model calls on the free-tier keys, so it refuses to run in CI or under Vitest, and uses its own local database (`coppice_eval`). [evals/README.md](evals/README.md) has the suites, the flags and how many calls each one makes.
 
 ## Architecture
 

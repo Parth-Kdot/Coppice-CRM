@@ -513,12 +513,12 @@ describe("AI drafts and row-level security", () => {
 
 describe("source guard", () => {
   it("only lib/ai/client.ts talks to Gemini", () => {
-    const files = globSync("{app,lib,components}/**/*.{ts,tsx}").filter((f) => readFileSync(f, "utf8").includes("@google/genai"));
+    const files = globSync("{app,lib,components,evals}/**/*.{ts,tsx}").filter((f) => readFileSync(f, "utf8").includes("@google/genai"));
     expect(files).toEqual(["lib/ai/client.ts"]);
   });
 
   it("only lib/ai/client.ts talks to Groq", () => {
-    const files = globSync("{app,lib,components}/**/*.{ts,tsx}").filter((f) => readFileSync(f, "utf8").includes("groq-sdk"));
+    const files = globSync("{app,lib,components,evals}/**/*.{ts,tsx}").filter((f) => readFileSync(f, "utf8").includes("groq-sdk"));
     expect(files).toEqual(["lib/ai/client.ts"]);
   });
 });

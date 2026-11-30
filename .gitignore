@@ -47,3 +47,6 @@ coverage
 *.pem
 *.pid
 .tern-port
+
+# Eval results (npm run eval -- --json)
+evals/results/
