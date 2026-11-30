@@ -32,6 +32,7 @@ model User {
   claimedCompanies         Company[]             @relation("CompanyClaims")
   outreach                 Outreach[]
   stageChanges             StageChange[]
+  followUpChanges          FollowUpChange[]
   pairDecisions            CompanyPairDecision[]
   aiRuns                   AiRun[]
   factSheets               FactSheet[]
@@ -141,6 +142,7 @@ model Workspace {
   templates           Template[]
   outreach            Outreach[]
   stageChanges        StageChange[]
+  followUpChanges     FollowUpChange[]
   pairDecisions       CompanyPairDecision[]
   aiRuns              AiRun[]
   factSheets          FactSheet[]
@@ -499,6 +501,7 @@ model Company {
   contacts          Contact[]
   outreach          Outreach[]
   stageChanges      StageChange[]
+  followUpChanges   FollowUpChange[]
   pairsAsA          CompanyPairDecision[] @relation("PairCompanyA")
   pairsAsB          CompanyPairDecision[] @relation("PairCompanyB")
   aiDrafts          AiDraft[]
@@ -540,6 +543,32 @@ model StageChange {
   changedBy User      @relation(fields: [changedById], references: [id], onDelete: Restrict)
 
   @@index([companyId, workspaceId])
+  @@index([workspaceId, changedAt])
+  @@index([changedById])
+}
+
+// Every move of a company's next follow-up date, kept forever: who moved it, from what date (null
+// when it had none) to what date, and whether their assistant did it. Written only by setFollowUp in
+// lib/claims.ts, in the same transaction as the move; logging outreach sets a date too, but its
+// Outreach row already records that moment. Append only: the migration takes UPDATE and DELETE away
+// from app_user. changedAt has no default on purpose: setFollowUp passes the time Postgres returns with
+// its UPDATE, so Node's clock never stamps a row (Prisma fills a @default(now()) in itself).
+model FollowUpChange {
+  id          String    @id @default(cuid())
+  workspaceId String
+  companyId   String
+  changedById String
+  fromAt      DateTime? @db.Timestamptz(3)
+  toAt        DateTime  @db.Timestamptz(3)
+  via         Via       @default(APP)
+  changedAt   DateTime  @db.Timestamptz(3)
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  company   Company   @relation(fields: [companyId, workspaceId], references: [id, workspaceId], onDelete: Cascade)
+  // Restrict: history outlives people.
+  changedBy User      @relation(fields: [changedById], references: [id], onDelete: Restrict)
+
+  @@index([companyId, workspaceId, changedAt])
   @@index([workspaceId, changedAt])
   @@index([changedById])
 }
@@ -587,6 +616,10 @@ model Contact {
   @@index([workspaceId])
 }
 
+// Names are unique per workspace whatever the case, archived templates included: the
+// template_name_unique migration adds a unique index on ("workspaceId", lower(name)), which Prisma
+// can't express here. lib/templates.ts checks first, for a friendly message, and turns the index's
+// refusal into the same message when two saves race.
 model Template {
   id          String    @id @default(cuid())
   workspaceId String

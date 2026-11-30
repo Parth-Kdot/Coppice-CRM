@@ -6,6 +6,7 @@ import { restoreVersion } from "@/lib/restore-version";
 import { archiveCompany, createCompany, getCompanyPage, unarchiveCompany, updateCompany, type CompanyFields, type SaveResult } from "@/lib/companies";
 import { listDuplicateReview, markSeparate, resolveAsDuplicate } from "@/lib/company-pairs";
 import { filterClauses } from "@/lib/copilot/query";
+import { dayString } from "@/lib/dates";
 import { withTenant } from "@/lib/db";
 import { recentDrafts } from "@/lib/drafts";
 import { notFoundMessage } from "@/lib/messages";
@@ -181,7 +182,16 @@ export async function getCompany(principal: McpPrincipal, args: z.infer<typeof m
       aiDrafted: o.aiDraftId !== null,
     })),
     stageChanges: c.stageChanges.map((s) => ({ changedAt: iso(s.changedAt), from: s.fromStage, to: s.toStage, by: untrusted(s.changedBy.name), via: s.via })),
-    totals: { outreach: c.outreachTotal, stageChanges: c.stageChangeTotal },
+    // Moves of the next follow-up date, newest first. from and to are calendar days in West
+    // Lafayette ("2026-12-04"), the same form set_follow_up takes; from is null for a first date.
+    followUpChanges: c.followUpChanges.map((f) => ({
+      changedAt: iso(f.changedAt),
+      from: f.fromAt ? dayString(f.fromAt) : null,
+      to: dayString(f.toAt),
+      by: untrusted(f.changedBy.name),
+      via: f.via,
+    })),
+    totals: { outreach: c.outreachTotal, stageChanges: c.stageChangeTotal, followUpChanges: c.followUpChangeTotal },
     openLookAlikes: lookAlikes.map((l) => ({ id: l.id, name: untrusted(l.name) })),
     // Values replaced in the last hour, with the ids restore_previous_version takes. Empty for an
     // archived company. Typed text and the replacer's display name are wrapped as untrusted.
@@ -549,7 +559,8 @@ export async function setFollowUpTool(principal: McpPrincipal, args: z.infer<typ
   const gate = await openWorkspace(principal, args.workspaceId, "action");
   if (gate.refused) return gate.refused;
   const { member } = gate;
-  // setFollowUp takes via but has no history row to write it on, so the activity row is the record.
+  // setFollowUp records the move as via ASSISTANT in the company's follow-up history; the activity
+  // row lists it in Settings with the assistant's name.
   const result = await setFollowUp(member, args.companyId, args.followUpOn, "ASSISTANT");
   return fromResult(result, async (data) => {
     await recordActivity(principal, member, { tool: "set_follow_up", action: "follow_up_set", companyId: args.companyId });

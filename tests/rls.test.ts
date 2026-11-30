@@ -31,6 +31,7 @@ const TENANT_TABLES = [
   "AssistantActivity",
   "PreviousVersion",
   "WeeklyBrief",
+  "FollowUpChange",
 ] as const;
 
 async function seedTenantRows(tenant: Tenant, suffix: string) {
@@ -42,6 +43,9 @@ async function seedTenantRows(tenant: Tenant, suffix: string) {
     await tx.template.create({ data: { id: `tp-${suffix}`, workspaceId, name: "First touch", body: "Hi" } });
     await tx.outreach.create({
       data: { id: `or-${suffix}`, workspaceId, companyId: `co-${suffix}`, senderId: userId, templateId: `tp-${suffix}` },
+    });
+    await tx.followUpChange.create({
+      data: { id: `fu-${suffix}`, workspaceId, companyId: `co-${suffix}`, changedById: userId, toAt: new Date("2026-12-04T05:00:00Z"), changedAt: new Date("2026-11-25T12:00:00Z") },
     });
   });
 }
@@ -186,10 +190,29 @@ describe("inside withTenant", () => {
   const plantInB: [string, (tx: Prisma.TransactionClient) => Promise<unknown>][] = [
     ["a company", (tx) => tx.company.create({ data: { workspaceId: "b", name: "Planted", nameKey: "planted" } })],
     ["a template", (tx) => tx.template.create({ data: { workspaceId: "b", name: "x", body: "x" } })],
+    [
+      "a follow-up history row",
+      (tx) => tx.followUpChange.create({ data: { workspaceId: "b", companyId: "co-b", changedById: "ownerA", toAt: new Date(), changedAt: new Date() } }),
+    ],
   ];
   test.for(plantInB)("A can't create %s in workspace B", async ([, create]) => {
     await expect(withTenant(A, create)).rejects.toThrow(/row-level security/);
     expect(await visibleIds(B)).toMatchObject({ companies: ["co-b"], templates: ["tp-b"] });
+  });
+
+  it("follow-up history: each workspace reads only its own, and app_user can't change or delete a row, even its own", async () => {
+    const ids = (tenant: Tenant) => withTenant(tenant, async (tx) => (await tx.followUpChange.findMany({ select: { id: true } })).map((r) => r.id));
+    expect(await ids(A)).toEqual(["fu-a"]);
+    expect(await ids(B)).toEqual(["fu-b"]);
+    expect(await withTenant(A, (tx) => tx.followUpChange.findMany({ where: { workspaceId: "b" } }))).toEqual([]);
+    await expect(withTenant(A, (tx) => tx.$executeRaw`UPDATE "FollowUpChange" SET "toAt" = now() WHERE id = 'fu-a'`)).rejects.toThrow(/permission denied/);
+    await expect(withTenant(A, (tx) => tx.$executeRaw`DELETE FROM "FollowUpChange" WHERE id = 'fu-a'`)).rejects.toThrow(/permission denied/);
+    // A row can't name another workspace's company, even when it claims its own workspace.
+    await expect(
+      withTenant(A, (tx) => tx.followUpChange.create({ data: { workspaceId: "a", companyId: "co-b", changedById: "ownerA", toAt: new Date(), changedAt: new Date() } })),
+    ).rejects.toThrow(/foreign key/i);
+    expect(await ids(A)).toEqual(["fu-a"]);
+    expect(await prisma.followUpChange.count()).toBe(0);
   });
 
   it("a contact can't point at another workspace's company", async () => {
