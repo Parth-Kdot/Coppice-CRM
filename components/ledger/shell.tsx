@@ -3,7 +3,7 @@
 import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import { AiDraftIcon, BoardIcon, CapsuleIcon, ChevronDownIcon, ChevronRightIcon, CloseIcon, FactsIcon, ImportIcon, MoreIcon, PlusIcon, QueueIcon, SearchIcon, SettingsIcon, StatsIcon } from "./icons";
+import { AiDraftIcon, BoardIcon, CapsuleIcon, ChevronDownIcon, ChevronRightIcon, CloseIcon, FactsIcon, ImportIcon, MoreIcon, PlusIcon, QueueIcon, SearchIcon, SettingsIcon, SproutIcon, StatsIcon } from "./icons";
 import { LogoMark } from "@/components/brand/logo";
 import { PaletteProvider, SearchBar, usePalette } from "./palette";
 import { useNoteLane } from "./providers";
@@ -15,11 +15,11 @@ import "./shell.css";
 // Import, Facts, Settings) and the account button, one header (the workspace name as a switcher, and
 // the search that opens the palette), and the page. Feedback is written in a fixed lane at the
 // bottom that is empty when idle. On a phone the spine gives way to a bottom bar: Queue, Board,
-// Search, + Add (a small sheet: Add a company, Import) and More (Facts, Template stats, Ask Coppice when
+// Search, + Add (a small sheet: Add a company, Import, and Find prospects when AI is on) and More (Facts, Template stats, Ask Coppice when
 // AI is on, Time Capsule, Settings and the account). A company page lights the list tab you came from
 // (queue or board).
 
-type Screen = "queue" | "board" | "company" | "newCompany" | "import" | "facts" | "stats" | "ask" | "capsule" | "settings";
+type Screen = "queue" | "board" | "company" | "newCompany" | "import" | "prospects" | "facts" | "stats" | "ask" | "capsule" | "settings";
 
 function screenOf(pathname: string, workspaceId: string): Screen {
   const rest = pathname.slice(`/${workspaceId}`.length).replace(/\/+$/, "");
@@ -28,6 +28,7 @@ function screenOf(pathname: string, workspaceId: string): Screen {
   if (rest === "/companies/new") return "newCompany";
   if (rest.startsWith("/companies/")) return "company";
   if (rest === "/import") return "import";
+  if (rest === "/prospects") return "prospects";
   if (rest === "/facts") return "facts";
   if (rest === "/stats") return "stats";
   if (rest === "/ask") return "ask";
@@ -177,6 +178,8 @@ function PhoneTabs({ workspaceId, workspaceName, screen, listTab, me, accountIte
   const addLinks: SheetLink[] = [
     { key: "new", label: "Add a company", path: "/companies/new", icon: <PlusIcon />, screens: ["newCompany"] },
     { key: "import", label: "Import a spreadsheet", path: "/import", icon: <ImportIcon />, screens: ["import"] },
+    // Prospect Scout's suggestions, only while AI is on (the page shows only the AI-off line otherwise).
+    ...(askOn ? [{ key: "prospects", label: "Find prospects", path: "/prospects", icon: <SproutIcon />, screens: ["prospects" as Screen] }] : []),
   ];
   const moreLinks: SheetLink[] = [
     { key: "facts", label: "Facts", path: "/facts", icon: <FactsIcon />, screens: ["facts"] },
@@ -321,7 +324,8 @@ export type ShellProps = {
   overlay?: ReactNode;
   // Extra rows in the account menu and the phone's account row ("Replay the basics").
   accountItems?: ReactNode;
-  // AI is on for the workspace: the More sheet and the search link to Ask Coppice.
+  // AI is on for the workspace: the More sheet and the search link to Ask Coppice, and the Add sheet
+  // and the search to Find prospects.
   askOn?: boolean;
   children: ReactNode;
 };

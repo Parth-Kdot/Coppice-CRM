@@ -1,4 +1,5 @@
 import { CAPSULE_PRIVACY } from "@/lib/capsule/limits";
+import { WEEKLY_BRIEF_PRIVACY } from "@/lib/weekly-brief/privacy";
 import type { Metadata } from "next";
 import { ActionForm } from "@/components/action-form";
 import { AssistantActivityList } from "@/components/ledger/assistant-activity";
@@ -11,11 +12,13 @@ import { ShowMore } from "@/components/ledger/show-more";
 import { Stepper } from "@/components/ledger/stepper";
 import { TemplatesSection } from "@/components/ledger/templates-section";
 import { isConfigured } from "@/lib/ai/client";
+import { factNumbers } from "@/lib/claim-rules";
 import { AI_WINDOW_DAYS, aiUsageDetail } from "@/lib/ai/run";
 import { describeAiFailures, describeAiUsage } from "@/lib/ai/usage";
 import { requireMembershipOr404, roleLabel } from "@/lib/authz";
 import { day } from "@/lib/dates";
 import { prisma } from "@/lib/db";
+import { verifiedFacts } from "@/lib/facts";
 import { AI_LIMIT_MAX, CLAIM_WINDOW_MAX_DAYS, CLAIM_WINDOW_MIN_DAYS, WORKSPACE_NAME_MAX } from "@/lib/limits";
 import { mcpResourceUrl } from "@/lib/mcp/config";
 import { ACTIVITY_SHOWN, listActivity } from "@/lib/mcp/activity-list";
@@ -38,7 +41,7 @@ import {
   updateMcpSettings,
 } from "./actions";
 import { disconnectAssistant } from "./assistant-actions";
-import { addResearchSource, archiveResearchSource, renameResearchSource } from "./source-actions";
+import { addResearchSource, archiveResearchSource, renameResearchSource, setResearchSourceLane } from "./source-actions";
 import "@/components/ledger/pages.css";
 import "@/components/ledger/settings.css";
 import { pageTitle } from "../page-title";
@@ -100,7 +103,8 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
     listActivity(me, { aiOn: aiState(workspace.aiEnabled) === "on" }),
   ]);
   // The running experiment's templates are locked in the list below (their text, and archiving them).
-  const experiment = await getExperimentView(me);
+  // The verified facts' numbers feed the template rule warnings. Two connections at most.
+  const [experiment, facts] = await Promise.all([getExperimentView(me), verifiedFacts(me)]);
   const state = aiState(ai.enabled);
   const aiOn = state === "on";
   // Research pages: owners always manage them; officers see them only while the feature is on.
@@ -190,6 +194,7 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
           isOwner={isOwner}
           workspaceId={workspaceId}
           templates={templates}
+          factNumbers={factNumbers(facts)}
           lab={{
             aiOn,
             running: experiment?.status === "RUNNING",
@@ -262,16 +267,23 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
               phone numbers in US or international (+) format are masked. A name in your packet, a note or an edited draft can still reach it, so leave those out. A
               template you base a draft on is sent too, masked the same way, so keep names out of templates. A draft request carries
               your verified facts, the company&apos;s name, industry, website and stage, the contact&apos;s job title and any note you add. For a
-              follow-up it also carries the date and channel of each of the last five earlier outreach entries, whether they replied, and the
+              follow-up it also carries the date and channel of each of the last five earlier outreach entries, whether they replied and whether that reply was followed by a decline, and the
               subject of its AI draft with the names put back to placeholders.
               {" "}A &ldquo;Who to contact&rdquo; brief sends Gemini only the public text and addresses of the research pages an owner approved, with email
-              addresses and phone numbers masked, plus the company&apos;s name and website; never your notes or contacts.
+              addresses and phone numbers masked, plus the company&apos;s name and website and your verified facts that name a sponsorship tier or price,
+              so the brief can suggest which tier to ask for; never your notes or contacts.
+              {" "}The claim check on a draft also sends the research brief items someone accepted for that company (the brief&apos;s own text,
+              written from public pages an owner approved, never the notes field itself) and a summary of the company&apos;s history by board
+              year: how many outreach entries and replies, and the month of any move to Committed or Declined. Never note text, names or who did what.
+              {" "}Prospect Scout sends Gemini only the public text of pages an owner marked for Scout, image descriptions included, with email
+              addresses and phone numbers masked the same way, never your companies, notes or contacts.
             </p>
             <p className="max-w-[66ch]">
               &ldquo;Explain these numbers&rdquo; on the stats page sends Gemini your template names and the numbers on that page (sends, replies and
               rates), never a note, a company or a contact. The Template Lab, which proposes one-change variants of a template, sends Gemini that
               template&apos;s text, masked like a draft&apos;s, and up to 40 of your verified facts. A template with an email address or phone number in
-              it is not sent: take contact details out first.
+              it is not sent: take contact details out first. Check with AI on a template sends Gemini that template&apos;s text and your
+              verified facts. A template with an email address or phone number in it is not sent.
             </p>
             <p className="max-w-[66ch]">
               Smart import, an option on the CSV importer, sends Gemini a sheet&apos;s headers only when they are plain spreadsheet words (like
@@ -288,6 +300,7 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
               facts, templates and stats, goes to the company behind it, and Coppice&apos;s masking does not apply.
             </p>
             <p className="max-w-[66ch]">{CAPSULE_PRIVACY}</p>
+            <p className="max-w-[66ch]">{WEEKLY_BRIEF_PRIVACY}</p>
           </Disclosure>
           {isOwner && (
             <ActionForm
@@ -326,7 +339,7 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
               sources={sources}
               isOwner={isOwner}
               aiOn={aiOn}
-              actions={{ add: addResearchSource, rename: renameResearchSource, archive: archiveResearchSource }}
+              actions={{ add: addResearchSource, rename: renameResearchSource, archive: archiveResearchSource, lane: setResearchSourceLane }}
             />
           </Disclosure>
         )}
@@ -338,7 +351,7 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
               make changes as them: companies, contacts, claims, outreach, follow-ups, stages, imports and, for owners, facts, templates, research
               pages, template experiments and the year-end handoff. It follows the same rules as the member. Permanent deletes need the member&apos;s
               agreement, and an assistant cannot change members, roles, invitations, the claim window, the AI settings or this switch. Claims,
-              outreach and stage moves are marked &quot;via assistant&quot; in a company&apos;s history, and every change is listed below. Lines about who is leaving show to owners only.
+              outreach, stage moves and follow-up dates are marked &quot;via assistant&quot; in a company&apos;s history, and every change is listed below. Lines about who is leaving show to owners only.
             </p>
             <p className="lg-mcp-privacy max-w-[66ch]">
               <WarningIcon size={16} />

@@ -9,6 +9,7 @@ import { changeStage } from "@/lib/claims";
 import * as companies from "@/lib/companies";
 import type { ReplyChoice, SaveResult } from "@/lib/companies";
 import { markSeparate, resolveAsDuplicate } from "@/lib/company-pairs";
+import { markProspectAdded } from "@/lib/research/prospects";
 import { COMPANY_ARCHIVED, notFound } from "@/lib/messages";
 import { restoreRefusal, restoreVersion } from "@/lib/restore-version";
 import { opensReply } from "@/lib/stages";
@@ -61,24 +62,36 @@ const contactFields = (form: FormData) => ({
   title: form.get("title"),
 });
 
-// Saves a new company, or returns the look-alikes to ask about. Once saved, opens its page.
+// Saves a new company, or returns the look-alikes to ask about. Once saved, opens its page. Opened
+// from a Prospect Scout suggestion (prospectId), the save is exactly the same; afterwards the
+// suggestion is marked added, once. A stale suggestion (already added, set aside, another
+// workspace's, or AI turned off since) never blocks or undoes the save.
 export async function createCompany(_prev: ActionResult<SaveResult> | null, form: FormData): Promise<ActionResult<SaveResult>> {
   const parsed = createCompanySchema.safeParse({
     workspaceId: form.get("workspaceId"),
     separateFrom: form.get("separateFrom"),
+    prospectId: form.get("prospectId"),
     ...companyFields(form),
   });
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message };
-  const { workspaceId, separateFrom, ...fields } = parsed.data;
+  const { workspaceId, separateFrom, prospectId, ...fields } = parsed.data;
 
   let result: SaveResult;
   try {
     const { userId } = await requireMembership(workspaceId);
     result = await companies.createCompany({ userId, workspaceId }, fields, separateFrom);
+    if (result.status === "saved" && prospectId) {
+      try {
+        await markProspectAdded({ userId, workspaceId }, prospectId, result.companyId);
+      } catch {
+        // The company is saved; a suggestion that can't be marked stays as it was.
+      }
+    }
   } catch (e) {
     return failure(e);
   }
   if (result.status !== "saved") return { ok: true, data: result };
+  if (prospectId) revalidatePath(`/${workspaceId}/prospects`);
   refresh(workspaceId, result.companyId);
   redirect(companyPath(workspaceId, result.companyId));
 }
@@ -213,8 +226,9 @@ export async function archiveDuplicate(_prev: ActionResult | null, form: FormDat
   return { ok: true, data: undefined };
 }
 
-// A move into a reply stage (Replied, In conversation, Committed) from any other stage also
-// returns the company's latest outreach, so the page can ask "Which outreach got the reply?".
+// A move into Replied, In conversation or Committed from any other stage, or into Declined from Not
+// contacted or Contacted, also returns the company's latest outreach, so the page can ask which
+// outreach got the reply (lib/stages.ts opensReply). A no counts as a reply.
 export type MoveResult = { replyChoices: ReplyChoice[] } | undefined;
 
 export async function moveStage(_prev: ActionResult<MoveResult> | null, form: FormData): Promise<ActionResult<MoveResult>> {
@@ -253,6 +267,28 @@ export async function markReply(_prev: ActionResult | null, form: FormData): Pro
   try {
     const member = await requireMembership(workspaceId);
     const result = await claims.markReply(member, companyId, outreachId);
+    if (!result.ok) return result;
+  } catch (e) {
+    return failure(e);
+  }
+  refresh(workspaceId, companyId);
+  revalidatePath(`/${workspaceId}/stats`);
+  return { ok: true, data: undefined };
+}
+
+// "Not the reply": takes a mark off the outreach picked (lib/claims.ts unmarkReply).
+export async function unmarkReply(_prev: ActionResult | null, form: FormData): Promise<ActionResult> {
+  const parsed = markReplySchema.safeParse({
+    workspaceId: form.get("workspaceId"),
+    companyId: form.get("companyId"),
+    outreachId: form.get("outreachId"),
+  });
+  if (!parsed.success) return { ok: false, error: "That outreach wasn't found on this company." };
+  const { workspaceId, companyId, outreachId } = parsed.data;
+
+  try {
+    const member = await requireMembership(workspaceId);
+    const result = await claims.unmarkReply(member, companyId, outreachId);
     if (!result.ok) return result;
   } catch (e) {
     return failure(e);

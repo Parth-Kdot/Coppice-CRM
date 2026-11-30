@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { Channel, DraftKind, Stage } from "@/generated/prisma/enums";
+import { Channel, DraftKind, ProspectLane, Stage } from "@/generated/prisma/enums";
 import { clamped, keptItems } from "@/lib/ai/schema";
 import { domainKey } from "@/lib/duplicates";
 import { placeholderProblem } from "@/lib/placeholders";
@@ -22,6 +22,8 @@ import {
   SMART_STAGES,
   SOURCE_LABEL_MAX,
   BRIEF_SOURCES_MAX,
+  PROSPECT_LANES,
+  SCOUT_PAGES_MAX,
   TEMPLATE_LIMITS,
   DRAFT_NOTE_MAX,
   WORKSPACE_NAME_MAX,
@@ -35,6 +37,10 @@ export {
   AI_LIMIT_MAX,
   BOARD_QUERY_MAX,
   BRIEF_SOURCES_MAX,
+  LANE_LABELS,
+  PROSPECT_LANES,
+  SCOUT_PAGES_MAX,
+  SCOUT_RUNS_PER_DAY,
   CLAIM_WINDOW_MAX_DAYS,
   CLAIM_WINDOW_MIN_DAYS,
   COMPANY_LIMITS,
@@ -56,7 +62,7 @@ export {
   WORKSPACES_SHOWN,
   boardQuery,
 } from "@/lib/limits";
-export type { BoardFilters, ImportField, StageName } from "@/lib/limits";
+export type { BoardFilters, ImportField, ProspectLaneName, StageName } from "@/lib/limits";
 
 // Postgres can't store a NUL character (U+0000) in text: the insert fails with an error page
 // instead of a message. Every free-text field refuses it up front.
@@ -220,7 +226,9 @@ const separateFrom = z
   .transform((v) => (v ? v.split(",") : []))
   .pipe(z.array(id).max(20, "Too many look-alikes to keep apart at once; save again."));
 
-export const createCompanySchema = companyFieldsSchema.extend({ workspaceId: id, separateFrom });
+// prospectId: the Prospect Scout suggestion the Add form was opened from, if any. It never decides
+// whether the company is saved; a stale one is ignored (app/(app)/[workspaceId]/companies/actions.ts).
+export const createCompanySchema = companyFieldsSchema.extend({ workspaceId: id, separateFrom, prospectId: optionalId });
 
 // What the edit form showed when it loaded, compared exactly against the database, so it isn't
 // trimmed. Only capped, since these are values we stored ourselves.
@@ -582,10 +590,19 @@ const sourceUrl = z.string().transform((value, ctx) => {
   }
   return checked.url.href;
 });
+// A Scout lane, or empty for "Research briefs only".
+const LANES_MATCH: Same<(typeof PROSPECT_LANES)[number], ProspectLane> = true;
+void LANES_MATCH;
+const scoutLane = z
+  .enum(ProspectLane)
+  .or(z.literal(""))
+  .nullish()
+  .transform((v) => v || null);
 export const addResearchSourceSchema = z.object({
   workspaceId: id,
   url: sourceUrl,
   label: optionalText(SOURCE_LABEL_MAX, "Label"),
+  lane: scoutLane,
 });
 export const researchSourceRefSchema = z.object({ workspaceId: id, sourceId: id });
 export const renameResearchSourceSchema = researchSourceRefSchema.extend({
@@ -596,6 +613,21 @@ export const renameResearchSourceSchema = researchSourceRefSchema.extend({
     .max(SOURCE_LABEL_MAX, `A label can be at most ${SOURCE_LABEL_MAX} characters.`)
     .refine(hasNoNul, NUL_MESSAGE),
 });
+
+export const setResearchSourceLaneSchema = researchSourceRefSchema.extend({ lane: scoutLane });
+
+// ----- Prospect Scout -----
+
+// "Look for prospects": which Scout pages to read (checkboxes).
+export const startScoutSchema = z.object({
+  workspaceId: id,
+  sourceIds: z
+    .array(id)
+    .transform((ids) => [...new Set(ids)])
+    .pipe(z.array(id).min(1, "Pick at least one Scout page.").max(SCOUT_PAGES_MAX, `Pick at most ${SCOUT_PAGES_MAX} Scout pages.`)),
+});
+// "Set aside" (aside=1) and "Bring back" (aside=0) on one suggestion.
+export const setProspectAsideSchema = z.object({ workspaceId: id, prospectId: id, aside: z.enum(["1", "0"]).transform((v) => v === "1") });
 
 // "Research who to contact": which approved sources to read for this company (checkboxes).
 export const requestBriefSchema = companyRefSchema.extend({
@@ -781,6 +813,12 @@ export const mcpMarkReplySchema = z.object({
   outreachId: mcpId("The outreach entry that got the reply, from get_company."),
 });
 
+export const mcpUnmarkReplySchema = z.object({
+  workspaceId: mcpWorkspace,
+  companyId: mcpCompany,
+  outreachId: mcpId("The outreach entry marked by mistake, from get_company."),
+});
+
 export const mcpSetFollowUpSchema = z.object({
   workspaceId: mcpWorkspace,
   companyId: mcpCompany,
@@ -850,7 +888,32 @@ export const mcpSaveResearchSourceSchema = z.object({
   workspaceId: mcpWorkspace,
   sourceId: mcpId("The source to rename, from list_research_sources. Leave out to add a new source.").optional(),
   url: mcpText(SOURCE_URL_MAX, "The page's address for a new source, like https://acme.com/careers. A source's address cannot be changed.").optional(),
-  label: mcpText(SOURCE_LABEL_MAX, "The source's label. Required to rename; optional for a new source.").optional(),
+  label: mcpText(SOURCE_LABEL_MAX, "The source's label. Required to rename unless you send scoutLane; optional for a new source.").optional(),
+  scoutLane: z
+    .enum(ProspectLane)
+    .nullable()
+    .optional()
+    .describe("Mark the page for Prospect Scout with this kind of prospect, or null for research briefs only. Leave out to keep it as it is."),
+});
+
+export const MCP_PROSPECT_DECISIONS = ["add", "set_aside", "bring_back"] as const;
+export const mcpListProspectsSchema = z.object({
+  workspaceId: mcpWorkspace,
+  lane: z.enum(ProspectLane).optional().describe("Only suggestions from Scout pages of this kind."),
+  setAside: z.boolean().optional().describe("List the suggestions people set aside instead of the new ones."),
+  cursor: mcpCursor,
+});
+export const mcpDecideProspectSchema = z.object({
+  workspaceId: mcpWorkspace,
+  prospectId: mcpId("The suggestion's id, from list_prospects."),
+  decision: z
+    .enum(MCP_PROSPECT_DECISIONS)
+    .describe("add: save it as a company (the person agreed). set_aside: hide it. bring_back: show a set-aside suggestion again."),
+  name: mcpText(COMPANY_LIMITS.name, "For add: the company's name. Leave out to use the suggestion's name.").optional(),
+  industry: mcpText(COMPANY_LIMITS.industry, "For add: its industry. Leave out if unknown.").optional(),
+  website: mcpText(COMPANY_LIMITS.website, "For add: its website. Leave out to use the suggestion's website, if it has one.").optional(),
+  notes: mcpText(COMPANY_LIMITS.notes, "For add: notes. Leave out to note where Prospect Scout found it.").optional(),
+  separateFrom: mcpSeparateFrom,
 });
 
 export const mcpSetResearchSourceArchivedSchema = z.object({
@@ -863,7 +926,7 @@ export const mcpAcceptBriefItemSchema = z.object({
   workspaceId: mcpWorkspace,
   companyId: mcpCompany,
   briefId: mcpId("The brief's id, from get_company."),
-  itemId: mcpText(40, "The brief item's id, or a team inbox's id, from get_company."),
+  itemId: mcpText(40, "The id of a brief entry from get_company: a door (i1), campus tie (t1), red flag (r1), the hook (h1), the suggested ask (a1), or a team inbox (m1-1)."),
 });
 
 // Settings > AI assistants: Disconnect one of your own assistants (lib/mcp/connections.ts). The
@@ -1006,6 +1069,8 @@ export const scorecardReplySchema = z.object({
     .max(SCORECARD_MAX_PARAGRAPHS),
 });
 export type ScorecardReply = z.output<typeof scorecardReplySchema>;
+// The Monday brief's reply (lib/weekly-brief): the same shape, checked by the same code.
+export const weeklyBriefReplySchema = scorecardReplySchema;
 
 // The Template Lab's variants. A variant over its limits is dropped on its own (a summary is cut
 // to fit) instead of losing the whole reply; code checks each one that is left (lib/template-lab/check.ts).

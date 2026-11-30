@@ -939,6 +939,9 @@
     margin-right: 8px;
     vertical-align: 1px;
   }
+  .lg-entryby .lg-unmark {
+    margin-right: 8px;
+  }
   .lg-entrynote {
     margin-top: 2px;
   }
@@ -1058,6 +1061,15 @@
     align-items: center;
     gap: 10px 18px;
   }
+  .lg-btn-stack {
+    display: inline-grid;
+  }
+  .lg-btn-stack > span {
+    grid-area: 1 / 1;
+  }
+  .lg-btn-stack > [data-shown="false"] {
+    visibility: hidden;
+  }
   .lg-draftgo .lg-hint {
     flex: 1 1 320px;
     max-width: 70ch;
@@ -1076,13 +1088,33 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
     align-items: start;
     gap: 24px;
-    margin-top: 22px;
   }
   .lg-letter {
     min-width: 0;
     padding: 18px 20px 20px;
     border: 1px solid var(--edge);
     background: var(--sheet);
+  }
+  /* While the two drafts are written, placeholder cards hold the place of the letters, so the
+     page below does not move when they land. Each is as tall as the shortest real letter (one
+     with nothing flagged), measured at each width: a longer letter grows past it and only moves
+     what is already below the fold, while a taller placeholder would pull the page up. */
+  .lg-letter-wait {
+    min-height: 944px;
+    border-style: dashed;
+    background: transparent;
+  }
+  /* The wait line's slot above the letters. It keeps its height when the line is gone, so
+     showing or hiding the line moves nothing. */
+  .lg-letters-slot {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    min-height: 64px;
+    margin-top: 6px;
+  }
+  .lg-letters-slot > .lg-quill-wait {
+    padding: 0;
   }
   .lg-letter-head {
     display: flex;
@@ -1179,51 +1211,6 @@
     font-size: var(--fs-1);
     font-weight: 600;
   }
-  .lg-findings {
-    list-style: none;
-    display: grid;
-    gap: 8px;
-    margin-top: 6px;
-    font-size: var(--fs-2);
-  }
-  .lg-findings li {
-    display: grid;
-    grid-template-columns: 8.5rem minmax(0, 1fr);
-    column-gap: 10px;
-    row-gap: 2px;
-    align-items: baseline;
-  }
-  .lg-fkind {
-    display: inline-block;
-    justify-self: start;
-    padding: 1px 6px;
-    border: 1px solid var(--edge);
-    border-radius: 2px;
-    background: var(--sheet);
-    color: var(--ink);
-    font-size: var(--fs-1);
-    font-weight: 600;
-    text-align: center;
-    white-space: nowrap;
-  }
-  .lg-findings mark {
-    display: inline-block;
-    padding-bottom: 3px;
-  }
-  .lg-fwhy {
-    display: block;
-    margin-top: 2px;
-    color: var(--ink-2);
-    font-size: var(--fs-2);
-  }
-  .lg-flag {
-    background: transparent;
-    color: inherit;
-    font-weight: 600;
-    text-decoration: underline wavy var(--rust);
-    text-decoration-thickness: 1.5px;
-    text-underline-offset: 4px;
-  }
   .lg-cc-actions {
     display: flex;
     flex-wrap: wrap;
@@ -1309,11 +1296,6 @@
       grid-template-columns: minmax(0, 1fr);
     }
   }
-  @container aitools (max-width: 520px) {
-    .lg-findings li {
-      grid-template-columns: minmax(0, 1fr);
-    }
-  }
   @media (max-width: 359px) {
     .lg-route-stop:not([data-state="current"]) .lg-route-name {
       position: absolute;
@@ -1390,11 +1372,11 @@
     .lg-letter {
       padding: 14px 14px 16px;
     }
-    .lg-fkind {
-      justify-self: start;
+    .lg-letter-wait {
+      min-height: 1217px;
     }
-    .lg-findings li {
-      grid-template-columns: minmax(0, 1fr);
+    .lg-letters-slot {
+      min-height: 84px;
     }
     .lg-send-label {
       flex-basis: 100%;
