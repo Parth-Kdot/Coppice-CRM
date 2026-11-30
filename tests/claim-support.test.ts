@@ -4,7 +4,9 @@ import { yearWindow } from "@/lib/capsule/year";
 import { historyProof, ruleSupport } from "@/lib/claim-rules";
 import { claimSupport, historyLines, summarize, type ClaimSupport } from "@/lib/claim-support";
 import { dbToday } from "@/lib/claims";
+import { checkRules } from "@/lib/claim-rules";
 import { createCompany } from "@/lib/companies";
+import { addFact } from "@/lib/facts";
 import { prisma, withTenant } from "@/lib/db";
 import { DAY_MS } from "@/lib/dates";
 import { boardYearOf } from "@/lib/smart-import/dates";
@@ -195,6 +197,62 @@ describe("claimSupport, against the database", () => {
     expect(support.items).toEqual([
       { label: "Giving portal", title: "Fund i1", detail: "Takes requests.", deadline: null, quote: "Fund i1 gives $500.", url: "https://globex.com/giving" },
     ]);
+  });
+
+  // A brief from the brief-sections change: a door plus a campus tie, a red flag, the hook and the
+  // suggested ask, each quoting page 1.
+  async function sectionBrief(accepted: string[], ask: { factId: string; factText: string } | null = null) {
+    await withTenant(OWNER_A, async (tx) => {
+      const row = await tx.companyBrief.create({
+        data: {
+          workspaceId: "a",
+          companyId,
+          createdById: "ownerA",
+          status: "READY",
+          createdAt: inYear(thisYear),
+          accepted,
+          brief: {
+            items: [{ id: "i1", door: "GIVING", title: "Community Fund", detail: "Takes requests.", deadline: null, page: 1, quote: "The fund gives $500." }],
+            ties: [{ id: "t1", title: "Alumni Network", detail: "Hosts campus nights.", page: 1, quote: "Our alumni network hosts 12 campus nights a year." }],
+            flags: [{ id: "r1", kind: "ELIGIBILITY", title: "Registered groups only", page: 1, quote: "Only groups with 50 members or more may apply." }],
+            hook: { id: "h1", line: "Globex opened a local lab", page: 1, quote: "Globex opened a lab with 300 engineers." },
+            ask: ask ? { id: "a1", factId: ask.factId, factText: ask.factText, reason: "They fund tech events.", page: 1, quote: "We fund tech events." } : null,
+          },
+        },
+        select: { id: true },
+      });
+      await tx.companyBriefPage.create({ data: { workspaceId: "a", briefId: row.id, position: 1, url: "https://globex.com/about", finalUrl: "https://globex.com/about" } });
+    });
+  }
+
+  it("accepted brief sections are support; unaccepted ones are not", async () => {
+    await sectionBrief(["t1", "r1"]);
+    const support = await claimSupport(OWNER_A, companyId, today);
+    expect(support.items.map((i) => [i.label, i.title])).toEqual([
+      ["Campus ties", "Alumni Network"],
+      ["Red flags: Eligibility rules", "Registered groups only"],
+    ]);
+    const rules = { factNumbers: [], website: null, support: ruleSupport(support) };
+    // A number from an accepted tie passes in a sentence about it.
+    expect(checkRules("Your alumni network hosts 12 campus nights.", rules)).toEqual([]);
+    expect(checkRules("We have 50 members, so we're registered.", rules)).toEqual([]);
+    // The hook was not accepted, so its number is still flagged.
+    expect(checkRules("Globex opened a lab with 300 engineers.", rules).map((f) => f.quote)).toEqual(["300"]);
+  });
+
+  it("an accepted hook backs its own number once accepted", async () => {
+    await sectionBrief(["h1"]);
+    const rules = { factNumbers: [], website: null, support: ruleSupport(await claimSupport(OWNER_A, companyId, today)) };
+    expect(checkRules("Globex opened a local lab with 300 engineers.", rules)).toEqual([]);
+  });
+
+  it("an accepted suggested ask counts only while its fact is still verified with the same text", async () => {
+    const fact = await addFact(OWNER_A, "Gold tier: $2,500 with a booth.");
+    if (!fact.ok) throw new Error(fact.error);
+    await sectionBrief(["a1"], { factId: fact.data.factId, factText: "Gold tier: $2,500 with a booth." });
+    expect((await claimSupport(OWNER_A, companyId, today)).items.map((i) => [i.label, i.title])).toEqual([["Suggested ask", "Gold tier: $2,500 with a booth."]]);
+    await withTenant(OWNER_A, (tx) => tx.factSheetItem.update({ where: { id: fact.data.factId }, data: { text: "Gold tier: $3,000 with a booth." } }));
+    expect((await claimSupport(OWNER_A, companyId, today)).items).toEqual([]);
   });
 
   it("reads the logged history by board year", async () => {

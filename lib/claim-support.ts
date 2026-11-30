@@ -2,8 +2,9 @@ import type { Stage } from "@/generated/prisma/enums";
 import { yearWindow } from "@/lib/capsule/year";
 import { dayString, DAY_MS, formatYmd } from "@/lib/dates";
 import { withTenant, type Tenant } from "@/lib/db";
-import { storedItems } from "@/lib/research/brief";
+import { parseStoredBrief, type StoredBrief } from "@/lib/research/brief";
 import { DOOR_LABELS } from "@/lib/research/doors";
+import { FLAG_LABELS, SECTION_HEADINGS } from "@/lib/research/sections";
 import { boardYearOf, yearLabel } from "@/lib/smart-import/dates";
 
 // What the Claim Checker may use as proof besides the verified facts: the research brief items a
@@ -14,7 +15,9 @@ import { boardYearOf, yearLabel } from "@/lib/smart-import/dates";
 // Server only. The rules in the browser get a plain copy of this (ruleSupport in
 // lib/claim-rules.ts); the AI check gets the items' text and historyLines.
 
-// One accepted brief item: its label ("Giving portal"), the brief's own text and the page it cites.
+// One accepted brief item: its label ("Giving portal", "Campus ties", "Red flags: Eligibility
+// rules"), the brief's own text and the page it cites. Doors and every brief section count, but
+// only the entries an officer accepted.
 export type SupportItem = { label: string; title: string; detail: string; deadline: string | null; quote: string; url: string };
 // One board year (by its starting year) of this company's history. `committed` holds only moves to
 // Committed that lasted (see LASTING_DAYS).
@@ -116,7 +119,7 @@ export function historyLines(s: Pick<ClaimSupport, "years" | "currentYear">): st
 export async function claimSupport(tenant: Tenant, companyId: string, today: string): Promise<ClaimSupport> {
   const currentYear = boardYearOf(today);
   const where = { companyId, workspaceId: tenant.workspaceId };
-  const { briefs, outreach, moves } = await withTenant(tenant, async (tx) => {
+  const { briefs, outreach, moves, facts } = await withTenant(tenant, async (tx) => {
     const briefs = await tx.companyBrief.findMany({
       where: { ...where, status: "READY", accepted: { isEmpty: false }, createdAt: { gte: yearWindow(currentYear - 1).from } },
       // Never the pages' inboxes or stored text: only where each page ended up.
@@ -131,18 +134,47 @@ export async function claimSupport(tenant: Tenant, companyId: string, today: str
       orderBy: [{ changedAt: "asc" }, { id: "asc" }],
       take: 500,
     });
-    return { briefs, outreach, moves };
+    // An accepted suggested ask counts only while the fact it copied is still verified with the
+    // same text, the same "changed" rule the brief panel shows.
+    const askFacts = briefs.flatMap((b) => {
+      const ask = parseStoredBrief(b.brief)?.ask;
+      return ask && b.accepted.includes(ask.id) ? [ask.factId] : [];
+    });
+    const facts = askFacts.length
+      ? await tx.factSheetItem.findMany({ where: { id: { in: askFacts }, workspaceId: tenant.workspaceId, verifiedAt: { not: null } }, select: { id: true, text: true } })
+      : [];
+    return { briefs, outreach, moves, facts };
   });
 
+  const verified = new Map(facts.map((f) => [f.id, f.text]));
   const items = briefs
     .flatMap((brief) => {
+      const stored = parseStoredBrief(brief.brief);
+      if (!stored) return [];
       const urls = new Map(brief.pages.map((p) => [p.position, p.finalUrl]));
-      return storedItems(brief.brief).flatMap((item): SupportItem[] => {
-        const url = urls.get(item.page);
-        if (!url || !brief.accepted.includes(item.id)) return [];
-        return [{ label: DOOR_LABELS[item.door], title: item.title, detail: item.detail, deadline: item.deadline, quote: item.quote, url }];
+      return sectionItems(stored).flatMap(({ id, page, item }) => {
+        const url = urls.get(page);
+        return url && brief.accepted.includes(id) ? [{ ...item, url }] : [];
       });
     })
+    .filter((item) => item.factId === undefined || verified.get(item.factId) === item.title)
+    .map((item): SupportItem => ({ label: item.label, title: item.title, detail: item.detail, deadline: item.deadline, quote: item.quote, url: item.url }))
     .slice(0, SUPPORT_ITEMS);
   return { items, ...summarize(outreach, moves, currentYear) };
+}
+
+type Entry = { id: string; page: number; item: Omit<SupportItem, "url"> & { factId?: string } };
+
+// Every entry of a stored brief in the order the brief panel shows them: doors, campus ties, red
+// flags, the hook, the suggested ask (whose title is the verified fact's text, as stored).
+function sectionItems(b: StoredBrief): Entry[] {
+  return [
+    ...b.items.map((i) => ({ id: i.id, page: i.page, item: { label: DOOR_LABELS[i.door], title: i.title, detail: i.detail, deadline: i.deadline, quote: i.quote } })),
+    ...b.ties.map((t) => ({ id: t.id, page: t.page, item: { label: SECTION_HEADINGS.ties, title: t.title, detail: t.detail, deadline: null, quote: t.quote } })),
+    ...b.flags.map((f) => ({ id: f.id, page: f.page, item: { label: `${SECTION_HEADINGS.flags}: ${FLAG_LABELS[f.kind]}`, title: f.title, detail: "", deadline: null, quote: f.quote } })),
+    ...(b.hook ? [{ id: b.hook.id, page: b.hook.page, item: { label: SECTION_HEADINGS.hook, title: b.hook.line, detail: "", deadline: null, quote: b.hook.quote } }] : []),
+    ...(b.ask
+      ? [{ id: b.ask.id, page: b.ask.page, item: { label: SECTION_HEADINGS.ask, title: b.ask.factText, detail: b.ask.reason, deadline: null, quote: b.ask.quote, factId: b.ask.factId } }]
+      : []),
+  ];
 }

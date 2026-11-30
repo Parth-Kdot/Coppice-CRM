@@ -269,7 +269,8 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
               follow-up it also carries the date and channel of each of the last five earlier outreach entries, whether they replied and whether that reply was followed by a decline, and the
               subject of its AI draft with the names put back to placeholders.
               {" "}A &ldquo;Who to contact&rdquo; brief sends Gemini only the public text and addresses of the research pages an owner approved, with email
-              addresses and phone numbers masked, plus the company&apos;s name and website; never your notes or contacts.
+              addresses and phone numbers masked, plus the company&apos;s name and website and your verified facts that name a sponsorship tier or price,
+              so the brief can suggest which tier to ask for; never your notes or contacts.
               {" "}The claim check on a draft also sends the research brief items someone accepted for that company (the brief&apos;s own text,
               written from public pages an owner approved, never the notes field itself) and a summary of the company&apos;s history by board
               year: how many outreach entries and replies, and the month of any move to Committed or Declined. Never note text, names or who did what.
