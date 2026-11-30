@@ -4,7 +4,9 @@ import { archiveTemplate, createTemplate, unarchiveTemplate, updateTemplate } fr
 import { Disclosure, LazyDisclosure } from "@/components/ledger/disclosure";
 import { TryVariantMenu } from "@/components/ledger/lab/variant-menu";
 import { ShowMore } from "@/components/ledger/show-more";
+import { checkTemplateRules } from "@/lib/claim-rules";
 import { EXPERIMENT_LOCKED, type TemplateRow } from "@/lib/templates";
+import { FindingList } from "./finding-list";
 import { StampOnNew } from "./stamp-on-new";
 import { TemplateInputs } from "./template-inputs";
 import "./templates.css";
@@ -29,7 +31,12 @@ const usedLine = (uses: number) => (uses === 0 ? "Not used yet" : uses === 1 ? "
 // until the experiment ends: the row says so before anything is clicked, in the server's own words.
 export type TemplatesLab = { aiOn: boolean; running: boolean; arms: Record<string, string> };
 
-export function TemplatesSection({ isOwner, workspaceId, templates, lab }: { isOwner: boolean; workspaceId: string; templates: TemplateRow[]; lab?: TemplatesLab }) {
+// `factNumbers`: the numbers in the workspace's verified facts, for the Claim Checker's rules. Each
+// active row lists what they find ("Used 3 times · 1 to check"), for officers too, since they copy
+// the text into their own mail; the edit and add forms recheck as the owner types.
+type Props = { isOwner: boolean; workspaceId: string; templates: TemplateRow[]; factNumbers: readonly string[]; lab?: TemplatesLab };
+
+export function TemplatesSection({ isOwner, workspaceId, templates, factNumbers, lab }: Props) {
   const active = templates.filter((t) => t.archivedAt === null);
   const archived = templates.filter((t) => t.archivedAt !== null);
   // Officers have nothing to do here until an owner adds one.
@@ -38,11 +45,26 @@ export function TemplatesSection({ isOwner, workspaceId, templates, lab }: { isO
 
   const armOf = (id: string) => lab?.arms[id];
 
+  // Only active rows are checked: an archived template has left the pickers and reaches no email.
+  const checks = new Map(active.map((t) => [t.id, checkTemplateRules(t.body, factNumbers)]));
+  const findingsOf = (t: TemplateRow) => checks.get(t.id) ?? [];
+
   const row = (t: TemplateRow) => (
     <li key={t.id} className="lg-tplrow" data-archived={t.archivedAt !== null || undefined} data-stamp-id={t.id}>
-      <Disclosure variant="inline" className="lg-tplrow-disc" summary={<span className="lg-tplname">{t.name}</span>} count={usedLine(t.uses)}>
+      <Disclosure
+        variant="inline"
+        className="lg-tplrow-disc"
+        summary={<span className="lg-tplname">{t.name}</span>}
+        count={findingsOf(t).length > 0 ? `${usedLine(t.uses)} · ${findingsOf(t).length} to check` : usedLine(t.uses)}
+      >
         {/* The whole text, unclipped (settings.css), so nothing needs scrolling inside a box. */}
         <p className="lg-tpltext">{t.body}</p>
+        {findingsOf(t).length > 0 && (
+          <div className="lg-tplcheck">
+            <p className="lg-tplcheck-title">Things to check</p>
+            <FindingList findings={findingsOf(t)} />
+          </div>
+        )}
         {armOf(t.id) && t.archivedAt === null && (
           <p className="lg-hint lg-armnote" id={`tpl-${t.id}-lock`}>
             Arm {armOf(t.id)} of the running experiment. Its text is fixed and it can&apos;t be archived. You can still rename it. {EXPERIMENT_LOCKED}{" "}
@@ -75,7 +97,14 @@ export function TemplatesSection({ isOwner, workspaceId, templates, lab }: { isO
                   >
                     {ids}
                     <input type="hidden" name="templateId" value={t.id} />
-                    <TemplateInputs key={`${t.name}\n${t.body}`} idPrefix={`tpl-${t.id}`} name={t.name} body={t.body} bodyLocked={armOf(t.id) !== undefined} />
+                    <TemplateInputs
+                      key={`${t.name}\n${t.body}`}
+                      idPrefix={`tpl-${t.id}`}
+                      name={t.name}
+                      body={t.body}
+                      bodyLocked={armOf(t.id) !== undefined}
+                      factNumbers={factNumbers}
+                    />
                     {t.uses > 0 && !armOf(t.id) && <p className="lg-hint">Outreach already logged keeps counting for this template. For a real rewrite, archive it and add a new one.</p>}
                   </ActionForm>
                 </LazyDisclosure>
@@ -143,7 +172,7 @@ export function TemplatesSection({ isOwner, workspaceId, templates, lab }: { isO
           <ActionForm action={createTemplate} submitLabel="Add template" successMessage="Template added." className="lg-editform" focusAfter="#tpl-new-name">
             {ids}
             {/* Keyed by the count, so the boxes empty once a template is added. */}
-            <TemplateInputs key={templates.length} idPrefix="tpl-new" />
+            <TemplateInputs key={templates.length} idPrefix="tpl-new" factNumbers={factNumbers} />
           </ActionForm>
         </LazyDisclosure>
       )}

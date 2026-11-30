@@ -1,12 +1,13 @@
 "use client";
 
 import { useActionState, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { FindingList } from "./finding-list";
 import { AiDraftIcon, WarningIcon } from "./icons";
 import { focusSoon } from "./focus";
 import { QuillWait, Tick } from "./marks";
 import { ErrorLine } from "./shared";
 import type { DraftCheck } from "@/lib/claim-check";
-import { checkRules, type Finding, type FindingKind, type RuleContext } from "@/lib/claim-rules";
+import { checkRules, type RuleContext } from "@/lib/claim-rules";
 import type { ActionResult } from "@/lib/validation";
 import "./company.css";
 
@@ -21,13 +22,6 @@ type Props = {
   body: string;
   initial: DraftCheck | null;
   n: number;
-};
-
-const KIND_LABELS: Record<FindingKind, string> = {
-  number: "Number",
-  link: "Link",
-  history: "History",
-  unsupported: "Not in the facts",
 };
 
 // The text with each flagged quote underlined, so the officer sees what to check in context.
@@ -63,22 +57,6 @@ function Flagged({ text, quotes }: { text: string; quotes: string[] }) {
   });
   if (cursor < text.length) parts.push(text.slice(cursor));
   return <>{parts}</>;
-}
-
-function FindingList({ findings }: { findings: Finding[] }) {
-  return (
-    <ul className="lg-findings">
-      {findings.map((f) => (
-        <li key={`${f.kind}:${f.quote}`}>
-          <span className="lg-fkind">{KIND_LABELS[f.kind]}</span>
-          <span>
-            <mark className="lg-flag">{f.quote}</mark>
-            <span className="lg-fwhy">{f.reason}</span>
-          </span>
-        </li>
-      ))}
-    </ul>
-  );
 }
 
 // The Claim Checker's box under a draft. The rules rerun on every keystroke; the AI's findings
