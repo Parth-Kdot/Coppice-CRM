@@ -11,7 +11,7 @@ Coppice is a shared sponsor outreach workspace for student clubs whose officers 
 - **CSV import.** Bring in last year's spreadsheet. Coppice guesses the columns, lets you fix the mapping, rejects rows it cannot use with a reason, and shows look-alike companies (same name or same website, in the file or already in Coppice) so a person decides what counts as a duplicate.
 - **Claims.** Before you reach out to a company, you claim it. Everyone can see who holds it and until when. The claim lapses if nothing is logged within the workspace's claim window (14 days unless an Owner changes it). Two officers pressing Claim at the same moment cannot both win.
 - **Queue and board.** The queue shows what is overdue, what is due, what is up for grabs and the companies never contacted, most overdue first. The board shows every company by stage.
-- **Logging outreach.** Record the channel, a note, the template used and the next follow-up date. Logging renews your claim and sends the company back to the queue on its date. Mark which entry got the reply.
+- **Logging outreach.** Record the channel, a note, the template used and the next follow-up date. Logging renews your claim and sends the company back to the queue on its date. Mark which entry got the reply, a no included.
 - **Templates and stats.** The stats page ranks email templates by reply rate with a likely range, and only names a best or worst when the ranges allow it. Beside each rated template in use it shows the chance its true reply rate is higher than the other rated ones, worked out exactly in code, which never decides best or worst. It can split by industry or by touch.
 - **Time Capsule.** A recap of the board year, counted by code from the outreach log. Owners build a handoff for the next board in six steps (who is leaving, relationship cards, review, playbook, re-contact calendar, publish). Officers read it once it is published, and a year switcher keeps older handoffs readable.
 - **Getting started.** The first time someone opens a workspace, a short tour points at the real controls. It can be replayed from the account menu.
@@ -126,7 +126,7 @@ Running it again is safe. It rebuilds only the demo workspace, with the same ids
 
 ### Trying the AI features without keys
 
-Both providers' SDKs read a base URL from the environment, so you can point the app at a local stand-in server while you work: start the dev server with `GOOGLE_GEMINI_BASE_URL` and `GROQ_BASE_URL` set to your stand-in and dummy values for `GEMINI_API_KEY` and `GROQ_API_KEY`, then switch AI on for the workspace in Settings. Tests never call a live provider; they use recorded replies.
+Both providers' SDKs read a base URL from the environment, so you can point the app at a local stand-in server while you work: start the dev server with `GOOGLE_GEMINI_BASE_URL` and `GROQ_BASE_URL` set to your stand-in and dummy values for `GEMINI_API_KEY` and `GROQ_API_KEY`, then switch AI on for the workspace in Settings. Tests never call a live provider; they use recorded replies. `npm test` clears these variables and refuses any request that leaves the machine, so a test that forgets its recorded reply fails instead of reaching a provider.
 
 ## Commands
 
