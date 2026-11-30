@@ -24,11 +24,23 @@ The same company as another officer sees it: who holds it, until when, and no lo
 
 ![Template stats: reply rate per template with a likely range, and a best and worst named](docs/screenshots/stats.png)
 
-Template stats rank templates by reply rate and only name a best or worst when the ranges allow it.
+Template stats show each template's reply rate with a likely range, and hold back a best or worst until there are enough sends.
 
 ![Ask Coppice after the Who's overdue starter, listing overdue companies](docs/screenshots/ask.png)
 
 Ask Coppice answering a starter question. Starters run in code, with no AI call.
+
+![The Monday brief at the top of the queue: last week's outreach and the coming week, every number in a chip](docs/screenshots/weekly-brief.png)
+
+The Monday brief on the queue home. Code counts every number; the model only writes the words around them.
+
+![Find prospects: the latest Scout run and the companies it found, each with the line that names it](docs/screenshots/prospects.png)
+
+Prospect Scout's suggestions, each quoting the approved page that names it. Nothing becomes a company until a member adds it.
+
+![A research brief: a giving portal, campus ties, a red flag, an outreach hook and a suggested ask, each quoting its page](docs/screenshots/company-brief.png)
+
+A research brief on a company page. Every line quotes the approved page it came from, and the suggested ask quotes a verified tier fact.
 
 ![The Time Capsule: the year in numbers and the first step of the handoff to next year's board](docs/screenshots/capsule.png)
 
@@ -61,14 +73,14 @@ All of these are off until an Owner switches AI on for the workspace in Settings
 - **Pitch drafter.** Pick a contact, leave an optional note, and get two email drafts (Gemini) written only from verified facts. Drafts open in your own Gmail, Outlook or mail app.
 - **Claim checker.** Every draft is checked by code for numbers no verified fact supports, claims of past history with the company and outside links. An optional Gemini pass reads the draft against the facts too. Both also accept the research brief items someone added to the company's notes and the company's logged history: a move to Committed that lasted a week backs "sponsored us before", and a reply in an earlier board year backs "worked with you before" unless the company later declined.
 - **Smart import.** Reads free-text notes in a sheet ("emailed 3/2 by Sam, said reach out in Aug") and proposes a stage, dates and a contact, each with the text it came from. Groq reads the cells, since they can hold names. Gemini only suggests columns and look-alike company names.
-- **Research briefs.** On a company page, "Who to contact" reads only web pages an Owner approved in Settings and lists official ways in (university relations, campus recruiting, giving programs). Every line quotes and links its page. Nothing reaches the company until someone adds a line to its notes.
+- **Research briefs.** On a company page, "Who to contact" reads only web pages an Owner approved in Settings and lists official ways in (university relations, campus recruiting, giving programs). Every line quotes and links its page. Nothing reaches the company until someone adds a line to its notes. A brief can also list campus ties, red flags such as eligibility rules, an outreach hook, and a suggested ask that quotes one of the club's verified tier facts word for word.
 - **Prospect Scout.** "Find prospects" reads pages an Owner marked for Scout in Settings, such as other clubs' sponsor pages, and lists the companies they name (Gemini), each with the line that names it. Code keeps a suggestion only if that line is really on the page, leaves out companies the workspace already has, and drops any name that could be a person's. Nothing becomes a company until a member adds it through the normal Add form.
 - **Ask Coppice.** A question in plain English at `/<workspace>/ask`. Groq turns it into a small structured intent and code reads the answer from the workspace. Anything it proposes (claim, release, log, move a stage, set a follow-up date) is a confirm card that calls the same actions as the rest of the app. Four starter chips work without a Groq key.
 - **Monday brief.** A card at the top of the queue home with last week's numbers and the coming week's (overdue, due by Sunday, claims ending), counted by code. The first time anyone opens the queue in a week, one Groq call writes a few sentences around those numbers, and every number in them is a chip code wrote; a reply with a digit, a ranking word or contact details is refused. Under it, each person sees their own claims that end this week. Hidden when AI is off; about 4 calls a month, skipped when fewer than 20 of the workspace's calls are left.
 - **Explain these numbers and the Template Lab.** On the stats page, Gemini puts words around numbers the page already holds, and an Owner can ask for two or three variants of a template that each change one thing and run them as an experiment. Code checks every reply.
 - **Time Capsule cards and Ask the Archive.** Groq writes relationship-card bullets and answers questions from the workspace's notes. Each bullet or sentence is kept only if code finds the note's quote behind it.
 
-Each person has a daily limit on drafts (40), briefs (10), Ask Coppice questions (50) and archive questions (30), and each workspace has a monthly call limit that an Owner can change.
+Each person has a daily limit on drafts (40), briefs (10), Ask Coppice questions (50), archive questions (30) and, for Owners, Prospect Scout runs (5), and each workspace has a monthly call limit that an Owner can change.
 
 ### Assistants
 
@@ -181,15 +193,15 @@ npm run screenshots  # retake the README screenshots from the demo workspace (se
 
 `npm test` creates and migrates its own database (`boilerpitch_test`) next to the dev one, so it never wipes the data you are clicking around in. CI (`.github/workflows/ci.yml`) runs `npm ci`, `db:setup`, typecheck, lint and tests against Postgres 17.
 
-`npm run screenshots` rebuilds the demo workspace (like `npm run db:seed`), signs in as the made-up people with the test session helper, and saves the PNGs in `docs/screenshots/` with headless Chrome. It needs the same `.env`, Chrome (set `CHROME_PATH` if it is not `google-chrome` on your path, and `CHROME_NO_SANDBOX=1` when running as root in a container) and a production server of this checkout on port 3000. Start that server with no Gemini key and a dummy Groq key aimed at a closed port, so no AI call can leave the machine and the "needs a Groq key" hint stays off the pictures:
+`npm run screenshots` rebuilds the demo workspace (like `npm run db:seed`), signs in as the made-up people with the test session helper, and saves the PNGs in `docs/screenshots/` with headless Chrome. It needs the same `.env`, Chrome (set `CHROME_PATH` if it is not `google-chrome` on your path, and `CHROME_NO_SANDBOX=1` when running as root in a container) and a production server of this checkout on port 3000. Start that server with dummy Gemini and Groq keys aimed at a closed port, so the AI screens render, no AI call can leave the machine, and the "needs a Groq key" hint stays off the pictures:
 
 ```bash
 npm run build
-GEMINI_API_KEY= GROQ_API_KEY=capture-dummy GROQ_BASE_URL=http://127.0.0.1:9 npm start
+GEMINI_API_KEY=capture-dummy GOOGLE_GEMINI_BASE_URL=http://127.0.0.1:9 GROQ_API_KEY=capture-dummy GROQ_BASE_URL=http://127.0.0.1:9 npm start
 npm run screenshots  # in a second terminal
 ```
 
-It refuses to run unless both database URLs and the server address (`SCREENSHOT_BASE_URL`, default `http://localhost:3000`) are local. Before it finishes it deletes the sessions it made and the owner's Ask Coppice threads in the demo workspace, and puts the workspace's AI switch back where it was.
+It refuses to run unless both database URLs and the server address (`SCREENSHOT_BASE_URL`, default `http://localhost:3000`) are local. The Scout run, the Monday brief and the research brief in the pictures are stored rows that `scripts/screenshot-fixtures.ts` writes into the demo workspace, so no model is asked; this week's Monday brief for the demo workspace is replaced. Before it finishes it deletes those rows, the sessions it made and the owner's Ask Coppice threads in the demo workspace, and puts the workspace's AI switch back where it was.
 
 ## Architecture
 
@@ -217,7 +229,7 @@ Every model call goes through `runAi` (`lib/ai/run.ts`), which refuses when the 
 
 Which provider gets what:
 
-- **Gemini** gets text that is not about your contacts, with emails and phone numbers masked: the fact sheet's PDF text, the drafter and claim checker (verified facts and template text, never contact names; the claim checker also gets the research brief items someone accepted for the company and a code-written history summary per board year with outreach and reply counts and the month of any move to Committed or Declined, never the notes field, note text or who did what; and an owner's Check with AI on one saved template, refused if the template holds an email address or phone number), Smart import's column and look-alike suggestions, the stats numbers and template text for Explain these numbers and the Template Lab, and the text of research pages an Owner approved, plus the verified facts that name a sponsorship tier or price, so a brief can suggest which tier to ask for, and for Prospect Scout the pages an Owner marked for Scout with their image descriptions. A name written in a packet, a template or on an approved page can still reach it. For research, code drops every passage that names a person before the brief is written, and Prospect Scout drops every suggestion that could be a person's name. Each feature has a main model and a fallback.
+- **Gemini** gets text that is not about your contacts, with emails and phone numbers masked: the fact sheet's PDF text, the drafter and claim checker (verified facts and template text, never contact names; the claim checker also gets the research brief items someone accepted for the company and a code-written history summary per board year with outreach and reply counts and the month of any move to Committed or Declined, never the notes field, note text or who did what; and an owner's Check with AI on one saved template, refused if the template holds an email address or phone number), Smart import's column and look-alike suggestions, the stats numbers and template text for Explain these numbers and the Template Lab (which also gets up to 40 verified facts), and the text of research pages an Owner approved, plus the verified facts that name a sponsorship tier or price, so a brief can suggest which tier to ask for, and for Prospect Scout the pages an Owner marked for Scout with their image descriptions. A name written in a packet, a template or on an approved page can still reach it. For research, code drops every passage that names a person before the brief is written, and Prospect Scout drops every suggestion that could be a person's name. Each feature has a main model and a fallback.
 - **Groq** gets anything that can hold a person's name or contact details, with emails and phone numbers masked: Smart import's free-text cells, Ask Coppice's question (with your last few questions, the company names it just showed you and your industry names), and the Time Capsule's cards and archive answers. The Monday brief on the queue home also goes to Groq, once per workspace a week: it sends the week's counts and the names of the templates the stats page rates best and worst, never a company, a person or a note.
 
 If a change alters what reaches a provider, the privacy wording on the home page (`components/landing/copy.ts`) and in Settings changes in the same commit.
