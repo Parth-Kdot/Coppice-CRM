@@ -30,6 +30,7 @@ const TENANT_TABLES = [
   "OnboardingProgress",
   "AssistantActivity",
   "PreviousVersion",
+  "WeeklyBrief",
   "FollowUpChange",
 ] as const;
 
