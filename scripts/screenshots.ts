@@ -212,6 +212,45 @@ async function evaluate<T>(cdp: Cdp, sessionId: string, expression: string): Pro
   return result.result.value as T;
 }
 
+// Runs a fixed function on the page with its values passed as arguments, so no value is ever
+// pasted into code the page runs.
+async function callOnPage<T>(cdp: Cdp, sessionId: string, fn: string, ...args: (string | boolean)[]): Promise<T> {
+  const target = await cdp.send<{ result: { objectId?: string } }>("Runtime.evaluate", { expression: "globalThis" }, sessionId);
+  if (!target.result.objectId) throw new Error("Could not reach the page.");
+  const result = await cdp.send<{ result: { value?: T }; exceptionDetails?: unknown }>(
+    "Runtime.callFunctionOn",
+    { functionDeclaration: fn, objectId: target.result.objectId, arguments: args.map((value) => ({ value })), awaitPromise: true, returnByValue: true },
+    sessionId,
+  );
+  if (result.exceptionDetails) throw new Error("A step on the page failed to run.");
+  return result.result.value as T;
+}
+
+const PRESS_BUTTON = `function (label, exact) {
+  const b = [...document.querySelectorAll("button")].find((el) => (exact ? el.innerText.trim() === label : el.innerText.trim().startsWith(label)));
+  if (!b) return false;
+  b.click();
+  return true;
+}`;
+const OPEN_DETAILS = `function (id) {
+  const d = document.getElementById(id);
+  if (!(d instanceof HTMLDetailsElement)) return false;
+  d.open = true;
+  return true;
+}`;
+const SCROLL_TO = `function (selector) {
+  const el = document.querySelector(selector);
+  if (!el) return false;
+  el.scrollIntoView({ block: "start" });
+  return true;
+}`;
+const BOX_OF = `function (selector) {
+  const el = document.querySelector(selector);
+  if (!el) return null;
+  const r = el.getBoundingClientRect();
+  return { x: r.left + scrollX, y: r.top + scrollY, width: r.width, height: r.height };
+}`;
+
 const bodyText = (cdp: Cdp, sessionId: string) => evaluate<string>(cdp, sessionId, "document.body ? document.body.innerText : ''");
 
 async function waitForText(cdp: Cdp, sessionId: string, text: string, file: string) {
@@ -263,32 +302,18 @@ async function takeShot(cdp: Cdp, base: URL, shot: Shot, cookie: string) {
       if (click.mustSeeFirst && !(await bodyText(cdp, sessionId)).includes(click.mustSeeFirst)) {
         throw new Error(`${shot.file}: "${click.mustSeeFirst}" is not showing before the press.`);
       }
-      const label = JSON.stringify(click.button);
-      const match = click.exact ? `el.innerText.trim() === ${label}` : `el.innerText.trim().startsWith(${label})`;
-      const clicked = await evaluate<boolean>(
-        cdp,
-        sessionId,
-        `(() => { const b = [...document.querySelectorAll("button")].find((el) => ${match}); if (!b) return false; b.click(); return true; })()`,
-      );
+      const clicked = await callOnPage<boolean>(cdp, sessionId, PRESS_BUTTON, click.button, click.exact);
       if (!clicked) throw new Error(`${shot.file}: no "${click.button}" button.`);
       await waitForText(cdp, sessionId, click.after, shot.file);
       await sleep(800);
     }
     if (shot.openDetails) {
-      const opened = await evaluate<boolean>(
-        cdp,
-        sessionId,
-        `(() => { const d = document.getElementById(${JSON.stringify(shot.openDetails)}); if (!(d instanceof HTMLDetailsElement)) return false; d.open = true; return true; })()`,
-      );
+      const opened = await callOnPage<boolean>(cdp, sessionId, OPEN_DETAILS, shot.openDetails);
       if (!opened) throw new Error(`${shot.file}: no section with the id ${shot.openDetails}.`);
       await sleep(400);
     }
     if (shot.scrollTo) {
-      const found = await evaluate<boolean>(
-        cdp,
-        sessionId,
-        `(() => { const el = document.querySelector(${JSON.stringify(shot.scrollTo)}); if (!el) return false; el.scrollIntoView({ block: "start" }); return true; })()`,
-      );
+      const found = await callOnPage<boolean>(cdp, sessionId, SCROLL_TO, shot.scrollTo);
       if (!found) throw new Error(`${shot.file}: nothing matches ${shot.scrollTo} to scroll to.`);
       await sleep(400);
     }
@@ -299,11 +324,7 @@ async function takeShot(cdp: Cdp, base: URL, shot: Shot, cookie: string) {
 
     let clip: { x: number; y: number; width: number; height: number; scale: number } | undefined;
     if (shot.clip) {
-      const box = await evaluate<{ x: number; y: number; width: number; height: number } | null>(
-        cdp,
-        sessionId,
-        `(() => { const el = document.querySelector(${JSON.stringify(shot.clip)}); if (!el) return null; const r = el.getBoundingClientRect(); return { x: r.left + scrollX, y: r.top + scrollY, width: r.width, height: r.height }; })()`,
-      );
+      const box = await callOnPage<{ x: number; y: number; width: number; height: number } | null>(cdp, sessionId, BOX_OF, shot.clip);
       if (!box) throw new Error(`${shot.file}: nothing matches ${shot.clip} to photograph.`);
       const margin = 16;
       clip = { x: Math.max(0, box.x - margin), y: Math.max(0, box.y - margin), width: box.width + 2 * margin, height: box.height + 2 * margin, scale: 1 };
