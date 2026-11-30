@@ -33,7 +33,7 @@ export type Proposal = {
 // The model sees the template with "<" and ">" swapped for look-alikes (promptSafe), so a variant
 // that kept them is turned back before it is compared. Only when the template has none of the
 // look-alikes itself, so the turn-back can never change a template's own characters.
-const restore = (original: string) => (text: string) => (/[‹›]/.test(original) ? text : text.replace(/‹/g, "<").replace(/›/g, ">"));
+export const restore = (original: string) => (text: string) => (/[‹›]/.test(original) ? text : text.replace(/‹/g, "<").replace(/›/g, ">"));
 
 export async function proposeVariants(owner: Membership, templateId: string): Promise<ActionResult<Proposal>> {
   if (owner.role !== "owner") return ownersOnly;

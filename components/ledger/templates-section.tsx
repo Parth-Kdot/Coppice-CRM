@@ -5,9 +5,11 @@ import { Disclosure, LazyDisclosure } from "@/components/ledger/disclosure";
 import { TryVariantMenu } from "@/components/ledger/lab/variant-menu";
 import { ShowMore } from "@/components/ledger/show-more";
 import { checkTemplateRules } from "@/lib/claim-rules";
+import { templateProblem } from "@/lib/template-lab/check";
 import { EXPERIMENT_LOCKED, type TemplateRow } from "@/lib/templates";
 import { FindingList } from "./finding-list";
 import { StampOnNew } from "./stamp-on-new";
+import { TemplateCheck } from "./template-check";
 import { TemplateInputs } from "./template-inputs";
 import "./templates.css";
 import "./settings.css";
@@ -72,6 +74,10 @@ export function TemplatesSection({ isOwner, workspaceId, templates, factNumbers,
               Open the Template Lab
             </Link>
           </p>
+        )}
+        {/* Owners only, while AI is on. The result isn't stored, so it is gone after a reload. */}
+        {isOwner && lab?.aiOn && t.archivedAt === null && (
+          <TemplateCheck workspaceId={workspaceId} templateId={t.id} templateName={t.name} body={t.body} contactProblem={templateProblem(t.body)} />
         )}
         {isOwner && (
           <div className="lg-tplrow-acts">
