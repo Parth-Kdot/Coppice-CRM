@@ -228,6 +228,17 @@
     max-width: 760px;
     margin-top: 16px;
   }
+  /* With "Use for" (a Scout lane) next to the label. */
+  .lg-sourceform-lane {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) auto;
+    max-width: 920px;
+  }
+  .lg-source-lane {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: 8px;
+  }
   .lg-sourceform .lg-error {
     grid-column: 1 / -1;
     margin-top: 0;
@@ -240,7 +251,8 @@
     }
   }
   @media (max-width: 760px) {
-    .lg-sourceform {
+    .lg-sourceform,
+    .lg-sourceform-lane {
       grid-template-columns: 1fr;
     }
   }

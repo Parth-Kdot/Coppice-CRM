@@ -1,6 +1,6 @@
-import { AI_WINDOW_DAYS, DAILY_BRIEFS_PER_PERSON, DAILY_COPILOT_PER_PERSON, DAILY_DRAFTS_PER_PERSON } from "@/lib/ai/run";
+import { AI_WINDOW_DAYS, DAILY_BRIEFS_PER_PERSON, DAILY_COPILOT_PER_PERSON, DAILY_DRAFTS_PER_PERSON, DAILY_SCOUT_RUNS_PER_PERSON } from "@/lib/ai/run";
 import { PDF_MAX_BYTES, PDF_MAX_PAGES } from "@/lib/ai/pdf-limits";
-import { AI_LIMIT_MAX, BRIEF_SOURCES_MAX, CLAIM_WINDOW_MAX_DAYS, CLAIM_WINDOW_MIN_DAYS, IMPORT_MAX_BYTES, IMPORT_MAX_ROWS, NOTE_MAX, SMART_MAX_ROWS } from "@/lib/limits";
+import { AI_LIMIT_MAX, BRIEF_SOURCES_MAX, SCOUT_PAGES_MAX, CLAIM_WINDOW_MAX_DAYS, CLAIM_WINDOW_MIN_DAYS, IMPORT_MAX_BYTES, IMPORT_MAX_ROWS, NOTE_MAX, SMART_MAX_ROWS } from "@/lib/limits";
 import { MCP_LIMITS } from "@/lib/mcp/rate-limit";
 import { basicsSteps } from "@/lib/onboarding-steps";
 import { FRESH_CAP, FRESH_PAGE, QUEUE_CAP, QUEUE_SIZE, QUEUE_STEP } from "@/lib/queue";
@@ -151,6 +151,7 @@ export const GUIDE: GuideTopic[] = [
       `Owners approve the source pages first, in Settings. Coppice reads only those pages, up to ${BRIEF_SOURCES_MAX} for a brief, and follows each site's robots.txt.`,
       "Every item in a brief cites a quote from a page that was read, and code checks the quote. Nothing changes on the company until you add a specific item to its notes.",
       `Each person can ask for ${DAILY_BRIEFS_PER_PERSON} briefs in 24 hours.`,
+      `Find prospects suggests new companies to approach. An owner marks approved pages, such as another club's sponsor page, for Prospect Scout in Settings, then runs it on up to ${SCOUT_PAGES_MAX} of them, ${DAILY_SCOUT_RUNS_PER_PERSON} times a day. Each suggestion quotes the page that names it, and nothing becomes a company until someone adds it through the Add form or sets it aside.`,
     ],
   },
   {
@@ -181,7 +182,7 @@ export const GUIDE: GuideTopic[] = [
     summary: "Limits, and what Google and Groq get.",
     body: [
       `AI is off until an owner turns it on in Settings. A new workspace may make ${DEFAULT_AI_LIMIT} AI calls in ${AI_WINDOW_DAYS} days, and an owner can change that from 0 to ${AI_LIMIT_MAX}. Failed calls still count.`,
-      `Each person also has limits for 24 hours: ${DAILY_DRAFTS_PER_PERSON} drafts, ${DAILY_BRIEFS_PER_PERSON} research briefs and ${DAILY_COPILOT_PER_PERSON} questions to Ask Coppice. A failure on the AI service's side doesn't count against the person.`,
+      `Each person also has limits for 24 hours: ${DAILY_DRAFTS_PER_PERSON} drafts, ${DAILY_BRIEFS_PER_PERSON} research briefs and ${DAILY_COPILOT_PER_PERSON} questions to Ask Coppice. Owners get ${DAILY_SCOUT_RUNS_PER_PERSON} Prospect Scout runs, and Scout sends Gemini only the pages an owner marked for Scout, image descriptions included. A failure on the AI service's side doesn't count against the person.`,
       "Google's free Gemini tier, which may use what it receives to improve Google's products, reads fact sheet pages, writes drafts with placeholders in place of names, checks drafts against verified facts, accepted research brief items and a code-written summary of the company's history (counts and months, never notes or names), reads research pages an owner approved (plus the verified facts that name a sponsorship tier or price, so a brief can suggest which tier to ask for), reads a template's text when an owner presses Check with AI on it (never one with contact details) and sees only the shape of most Smart import cells. Groq reads Smart import's free-text cells and answers Ask Coppice.",
       "Ask Coppice sends Groq your question, your last few questions in that conversation, the names of companies it just showed you and the industry names your workspace uses. Notes, contacts and outreach history are not sent: the rows you see are read from your workspace by code. Email addresses and phone numbers are masked in everything sent.",
       `${WEEKLY_BRIEF_PRIVACY} Groq says it doesn't keep what it is sent by default, apart from logs it may hold for up to 30 days to look into errors or abuse.`,

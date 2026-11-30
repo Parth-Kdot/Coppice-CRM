@@ -193,10 +193,6 @@ const NODE_CLOCK_STAMPS: Record<string, { snippets: string[]; reason: string }> 
     snippets: ["const now = new Date();", "const now = new Date();", "hidden ? new Date() : null"],
     reason: "When onboarding steps were done, dismissed or hidden. Record stamps, never compared with a claim expiry or today.",
   },
-  "lib/research/brief.ts": {
-    snippets: ["fetchedAt: new Date()"],
-    reason: "When a research page was fetched. A record stamp shown to people, not a claim or deadline check.",
-  },
 };
 
 const occurrences = (text: string, snippet: string) => text.split(snippet).length - 1;

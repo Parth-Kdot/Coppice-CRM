@@ -20,7 +20,10 @@ import { toGeminiSchema, toGroqSchema } from "@/lib/ai/schema";
 // owner approved, which can name people (a page's "Jane Doe leads campus outreach"); emails and
 // phone numbers are masked. Code then drops every passage and item that names a person or holds a
 // masked contact detail (lib/research/checks.ts namesPerson), so no name reaches the writing call
-// or the brief. Smart import's look-alike call gets the sheet's company names and the names of the
+// or the brief. Prospect Scout (owner decision, Nov 23) gets the same masked text of up to four pages
+// an owner marked for Scout, with image alt text, and never the workspace's companies, notes or
+// contacts; code drops every suggestion that could be a person's name (lib/research/scout-checks.ts).
+// Smart import's look-alike call gets the sheet's company names and the names of the
 // workspace's saved companies, cleaned the same way as the column step: a cell that reads as a note is cut to the name before it, or left out.
 
 // Which model each feature uses: one place to change. Thinking is set by level only; the other
@@ -108,6 +111,16 @@ export const ROUTES: Record<AiFeature, Route> = {
     model: "gemini-3.5-flash-lite",
     thinkingLevel: ThinkingLevel.LOW,
     firstTryMs: 20_000,
+    fallback: { model: "gemini-3.6-flash", thinkingLevel: ThinkingLevel.LOW },
+  },
+  // Prospect Scout (lib/research/scout.ts): listing the companies up to four pages name, each with a
+  // quote. Copying names and lines needs little thinking, so Flash-Lite goes first, sparing 3.6
+  // Flash's small free quota for briefs and fact sheets. Up to four 30,000-character pages is long
+  // input, so a longer first try than the other Flash-Lite features.
+  SCOUT_READ: {
+    model: "gemini-3.5-flash-lite",
+    thinkingLevel: ThinkingLevel.LOW,
+    firstTryMs: 40_000,
     fallback: { model: "gemini-3.6-flash", thinkingLevel: ThinkingLevel.LOW },
   },
   // Ask Coppice (lib/copilot): one short call per question that turns it into an intent. The

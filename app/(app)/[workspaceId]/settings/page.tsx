@@ -41,7 +41,7 @@ import {
   updateMcpSettings,
 } from "./actions";
 import { disconnectAssistant } from "./assistant-actions";
-import { addResearchSource, archiveResearchSource, renameResearchSource } from "./source-actions";
+import { addResearchSource, archiveResearchSource, renameResearchSource, setResearchSourceLane } from "./source-actions";
 import "@/components/ledger/pages.css";
 import "@/components/ledger/settings.css";
 import { pageTitle } from "../page-title";
@@ -275,6 +275,8 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
               {" "}The claim check on a draft also sends the research brief items someone accepted for that company (the brief&apos;s own text,
               written from public pages an owner approved, never the notes field itself) and a summary of the company&apos;s history by board
               year: how many outreach entries and replies, and the month of any move to Committed or Declined. Never note text, names or who did what.
+              {" "}Prospect Scout sends Gemini only the public text of pages an owner marked for Scout, image descriptions included, with email
+              addresses and phone numbers masked the same way, never your companies, notes or contacts.
             </p>
             <p className="max-w-[66ch]">
               &ldquo;Explain these numbers&rdquo; on the stats page sends Gemini your template names and the numbers on that page (sends, replies and
@@ -337,7 +339,7 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
               sources={sources}
               isOwner={isOwner}
               aiOn={aiOn}
-              actions={{ add: addResearchSource, rename: renameResearchSource, archive: archiveResearchSource }}
+              actions={{ add: addResearchSource, rename: renameResearchSource, archive: archiveResearchSource, lane: setResearchSourceLane }}
             />
           </Disclosure>
         )}

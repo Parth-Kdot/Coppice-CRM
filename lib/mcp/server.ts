@@ -4,6 +4,8 @@ import * as tools from "@/lib/mcp/tools";
 import type { McpPrincipal } from "@/lib/mcp/tools";
 import {
   mcpAcceptBriefItemSchema,
+  mcpDecideProspectSchema,
+  mcpListProspectsSchema,
   mcpApplyHandoffCalendarSchema,
   mcpApproveRemainingCardsSchema,
   mcpBuildHandoffCardsSchema,
@@ -430,7 +432,7 @@ function registerKnowledgeTools(server: McpServer, principal: McpPrincipal) {
     {
       title: "Add or rename a research source",
       description:
-        "Owners only. Add a web page that research briefs may read, or rename one when you send sourceId. Coppice will fetch the page whenever a brief uses it. LinkedIn and people-search sites are refused.",
+        "Owners only. Add a web page that research briefs may read, or rename one when you send sourceId. scoutLane marks it for Prospect Scout too. Coppice will fetch the page whenever a brief or a Scout run uses it. LinkedIn and people-search sites are refused.",
       inputSchema: mcpSaveResearchSourceSchema,
       annotations: ACTION,
       scopeChallenge: needsWrite,
@@ -459,6 +461,29 @@ function registerKnowledgeTools(server: McpServer, principal: McpPrincipal) {
       scopeChallenge: needsWrite,
     },
     (args) => tools.guarded(() => tools.acceptBriefItemTool(principal, args)),
+  );
+  server.registerTool(
+    "list_prospects",
+    {
+      title: "List Prospect Scout suggestions",
+      description:
+        "Companies that pages an owner marked for Prospect Scout name, each with the quoted line and the page. Shown only while AI is on. They are suggestions, not companies. You cannot run Prospect Scout.",
+      inputSchema: mcpListProspectsSchema,
+      annotations: READ,
+    },
+    (args) => tools.guarded(() => tools.listProspectsTool(principal, args)),
+  );
+  server.registerTool(
+    "decide_prospect",
+    {
+      title: "Add or set aside a Prospect Scout suggestion",
+      description:
+        "add saves a suggestion as a company, after the person agrees, with the same look-alike check as create_company; set_aside hides it and bring_back shows it again. Needs AI on.",
+      inputSchema: mcpDecideProspectSchema,
+      annotations: ACTION,
+      scopeChallenge: needsWrite,
+    },
+    (args) => tools.guarded(() => tools.decideProspectTool(principal, args)),
   );
 }
 

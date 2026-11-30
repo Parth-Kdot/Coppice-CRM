@@ -363,7 +363,7 @@ export async function changeStageTool(principal: McpPrincipal, args: z.infer<typ
 // ----- The rest of Group C -----
 
 // Look-alikes, as the answer to a create or an edit that stopped to ask. Nothing was saved.
-function lookAlikes(result: Extract<SaveResult, { status: "possible-duplicates" }>): ToolResult {
+export function lookAlikes(result: Extract<SaveResult, { status: "possible-duplicates" }>): ToolResult {
   return ok({
     saved: false,
     possibleDuplicates: result.matches.map((m) => ({ id: m.id, name: untrusted(m.name), website: untrusted(m.website), archived: m.archived, matchedOn: m.matchedOn })),
