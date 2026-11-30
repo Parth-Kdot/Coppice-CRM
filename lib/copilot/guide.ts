@@ -83,7 +83,7 @@ export const GUIDE: GuideTopic[] = [
     body: [
       "Every company is in one of six stages: Not contacted, Contacted, Replied, In conversation, Committed or Declined. Logging outreach moves Not contacted to Contacted. You move the others yourself, on the board or the company page.",
       "Committed and Declined are the outcomes. Moving a company there asks first, ends the pitch and releases any claim. A closed company can't be claimed, logged on or given a follow-up date until someone reopens it.",
-      "Moving a company backwards, or reopening a closed one, asks first too. Moving into Replied, In conversation or Committed asks which outreach got the reply, so template stats know what worked.",
+      "Moving a company backwards, or reopening a closed one, asks first too. Moving into Replied, In conversation or Committed, or into Declined from Not contacted or Contacted, asks which outreach got the reply, so template stats know what worked. A no counts as a reply.",
       "A live claim held by someone else blocks a stage move, unless you are an owner. Every move is kept in the company's history.",
     ],
   },
@@ -122,10 +122,11 @@ export const GUIDE: GuideTopic[] = [
     title: "Templates and the stats rules",
     summary: "Which emails get replies, with care.",
     body: [
-      "Owners write templates in Settings, and every officer can pick one when logging outreach or drafting. A template can use only the {{firstName}}, {{senderName}} and {{orgName}} placeholders. A template that was used is archived, never deleted, so its history stays in the stats.",
+      "Owners write templates in Settings, and every officer can pick one when logging outreach or drafting. A template can use only the {{firstName}}, {{senderName}} and {{orgName}} placeholders. A template that was used is archived, never deleted, so its history stays in the stats. Settings points out numbers, links and past-relationship lines in a template that your verified facts don't back. Saving is never blocked.",
       `A send counts toward a template's reply rate only once it is ${days(MATURITY_DAYS)} old, so a recent email with no answer yet isn't held against it.`,
       `A template is rated only after ${MIN_SENDS} counted sends. Each rate comes with a 95 percent range. Coppice names a best or worst template only when its whole range sits above or below every other rated template's range.`,
-      "A reply counts only when someone marks which outreach got it. The stats page points out companies that replied with nothing marked.",
+      "Next to the ranges, chance figures say how likely one template's true reply rate is to be higher than the other rated templates in use, worked out exactly by code from a uniform starting guess. They never decide best or worst.",
+      "A reply counts only when someone marks which outreach got it. A mark on the wrong entry comes off with the Not the reply link beside it on the company page. The stats page points out companies that replied with nothing marked.",
     ],
   },
   {

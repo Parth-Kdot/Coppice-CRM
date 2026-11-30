@@ -53,3 +53,18 @@ export function checkRules(text: string, context: RuleContext): Finding[] {
 
 // The numbers a draft may use, from the verified facts' text.
 export const factNumbers = (facts: { text: string }[]) => [...new Set(facts.flatMap((f) => numbersIn(f.text)))];
+
+// The same rules on a saved template, worded for text that reaches every email made from it.
+export const TEMPLATE_REASONS: Record<Exclude<FindingKind, "unsupported">, string> = {
+  number: "No verified fact has this number, and every email from this template will say it.",
+  link: "Links aren't checked. Make sure it goes where you mean.",
+  history: "Only use this template for companies that really have a history with you.",
+};
+
+// A template has no company, so there is no website a link could match: every link is flagged.
+// Warnings only; a save is never blocked by them.
+export function checkTemplateRules(body: string, numbers: readonly string[]): Finding[] {
+  return checkRules(body, { factNumbers: [...numbers], website: null }).map((f) =>
+    f.kind === "unsupported" ? f : { ...f, reason: TEMPLATE_REASONS[f.kind] },
+  );
+}

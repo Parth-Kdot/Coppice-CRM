@@ -23,6 +23,18 @@
     line-height: 1.45;
   }
 
+  /* "Things to check": the Claim Checker's rules on a template, under its text or its Text box. */
+  .lg-tplcheck {
+    margin-top: 10px;
+  }
+  .lg-tplcheck-title {
+    font-size: var(--fs-1);
+    font-weight: 600;
+  }
+  .lg-tplcheck .lg-findings {
+    margin-top: 4px;
+  }
+
   /* ---------- The log form's picker ---------- */
   .lg-tplpick {
     display: grid;

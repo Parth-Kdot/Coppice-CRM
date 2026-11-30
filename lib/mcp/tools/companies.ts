@@ -1,7 +1,7 @@
 import type { z } from "zod";
 import type { Prisma, VersionField } from "@/generated/prisma/client";
 import { literal } from "@/lib/board";
-import { changeStage, claimCompany, dbNow, dbToday, forceRelease, heldBy, logOutreach, markReply, releaseClaim, setFollowUp } from "@/lib/claims";
+import { changeStage, claimCompany, dbNow, dbToday, forceRelease, heldBy, logOutreach, markReply, releaseClaim, setFollowUp, unmarkReply } from "@/lib/claims";
 import { restoreVersion } from "@/lib/restore-version";
 import { archiveCompany, createCompany, getCompanyPage, unarchiveCompany, updateCompany, type CompanyFields, type SaveResult } from "@/lib/companies";
 import { listDuplicateReview, markSeparate, resolveAsDuplicate } from "@/lib/company-pairs";
@@ -27,6 +27,7 @@ import {
   type mcpListMyClaimsSchema,
   type mcpLogOutreachSchema,
   type mcpMarkReplySchema,
+  type mcpUnmarkReplySchema,
   type mcpQueueSchema,
   type mcpReleaseClaimSchema,
   type mcpRestorePreviousVersionSchema,
@@ -518,6 +519,21 @@ export async function markReplyTool(principal: McpPrincipal, args: z.infer<typeo
   return fromResult(result, async () => {
     if (!before?.gotReply) await recordActivity(principal, member, { tool: "mark_reply", action: "replied", companyId: args.companyId });
     return ok({ marked: true });
+  });
+}
+
+export async function unmarkReplyTool(principal: McpPrincipal, args: z.infer<typeof mcpUnmarkReplySchema>): Promise<ToolResult> {
+  const gate = await openWorkspace(principal, args.workspaceId, "action");
+  if (gate.refused) return gate.refused;
+  const { member } = gate;
+  // Unmarking an entry that isn't marked changes nothing, so it is not logged.
+  const before = await withTenant(member, (tx) =>
+    tx.outreach.findFirst({ where: { id: args.outreachId, companyId: args.companyId, workspaceId: member.workspaceId }, select: { gotReply: true } }),
+  );
+  const result = await unmarkReply(member, args.companyId, args.outreachId);
+  return fromResult(result, async () => {
+    if (before?.gotReply) await recordActivity(principal, member, { tool: "unmark_reply", action: "updated", companyId: args.companyId });
+    return ok({ unmarked: true });
   });
 }
 

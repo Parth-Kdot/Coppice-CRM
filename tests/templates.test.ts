@@ -1,9 +1,9 @@
 import { afterAll, afterEach, beforeEach, describe, expect, it, test, vi } from "vitest";
-import { logOutreach as logOutreachAction, markReply as markReplyAction, moveStage } from "@/app/(app)/[workspaceId]/companies/actions";
+import { logOutreach as logOutreachAction, markReply as markReplyAction, moveStage, unmarkReply as unmarkReplyAction } from "@/app/(app)/[workspaceId]/companies/actions";
 import { draftEmail as draftAction } from "@/app/(app)/[workspaceId]/companies/draft-actions";
 import { archiveTemplate, createTemplate, unarchiveTemplate, updateTemplate } from "@/app/(app)/[workspaceId]/settings/template-actions";
 import type { Membership } from "@/lib/authz";
-import { claimCompany, dbToday, logOutreach, markReply } from "@/lib/claims";
+import { claimCompany, dbToday, logOutreach, markReply, unmarkReply } from "@/lib/claims";
 import { createCompany } from "@/lib/companies";
 import { addDays } from "@/lib/dates";
 import { prisma, withTenant } from "@/lib/db";
@@ -116,6 +116,17 @@ describe("template actions", () => {
 
     expect(await as("ownerA", () => unarchiveTemplate(null, form({ workspaceId: "a", templateId: created.id })))).toEqual(OK);
     expect((await templateRow(created.id))?.archivedAt).toBeNull();
+  });
+
+  it("saves a template the rules would flag: warnings never block a save", async () => {
+    const flagged = "Hi {{firstName}},\n\nOur 900 members loved it when you sponsored us last year. See www.example.org.\n\n{{senderName}}";
+    expect(await as("ownerA", () => createTemplate(null, fields({ name: "Flagged", body: flagged })))).toEqual(OK);
+    const [created] = await templates.listTemplates(OWNER);
+    expect(created).toMatchObject({ name: "Flagged", body: flagged });
+
+    const edited = `${flagged}\nNow 1,200 members.`;
+    expect(await as("ownerA", () => updateTemplate(null, fields({ templateId: created.id, name: "Flagged", body: edited })))).toEqual(OK);
+    expect(await templateRow(created.id)).toMatchObject({ body: edited });
   });
 
   it("an officer can read templates but not manage them", async () => {
@@ -384,7 +395,7 @@ describe("which outreach got the reply", () => {
   const mark = (outreachId: string, user = "officerA", workspaceId = "a", companyId = acme) =>
     asUser(user, () => markReplyAction(null, form({ workspaceId, companyId, outreachId })));
 
-  test.each(["REPLIED", "IN_CONVERSATION", "COMMITTED"])("moving from Contacted to %s asks, listing the company's outreach newest first", async (stage) => {
+  test.each(["REPLIED", "IN_CONVERSATION", "COMMITTED", "DECLINED"])("moving from Contacted to %s asks, listing the company's outreach newest first", async (stage) => {
     const result = await move(stage);
     expect(result).toMatchObject({
       ok: true,
@@ -399,12 +410,31 @@ describe("which outreach got the reply", () => {
 
   test.each([
     ["CONTACTED", "NOT_CONTACTED"],
-    ["CONTACTED", "DECLINED"],
     ["REPLIED", "IN_CONVERSATION"],
     ["IN_CONVERSATION", "COMMITTED"],
+    ["REPLIED", "DECLINED"],
+    ["COMMITTED", "DECLINED"],
+    ["DECLINED", "CONTACTED"],
   ])("moving from %s to %s doesn't ask", async (from, to) => {
     await setStage(acme, from);
     expect(await move(to)).toEqual(OK);
+  });
+
+  it("moving out of Declined into Replied still asks", async () => {
+    await setStage(acme, "DECLINED");
+    expect(await move("REPLIED")).toMatchObject({ ok: true, data: { replyChoices: [{ id: second }, { id: first }] } });
+  });
+
+  it("a Declined company's reply can be marked by any member, since closing cleared the claim", async () => {
+    // The owner holds it, so the officer couldn't mark it while it was open.
+    await withTenant(OWNER, (tx) => tx.$executeRaw`UPDATE "Company" SET "claimedById" = 'ownerA' WHERE id = ${acme}`);
+    await setStage(acme, "CONTACTED");
+    expect(await markReply(OFFICER, acme, first)).toEqual({ ok: false, error: expect.stringMatching(/^This company is Contacted/) });
+    expect(await move("DECLINED", "ownerA")).toMatchObject({ ok: true, data: { replyChoices: [{ id: second }, { id: first }] } });
+    expect(await withTenant(OWNER, (tx) => tx.company.findUniqueOrThrow({ where: { id: acme }, select: { claimedById: true } }))).toEqual({ claimedById: null });
+    expect(await mark(first, "officerA")).toEqual(OK);
+    expect(await mark(first, "ownerA")).toEqual(OK);
+    expect((await outreachRows(acme)).map((o) => o.gotReply)).toEqual([true, false]);
   });
 
   it("doesn't ask when the company has no outreach to pick from", async () => {
@@ -457,6 +487,68 @@ describe("which outreach got the reply", () => {
   it("a move by another workspace's member never returns this company's outreach", async () => {
     expect(await move("REPLIED", "ownerB")).toEqual(NOT_OK);
     expect(await asUser("ownerB", () => moveStage(null, form({ workspaceId: "b", companyId: acme, stage: "REPLIED" })))).toEqual({ ok: false, error: "Company not found." });
+  });
+});
+
+// "Not the reply": a mark put on the wrong entry comes off, in any stage, under the same claim rule.
+describe("taking a reply mark off", () => {
+  let acme: string;
+  let first: string;
+  let second: string;
+  beforeEach(async () => {
+    acme = await company("Acme");
+    await claimCompany(OFFICER, acme);
+    await logOutreach(OFFICER, acme, { channel: "EMAIL", note: "First email", followUpOn: await followUp() });
+    await logOutreach(OFFICER, acme, { channel: "LINKEDIN", note: "Nudge", followUpOn: await followUp() });
+    [first, second] = (await outreachRows(acme)).map((o) => o.id);
+    await setStage(acme, "REPLIED");
+    expect(await markReply(OFFICER, acme, first)).toEqual(OK);
+  });
+  const unmark = (outreachId: string, user = "officerA", workspaceId = "a", companyId = acme) =>
+    asUser(user, () => unmarkReplyAction(null, form({ workspaceId, companyId, outreachId })));
+  const replies = async () => (await outreachRows(acme)).map((o) => o.gotReply);
+
+  it("takes the mark off the entry picked, so the right one can be marked instead", async () => {
+    expect(await unmark(first)).toEqual(OK);
+    expect(await replies()).toEqual([false, false]);
+    expect(await markReply(OFFICER, acme, second)).toEqual(OK);
+    expect(await replies()).toEqual([false, true]);
+  });
+
+  it("unmarking an entry that isn't marked is fine and changes nothing", async () => {
+    expect(await unmark(second)).toEqual(OK);
+    expect(await replies()).toEqual([true, false]);
+  });
+
+  test.each(["NOT_CONTACTED", "CONTACTED", "IN_CONVERSATION", "COMMITTED", "DECLINED"])("works with the company in %s", async (stage) => {
+    await setStage(acme, stage);
+    expect(await unmark(first)).toEqual(OK);
+    expect(await replies()).toEqual([false, false]);
+  });
+
+  it("is refused for outreach on another company, and for an archived company", async () => {
+    const other = await company("Initech");
+    expect(await unmark(first, "officerA", "a", other)).toEqual({ ok: false, error: "That outreach wasn't found on this company." });
+    await withTenant(OWNER, (tx) => tx.company.update({ where: { id: acme }, data: { archivedAt: new Date() } }));
+    expect(await unmark(first)).toEqual({ ok: false, error: "Company not found." });
+    expect(await replies()).toEqual([true, false]);
+  });
+
+  it("follows the claim rule: someone else's live claim blocks an officer, not an owner", async () => {
+    await withTenant(OWNER, (tx) => tx.$executeRaw`UPDATE "Company" SET "claimedById" = 'ownerA' WHERE id = ${acme}`);
+    expect(await unmarkReply(OFFICER, acme, first)).toEqual({ ok: false, error: expect.stringMatching(/^ownerA holds this company until .*Ask them, or an owner\.$/) });
+    expect(await replies()).toEqual([true, false]);
+    expect(await unmarkReply(OWNER, acme, first)).toEqual(OK);
+    expect(await replies()).toEqual([false, false]);
+  });
+
+  it("refuses anyone outside the workspace", async () => {
+    await expect(signedOut(() => unmarkReplyAction(null, form({ workspaceId: "a", companyId: acme, outreachId: first })))).rejects.toEqual(redirectTo("/signin"));
+    expect(await unmark(first, "ownerB")).toEqual({ ok: false, error: "You are not a member of this workspace." });
+    expect(await unmark(first, "ownerB", "b")).toEqual({ ok: false, error: "Company not found." });
+    expect(await unmarkReply(OTHER_ORG, acme, first)).toEqual({ ok: false, error: "Company not found." });
+    expect(await unmark("", "officerA")).toEqual({ ok: false, error: "That outreach wasn't found on this company." });
+    expect(await replies()).toEqual([true, false]);
   });
 });
 

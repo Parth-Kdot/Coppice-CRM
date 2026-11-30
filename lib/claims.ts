@@ -431,9 +431,11 @@ export function changeStage(actor: Membership, companyId: string, toStage: Stage
 }
 
 // "Which outreach got the reply?": once a company is in a reply stage (Replied, In conversation,
-// Committed), a person marks the outreach that got the answer, and template stats count it. The
-// outreach must be this company's, in this workspace. Same claim rule as a stage move. Marking only
-// ever sets gotReply; marking the same one twice is fine.
+// Committed or Declined), a person marks the outreach that got the answer, and template stats count
+// it. A no counts as a reply. Closing a company clears its claim and a closed company can't be
+// claimed again, so any member can mark a Declined or Committed company. The outreach must be this
+// company's, in this workspace. Same claim rule as a stage move. Marking only ever sets gotReply;
+// marking the same one twice is fine.
 export function markReply(actor: Membership, companyId: string, outreachId: string): Promise<ActionResult> {
   return withTenant(actor, async (tx) => {
     const row = await readClaim(tx, actor.workspaceId, companyId, { lock: true });
@@ -444,6 +446,24 @@ export function markReply(actor: Membership, companyId: string, outreachId: stri
     const { count } = await tx.outreach.updateMany({
       where: { id: outreachId, companyId, workspaceId: actor.workspaceId },
       data: { gotReply: true },
+    });
+    return count === 1 ? { ok: true, data: undefined } : { ok: false, error: "That outreach wasn't found on this company." };
+  });
+}
+
+// "Not the reply": takes a reply mark off an outreach that was marked by mistake, so template stats
+// stop counting it. Any stage, since a wrong mark is often noticed after the company has moved on.
+// Same claim rule as marking. The outreach must be this company's, in this workspace. Unmarking an
+// entry that isn't marked is fine and changes nothing.
+export function unmarkReply(actor: Membership, companyId: string, outreachId: string): Promise<ActionResult> {
+  return withTenant(actor, async (tx) => {
+    const row = await readClaim(tx, actor.workspaceId, companyId, { lock: true });
+    if (!row || row.archived) return NOT_FOUND;
+    const blocked = blockedBy(row, actor);
+    if (blocked) return { ok: false, error: blocked };
+    const { count } = await tx.outreach.updateMany({
+      where: { id: outreachId, companyId, workspaceId: actor.workspaceId },
+      data: { gotReply: false },
     });
     return count === 1 ? { ok: true, data: undefined } : { ok: false, error: "That outreach wasn't found on this company." };
   });

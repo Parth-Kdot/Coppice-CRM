@@ -23,6 +23,7 @@ import {
   mcpListTemplatesSchema,
   mcpLogOutreachSchema,
   mcpMarkReplySchema,
+  mcpUnmarkReplySchema,
   mcpPrepareEmailSchema,
   mcpPreviewImportSchema,
   mcpQueueSchema,
@@ -261,12 +262,23 @@ function registerCompanyTools(server: McpServer, principal: McpPrincipal) {
     "mark_reply",
     {
       title: "Mark which outreach got the reply",
-      description: "Mark one outreach entry of a company in a reply stage as the one that got the answer, so template stats count it. A mark cannot be taken back.",
+      description: "Mark one outreach entry of a company in Replied, In conversation, Committed or Declined as the one that got the answer, so template stats count it. A no the company wrote counts as a reply. A mark put on the wrong entry can be taken off with unmark_reply.",
       inputSchema: mcpMarkReplySchema,
       annotations: { ...ACTION, idempotentHint: true },
       scopeChallenge: needsWrite,
     },
     (args) => tools.guarded(() => tools.markReplyTool(principal, args)),
+  );
+  server.registerTool(
+    "unmark_reply",
+    {
+      title: "Take a reply mark off an outreach entry",
+      description: "Take the reply mark off one outreach entry of a company, in any stage, when it was marked by mistake, so template stats stop counting it as a reply. Ask the person first which entry is wrong. Someone else's live claim blocks it unless the person is an Owner.",
+      inputSchema: mcpUnmarkReplySchema,
+      annotations: { ...ACTION, idempotentHint: true },
+      scopeChallenge: needsWrite,
+    },
+    (args) => tools.guarded(() => tools.unmarkReplyTool(principal, args)),
   );
   server.registerTool(
     "set_follow_up",
@@ -395,7 +407,7 @@ function registerKnowledgeTools(server: McpServer, principal: McpPrincipal) {
     {
       title: "Add or change a template",
       description:
-        "Owners only. Add an email template, or change one when you send templateId. The old text is not kept. Only the placeholders {{firstName}}, {{senderName}} and {{orgName}} are allowed.",
+        "Owners only. Add an email template, or change one when you send templateId. The old text is not kept. Only the placeholders {{firstName}}, {{senderName}} and {{orgName}} are allowed. The reply lists any number, link or past sponsorship line the verified facts don't back. It saves either way.",
       inputSchema: mcpSaveTemplateSchema,
       annotations: ACTION,
       scopeChallenge: needsWrite,
@@ -457,7 +469,7 @@ function registerStatsTools(server: McpServer, principal: McpPrincipal) {
     {
       title: "Template stats",
       description:
-        "The numbers the stats page shows: each template's sends, replies and likely range, best and worst when the data allows, by touch, AI-drafted against hand-written, gaps, and the Template Lab experiment.",
+        "The numbers the stats page shows: each template's sends, replies and likely range, best and worst when the data allows, and code-computed chances, by touch, AI-drafted against hand-written, gaps, and the Template Lab experiment.",
       inputSchema: mcpGetStatsSchema,
       annotations: READ,
     },
