@@ -126,7 +126,7 @@ Running it again is safe. It rebuilds only the demo workspace, with the same ids
 
 ### Trying the AI features without keys
 
-Both providers' SDKs read a base URL from the environment, so you can point the app at a local stand-in server while you work: start the dev server with `GOOGLE_GEMINI_BASE_URL` and `GROQ_BASE_URL` set to your stand-in and dummy values for `GEMINI_API_KEY` and `GROQ_API_KEY`, then switch AI on for the workspace in Settings. Tests never call a live provider; they use recorded replies.
+Both providers' SDKs read a base URL from the environment, so you can point the app at a local stand-in server while you work: start the dev server with `GOOGLE_GEMINI_BASE_URL` and `GROQ_BASE_URL` set to your stand-in and dummy values for `GEMINI_API_KEY` and `GROQ_API_KEY`, then switch AI on for the workspace in Settings. Tests never call a live provider; they use recorded replies. `npm test` clears these variables and refuses any request that leaves the machine, so a test that forgets its recorded reply fails instead of reaching a provider.
 
 ## Commands
 
