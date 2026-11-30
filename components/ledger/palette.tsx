@@ -16,7 +16,6 @@ import {
 } from "react";
 import { searchCompanies } from "@/app/(app)/[workspaceId]/search-actions";
 import type { FoundCompany } from "@/lib/search";
-import { day, daysBetween } from "@/lib/dates";
 import { STAGE_LABELS, TERMINAL_STAGES } from "@/lib/stages";
 import { AiDraftIcon, BoardIcon, CapsuleIcon, FactsIcon, ImportIcon, PlusIcon, QueueIcon, SearchIcon, SettingsIcon, SproutIcon, StageGlyph, StatsIcon, UserIcon } from "./icons";
 import { asksQuestion } from "./ask/question";
@@ -157,6 +156,9 @@ function pageItems(workspaceId: string, query: string, askOn: boolean): PageItem
     { kind: "page", key: "new", label: "Add a company", hint: "New company", href: `${base}/companies/new`, words: "add new create company", icon: <PlusIcon size={18} /> },
     { kind: "page", key: "queue", label: "Go to Queue", hint: "Follow-ups that are due", href: base, words: "queue home due follow-ups today", icon: <QueueIcon size={18} /> },
     { kind: "page", key: "fresh", label: "Fresh leads", hint: "Never contacted", href: `${base}#fresh`, words: "fresh leads never contacted new uncontacted", icon: <SproutIcon size={18} /> },
+    ...(askOn
+      ? [{ kind: "page" as const, key: "prospects", label: "Find prospects", hint: "Companies named on Scout pages", href: `${base}/prospects`, words: "find prospects scout new companies sponsors leads suggestions", icon: <SproutIcon size={18} /> }]
+      : []),
     { kind: "page", key: "import", label: "Go to Import", hint: "Bring in a CSV", href: `${base}/import`, words: "import csv spreadsheet upload sheet", icon: <ImportIcon size={18} /> },
     { kind: "page", key: "facts", label: "Go to Facts", hint: "The fact sheet", href: `${base}/facts`, words: "facts fact sheet packet pdf ai verify", icon: <FactsIcon size={18} /> },
     { kind: "page", key: "stats", label: "Go to Template stats", hint: "Which templates get replies", href: `${base}/stats`, words: "stats templates reply rate", icon: <StatsIcon size={18} /> },
@@ -463,8 +465,8 @@ function CommandPalette({ workspaceId, askOn, onClose, onNavigate }: { workspace
 }
 
 // When a company's follow-up is due, with the same levels the queue uses. Closed companies have none.
+// The search worked out the days on the server from the database clock, never the browser's.
 function DueMark({ company }: { company: FoundCompany }) {
-  if (TERMINAL_STAGES.includes(company.stage) || !company.nextFollowUpAt) return <span className="lg-muted">No follow-up</span>;
-  const due = new Date(company.nextFollowUpAt);
-  return <OverdueMark days={daysBetween(due, new Date())} dueOn={day(due)} size={14} />;
+  if (TERMINAL_STAGES.includes(company.stage) || company.days === null || company.dueOn === null) return <span className="lg-muted">No follow-up</span>;
+  return <OverdueMark days={company.days} dueOn={company.dueOn} size={14} />;
 }

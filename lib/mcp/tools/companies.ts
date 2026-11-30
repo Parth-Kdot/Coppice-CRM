@@ -1,11 +1,12 @@
 import type { z } from "zod";
 import type { Prisma, VersionField } from "@/generated/prisma/client";
 import { literal } from "@/lib/board";
-import { changeStage, claimCompany, dbNow, dbToday, forceRelease, heldBy, logOutreach, markReply, releaseClaim, setFollowUp } from "@/lib/claims";
+import { changeStage, claimCompany, dbNow, dbToday, forceRelease, heldBy, logOutreach, markReply, releaseClaim, setFollowUp, unmarkReply } from "@/lib/claims";
 import { restoreVersion } from "@/lib/restore-version";
 import { archiveCompany, createCompany, getCompanyPage, unarchiveCompany, updateCompany, type CompanyFields, type SaveResult } from "@/lib/companies";
 import { listDuplicateReview, markSeparate, resolveAsDuplicate } from "@/lib/company-pairs";
 import { filterClauses } from "@/lib/copilot/query";
+import { dayString } from "@/lib/dates";
 import { withTenant } from "@/lib/db";
 import { recentDrafts } from "@/lib/drafts";
 import { notFoundMessage } from "@/lib/messages";
@@ -26,6 +27,7 @@ import {
   type mcpListMyClaimsSchema,
   type mcpLogOutreachSchema,
   type mcpMarkReplySchema,
+  type mcpUnmarkReplySchema,
   type mcpQueueSchema,
   type mcpReleaseClaimSchema,
   type mcpRestorePreviousVersionSchema,
@@ -180,7 +182,16 @@ export async function getCompany(principal: McpPrincipal, args: z.infer<typeof m
       aiDrafted: o.aiDraftId !== null,
     })),
     stageChanges: c.stageChanges.map((s) => ({ changedAt: iso(s.changedAt), from: s.fromStage, to: s.toStage, by: untrusted(s.changedBy.name), via: s.via })),
-    totals: { outreach: c.outreachTotal, stageChanges: c.stageChangeTotal },
+    // Moves of the next follow-up date, newest first. from and to are calendar days in West
+    // Lafayette ("2026-12-04"), the same form set_follow_up takes; from is null for a first date.
+    followUpChanges: c.followUpChanges.map((f) => ({
+      changedAt: iso(f.changedAt),
+      from: f.fromAt ? dayString(f.fromAt) : null,
+      to: dayString(f.toAt),
+      by: untrusted(f.changedBy.name),
+      via: f.via,
+    })),
+    totals: { outreach: c.outreachTotal, stageChanges: c.stageChangeTotal, followUpChanges: c.followUpChangeTotal },
     openLookAlikes: lookAlikes.map((l) => ({ id: l.id, name: untrusted(l.name) })),
     // Values replaced in the last hour, with the ids restore_previous_version takes. Empty for an
     // archived company. Typed text and the replacer's display name are wrapped as untrusted.
@@ -210,6 +221,24 @@ export async function getCompany(principal: McpPrincipal, args: z.infer<typeof m
           })),
           // Team inboxes the brief found (careers@ and the like), with the ids accept_brief_item takes.
           inboxes: brief.inboxes.map((i) => ({ id: i.id, address: untrusted(i.email), url: untrusted(i.url), accepted: i.accepted })),
+          // The brief's other sections, each quoting the fetched page it links to. The ask's tier is
+          // the verified fact's own text; `changed` means that fact was edited or unverified since
+          // (it can't be added), `old` that it was last verified over a year ago.
+          ties: brief.ties.map((t) => ({ id: t.id, title: untrusted(t.title), detail: untrusted(t.detail), quote: untrusted(t.quote), url: untrusted(t.url), accepted: t.accepted })),
+          flags: brief.flags.map((f) => ({ id: f.id, kind: f.kind, title: untrusted(f.title), quote: untrusted(f.quote), url: untrusted(f.url), accepted: f.accepted })),
+          hook: brief.hook ? { id: brief.hook.id, line: untrusted(brief.hook.line), quote: untrusted(brief.hook.quote), url: untrusted(brief.hook.url), accepted: brief.hook.accepted } : null,
+          ask: brief.ask
+            ? {
+                id: brief.ask.id,
+                tier: untrusted(brief.ask.factText),
+                reason: untrusted(brief.ask.reason),
+                quote: untrusted(brief.ask.quote),
+                url: untrusted(brief.ask.url),
+                accepted: brief.ask.accepted,
+                changed: brief.ask.changed,
+                old: brief.ask.old,
+              }
+            : null,
         }
       : null,
     yourRecentDrafts: drafts.map((d) => ({ id: d.id, kind: d.kind, angle: untrusted(d.angle), subject: untrusted(d.subject), body: untrusted(d.body), createdAt: iso(d.createdAt) })),
@@ -334,7 +363,7 @@ export async function changeStageTool(principal: McpPrincipal, args: z.infer<typ
 // ----- The rest of Group C -----
 
 // Look-alikes, as the answer to a create or an edit that stopped to ask. Nothing was saved.
-function lookAlikes(result: Extract<SaveResult, { status: "possible-duplicates" }>): ToolResult {
+export function lookAlikes(result: Extract<SaveResult, { status: "possible-duplicates" }>): ToolResult {
   return ok({
     saved: false,
     possibleDuplicates: result.matches.map((m) => ({ id: m.id, name: untrusted(m.name), website: untrusted(m.website), archived: m.archived, matchedOn: m.matchedOn })),
@@ -511,11 +540,27 @@ export async function markReplyTool(principal: McpPrincipal, args: z.infer<typeo
   });
 }
 
+export async function unmarkReplyTool(principal: McpPrincipal, args: z.infer<typeof mcpUnmarkReplySchema>): Promise<ToolResult> {
+  const gate = await openWorkspace(principal, args.workspaceId, "action");
+  if (gate.refused) return gate.refused;
+  const { member } = gate;
+  // Unmarking an entry that isn't marked changes nothing, so it is not logged.
+  const before = await withTenant(member, (tx) =>
+    tx.outreach.findFirst({ where: { id: args.outreachId, companyId: args.companyId, workspaceId: member.workspaceId }, select: { gotReply: true } }),
+  );
+  const result = await unmarkReply(member, args.companyId, args.outreachId);
+  return fromResult(result, async () => {
+    if (before?.gotReply) await recordActivity(principal, member, { tool: "unmark_reply", action: "updated", companyId: args.companyId });
+    return ok({ unmarked: true });
+  });
+}
+
 export async function setFollowUpTool(principal: McpPrincipal, args: z.infer<typeof mcpSetFollowUpSchema>): Promise<ToolResult> {
   const gate = await openWorkspace(principal, args.workspaceId, "action");
   if (gate.refused) return gate.refused;
   const { member } = gate;
-  // setFollowUp takes via but has no history row to write it on, so the activity row is the record.
+  // setFollowUp records the move as via ASSISTANT in the company's follow-up history; the activity
+  // row lists it in Settings with the assistant's name.
   const result = await setFollowUp(member, args.companyId, args.followUpOn, "ASSISTANT");
   return fromResult(result, async (data) => {
     await recordActivity(principal, member, { tool: "set_follow_up", action: "follow_up_set", companyId: args.companyId });

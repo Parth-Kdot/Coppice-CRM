@@ -32,6 +32,7 @@ model User {
   claimedCompanies         Company[]             @relation("CompanyClaims")
   outreach                 Outreach[]
   stageChanges             StageChange[]
+  followUpChanges          FollowUpChange[]
   pairDecisions            CompanyPairDecision[]
   aiRuns                   AiRun[]
   factSheets               FactSheet[]
@@ -61,6 +62,10 @@ model User {
   redactionsMade           ArchiveRedaction[]
   // Previous versions this person replaced.
   previousVersionsReplaced PreviousVersion[]     @relation("PreviousVersionReplacedBy")
+  // Prospect Scout runs this person started.
+  prospectRuns             ProspectRun[]
+  // Monday briefs this person's queue view started writing.
+  weeklyBriefsStarted      WeeklyBrief[]
 
   @@unique([email])
   @@map("user")
@@ -139,6 +144,7 @@ model Workspace {
   templates           Template[]
   outreach            Outreach[]
   stageChanges        StageChange[]
+  followUpChanges     FollowUpChange[]
   pairDecisions       CompanyPairDecision[]
   aiRuns              AiRun[]
   factSheets          FactSheet[]
@@ -163,6 +169,12 @@ model Workspace {
   // MCP: what assistants changed.
   assistantActivity   AssistantActivity[]
   previousVersions    PreviousVersion[]
+  // Prospect Scout.
+  prospectRuns        ProspectRun[]
+  prospectRunPages    ProspectRunPage[]
+  prospectCandidates  ProspectCandidate[]
+  // The Monday brief, one row a week.
+  weeklyBriefs        WeeklyBrief[]
 
   @@unique([slug])
   @@map("workspace")
@@ -495,6 +507,7 @@ model Company {
   contacts          Contact[]
   outreach          Outreach[]
   stageChanges      StageChange[]
+  followUpChanges   FollowUpChange[]
   pairsAsA          CompanyPairDecision[] @relation("PairCompanyA")
   pairsAsB          CompanyPairDecision[] @relation("PairCompanyB")
   aiDrafts          AiDraft[]
@@ -536,6 +549,32 @@ model StageChange {
   changedBy User      @relation(fields: [changedById], references: [id], onDelete: Restrict)
 
   @@index([companyId, workspaceId])
+  @@index([workspaceId, changedAt])
+  @@index([changedById])
+}
+
+// Every move of a company's next follow-up date, kept forever: who moved it, from what date (null
+// when it had none) to what date, and whether their assistant did it. Written only by setFollowUp in
+// lib/claims.ts, in the same transaction as the move; logging outreach sets a date too, but its
+// Outreach row already records that moment. Append only: the migration takes UPDATE and DELETE away
+// from app_user. changedAt has no default on purpose: setFollowUp passes the time Postgres returns with
+// its UPDATE, so Node's clock never stamps a row (Prisma fills a @default(now()) in itself).
+model FollowUpChange {
+  id          String    @id @default(cuid())
+  workspaceId String
+  companyId   String
+  changedById String
+  fromAt      DateTime? @db.Timestamptz(3)
+  toAt        DateTime  @db.Timestamptz(3)
+  via         Via       @default(APP)
+  changedAt   DateTime  @db.Timestamptz(3)
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  company   Company   @relation(fields: [companyId, workspaceId], references: [id, workspaceId], onDelete: Cascade)
+  // Restrict: history outlives people.
+  changedBy User      @relation(fields: [changedById], references: [id], onDelete: Restrict)
+
+  @@index([companyId, workspaceId, changedAt])
   @@index([workspaceId, changedAt])
   @@index([changedById])
 }
@@ -583,6 +622,10 @@ model Contact {
   @@index([workspaceId])
 }
 
+// Names are unique per workspace whatever the case, archived templates included: the
+// template_name_unique migration adds a unique index on ("workspaceId", lower(name)), which Prisma
+// can't express here. lib/templates.ts checks first, for a friendly message, and turns the index's
+// refusal into the same message when two saves race.
 model Template {
   id          String    @id @default(cuid())
   workspaceId String
@@ -673,6 +716,10 @@ enum AiFeature {
   // Time Capsule (Groq): relationship cards read from notes, and Ask the Archive.
   CAPSULE_CARDS
   ARCHIVE_ASK
+  // Prospect Scout: one call lists the companies that owner-approved pages name.
+  SCOUT_READ
+  // The Monday brief on the queue home (Groq): sentences around the week's counts, once per workspace a week.
+  WEEKLY_BRIEF
 }
 
 enum AiRunStatus {
@@ -872,13 +919,15 @@ model ImportChunk {
 // A web page an owner approved for research briefs. The server fetches only these URLs (and
 // redirects that stay on one of their hosts), never anything else. Removing one archives it.
 model ResearchSource {
-  id          String    @id @default(cuid())
+  id          String        @id @default(cuid())
   workspaceId String
   url         String
   label       String
   addedById   String
-  createdAt   DateTime  @default(now()) @db.Timestamptz(3)
-  archivedAt  DateTime? @db.Timestamptz(3)
+  createdAt   DateTime      @default(now()) @db.Timestamptz(3)
+  archivedAt  DateTime?     @db.Timestamptz(3)
+  // Prospect Scout may read this page, for this kind of prospect; null means research briefs only.
+  scoutLane   ProspectLane?
 
   workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   addedBy   User      @relation(fields: [addedById], references: [id], onDelete: Restrict)
@@ -909,7 +958,7 @@ model CompanyBrief {
   companyId   String
   createdById String
   status      BriefStatus
-  // The checked items: { items: BriefItem[] }, each citing one of this brief's pages.
+  // The checked sections: { items, ties, flags, hook, ask }, each entry citing one of this brief's pages.
   brief       Json
   // Ids of items a person added to the company's notes.
   accepted    String[]    @default([])
@@ -1285,4 +1334,151 @@ model PreviousVersion {
   @@index([replacedAt])
   @@index([contactId, companyId, workspaceId])
   @@index([replacedById])
+}
+
+// ----- Prospect Scout -----
+// An owner runs one AI call over up to four approved pages marked for Scout; code keeps only the
+// companies whose quote is really on the page (lib/research/scout.ts). Members add a suggestion as
+// a company through the normal Add form, or set it aside. Nothing is ever created automatically.
+
+// What kind of page a Scout page is, so suggestions say where they came from.
+enum ProspectLane {
+  PEER_SPONSORS
+  CAMPUS_RECRUITERS
+  LOCAL_EMPLOYERS
+  SIMILAR_COMPANIES
+}
+
+enum ProspectStatus {
+  NEW
+  // Saved as a company through the Add form (companyId says which).
+  ADDED
+  // Hidden by a member; can be brought back.
+  SET_ASIDE
+}
+
+// One run. Only the latest is shown. Owners write runs and their pages (row-level security);
+// members read them.
+model ProspectRun {
+  id          String      @id @default(cuid())
+  workspaceId String
+  createdById String
+  // RUNNING while it works, then READY, NO_PAGES or FAILED, as for briefs.
+  status      BriefStatus
+  // Which model answered; null when no AI call was made.
+  model       String?
+  // Counts: { pagesRead, found, kept, alreadyInWorkspace, archivedInWorkspace, alreadySuggested, maybePerson, dropped }.
+  summary     Json
+  // The database's clock: the daily limit counts runs by it.
+  createdAt   DateTime    @default(dbgenerated("statement_timestamp()")) @db.Timestamptz(3)
+
+  workspace  Workspace           @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  createdBy  User                @relation(fields: [createdById], references: [id], onDelete: Restrict)
+  pages      ProspectRunPage[]
+  candidates ProspectCandidate[]
+
+  @@unique([id, workspaceId])
+  @@index([workspaceId, createdAt])
+  // This person's runs in the last 24 hours, counted before each new one.
+  @@index([workspaceId, createdById, createdAt])
+  @@index([createdById])
+}
+
+// A page a run read, shaped like CompanyBriefPage, with its lane and label at the time.
+model ProspectRunPage {
+  id          String       @id @default(cuid())
+  workspaceId String
+  runId       String
+  // Order in the prompt (1-based); the AI cites pages by this number.
+  position    Int
+  lane        ProspectLane
+  label       String
+  url         String
+  finalUrl    String?
+  fetchedAt   DateTime?    @db.Timestamptz(3)
+  skipReason  String?
+  sha256      String?
+  // What the AI was shown, and what every quote was checked against.
+  text        String?
+  injection   String[]     @default([])
+  inboxes     String[]     @default([])
+
+  workspace Workspace   @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  run       ProspectRun @relation(fields: [runId, workspaceId], references: [id, workspaceId], onDelete: Cascade)
+
+  @@unique([runId, position])
+  @@index([runId, workspaceId])
+  @@index([workspaceId])
+}
+
+// A company a page named, with the line that names it. One per name key per workspace, ever, so a
+// company suggested once (and added or set aside) is never suggested again.
+model ProspectCandidate {
+  id           String         @id @default(cuid())
+  workspaceId  String
+  runId        String
+  // The page's position in its run.
+  page         Int
+  name         String
+  nameKey      String
+  website      String?
+  domainKey    String?
+  lane         ProspectLane
+  quote        String
+  // The page had text that looked like instructions to an AI.
+  flagged      Boolean        @default(false)
+  // Up to three saved companies whose names contain this one (or the other way), shown as a flag.
+  lookalikeIds String[]       @default([])
+  status       ProspectStatus @default(NEW)
+  // The company it was saved as. No foreign key: the suggestion is history, the company may move on.
+  companyId    String?
+  decidedById  String?
+  decidedAt    DateTime?      @db.Timestamptz(3)
+  createdAt    DateTime       @default(dbgenerated("statement_timestamp()")) @db.Timestamptz(3)
+
+  workspace Workspace   @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  run       ProspectRun @relation(fields: [runId, workspaceId], references: [id, workspaceId], onDelete: Cascade)
+
+  @@unique([id, workspaceId])
+  @@unique([workspaceId, nameKey])
+  @@index([workspaceId, status, createdAt])
+  @@index([runId, workspaceId])
+}
+
+// ----- The Monday brief (Ask Coppice, AI feature 6) -----
+
+enum WeeklyBriefStatus {
+  WRITING
+  READY
+  FAILED
+}
+
+// One Monday brief per workspace per week (lib/weekly-brief), shared by every member. Code works out
+// the week's counts (`facts`, frozen when written) and the model's sentences around them are stored
+// as checked `paragraphs`. A quiet week is READY with no paragraphs and no model. A failed try keeps
+// only a short error code. Rows older than eight weeks are deleted when a new week's row is written.
+model WeeklyBrief {
+  id               String            @id @default(cuid())
+  workspaceId      String
+  // The Monday that starts the week, as a calendar date in West Lafayette ("2026-11-23").
+  weekStart        String
+  status           WeeklyBriefStatus
+  facts            Json?
+  paragraphs       Json?
+  droppedSentences Int               @default(0)
+  model            String?
+  error            String?
+  // Tries made this week, at most three (a CHECK allows up to ten).
+  attempts         Int               @default(0)
+  startedById      String
+  // From the database clock (dbNow), as the 2-minute and 15-minute waits are measured against it.
+  startedAt        DateTime          @db.Timestamptz(3)
+  writtenAt        DateTime?         @db.Timestamptz(3)
+  createdAt        DateTime          @default(now()) @db.Timestamptz(3)
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  startedBy User      @relation(fields: [startedById], references: [id], onDelete: Restrict)
+
+  @@unique([workspaceId, weekStart])
+  @@index([startedById])
 }

@@ -354,13 +354,22 @@ export function logOutreach(actor: Tenant, companyId: string, input: OutreachInp
 // (compared with now() in SQL; your own claim, an expired one and no claim all pass). The date rule
 // and the stored time are logOutreach's (followUpInRange, followUpAt). Owners are not exempt: the
 // app lets an owner move a stage past someone's claim, but nobody but the holder logs or reschedules.
-// `via` is part of the signature for callers that act for a person (an assistant, a later feature);
-// with no history row written there is nothing to record it on yet.
-export function setFollowUp(actor: Tenant, companyId: string, followUpOn: string, via: Via = "APP"): Promise<ActionResult<{ nextFollowUpAt: Date }>> {
-  void via;
+//
+// A date that really moves is recorded in FollowUpChange, in the same transaction: who moved it, from
+// what (null when there was none), to what, and `via` (the app, or the person's assistant). The row is
+// locked first, so the "from" date is the one this UPDATE replaced even when two people reschedule at
+// the same moment, and the UPDATE still makes the decision. Setting the date it already has, or a
+// refusal, writes no row. changedAt is Postgres's clock_timestamp() at the moment of the UPDATE, not
+// the transaction's now(): a move that waited for the lock gets a later time than the move it waited
+// for, so the history lists them in the order they happened. `changed` says whether a row was written.
+export function setFollowUp(actor: Tenant, companyId: string, followUpOn: string, via: Via = "APP"): Promise<ActionResult<{ nextFollowUpAt: Date; changed: boolean }>> {
   return withTenant(actor, async (tx) => {
     if (!isCalendarDate(followUpOn) || !(await followUpInRange(tx, followUpOn))) return { ok: false, error: FOLLOW_UP_RANGE_MESSAGE };
-    const updated = await tx.$queryRaw<{ nextFollowUpAt: Date }[]>`
+    const [before] = await tx.$queryRaw<{ nextFollowUpAt: Date | null }[]>`
+      SELECT "nextFollowUpAt" FROM "Company"
+      WHERE id = ${companyId} AND "workspaceId" = ${actor.workspaceId}
+      FOR UPDATE`;
+    const updated = await tx.$queryRaw<{ nextFollowUpAt: Date; at: Date }[]>`
       UPDATE "Company"
       SET "nextFollowUpAt" = ${followUpAt(followUpOn)},
           "updatedAt" = now()
@@ -368,8 +377,17 @@ export function setFollowUp(actor: Tenant, companyId: string, followUpOn: string
         AND "archivedAt" IS NULL
         AND stage NOT IN ('COMMITTED', 'DECLINED')
         AND ("claimedById" IS NULL OR "claimExpiresAt" <= now() OR "claimedById" = ${actor.userId})
-      RETURNING "nextFollowUpAt"`;
-    if (updated.length === 1) return { ok: true, data: updated[0] };
+      RETURNING "nextFollowUpAt", clock_timestamp() AS at`;
+    if (updated.length === 1) {
+      const { nextFollowUpAt, at } = updated[0];
+      const changed = before.nextFollowUpAt?.getTime() !== nextFollowUpAt.getTime();
+      if (changed) {
+        await tx.followUpChange.create({
+          data: { workspaceId: actor.workspaceId, companyId, changedById: actor.userId, fromAt: before.nextFollowUpAt, toAt: nextFollowUpAt, via, changedAt: at },
+        });
+      }
+      return { ok: true, data: { nextFollowUpAt, changed } };
+    }
 
     // Refused: say why. Nothing has been written.
     const row = await readClaim(tx, actor.workspaceId, companyId);
@@ -413,9 +431,11 @@ export function changeStage(actor: Membership, companyId: string, toStage: Stage
 }
 
 // "Which outreach got the reply?": once a company is in a reply stage (Replied, In conversation,
-// Committed), a person marks the outreach that got the answer, and template stats count it. The
-// outreach must be this company's, in this workspace. Same claim rule as a stage move. Marking only
-// ever sets gotReply; marking the same one twice is fine.
+// Committed or Declined), a person marks the outreach that got the answer, and template stats count
+// it. A no counts as a reply. Closing a company clears its claim and a closed company can't be
+// claimed again, so any member can mark a Declined or Committed company. The outreach must be this
+// company's, in this workspace. Same claim rule as a stage move. Marking only ever sets gotReply;
+// marking the same one twice is fine.
 export function markReply(actor: Membership, companyId: string, outreachId: string): Promise<ActionResult> {
   return withTenant(actor, async (tx) => {
     const row = await readClaim(tx, actor.workspaceId, companyId, { lock: true });
@@ -426,6 +446,24 @@ export function markReply(actor: Membership, companyId: string, outreachId: stri
     const { count } = await tx.outreach.updateMany({
       where: { id: outreachId, companyId, workspaceId: actor.workspaceId },
       data: { gotReply: true },
+    });
+    return count === 1 ? { ok: true, data: undefined } : { ok: false, error: "That outreach wasn't found on this company." };
+  });
+}
+
+// "Not the reply": takes a reply mark off an outreach that was marked by mistake, so template stats
+// stop counting it. Any stage, since a wrong mark is often noticed after the company has moved on.
+// Same claim rule as marking. The outreach must be this company's, in this workspace. Unmarking an
+// entry that isn't marked is fine and changes nothing.
+export function unmarkReply(actor: Membership, companyId: string, outreachId: string): Promise<ActionResult> {
+  return withTenant(actor, async (tx) => {
+    const row = await readClaim(tx, actor.workspaceId, companyId, { lock: true });
+    if (!row || row.archived) return NOT_FOUND;
+    const blocked = blockedBy(row, actor);
+    if (blocked) return { ok: false, error: blocked };
+    const { count } = await tx.outreach.updateMany({
+      where: { id: outreachId, companyId, workspaceId: actor.workspaceId },
+      data: { gotReply: false },
     });
     return count === 1 ? { ok: true, data: undefined } : { ok: false, error: "That outreach wasn't found on this company." };
   });

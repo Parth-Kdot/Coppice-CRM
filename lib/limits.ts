@@ -85,3 +85,16 @@ export const SMART_STAGES = ["CONTACTED", "REPLIED", "IN_CONVERSATION"] as const
 
 export const SOURCE_LABEL_MAX = 80;
 export const BRIEF_SOURCES_MAX = 6;
+// Prospect Scout: how many Scout pages one run reads, and how many runs a person may start a day.
+export const SCOUT_PAGES_MAX = 4;
+export const SCOUT_RUNS_PER_DAY = 5;
+// The kinds of Scout page, the same strings as the ProspectLane enum in prisma/schema.prisma
+// (lib/validation checks at compile time that the two lists match), with the names people see.
+export const PROSPECT_LANES = ["PEER_SPONSORS", "CAMPUS_RECRUITERS", "LOCAL_EMPLOYERS", "SIMILAR_COMPANIES"] as const;
+export type ProspectLaneName = (typeof PROSPECT_LANES)[number];
+export const LANE_LABELS: Record<ProspectLaneName, string> = {
+  PEER_SPONSORS: "Peer sponsors",
+  CAMPUS_RECRUITERS: "Campus recruiters",
+  LOCAL_EMPLOYERS: "Local employers",
+  SIMILAR_COMPANIES: "Similar companies",
+};
