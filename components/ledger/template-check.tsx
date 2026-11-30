@@ -32,7 +32,7 @@ export function TemplateCheck({ workspaceId, templateId, templateName, body, con
 
   if (contactProblem) {
     return (
-      <div className="lg-tplcheck">
+      <div className="lg-tplai">
         <p className="lg-hint">{contactProblem}</p>
       </div>
     );
@@ -45,7 +45,7 @@ export function TemplateCheck({ workspaceId, templateId, templateName, body, con
   else if (fresh) status = result.ai.length === 1 ? "The AI found 1 statement your verified facts don't support." : `The AI found ${result.ai.length} statements your verified facts don't support.`;
 
   return (
-    <div className="lg-tplcheck" aria-live="polite">
+    <div className="lg-tplai" aria-live="polite">
       {fresh && result.ai.length > 0 && <FindingList findings={result.ai} />}
       {status && (
         <p className="lg-hint" ref={statusLine}>
@@ -54,7 +54,7 @@ export function TemplateCheck({ workspaceId, templateId, templateName, body, con
       )}
       {checking && <QuillWait label="Checking..." />}
       {!fresh && (
-        <form action={action} className="lg-tplcheck-form">
+        <form action={action} className="lg-tplai-form">
           <input type="hidden" name="workspaceId" value={workspaceId} />
           <input type="hidden" name="templateId" value={templateId} />
           <button type="submit" disabled={checking} className="lg-btn lg-btn-sm" aria-label={`Check ${templateName} with AI`} aria-describedby={`tpl-${templateId}-aihint`}>

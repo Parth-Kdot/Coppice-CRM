@@ -23,13 +23,25 @@
     line-height: 1.45;
   }
 
-  /* "Check with AI" in an opened row (template-check.tsx). */
+  /* "Things to check": the Claim Checker's rules on a template, under its text or its Text box. */
   .lg-tplcheck {
+    margin-top: 10px;
+  }
+  .lg-tplcheck-title {
+    font-size: var(--fs-1);
+    font-weight: 600;
+  }
+  .lg-tplcheck .lg-findings {
+    margin-top: 4px;
+  }
+
+  /* "Check with AI" in an opened row (template-check.tsx). */
+  .lg-tplai {
     display: grid;
     gap: 8px;
     margin-top: 10px;
   }
-  .lg-tplcheck-form {
+  .lg-tplai-form {
     display: flex;
     flex-wrap: wrap;
     align-items: center;

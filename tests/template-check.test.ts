@@ -96,6 +96,7 @@ describe("checkTemplate refusals", () => {
     ["a phone number", `${BODY}\nCall me at 765-555-0142.`],
     ["an international phone number", `${BODY}\nCall +44 20 7946 0958.`],
     ["an already masked address", `${BODY}\nWrite to [email].`],
+    ["a written-out email address", `${BODY}\nWrite to bob at acme dot com.`],
   ])("refuses a template with %s in it", async (_what, body) => {
     const id = await template("With contact", body);
     await refusedBeforeAnyCall(() => checkTemplate(OWNER, id), CONTACT_IN_TEMPLATE);

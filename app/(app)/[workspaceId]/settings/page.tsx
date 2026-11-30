@@ -11,11 +11,13 @@ import { ShowMore } from "@/components/ledger/show-more";
 import { Stepper } from "@/components/ledger/stepper";
 import { TemplatesSection } from "@/components/ledger/templates-section";
 import { isConfigured } from "@/lib/ai/client";
+import { factNumbers } from "@/lib/claim-rules";
 import { AI_WINDOW_DAYS, aiUsageDetail } from "@/lib/ai/run";
 import { describeAiFailures, describeAiUsage } from "@/lib/ai/usage";
 import { requireMembershipOr404, roleLabel } from "@/lib/authz";
 import { day } from "@/lib/dates";
 import { prisma } from "@/lib/db";
+import { verifiedFacts } from "@/lib/facts";
 import { AI_LIMIT_MAX, CLAIM_WINDOW_MAX_DAYS, CLAIM_WINDOW_MIN_DAYS, WORKSPACE_NAME_MAX } from "@/lib/limits";
 import { mcpResourceUrl } from "@/lib/mcp/config";
 import { ACTIVITY_SHOWN, listActivity } from "@/lib/mcp/activity-list";
@@ -100,7 +102,8 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
     listActivity(me, { aiOn: aiState(workspace.aiEnabled) === "on" }),
   ]);
   // The running experiment's templates are locked in the list below (their text, and archiving them).
-  const experiment = await getExperimentView(me);
+  // The verified facts' numbers feed the template rule warnings. Two connections at most.
+  const [experiment, facts] = await Promise.all([getExperimentView(me), verifiedFacts(me)]);
   const state = aiState(ai.enabled);
   const aiOn = state === "on";
   // Research pages: owners always manage them; officers see them only while the feature is on.
@@ -190,6 +193,7 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
           isOwner={isOwner}
           workspaceId={workspaceId}
           templates={templates}
+          factNumbers={factNumbers(facts)}
           lab={{
             aiOn,
             running: experiment?.status === "RUNNING",
@@ -262,7 +266,7 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
               phone numbers in US or international (+) format are masked. A name in your packet, a note or an edited draft can still reach it, so leave those out. A
               template you base a draft on is sent too, masked the same way, so keep names out of templates. A draft request carries
               your verified facts, the company&apos;s name, industry, website and stage, the contact&apos;s job title and any note you add. For a
-              follow-up it also carries the date and channel of each of the last five earlier outreach entries, whether they replied, and the
+              follow-up it also carries the date and channel of each of the last five earlier outreach entries, whether they replied and whether that reply was followed by a decline, and the
               subject of its AI draft with the names put back to placeholders.
               {" "}A &ldquo;Who to contact&rdquo; brief sends Gemini only the public text and addresses of the research pages an owner approved, with email
               addresses and phone numbers masked, plus the company&apos;s name and website; never your notes or contacts.
