@@ -303,6 +303,8 @@ export default async function CompanyPage({ params, searchParams }: PageProps<"/
       olderHref={olderOutreachHref}
       older={olderOutreach}
       canMarkReply={canControl && REPLY_STAGES.includes(company.stage)}
+      canUnmarkReply={canControl}
+      declined={company.stage === "DECLINED"}
       claimable={!archived && !closed}
     />
   );

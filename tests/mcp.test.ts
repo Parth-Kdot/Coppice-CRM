@@ -579,6 +579,7 @@ describe("tools over the current protocol (the official MCP client)", () => {
         "set_template_archived",
         "start_experiment",
         "start_handoff",
+        "unmark_reply",
         "update_company",
       ].sort(),
     );
