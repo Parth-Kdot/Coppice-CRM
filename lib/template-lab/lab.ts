@@ -3,7 +3,7 @@ import { dbNow } from "@/lib/claims";
 import { advisoryXactLock, withTenant, type Tenant } from "@/lib/db";
 import { verifiedFacts } from "@/lib/facts";
 import { rate, tally, type OutreachRow } from "@/lib/stats-math";
-import { archiveTemplatesIn, experimentLockKey } from "@/lib/templates";
+import { archiveTemplatesIn, experimentLockKey, refuseNameClash } from "@/lib/templates";
 import { checkContext, checkVariants, normaliseVariant, PROBLEM_TEXT, templateProblem, type LabVariant } from "@/lib/template-lab/check";
 import { ARM_LABELS, experimentVerdict, suggestArm, type ArmView, type ExperimentView } from "@/lib/template-lab/experiment";
 import { EXPERIMENT_ALREADY_RUNNING, TEMPLATE_GONE } from "@/lib/template-lab/propose";
@@ -18,6 +18,7 @@ import { TEMPLATE_LIMITS, type ActionResult } from "@/lib/validation";
 
 const ownersOnly = { ok: false, error: "Only the workspace owner can do that." } as const;
 export const VARIANTS_FAILED = "One of those variants no longer passes Coppice's checks. Ask for new variants.";
+export const VARIANT_NAME_TAKEN = "A template was just saved with one of these names. Try again.";
 const NOT_RUNNING = { ok: false, error: "That experiment isn't running." } as const;
 const NOT_AN_ARM = { ok: false, error: "Pick one of the experiment's templates." } as const;
 
@@ -42,7 +43,11 @@ export async function startExperiment(owner: Membership, baseTemplateId: string,
   const facts = await verifiedFacts(owner, LAB_FACTS_SHOWN);
   const context = checkContext(facts);
 
-  return withTenant(owner, async (tx): Promise<ActionResult<StartedExperiment>> => {
+  // The variants' names are picked from the names taken when this transaction reads them. A
+  // template saved with one of them in the meantime (or a name Postgres's lower() folds differently
+  // from JavaScript's) trips the unique name index; the whole transaction rolls back, so no
+  // experiment, arm or variant is left, and the owner is asked to try again.
+  return refuseNameClash(() => withTenant(owner, async (tx): Promise<ActionResult<StartedExperiment>> => {
     const { workspaceId } = owner;
     await advisoryXactLock(tx, experimentLockKey(workspaceId));
     if (await tx.templateExperiment.findFirst({ where: { workspaceId, status: "RUNNING" }, select: { id: true } })) {
@@ -85,7 +90,7 @@ export async function startExperiment(owner: Membership, baseTemplateId: string,
       ],
     });
     return { ok: true, data: { experimentId: experiment.id, arms } };
-  });
+  }), VARIANT_NAME_TAKEN);
 }
 
 // Ends a running experiment and keeps one of its arms. The others are archived in the same

@@ -1,14 +1,16 @@
 import type { z } from "zod";
 import { aiUsage } from "@/lib/ai/run";
-import { checkRules, factNumbers } from "@/lib/claim-rules";
-import { claimState, dbNow } from "@/lib/claims";
-import { prisma, withTenant } from "@/lib/db";
+import { checkRules, checkTemplateRules, factNumbers, HISTORY_REASON, ruleSupport } from "@/lib/claim-rules";
+import { claimSupport } from "@/lib/claim-support";
+import { claimState, dbNow, dbToday } from "@/lib/claims";
+import { prisma, withTenant, type Tenant } from "@/lib/db";
 import { addFact, getFactSheet, hasMaskToken, isStale, setFactVerified, updateFact, verifiedFacts } from "@/lib/facts";
 import { notFoundMessage } from "@/lib/messages";
 import { fill, placeholderProblem, type Names } from "@/lib/placeholders";
 import { acceptBriefItem } from "@/lib/research/accept";
 import { loadBrief } from "@/lib/research/brief";
 import { acceptProspect, listProspects, setProspectAside } from "@/lib/research/prospects";
+import { isAccepted } from "@/lib/research/sections";
 import { addSource, archiveSource, listSources, renameSource, setSourceLane } from "@/lib/research/sources";
 import { parseSourceUrl, SKIP_MESSAGES } from "@/lib/research/urls";
 import { STAGE_LABELS, TERMINAL_STAGES } from "@/lib/stages";
@@ -171,6 +173,13 @@ export async function listTemplatesTool(principal: McpPrincipal, args: z.infer<t
   });
 }
 
+// Warnings for the person, never a refusal: the template is already saved when they are worked out.
+async function templateFindings(member: Tenant, body: string) {
+  const facts = await verifiedFacts(member);
+  const findings = checkTemplateRules(body, factNumbers(facts)).map((f) => ({ kind: f.kind, quote: untrusted(f.quote), reason: TEMPLATE_FINDING_REASONS[f.kind] }));
+  return { findings, ...(findings.length > 0 ? { note: "Saved. Findings are warnings for the person to review." } : {}) };
+}
+
 export async function saveTemplateTool(principal: McpPrincipal, args: z.infer<typeof mcpSaveTemplateSchema>): Promise<ToolResult> {
   // The app's own form rules: line breaks normalized, trimmed, only the three placeholders.
   const fields = formCheck(templateFieldsSchema, { name: args.name, body: args.body });
@@ -183,13 +192,13 @@ export async function saveTemplateTool(principal: McpPrincipal, args: z.infer<ty
     const result = await updateTemplate(member, templateId, fields.data);
     return fromResult(result, async () => {
       await recordActivity(principal, member, { tool: "save_template", action: "updated", targetId: templateId });
-      return ok({ saved: true, templateId });
+      return ok({ saved: true, templateId, ...(await templateFindings(member, fields.data.body)) });
     });
   }
   const result = await createTemplate(member, fields.data);
   return fromResult(result, async (data) => {
     await recordActivity(principal, member, { tool: "save_template", action: "added", targetId: data.templateId });
-    return ok({ saved: true, templateId: data.templateId });
+    return ok({ saved: true, templateId: data.templateId, ...(await templateFindings(member, fields.data.body)) });
   });
 }
 
@@ -218,8 +227,18 @@ const FINDING_REASONS = {
   unsupported: "Nothing in the verified facts supports this.",
 } as const;
 
+// save_template's findings: the same rules on the saved text, worded for a template, whose words
+// reach every email made from it. Links are worded as prepare_email words them.
+const TEMPLATE_FINDING_REASONS = {
+  number: "No verified fact has this number, and every email from this template will say it.",
+  link: FINDING_REASONS.link,
+  history: "Only use this template for companies that really have a history with the organization.",
+  unsupported: FINDING_REASONS.unsupported,
+} as const;
+
 // Fills a template (or checks the assistant's own text) with the names and runs the Claim
-// Checker's code rules over it. A read: nothing is saved and nothing is sent. The person sends
+// Checker's code rules over it, with the company's accepted research and logged history as
+// support, as the draft panel does. A read: nothing is saved and nothing is sent. The person sends
 // the email themselves and then logs it with log_outreach.
 export async function prepareEmailTool(principal: McpPrincipal, args: z.infer<typeof mcpPrepareEmailSchema>): Promise<ToolResult> {
   if ((args.templateId === undefined) === (args.text === undefined)) return fail("Send either templateId or text, not both and not neither.");
@@ -250,10 +269,17 @@ export async function prepareEmailTool(principal: McpPrincipal, args: z.infer<ty
   const names: Names = { firstName: contact?.name.trim().split(/\s+/)[0] || "there", senderName: sender?.name ?? "", orgName: workspace.name };
   const text = fill(body, names);
   const facts = await verifiedFacts(member);
-  const findings = checkRules(text, { factNumbers: factNumbers(facts), website: found.company.website });
+  const support = ruleSupport(await claimSupport(member, args.companyId, await dbToday()));
+  const findings = checkRules(text, { factNumbers: factNumbers(facts), website: found.company.website, support });
   return ok({
     text: untrusted(text),
-    findings: findings.map((f) => ({ kind: f.kind, quote: untrusted(f.quote), reason: FINDING_REASONS[f.kind] })),
+    // The generic reasons, except a history reason naming the board year they replied in, which
+    // code wrote from logged rows.
+    findings: findings.map((f) => ({
+      kind: f.kind,
+      quote: untrusted(f.quote),
+      reason: f.kind === "history" && f.reason !== HISTORY_REASON ? f.reason : FINDING_REASONS[f.kind],
+    })),
     note: "Coppice sends nothing. The person sends this themselves, then logs it with log_outreach.",
   });
 }
@@ -348,7 +374,7 @@ export async function acceptBriefItemTool(principal: McpPrincipal, args: z.infer
   }
   // An item that is already in the notes is accepted again without a change, so it is not logged again.
   const brief = await loadBrief(member, { id: args.briefId, companyId: args.companyId });
-  const already = brief ? [...brief.items, ...brief.inboxes].some((i) => i.id === args.itemId && i.accepted) : false;
+  const already = brief ? isAccepted(brief, args.itemId) : false;
   const result = await acceptBriefItem(member, args.companyId, args.briefId, args.itemId, "ASSISTANT");
   return fromResult(result, async () => {
     if (!already) await recordActivity(principal, member, { tool: "accept_brief_item", action: "updated", companyId: args.companyId });

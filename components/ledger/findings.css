@@ -1,0 +1,66 @@
+/* ==========================================================================================
+   Claim Checker findings: the list of things to check (kind, flagged words, why) and the wavy
+   underline that marks a flagged quote. Shared by the draft panel on the company page and the
+   template rows in Settings, so nothing here depends on either page's own CSS or import order.
+   ========================================================================================== */
+
+@layer components {
+  .lg-findings {
+    list-style: none;
+    display: grid;
+    gap: 8px;
+    margin-top: 6px;
+    font-size: var(--fs-2);
+  }
+  .lg-findings li {
+    display: grid;
+    grid-template-columns: 8.5rem minmax(0, 1fr);
+    column-gap: 10px;
+    row-gap: 2px;
+    align-items: baseline;
+  }
+  .lg-fkind {
+    display: inline-block;
+    justify-self: start;
+    padding: 1px 6px;
+    border: 1px solid var(--edge);
+    border-radius: 2px;
+    background: var(--sheet);
+    color: var(--ink);
+    font-size: var(--fs-1);
+    font-weight: 600;
+    text-align: center;
+    white-space: nowrap;
+  }
+  .lg-findings mark {
+    display: inline-block;
+    padding-bottom: 3px;
+  }
+  .lg-fwhy {
+    display: block;
+    margin-top: 2px;
+    color: var(--ink-2);
+    font-size: var(--fs-2);
+  }
+  .lg-flag {
+    background: transparent;
+    color: inherit;
+    font-weight: 600;
+    text-decoration: underline wavy var(--rust);
+    text-decoration-thickness: 1.5px;
+    text-underline-offset: 4px;
+  }
+  /* In a narrow AI tools column: each finding's label above its text, so the quote and its reason
+     always have the card's full width. */
+  @container aitools (max-width: 520px) {
+    .lg-findings li {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+  /* Phones, and Settings, which has no aitools container: the same one column. */
+  @media (max-width: 640px) {
+    .lg-findings li {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+}

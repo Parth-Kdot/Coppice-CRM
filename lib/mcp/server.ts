@@ -25,6 +25,7 @@ import {
   mcpListTemplatesSchema,
   mcpLogOutreachSchema,
   mcpMarkReplySchema,
+  mcpUnmarkReplySchema,
   mcpPrepareEmailSchema,
   mcpPreviewImportSchema,
   mcpQueueSchema,
@@ -135,7 +136,7 @@ function registerCompanyTools(server: McpServer, principal: McpPrincipal) {
     {
       title: "Get a company",
       description:
-        "One company with its notes, contacts, outreach history, stage history, look-alikes, the values replaced in the last hour (previousVersions) and, while AI is on, its latest stored research brief and your recent drafts.",
+        "One company with its notes, contacts, outreach history, stage history, follow-up date history, look-alikes, the values replaced in the last hour (previousVersions) and, while AI is on, its latest stored research brief and your recent drafts.",
       inputSchema: mcpCompanySchema,
       annotations: READ,
     },
@@ -263,12 +264,23 @@ function registerCompanyTools(server: McpServer, principal: McpPrincipal) {
     "mark_reply",
     {
       title: "Mark which outreach got the reply",
-      description: "Mark one outreach entry of a company in a reply stage as the one that got the answer, so template stats count it. A mark cannot be taken back.",
+      description: "Mark one outreach entry of a company in Replied, In conversation, Committed or Declined as the one that got the answer, so template stats count it. A no the company wrote counts as a reply. A mark put on the wrong entry can be taken off with unmark_reply.",
       inputSchema: mcpMarkReplySchema,
       annotations: { ...ACTION, idempotentHint: true },
       scopeChallenge: needsWrite,
     },
     (args) => tools.guarded(() => tools.markReplyTool(principal, args)),
+  );
+  server.registerTool(
+    "unmark_reply",
+    {
+      title: "Take a reply mark off an outreach entry",
+      description: "Take the reply mark off one outreach entry of a company, in any stage, when it was marked by mistake, so template stats stop counting it as a reply. Ask the person first which entry is wrong. Someone else's live claim blocks it unless the person is an Owner.",
+      inputSchema: mcpUnmarkReplySchema,
+      annotations: { ...ACTION, idempotentHint: true },
+      scopeChallenge: needsWrite,
+    },
+    (args) => tools.guarded(() => tools.unmarkReplyTool(principal, args)),
   );
   server.registerTool(
     "set_follow_up",
@@ -352,7 +364,7 @@ function registerKnowledgeTools(server: McpServer, principal: McpPrincipal) {
     {
       title: "Prepare an email",
       description:
-        "Fill a template, or check your own text, with the contact's first name, your name and the workspace name, then check numbers, links and past-sponsor claims against the verified facts. Coppice sends nothing: the person sends it, then you log it with log_outreach.",
+        "Fill a template, or check your own text, with the contact's first name, your name and the workspace name, then check numbers, links and past-sponsor claims against the verified facts, accepted research and the company's history. Coppice sends nothing: the person sends it, then you log it with log_outreach.",
       inputSchema: mcpPrepareEmailSchema,
       annotations: READ,
     },
@@ -397,7 +409,7 @@ function registerKnowledgeTools(server: McpServer, principal: McpPrincipal) {
     {
       title: "Add or change a template",
       description:
-        "Owners only. Add an email template, or change one when you send templateId. The old text is not kept. Only the placeholders {{firstName}}, {{senderName}} and {{orgName}} are allowed.",
+        "Owners only. Add an email template, or change one when you send templateId. The old text is not kept. Only the placeholders {{firstName}}, {{senderName}} and {{orgName}} are allowed. The reply lists any number, link or past sponsorship line the verified facts don't back. It saves either way.",
       inputSchema: mcpSaveTemplateSchema,
       annotations: ACTION,
       scopeChallenge: needsWrite,
@@ -443,7 +455,7 @@ function registerKnowledgeTools(server: McpServer, principal: McpPrincipal) {
     {
       title: "Add a brief item to the notes",
       description:
-        "Add one item of a research brief that someone already requested in Coppice to the company's notes. Needs AI on, an open company and, for officers, no one else's live claim. You cannot ask for a brief.",
+        "Add one item of a research brief that someone already requested in Coppice (a door, campus tie, red flag, the outreach hook or the suggested ask) to the company's notes. A suggested ask whose tier fact changed is refused. Needs AI on, an open company and, for officers, no one else's live claim. You cannot ask for a brief.",
       inputSchema: mcpAcceptBriefItemSchema,
       annotations: { ...ACTION, idempotentHint: true },
       scopeChallenge: needsWrite,
@@ -482,7 +494,7 @@ function registerStatsTools(server: McpServer, principal: McpPrincipal) {
     {
       title: "Template stats",
       description:
-        "The numbers the stats page shows: each template's sends, replies and likely range, best and worst when the data allows, by touch, AI-drafted against hand-written, gaps, and the Template Lab experiment.",
+        "The numbers the stats page shows: each template's sends, replies and likely range, best and worst when the data allows, and code-computed chances, by touch, AI-drafted against hand-written, gaps, and the Template Lab experiment.",
       inputSchema: mcpGetStatsSchema,
       annotations: READ,
     },

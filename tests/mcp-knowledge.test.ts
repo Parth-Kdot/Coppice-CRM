@@ -2,7 +2,10 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, test } from "vit
 import { changeStage, claimCompany, dbToday, logOutreach } from "@/lib/claims";
 import { addContact, createCompany } from "@/lib/companies";
 import { prisma, withTenant } from "@/lib/db";
+import { yearWindow } from "@/lib/capsule/year";
+import { repliedReason } from "@/lib/claim-rules";
 import { addFact } from "@/lib/facts";
+import { boardYearOf, yearLabel } from "@/lib/smart-import/dates";
 import { addSource } from "@/lib/research/sources";
 import { startExperiment } from "@/lib/template-lab/lab";
 import { createTemplate, listTemplates } from "@/lib/templates";
@@ -462,6 +465,30 @@ describe("save_template", () => {
     expect(await activityRows("a")).toMatchObject([{ tool: "save_template", action: "added", targetId: data.templateId }]);
   });
 
+  it("lists rule findings on the saved text, and saves either way", async () => {
+    const added = await json("ownerA", "save_template", { name: "Numbers", body: "Hi {{firstName}}, 900 students came." });
+    expect(added).toMatchObject({ saved: true, templateId: expect.any(String) });
+    expect(added.findings).toEqual([
+      { kind: "number", quote: { untrusted_text: "900" }, reason: "No verified fact has this number, and every email from this template will say it." },
+    ]);
+    expect(added.note).toBe("Saved. Findings are warnings for the person to review.");
+    expect((await listTemplates(OWNER_A)).find((t) => t.id === added.templateId)).toMatchObject({ body: "Hi {{firstName}}, 900 students came." });
+
+    // Once a verified fact has the number, nothing is listed and there is no note.
+    const fact = await addFact(OWNER_A, "About 900 students came to the hackathon.");
+    if (!fact.ok) throw new Error("seed");
+    const backed = await json("ownerA", "save_template", { templateId: added.templateId, name: "Numbers", body: "Hi {{firstName}}, 900 students came." });
+    expect(backed).toMatchObject({ saved: true, templateId: added.templateId, findings: [] });
+    expect(backed).not.toHaveProperty("note");
+
+    // A past-sponsorship line uses the template history reason, and is saved too.
+    const history = await json("ownerA", "save_template", { templateId: added.templateId, name: "Numbers", body: "Thanks, you sponsored us before." });
+    expect(history.findings).toEqual([
+      { kind: "history", quote: { untrusted_text: "sponsored us before" }, reason: "Only use this template for companies that really have a history with the organization." },
+    ]);
+    expect((await listTemplates(OWNER_A)).find((t) => t.id === added.templateId)).toMatchObject({ body: "Thanks, you sponsored us before." });
+  });
+
   it("changes a template, and refuses what the app refuses: unknown placeholders, a taken name, an archived template", async () => {
     const id = await template("First");
     await template("Second");
@@ -555,6 +582,47 @@ describe("prepare_email", () => {
     expect(found.map((f: string[]) => f[1])).not.toContain("https://acme.example.com");
     expect(data.findings[0].reason).toEqual(expect.any(String));
     expect(typeof data.findings[0].reason).toBe("string");
+  });
+
+  describe("with the company's own record as support", () => {
+    const historyOf = async (data: { findings: { kind: string; reason: string }[] }) => data.findings.filter((f) => f.kind === "history").map((f) => f.reason);
+    async function lastYear(companyId: string, rows: { reply?: boolean; committed?: boolean }) {
+      const start = boardYearOf(await dbToday()) - 1;
+      const when = (days: number) => new Date(yearWindow(start).from.getTime() + days * DAY);
+      await withTenant(OWNER_A, async (tx) => {
+        if (rows.reply) await tx.outreach.create({ data: { workspaceId: "a", companyId, senderId: "ownerA", sentAt: when(10), gotReply: true } });
+        if (rows.committed) await tx.stageChange.create({ data: { workspaceId: "a", companyId, changedById: "ownerA", fromStage: "REPLIED", toStage: "COMMITTED", changedAt: when(20) } });
+      });
+      return yearLabel(start);
+    }
+    const text = "Thanks for sponsoring us before. It was great working with you before.";
+
+    it("a lasting move to Committed last board year backs the line", async () => {
+      const co = await company("Acme");
+      await lastYear(co, { committed: true });
+      expect(await historyOf(await json("ownerA", "prepare_email", { companyId: co, text }))).toEqual([]);
+    });
+
+    it("no history keeps the generic reason, and a reply alone names the year they replied", async () => {
+      const none = await company("Acme");
+      expect(await historyOf(await json("ownerA", "prepare_email", { companyId: none, text }))).toEqual([
+        "Check this company really has a history with the organization.",
+        "Check this company really has a history with the organization.",
+      ]);
+      const replied = await company("Initech");
+      const label = await lastYear(replied, { reply: true });
+      expect(await historyOf(await json("ownerA", "prepare_email", { companyId: replied, text }))).toEqual([repliedReason(label)]);
+    });
+
+    it("a link to an accepted brief item's page is not flagged", async () => {
+      const co = await company("Acme");
+      const briefId = await storeBrief(co);
+      const link = "Apply at https://acme.example.com/giving today.";
+      const flagged = async () => (await json("ownerA", "prepare_email", { companyId: co, text: link })).findings.map((f: { kind: string }) => f.kind);
+      expect(await flagged()).toEqual(["link"]);
+      await withTenant(OWNER_A, (tx) => tx.companyBrief.update({ where: { id: briefId }, data: { accepted: ["i1"] } }));
+      expect(await flagged()).toEqual([]);
+    });
   });
 
   it("takes your own text with the placeholders filled too, and refuses an unknown placeholder", async () => {
@@ -703,6 +771,58 @@ describe("accept_brief_item", () => {
     const inbox = await json("officerA", "accept_brief_item", { companyId: id, briefId, itemId: "m1-1" });
     expect(inbox.added).toBe(true);
     expect(await notesOf(id)).toContain("Coppice brief, team inbox: giving@acme.example.com.");
+  });
+
+  it("takes the ids of every section (t1, r1, h1, a1), once each, and refuses an ask whose fact changed", async () => {
+    const id = await company(`Acme ${++made}`, { notes: "Met them at the fair." });
+    const { briefId, factId } = await withTenant(OWNER_A, async (tx) => {
+      const fact = await tx.factSheetItem.create({
+        data: { workspaceId: "a", source: "MANUAL", text: "Gold Tier ($2,500)", createdById: "ownerA", verifiedAt: new Date(), verifiedById: "ownerA" },
+        select: { id: true },
+      });
+      const brief = await tx.companyBrief.create({
+        data: {
+          workspaceId: "a",
+          companyId: id,
+          createdById: "officerA",
+          status: "READY",
+          brief: {
+            items: [],
+            ties: [{ id: "t1", title: "Purdue design challenge", detail: "With Purdue University students.", page: 1, quote: "q1" }],
+            flags: [{ id: "r1", kind: "ELIGIBILITY", title: "Only registered nonprofits", page: 1, quote: "q2" }],
+            hook: { id: "h1", line: "Acme opened a plant in Lafayette.", page: 1, quote: "q3" },
+            ask: { id: "a1", factId: fact.id, factText: "Gold Tier ($2,500)", reason: "Acme backs hackathons.", page: 1, quote: "q4" },
+          },
+        },
+        select: { id: true },
+      });
+      await tx.companyBriefPage.create({ data: { workspaceId: "a", briefId: brief.id, position: 1, url: "https://acme.example.com/giving", finalUrl: "https://acme.example.com/giving" } });
+      return { briefId: brief.id, factId: fact.id };
+    });
+    for (const itemId of ["t1", "r1", "h1", "a1"]) {
+      expect(await json("officerA", "accept_brief_item", { companyId: id, briefId, itemId })).toMatchObject({ added: true, alreadyThere: false });
+      expect(await json("officerA", "accept_brief_item", { companyId: id, briefId, itemId })).toMatchObject({ added: false, alreadyThere: true });
+    }
+    expect(await activityRows("a", "officerA")).toHaveLength(4);
+    expect((await notesOf(id))?.split("\n").slice(1)).toEqual([
+      "Coppice brief, campus tie: Purdue design challenge. With Purdue University students. Source: https://acme.example.com/giving",
+      "Coppice brief, red flag (Eligibility rules): Only registered nonprofits. Source: https://acme.example.com/giving",
+      "Coppice brief, outreach hook: Acme opened a plant in Lafayette. Source: https://acme.example.com/giving",
+      "Coppice brief, suggested ask: Gold Tier ($2,500). Why: Acme backs hackathons. Source: https://acme.example.com/giving",
+    ]);
+    // A second company's ask, after its fact was edited: refused, nothing written.
+    const other = await company(`Acme ${++made}`, { notes: "Fresh." });
+    const otherBrief = await withTenant(OWNER_A, async (tx) => {
+      await tx.factSheetItem.update({ where: { id: factId }, data: { text: "Gold Tier ($3,000)" } });
+      const brief = await tx.companyBrief.create({
+        data: { workspaceId: "a", companyId: other, createdById: "officerA", status: "READY", brief: { items: [], ask: { id: "a1", factId, factText: "Gold Tier ($2,500)", reason: "Acme backs hackathons.", page: 1, quote: "q4" } } },
+        select: { id: true },
+      });
+      await tx.companyBriefPage.create({ data: { workspaceId: "a", briefId: brief.id, position: 1, url: "https://acme.example.com/giving", finalUrl: "https://acme.example.com/giving" } });
+      return brief.id;
+    });
+    expect(said(await callAs("officerA", "accept_brief_item", { companyId: other, briefId: otherBrief, itemId: "a1" }))).toMatch(/tier this ask named changed/);
+    expect(await notesOf(other)).toBe("Fresh.");
   });
 
   it("keeps the notes from before as a previous version made by the assistant", async () => {

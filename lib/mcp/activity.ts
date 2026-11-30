@@ -102,6 +102,7 @@ export const ACTIVITY_LINES: Record<string, Partial<Record<ActivityAction, Line>
   resolve_duplicate: { kept_separate: line("kept apart look-alikes of", "company"), archived_duplicate: line("archived as a duplicate", "company") },
   release_claim: { released: line("released the claim on", "company"), force_released: line("released someone else's claim on", "company") },
   mark_reply: { replied: line("marked a reply from", "company") },
+  unmark_reply: { updated: line("removed a reply mark from", "company") },
   set_follow_up: { follow_up_set: line("set a follow-up date for", "company") },
   save_contact: { added: line("added", "contact"), updated: line("edited", "contact") },
   delete_permanently: {

@@ -12,7 +12,7 @@ import * as templates from "@/lib/templates";
 import { describeChange } from "@/lib/template-lab/change";
 import { CONTACT_IN_TEMPLATE, type LabVariant } from "@/lib/template-lab/check";
 import { experimentVerdict, suggestArm } from "@/lib/template-lab/experiment";
-import { endExperiment, getExperimentView, startExperiment, VARIANTS_FAILED } from "@/lib/template-lab/lab";
+import { endExperiment, getExperimentView, startExperiment, VARIANT_NAME_TAKEN, VARIANTS_FAILED } from "@/lib/template-lab/lab";
 import { EXPERIMENT_ALREADY_RUNNING, proposeVariants, TEMPLATE_GONE } from "@/lib/template-lab/propose";
 import { labReplySchema } from "@/lib/validation";
 import { form, redirectTo } from "./helpers/form";
@@ -318,6 +318,36 @@ describe("startExperiment", () => {
   it("runs against just one variant when the owner picks one", async () => {
     const started = await start(base, [B]);
     expect(started.arms.map((a) => a.label)).toEqual(["A", "B"]);
+  });
+
+  it("a template saved with a variant's name at the same moment refuses the start, and creates nothing", async () => {
+    // A transaction inserts "Alumni angle (B)" and stays open, so startExperiment can't see it when
+    // it picks the variant's name, then blocks on the unique name index until this one commits.
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    let inserted!: () => void;
+    const ready = new Promise<void>((resolve) => (inserted = resolve));
+    const held = withTenant(OWNER, async (tx) => {
+      await tx.template.create({ data: { workspaceId: "a", name: "alumni ANGLE (b)", body: BODY } });
+      inserted();
+      await gate;
+    });
+    await ready;
+    const racing = startExperiment(OWNER, base, [B]);
+    for (let i = 0; i < 100; i++) {
+      const [{ waiting }] = await prisma.$queryRaw<{ waiting: number }[]>`SELECT count(*)::int AS waiting FROM pg_locks WHERE NOT granted`;
+      if (waiting > 0) break;
+      await new Promise((r) => setTimeout(r, 50));
+    }
+    release();
+    await held;
+    expect(await racing).toEqual({ ok: false, error: VARIANT_NAME_TAKEN });
+    expect((await templateRows()).map((t) => t.name).sort()).toEqual(["Alumni angle", "alumni ANGLE (b)"]);
+    expect(await experiments()).toEqual([]);
+    expect(await withTenant(OWNER, (tx) => tx.experimentArm.count())).toBe(0);
+    // Asked again, it sees the name and picks the next one.
+    const started = await start(base, [B]);
+    expect(started.arms.map((a) => a.name)).toEqual(["Alumni angle", "Alumni angle (B 2)"]);
   });
 
   it("refuses no picks and three picks", async () => {

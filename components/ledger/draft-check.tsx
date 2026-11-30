@@ -1,12 +1,13 @@
 "use client";
 
 import { useActionState, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { FindingList } from "./finding-list";
 import { AiDraftIcon, WarningIcon } from "./icons";
 import { focusSoon } from "./focus";
 import { QuillWait, Tick } from "./marks";
 import { ErrorLine } from "./shared";
 import type { DraftCheck } from "@/lib/claim-check";
-import { checkRules, type Finding, type FindingKind, type RuleContext } from "@/lib/claim-rules";
+import { checkRules, type RuleContext } from "@/lib/claim-rules";
 import type { ActionResult } from "@/lib/validation";
 import "./company.css";
 
@@ -21,13 +22,6 @@ type Props = {
   body: string;
   initial: DraftCheck | null;
   n: number;
-};
-
-const KIND_LABELS: Record<FindingKind, string> = {
-  number: "Number",
-  link: "Link",
-  history: "History",
-  unsupported: "Not in the facts",
 };
 
 // The text with each flagged quote underlined, so the officer sees what to check in context.
@@ -65,22 +59,6 @@ function Flagged({ text, quotes }: { text: string; quotes: string[] }) {
   return <>{parts}</>;
 }
 
-function FindingList({ findings }: { findings: Finding[] }) {
-  return (
-    <ul className="lg-findings">
-      {findings.map((f) => (
-        <li key={`${f.kind}:${f.quote}`}>
-          <span className="lg-fkind">{KIND_LABELS[f.kind]}</span>
-          <span>
-            <mark className="lg-flag">{f.quote}</mark>
-            <span className="lg-fwhy">{f.reason}</span>
-          </span>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
 // The Claim Checker's box under a draft. The rules rerun on every keystroke; the AI's findings
 // count only while the text is exactly what the AI checked, and "Check again" asks it about the
 // text as edited. Rule findings and AI findings sit in their own parts, so it is always clear which
@@ -111,7 +89,7 @@ export function ClaimCheck({ draftId, subject, body, initial, n, ...props }: Pro
   const tone = all.length > 0 ? "flag" : aiRan ? "clean" : "idle";
 
   let status: string;
-  if (checking) status = "The AI is reading this draft against your verified facts.";
+  if (checking) status = "The AI is reading this draft against your verified facts, accepted research and this company's history.";
   else if (!check) status = "The AI hasn't checked this yet.";
   else if (!fresh) status = "You've edited this since the AI checked it. Its earlier findings are hidden.";
   else if (check.error) status = `The AI check didn't run: ${check.error}`;
@@ -146,7 +124,7 @@ export function ClaimCheck({ draftId, subject, body, initial, n, ...props }: Pro
       <div className="lg-cc-part">
         <p className="lg-cc-label">
           <strong>AI check</strong>
-          <span className="lg-hint">Reads against the fact sheet</span>
+          <span className="lg-hint">Reads against facts, accepted research and history</span>
         </p>
         {aiFindings.length > 0 && <FindingList findings={aiFindings} />}
         {aiRan && aiFindings.length === 0 && <p className="lg-hint">The AI found no statement the facts don&apos;t support.</p>}

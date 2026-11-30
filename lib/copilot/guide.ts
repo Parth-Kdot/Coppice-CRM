@@ -83,7 +83,7 @@ export const GUIDE: GuideTopic[] = [
     body: [
       "Every company is in one of six stages: Not contacted, Contacted, Replied, In conversation, Committed or Declined. Logging outreach moves Not contacted to Contacted. You move the others yourself, on the board or the company page.",
       "Committed and Declined are the outcomes. Moving a company there asks first, ends the pitch and releases any claim. A closed company can't be claimed, logged on or given a follow-up date until someone reopens it.",
-      "Moving a company backwards, or reopening a closed one, asks first too. Moving into Replied, In conversation or Committed asks which outreach got the reply, so template stats know what worked.",
+      "Moving a company backwards, or reopening a closed one, asks first too. Moving into Replied, In conversation or Committed, or into Declined from Not contacted or Contacted, asks which outreach got the reply, so template stats know what worked. A no counts as a reply.",
       "A live claim held by someone else blocks a stage move, unless you are an owner. Every move is kept in the company's history.",
     ],
   },
@@ -122,10 +122,11 @@ export const GUIDE: GuideTopic[] = [
     title: "Templates and the stats rules",
     summary: "Which emails get replies, with care.",
     body: [
-      "Owners write templates in Settings, and every officer can pick one when logging outreach or drafting. A template can use only the {{firstName}}, {{senderName}} and {{orgName}} placeholders. A template that was used is archived, never deleted, so its history stays in the stats.",
+      "Owners write templates in Settings, and every officer can pick one when logging outreach or drafting. A template can use only the {{firstName}}, {{senderName}} and {{orgName}} placeholders. A template that was used is archived, never deleted, so its history stays in the stats. Settings points out numbers, links and past-relationship lines in a template that your verified facts don't back. Saving is never blocked. While AI is on, owners can also ask the AI to check a template's saved text against your verified facts, for one AI call; nothing is saved.",
       `A send counts toward a template's reply rate only once it is ${days(MATURITY_DAYS)} old, so a recent email with no answer yet isn't held against it.`,
       `A template is rated only after ${MIN_SENDS} counted sends. Each rate comes with a 95 percent range. Coppice names a best or worst template only when its whole range sits above or below every other rated template's range.`,
-      "A reply counts only when someone marks which outreach got it. The stats page points out companies that replied with nothing marked.",
+      "Next to the ranges, chance figures say how likely one template's true reply rate is to be higher than the other rated templates in use, worked out exactly by code from a uniform starting guess. They never decide best or worst.",
+      "A reply counts only when someone marks which outreach got it. A mark on the wrong entry comes off with the Not the reply link beside it on the company page. The stats page points out companies that replied with nothing marked.",
     ],
   },
   {
@@ -137,6 +138,7 @@ export const GUIDE: GuideTopic[] = [
       `Draft email writes two variants of a first email or a follow-up, from verified facts only, and claims the company for you first. Coppice fills in names after the AI answers. Each person can make ${DAILY_DRAFTS_PER_PERSON} drafts in 24 hours.`,
       "Coppice never sends email. You open a draft in Gmail, Outlook on the web or your mail app, send it from there, and press I sent it to log the outreach.",
       "The Claim Checker flags what a draft says that the facts don't back up: numbers with no verified fact, links, and claims of a past sponsorship. Rules run as you type and an AI check adds more. It only advises. You decide what to change.",
+      "The Claim Checker also accepts what the company's own record shows: research brief items someone added to the notes, a move to Committed that lasted at least a week (proof of a past sponsorship), and a reply in an earlier board year (proof of having been in touch, not of a sponsorship). A reply followed by a decline proves nothing.",
     ],
   },
   {
@@ -157,7 +159,7 @@ export const GUIDE: GuideTopic[] = [
     summary: "Outside assistants, if an owner allows.",
     body: [
       "An owner can allow outside AI assistants for the workspace in Settings. They are off by default.",
-      "Each person connects their own assistant and chooses whether it can only read, or can also make changes as them: companies and contacts (including putting back a value changed in the last hour), claims, outreach, follow-ups, stages and imports, and for owners facts, templates and the handoff. Claims, outreach and stage moves are marked via assistant in the company's history, and every change an assistant makes is listed in Settings for the whole workspace (lines about who is leaving show to owners only).",
+      "Each person connects their own assistant and chooses whether it can only read, or can also make changes as them: companies and contacts (including putting back a value changed in the last hour), claims, outreach, follow-ups, stages and imports, and for owners facts, templates and the handoff. Claims, outreach, stage moves and follow-up dates are marked via assistant in the company's history, and every change an assistant makes is listed in Settings for the whole workspace (lines about who is leaving show to owners only).",
       `An assistant follows the same rules you do: a live claim held by someone else blocks it, and Committed, Declined, permanent deletes, verifying a fact, experiments, a CSV import and the handoff steps that change many companies or publish the handoff need an explicit yes. It cannot change members, roles, invitations, the claim window, the AI settings or the assistants switch. Each person is limited to ${MCP_LIMITS.read} reads and ${MCP_LIMITS.action} changes a minute.`,
       "Whatever an assistant reads, including contact names and notes, goes to the company behind that assistant. That is separate from Coppice's own AI.",
     ],
@@ -179,8 +181,8 @@ export const GUIDE: GuideTopic[] = [
     summary: "Limits, and what Google and Groq get.",
     body: [
       `AI is off until an owner turns it on in Settings. A new workspace may make ${DEFAULT_AI_LIMIT} AI calls in ${AI_WINDOW_DAYS} days, and an owner can change that from 0 to ${AI_LIMIT_MAX}. Failed calls still count.`,
-      `Each person also has limits for 24 hours: ${DAILY_DRAFTS_PER_PERSON} drafts, ${DAILY_BRIEFS_PER_PERSON} research briefs and ${DAILY_COPILOT_PER_PERSON} questions to Ask Coppice. A failure on the AI service's side doesn't count against the person.`,
-      "Google's free Gemini tier, which may use what it receives to improve Google's products, reads fact sheet pages, writes drafts with placeholders in place of names, reads research pages an owner approved (and, for Prospect Scout, pages an owner marked for Scout, image descriptions included) and sees only the shape of most Smart import cells. Groq reads Smart import's free-text cells and answers Ask Coppice.",
+      `Each person also has limits for 24 hours: ${DAILY_DRAFTS_PER_PERSON} drafts, ${DAILY_BRIEFS_PER_PERSON} research briefs and ${DAILY_COPILOT_PER_PERSON} questions to Ask Coppice. Owners get ${DAILY_SCOUT_RUNS_PER_PERSON} Prospect Scout runs, and Scout sends Gemini only the pages an owner marked for Scout, image descriptions included. A failure on the AI service's side doesn't count against the person.`,
+      "Google's free Gemini tier, which may use what it receives to improve Google's products, reads fact sheet pages, writes drafts with placeholders in place of names, checks drafts against verified facts, accepted research brief items and a code-written summary of the company's history (counts and months, never notes or names), reads research pages an owner approved (plus the verified facts that name a sponsorship tier or price, so a brief can suggest which tier to ask for), reads a template's text when an owner presses Check with AI on it (never one with contact details) and sees only the shape of most Smart import cells. Groq reads Smart import's free-text cells and answers Ask Coppice.",
       "Ask Coppice sends Groq your question, your last few questions in that conversation, the names of companies it just showed you and the industry names your workspace uses. Notes, contacts and outreach history are not sent: the rows you see are read from your workspace by code. Email addresses and phone numbers are masked in everything sent.",
       "Groq says it doesn't keep what it is sent by default, apart from logs it may hold for up to 30 days to look into errors or abuse.",
     ],
