@@ -97,7 +97,7 @@ describe("docs/PILOT_NOTES.md", () => {
 describe("README and pilot notes wording", () => {
   test.for(["README.md", "docs/PILOT_NOTES.md"])("%s has no em dash or arrow outside code", (path) => {
     const text = prose(readFileSync(path, "utf8")).replace(/`[^`\n]*`/g, "");
-    expect(text).not.toMatch(/—|→/);
+    expect(text).not.toMatch(/\u2014|\u2192/);
     expect(text).not.toMatch(/->|=>/);
   });
 
