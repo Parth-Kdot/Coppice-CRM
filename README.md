@@ -2,6 +2,54 @@
 
 Coppice is a shared sponsor outreach workspace for student clubs whose officers change every year. Each company has one officer holding it, a queue brings it back on its follow-up date, and the history stays with the workspace when the board turns over. The name comes from coppicing, the old forestry practice of cutting a tree back to its stump so new stems grow from the same roots.
 
+## Screenshots
+
+These come from the made-up demo workspace (`npm run db:seed`). Every person, company and email address in them is invented. `npm run screenshots` retakes them.
+
+![The queue: the company you hold that is due today, then overdue companies anyone can claim](docs/screenshots/queue.png)
+
+The queue, as an officer sees it: what you hold and is due, then what is up for grabs, most overdue first.
+
+![The board: every company in a column for its stage, with late follow-ups marked](docs/screenshots/board.png)
+
+The board shows every company by stage, with who holds it and when it comes back.
+
+![A company page for the officer who holds it, with the claim ticket and the log outreach form](docs/screenshots/company-claimed.png)
+
+A company you hold: the claim and its end date, the stage track, contacts and the form for logging outreach.
+
+![The same company page for another officer, showing who holds it and until when](docs/screenshots/company-held.png)
+
+The same company as another officer sees it: who holds it, until when, and no log form.
+
+![Template stats: reply rate per template with a likely range, and a best and worst named](docs/screenshots/stats.png)
+
+Template stats show each template's reply rate with a likely range, and hold back a best or worst until there are enough sends.
+
+![Ask Coppice after the Who's overdue starter, listing overdue companies](docs/screenshots/ask.png)
+
+Ask Coppice answering a starter question. Starters run in code, with no AI call.
+
+![The Monday brief at the top of the queue: last week's outreach and the coming week, every number in a chip](docs/screenshots/weekly-brief.png)
+
+The Monday brief on the queue home. Code counts every number; the model only writes the words around them.
+
+![Find prospects: the latest Scout run and the companies it found, each with the line that names it](docs/screenshots/prospects.png)
+
+Prospect Scout's suggestions, each quoting the approved page that names it. Nothing becomes a company until a member adds it.
+
+![A research brief: a giving portal, campus ties, a red flag, an outreach hook and a suggested ask, each quoting its page](docs/screenshots/company-brief.png)
+
+A research brief on a company page. Every line quotes the approved page it came from, and the suggested ask quotes a verified tier fact.
+
+![The Time Capsule: the year in numbers and the first step of the handoff to next year's board](docs/screenshots/capsule.png)
+
+The Time Capsule: the board year in numbers and the six-step handoff to the next board.
+
+![The queue on a phone, with the tab bar at the bottom](docs/screenshots/queue-phone.png)
+
+The queue at phone width (375 px).
+
 ## What it does
 
 ### The core pipeline
@@ -9,7 +57,7 @@ Coppice is a shared sponsor outreach workspace for student clubs whose officers 
 - **Workspaces and roles.** Each club gets its own workspace with Owners and Officers. Sign-in is Google. Coppice never sends email, so an Owner invites an officer by Google address in Settings, and the officer accepts under Your workspaces. Only the addresses listed in `WORKSPACE_CREATOR_EMAILS` can create a workspace.
 - **Companies.** Add one by hand (Coppice shows look-alikes, archived ones included, before saving), keep contacts and notes, move a company through its stages (Not contacted, Contacted, Replied, In conversation, Committed, Declined), archive it. Search opens with `/` or Ctrl K from any screen. When someone changes a company's name, industry, website or notes, or a contact's name, email or title, the company page keeps the value it replaced for one hour, with a Restore button for anyone who can edit it. Only the latest previous value of each field is kept. After the hour it is never shown again, and it is deleted, usually within minutes and otherwise by a daily cleanup.
 - **CSV import.** Bring in last year's spreadsheet. Coppice guesses the columns, lets you fix the mapping, rejects rows it cannot use with a reason, and shows look-alike companies (same name or same website, in the file or already in Coppice) so a person decides what counts as a duplicate.
-- **Claims.** Before you reach out to a company, you claim it. Everyone can see who holds it and until when. The claim lapses if nothing is logged within the workspace's claim window (14 days unless an Owner changes it). Two officers pressing Claim at the same moment cannot both win.
+- **Claims.** Before you reach out to a company, you claim it. Everyone can see who holds it and until when. The claim lapses if nothing is logged within the workspace's claim window (14 days unless an Owner changes it). Two officers pressing Claim at the same moment cannot both win. If your claim lapses and nobody has claimed it since, you can still log outreach on it, and logging claims it for you again. Once someone else claims it, your log is refused and nothing is saved.
 - **Queue and board.** The queue shows what is overdue, what is due, what is up for grabs and the companies never contacted, most overdue first. The board shows every company by stage.
 - **Logging outreach.** Record the channel, a note, the template used and the next follow-up date. Logging renews your claim and sends the company back to the queue on its date. Mark which entry got the reply, a no included, and take a mark off with "Not the reply" if it went on the wrong entry.
 - **Templates and stats.** The stats page ranks email templates by reply rate with a likely range, and only names a best or worst when the ranges allow it. Beside each rated template in use it shows the chance its true reply rate is higher than the other rated ones, worked out exactly in code, which never decides best or worst. It can split by industry or by touch.
@@ -25,14 +73,14 @@ All of these are off until an Owner switches AI on for the workspace in Settings
 - **Pitch drafter.** Pick a contact, leave an optional note, and get two email drafts (Gemini) written only from verified facts. Drafts open in your own Gmail, Outlook or mail app.
 - **Claim checker.** Every draft is checked by code for numbers no verified fact supports, claims of past history with the company and outside links. An optional Gemini pass reads the draft against the facts too. Both also accept the research brief items someone added to the company's notes and the company's logged history: a move to Committed that lasted a week backs "sponsored us before", and a reply in an earlier board year backs "worked with you before" unless the company later declined.
 - **Smart import.** Reads free-text notes in a sheet ("emailed 3/2 by Sam, said reach out in Aug") and proposes a stage, dates and a contact, each with the text it came from. Groq reads the cells, since they can hold names. Gemini only suggests columns and look-alike company names.
-- **Research briefs.** On a company page, "Who to contact" reads only web pages an Owner approved in Settings and lists official ways in (university relations, campus recruiting, giving programs). Every line quotes and links its page. Nothing reaches the company until someone adds a line to its notes.
+- **Research briefs.** On a company page, "Who to contact" reads only web pages an Owner approved in Settings and lists official ways in (university relations, campus recruiting, giving programs). Every line quotes and links its page. Nothing reaches the company until someone adds a line to its notes. A brief can also list campus ties, red flags such as eligibility rules, an outreach hook, and a suggested ask that quotes one of the club's verified tier facts word for word.
 - **Prospect Scout.** "Find prospects" reads pages an Owner marked for Scout in Settings, such as other clubs' sponsor pages, and lists the companies they name (Gemini), each with the line that names it. Code keeps a suggestion only if that line is really on the page, leaves out companies the workspace already has, and drops any name that could be a person's. Nothing becomes a company until a member adds it through the normal Add form.
 - **Ask Coppice.** A question in plain English at `/<workspace>/ask`. Groq turns it into a small structured intent and code reads the answer from the workspace. Anything it proposes (claim, release, log, move a stage, set a follow-up date) is a confirm card that calls the same actions as the rest of the app. Four starter chips work without a Groq key.
 - **Monday brief.** A card at the top of the queue home with last week's numbers and the coming week's (overdue, due by Sunday, claims ending), counted by code. The first time anyone opens the queue in a week, one Groq call writes a few sentences around those numbers, and every number in them is a chip code wrote; a reply with a digit, a ranking word or contact details is refused. Under it, each person sees their own claims that end this week. Hidden when AI is off; about 4 calls a month, skipped when fewer than 20 of the workspace's calls are left.
 - **Explain these numbers and the Template Lab.** On the stats page, Gemini puts words around numbers the page already holds, and an Owner can ask for two or three variants of a template that each change one thing and run them as an experiment. Code checks every reply.
 - **Time Capsule cards and Ask the Archive.** Groq writes relationship-card bullets and answers questions from the workspace's notes. Each bullet or sentence is kept only if code finds the note's quote behind it.
 
-Each person has a daily limit on drafts (40), briefs (10), Ask Coppice questions (50) and archive questions (30), and each workspace has a monthly call limit that an Owner can change.
+Each person has a daily limit on drafts (40), briefs (10), Ask Coppice questions (50), archive questions (30) and, for Owners, Prospect Scout runs (5), and each workspace has a monthly call limit that an Owner can change.
 
 ### Assistants
 
@@ -140,10 +188,21 @@ npm run typecheck    # generates route types, then runs tsc
 npm run build        # a production build (stop npm run dev first; both write .next)
 npm run db:setup     # apply migrations and set app_user's password, on a local database only
 npm run db:seed      # rebuild the demo workspace, on a local database only
+npm run screenshots  # retake the README screenshots from the demo workspace (see below)
 npm run eval         # list the AI eval suites; add a suite id and --live to run one (evals/README.md)
 ```
 
 `npm test` creates and migrates its own database (`boilerpitch_test`) next to the dev one, so it never wipes the data you are clicking around in. CI (`.github/workflows/ci.yml`) runs `npm ci`, `db:setup`, typecheck, lint and tests against Postgres 17.
+
+`npm run screenshots` rebuilds the demo workspace (like `npm run db:seed`), signs in as the made-up people with the test session helper, and saves the PNGs in `docs/screenshots/` with headless Chrome. It needs the same `.env`, Chrome (set `CHROME_PATH` if it is not `google-chrome` on your path, and `CHROME_NO_SANDBOX=1` when running as root in a container) and a production server of this checkout on port 3000. Start that server with dummy Gemini and Groq keys aimed at a closed port, so the AI screens render, no AI call can leave the machine, and the "needs a Groq key" hint stays off the pictures:
+
+```bash
+npm run build
+GEMINI_API_KEY=capture-dummy GOOGLE_GEMINI_BASE_URL=http://127.0.0.1:9 GROQ_API_KEY=capture-dummy GROQ_BASE_URL=http://127.0.0.1:9 npm start
+npm run screenshots  # in a second terminal
+```
+
+It refuses to run unless both database URLs and the server address (`SCREENSHOT_BASE_URL`, default `http://localhost:3000`) are local. The Scout run, the Monday brief and the research brief in the pictures are stored rows that `scripts/screenshot-fixtures.ts` writes into the demo workspace, so no model is asked; this week's Monday brief for the demo workspace is replaced. Before it finishes it deletes those rows, the sessions it made and the owner's Ask Coppice threads in the demo workspace, and puts the workspace's AI switch back where it was.
 
 `npm run eval` is run by hand only: it makes live model calls on the free-tier keys, so it refuses to run in CI or under Vitest, and uses its own local database (`coppice_eval`). [evals/README.md](evals/README.md) has the suites, the flags and how many calls each one makes.
 
@@ -165,7 +224,7 @@ Every workspace is walled off twice. Every server action starts with `requireMem
 
 ### How a claim works
 
-Claiming is one conditional `UPDATE` in `lib/claims.ts`. It sets the holder and the new end time only where the company is not archived, is not Committed or Declined, and is either unclaimed, expired, or already yours. The caller then checks whether one row came back. Two people pressing Claim at the same moment both send that statement, Postgres locks the row for the first, and the second re-checks its condition after the first commits and matches nothing, so exactly one wins. It is never a read followed by a write in code, which could let both through. Every comparison uses the database clock (`now()` in SQL, `dbNow` and `dbToday` in code) and never `new Date()` in the app, so a server with a drifting clock cannot extend or shorten anyone's claim. Logging outreach, moving a stage and releasing a claim go through the same file, and a loser gets a message naming who holds the company and until when.
+Claiming is one conditional `UPDATE` in `lib/claims.ts`. It sets the holder and the new end time only where the company is not archived, is not Committed or Declined, and is either unclaimed, expired, or already yours. The caller then checks whether one row came back. Two people pressing Claim at the same moment both send that statement, Postgres locks the row for the first, and the second re-checks its condition after the first commits and matches nothing, so exactly one wins. It is never a read followed by a write in code, which could let both through. Every comparison uses the database clock (`now()` in SQL, `dbNow` and `dbToday` in code) and never `new Date()` in the app, so a server with a drifting clock cannot extend or shorten anyone's claim. Logging outreach, moving a stage and releasing a claim go through the same file, and a loser gets a message naming who holds the company and until when. Logging outreach matches on the holder alone, not on the end time, so you can still log on your own lapsed claim when nobody has claimed it since, and the log renews it; once someone else claims the company, your log matches nothing and nothing is saved (the owner chose this on Nov 23, 2026, and the test "your own expired claim that nobody took since: logging renews it" in `tests/claims.test.ts` pins it).
 
 ### How AI calls work
 
@@ -173,7 +232,7 @@ Every model call goes through `runAi` (`lib/ai/run.ts`), which refuses when the 
 
 Which provider gets what:
 
-- **Gemini** gets text that is not about your contacts, with emails and phone numbers masked: the fact sheet's PDF text, the drafter and claim checker (verified facts and template text, never contact names; the claim checker also gets the research brief items someone accepted for the company and a code-written history summary per board year with outreach and reply counts and the month of any move to Committed or Declined, never the notes field, note text or who did what; and an owner's Check with AI on one saved template, refused if the template holds an email address or phone number), Smart import's column and look-alike suggestions, the stats numbers and template text for Explain these numbers and the Template Lab, and the text of research pages an Owner approved, plus the verified facts that name a sponsorship tier or price, so a brief can suggest which tier to ask for, and for Prospect Scout the pages an Owner marked for Scout with their image descriptions. A name written in a packet, a template or on an approved page can still reach it. For research, code drops every passage that names a person before the brief is written, and Prospect Scout drops every suggestion that could be a person's name. Each feature has a main model and a fallback.
+- **Gemini** gets text that is not about your contacts, with emails and phone numbers masked: the fact sheet's PDF text, the drafter and claim checker (verified facts and template text, never contact names; the claim checker also gets the research brief items someone accepted for the company and a code-written history summary per board year with outreach and reply counts and the month of any move to Committed or Declined, never the notes field, note text or who did what; and an owner's Check with AI on one saved template, refused if the template holds an email address or phone number), Smart import's column and look-alike suggestions, the stats numbers and template text for Explain these numbers and the Template Lab (which also gets up to 40 verified facts), and the text of research pages an Owner approved, plus the verified facts that name a sponsorship tier or price, so a brief can suggest which tier to ask for, and for Prospect Scout the pages an Owner marked for Scout with their image descriptions. A name written in a packet, a template or on an approved page can still reach it. For research, code drops every passage that names a person before the brief is written, and Prospect Scout drops every suggestion that could be a person's name. Each feature has a main model and a fallback.
 - **Groq** gets anything that can hold a person's name or contact details, with emails and phone numbers masked: Smart import's free-text cells, Ask Coppice's question (with your last few questions, the company names it just showed you and your industry names), and the Time Capsule's cards and archive answers. The Monday brief on the queue home also goes to Groq, once per workspace a week: it sends the week's counts and the names of the templates the stats page rates best and worst, never a company, a person or a note.
 
 If a change alters what reaches a provider, the privacy wording on the home page (`components/landing/copy.ts`) and in Settings changes in the same commit.
@@ -205,4 +264,4 @@ Vercel runs one cron a day (`vercel.json`): `/api/cron/purge-previous-versions` 
 
 ## Status
 
-The core workflow works end to end: import (with Smart import for messy notes), claims, the queue and board, the fact sheet, drafts, the claim checker, logging outreach, reply rates for each template with the Template Lab, research briefs from approved pages, Ask Coppice, and the Time Capsule with its handoff. Members can connect their own AI assistant, which can do most of what they can in the app. Coppice never sends email, takes payments or shows public sponsor pages.
+The core workflow works end to end: import (with Smart import for messy notes), claims, the queue and board, the fact sheet, drafts, the claim checker, logging outreach, reply rates for each template with the Template Lab, research briefs from approved pages, Ask Coppice, and the Time Capsule with its handoff. Members can connect their own AI assistant, which can do most of what they can in the app. Coppice never sends email, takes payments or shows public sponsor pages. The runbook for the first pilot week with a real club is in `docs/PILOT_NOTES.md`.

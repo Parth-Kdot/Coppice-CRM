@@ -13,6 +13,7 @@
     "test:coverage": "vitest run --coverage",
     "db:setup": "tsx scripts/db-setup.ts",
     "db:seed": "tsx prisma/seed.ts",
+    "screenshots": "tsx --tsconfig tsconfig.json --env-file=.env scripts/screenshots.ts",
     "eval": "tsx evals/run.ts"
   },
   "dependencies": {
