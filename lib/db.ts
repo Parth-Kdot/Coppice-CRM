@@ -46,8 +46,15 @@ export function poolMax(env: Record<string, string | undefined> = process.env): 
   return n;
 }
 
+// How long a request waits for a database connection before it fails. pg's default is to wait
+// forever, so when Supabase is paused or unreachable a page would hang until Vercel kills it. This
+// matches withTenant's maxWait below, so a busy pool and a dead database fail on the same clock.
+export const CONNECT_TIMEOUT_MS = 10_000;
+
 function createPrismaClient(): PrismaClient {
-  return new PrismaClient({ adapter: new PrismaPg({ ...connectionConfig(), max: poolMax() }) });
+  return new PrismaClient({
+    adapter: new PrismaPg({ ...connectionConfig(), max: poolMax(), connectionTimeoutMillis: CONNECT_TIMEOUT_MS }),
+  });
 }
 
 export const prisma = globalForPrisma.prisma ?? createPrismaClient();
@@ -123,4 +130,16 @@ export const PURGE_BATCH = 1000;
 export async function purgeExpiredPreviousVersions(): Promise<number> {
   const [row] = await prisma.$queryRaw<{ purged: number }[]>`SELECT private.purge_expired_previous_versions() AS purged`;
   return row.purged;
+}
+
+// For /api/health: whether the database answers a trivial query. Any failure (paused Supabase,
+// bad credentials, a full pool past CONNECT_TIMEOUT_MS) counts as down; the reason is logged, not returned.
+export async function databaseIsUp(): Promise<boolean> {
+  try {
+    await prisma.$queryRaw`SELECT 1`;
+    return true;
+  } catch (error) {
+    console.error("Health check: database did not answer", error);
+    return false;
+  }
 }
