@@ -13,6 +13,7 @@ import { Stepper } from "@/components/ledger/stepper";
 import { TemplatesSection } from "@/components/ledger/templates-section";
 import { isConfigured } from "@/lib/ai/client";
 import { factNumbers } from "@/lib/claim-rules";
+import { features } from "@/lib/features";
 import { AI_WINDOW_DAYS, aiUsageDetail } from "@/lib/ai/run";
 import { describeAiFailures, describeAiUsage } from "@/lib/ai/usage";
 import { requireMembershipOr404, roleLabel } from "@/lib/authz";
@@ -107,6 +108,10 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
   const [experiment, facts] = await Promise.all([getExperimentView(me), verifiedFacts(me)]);
   const state = aiState(ai.enabled);
   const aiOn = state === "on";
+  // The owner's feature switches (lib/features.ts). Research pages only feed the brief and Scout,
+  // so with both off their section is not shown (saved pages stay saved).
+  const flags = features();
+  const researchShown = flags.SHOW_RESEARCH_BRIEF || flags.SHOW_PROSPECT_SCOUT;
   // Research pages: owners always manage them; officers see them only while the feature is on.
   const sources = ownerSources ?? (aiOn ? await listSources(me) : []);
 
@@ -269,14 +274,22 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
               your verified facts, the company&apos;s name, industry, website and stage, the contact&apos;s job title and any note you add. For a
               follow-up it also carries the date and channel of each of the last five earlier outreach entries, whether they replied and whether that reply was followed by a decline, and the
               subject of its AI draft with the names put back to placeholders.
+              {flags.SHOW_RESEARCH_BRIEF && (
+                <>
               {" "}A &ldquo;Who to contact&rdquo; brief sends Gemini only the public text and addresses of the research pages an owner approved, with email
               addresses and phone numbers masked, plus the company&apos;s name and website and your verified facts that name a sponsorship tier or price,
               so the brief can suggest which tier to ask for; never your notes or contacts.
+                </>
+              )}
               {" "}The claim check on a draft also sends the research brief items someone accepted for that company (the brief&apos;s own text,
               written from public pages an owner approved, never the notes field itself) and a summary of the company&apos;s history by board
               year: how many outreach entries and replies, and the month of any move to Committed or Declined. Never note text, names or who did what.
-              {" "}Prospect Scout sends Gemini only the public text of pages an owner marked for Scout, image descriptions included, with email
-              addresses and phone numbers masked the same way, never your companies, notes or contacts.
+              {flags.SHOW_PROSPECT_SCOUT && (
+                <>
+                  {" "}Prospect Scout sends Gemini only the public text of pages an owner marked for Scout, image descriptions included, with email
+                  addresses and phone numbers masked the same way, never your companies, notes or contacts.
+                </>
+              )}
             </p>
             <p className="max-w-[66ch]">
               &ldquo;Explain these numbers&rdquo; on the stats page sends Gemini your template names and the numbers on that page (sends, replies and
@@ -327,7 +340,7 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
           )}
         </Disclosure>
 
-        {(isOwner || aiOn) && (
+        {researchShown && (isOwner || aiOn) && (
           <Disclosure
             summary="Research sources"
             count={sources.length === 0 ? "None yet" : sources.length}
@@ -339,6 +352,7 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
               sources={sources}
               isOwner={isOwner}
               aiOn={aiOn}
+              scoutOn={flags.SHOW_PROSPECT_SCOUT}
               actions={{ add: addResearchSource, rename: renameResearchSource, archive: archiveResearchSource, lane: setResearchSourceLane }}
             />
           </Disclosure>

@@ -6,6 +6,7 @@ import { TourGate } from "@/components/ledger/tour-gate";
 import { TourMenuItems } from "@/components/ledger/user-menu";
 import { isConfigured } from "@/lib/ai/client";
 import { roleLabel } from "@/lib/authz";
+import { features } from "@/lib/features";
 import { basicsDoneElsewhere, complete, getProgress } from "@/lib/onboarding";
 import { basicsPending } from "@/lib/onboarding-steps";
 import { loadWorkspace } from "./load-workspace";
@@ -42,6 +43,8 @@ export default async function WorkspaceLayout({ children, params }: LayoutProps<
   if (elsewhere) await complete(membership, "basics", elsewhere);
   const basicsDone = !!progress?.basicsDoneAt || elsewhere !== null;
   const basicsRole = progress?.basicsDoneAt ? progress.basicsRole : (elsewhere ?? progress?.basicsRole ?? null);
+  // The owner's feature switches (lib/features.ts), read here on the server for the client shell.
+  const flags = features();
   return (
     <WorkspaceShell
       workspaceId={workspaceId}
@@ -49,6 +52,7 @@ export default async function WorkspaceLayout({ children, params }: LayoutProps<
       workspaces={workspaces}
       volume={boardYear(now).long}
       askOn={workspace.aiEnabled}
+      scoutOn={flags.SHOW_PROSPECT_SCOUT}
       me={{ name: user.name, email: user.email, roleLabel: roleLabel(membership.role), claimWindowDays: workspace.claimWindowDays }}
       accountItems={<TourMenuItems aiRecommended={!progress?.aiDoneAt} />}
       overlay={
@@ -63,6 +67,7 @@ export default async function WorkspaceLayout({ children, params }: LayoutProps<
             aiConfigured={isConfigured()}
             aiOn={workspace.aiEnabled}
             mcpOn={workspace.mcpEnabled}
+            researchOn={flags.SHOW_RESEARCH_BRIEF}
             claimWindowDays={workspace.claimWindowDays}
             progress={{
               basicsStep: progress?.basicsStep ?? 0,

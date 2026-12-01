@@ -9,6 +9,7 @@ import { Empty, PageHead } from "@/components/ledger/shared";
 import { MoreLink, ShowMore } from "@/components/ledger/show-more";
 import { WeeklyBrief } from "@/components/ledger/weekly-brief";
 import { claimState, dbToday } from "@/lib/claims";
+import { isFeatureOn } from "@/lib/features";
 import { daysBetween, day } from "@/lib/dates";
 import { prisma } from "@/lib/db";
 import { clampUpto, getQueueHome, QUEUE_STEP, type QueueGroup, type QueueRow as QueueRecord } from "@/lib/queue";
@@ -110,6 +111,7 @@ export default async function QueuePage({ params, searchParams }: PageProps<"/[w
     <QueueProvider today={today}>
       <div className="lg-queue">
         <PageHead title="Follow-ups due" count={total > 0 ? total : undefined}>
+          {/* The same choices as the phone tab bar's Add sheet (components/ledger/shell.tsx). */}
           <OverflowMenu
             label="Add companies"
             buttonText="Add"
@@ -120,6 +122,7 @@ export default async function QueuePage({ params, searchParams }: PageProps<"/[w
             items={[
               { key: "new", label: "Add a company", href: `${base}/companies/new` },
               { key: "import", label: "Import a spreadsheet", href: `${base}/import` },
+              ...(workspace.aiEnabled && isFeatureOn("SHOW_PROSPECT_SCOUT") ? [{ key: "prospects", label: "Find prospects", href: `${base}/prospects` }] : []),
             ]}
           />
         </PageHead>

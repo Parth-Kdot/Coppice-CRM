@@ -33,6 +33,7 @@ import { domainKey } from "@/lib/duplicates";
 import { previousItems } from "@/lib/previous-versions";
 import { latestBrief } from "@/lib/research/brief";
 import { tierFacts } from "@/lib/research/section-checks";
+import { isFeatureOn } from "@/lib/features";
 import { listSources } from "@/lib/research/sources";
 import { verifiedFacts } from "@/lib/facts";
 import { REPLY_STAGES, TERMINAL_STAGES, STAGE_LABELS } from "@/lib/stages";
@@ -146,7 +147,8 @@ export default async function CompanyPage({ params, searchParams }: PageProps<"/
   // Read only when the AI tools will show. The usage comes first (it says whether AI is on); then
   // the drafting reads together, then the research reads together, so at most three run at once.
   const ai = showAi && configured ? await aiUsage(tenant) : null;
-  const researchOn = showAi && configured && ai !== null && ai.enabled;
+  // The Who to contact brief also waits on its switch (lib/features.ts); off, nothing about it is read.
+  const researchOn = showAi && configured && ai !== null && ai.enabled && isFeatureOn("SHOW_RESEARCH_BRIEF");
   // Facts load whenever drafting or research shows: the brief needs them to tell an owner viewing
   // someone else's company whether a tier fact exists, even though only the drafter uses their text.
   const [facts, drafts, draftedToday] = await Promise.all([

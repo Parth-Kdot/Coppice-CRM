@@ -21,7 +21,7 @@ export default function WorkspaceNotFound() {
       <h1 ref={heading} tabIndex={-1} className="lg-h1 outline-none">
         Page not found
       </h1>
-      <p className="lg-sub mt-2">That company isn&apos;t in this workspace (it may have been archived or merged).</p>
+      <p className="lg-sub mt-2">We couldn&apos;t find that in this workspace. If it was a company, it may have been archived or merged.</p>
       <p className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-3">
         <Link href={`${base}/board`} className="lg-btn lg-btn-primary">
           Back to the board

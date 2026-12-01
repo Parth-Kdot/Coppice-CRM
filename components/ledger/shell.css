@@ -35,24 +35,58 @@
     padding: 4px;
     border-radius: 3px;
   }
+  /* The tabs, in groups (Work, Add, Insights, Setup). On a short window the list scrolls inside the
+     spine, so the account button stays in reach. */
   .lg-tabs {
     display: flex;
     flex-direction: column;
-    gap: 7px;
+    gap: 6px;
     flex: 1;
     min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
+    padding: 2px 0 8px;
+  }
+  .lg-tabs::-webkit-scrollbar {
+    display: none;
+  }
+  .lg-tabgroup ul {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
     list-style: none;
+  }
+  /* A group's name, small and quiet over its tabs, with a short rule to set the groups apart. */
+  .lg-tabgroup-label {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    margin: 8px 0 5px 4px;
+    width: 68px;
+    color: var(--ink-2);
+    font-size: 0.6875rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+  .lg-tabgroup-label::after {
+    content: "";
+    flex: 1;
+    height: 1px;
+    background: var(--rule);
   }
   .lg-tab {
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 3px;
+    gap: 2px;
     width: 68px;
-    height: 56px;
+    height: 48px;
     margin-left: 4px;
-    padding: 4px 2px 3px;
+    padding: 3px 2px 3px;
     background: var(--paper);
     border: 1px solid var(--edge);
     border-radius: 3px;
@@ -67,7 +101,7 @@
     background: var(--sheet);
   }
   .lg-tab-label {
-    font-size: var(--fs-1);
+    font-size: 0.75rem;
     font-weight: 600;
     letter-spacing: 0.01em;
     white-space: nowrap;
@@ -78,8 +112,22 @@
     border-color: var(--moss);
     color: var(--paper);
   }
+  /* Inset a little, so the scrolling tab list never clips the focus ring. */
   .lg-tab:focus-visible {
-    outline-offset: 3px;
+    outline-offset: 1px;
+  }
+  /* A short window: tighter tabs, so all of them still fit without scrolling where possible. */
+  @media (max-height: 700px) {
+    .lg-spine-mark {
+      padding-bottom: 6px;
+    }
+    .lg-tab {
+      height: 42px;
+    }
+    .lg-tabgroup-label {
+      margin-top: 2px;
+      margin-bottom: 3px;
+    }
   }
   .lg-tab,
   .lg-tabbar-item {
@@ -618,9 +666,25 @@
   .lg-more-link span {
     flex: 1;
   }
+  .lg-more-link {
+    position: relative;
+  }
+  .lg-more-link .lg-tab-pend {
+    left: 0;
+    right: 0;
+    bottom: -1px;
+  }
   .lg-more-link[aria-current="page"] {
     color: var(--moss);
     font-weight: 600;
+  }
+  /* The More sheet's groups (Insights, Setup), named like the spine's. */
+  .lg-more-group-label {
+    padding: 14px 0 4px;
+    color: var(--ink-2);
+    font-size: var(--fs-1);
+    font-weight: 600;
+    letter-spacing: 0.04em;
   }
   /* The account, one compact row at the top of the More sheet that opens to Switch and Sign out. */
   .lg-acct {
