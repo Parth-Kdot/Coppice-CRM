@@ -366,7 +366,7 @@ export const START = {
   note: "You need a Google account and last year's sheet, if you have one.",
   steps: [
     { title: "Sign in with Google", body: "One click, with no new password to remember." },
-    { title: "Join your chair's workspace", body: "Workspaces are opened by request during the pilot. Once yours exists, officers sign in with the invited email address and press Join." },
+    { title: "Join your chair's workspace", body: "Workspaces are opened by request during the pilot. Once yours exists, officers sign in with the invited email address and press Join.", request: "Starting a new club? Request a workspace" },
     { title: "Invite your officers and set your claim window", body: "Owners invite officers by email address and set the claim window, 1 to 60 days, 14 by default. Coppice does not send the invite, so tell them to sign in." },
     { title: "Import your sheet and start claiming", body: "Upload last year's CSV, review any duplicate groups, then press Claim on the first company you plan to contact." },
   ],
