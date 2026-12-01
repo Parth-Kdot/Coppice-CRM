@@ -49,3 +49,11 @@ export function briefOpen({ choice, owner, phone, openByDefault }: { choice: str
   if (choice === "closed") return false;
   return owner && !phone && openByDefault;
 }
+
+// A brand-new workspace has no week to look back on: its brief would read "0 companies were added"
+// above the leads just imported, then a row of zeros. So the card waits until the workspace is a
+// week old or someone has logged outreach, whichever comes first.
+export const BRIEF_AFTER_DAYS = 7;
+export function briefWanted({ createdAt, now, hasOutreach }: { createdAt: Date; now: Date; hasOutreach: boolean }): boolean {
+  return hasOutreach || now.getTime() - createdAt.getTime() >= BRIEF_AFTER_DAYS * 86_400_000;
+}

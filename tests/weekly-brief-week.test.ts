@@ -1,5 +1,5 @@
 import { describe, expect, it, test } from "vitest";
-import { briefOpen, isOpenByDefault, weekEndOf, weekRanges, weekStartOf } from "@/lib/weekly-brief/week";
+import { briefOpen, briefWanted, isOpenByDefault, weekEndOf, weekRanges, weekStartOf } from "@/lib/weekly-brief/week";
 
 // The Monday brief's week math: pure calendar dates, Monday 00:00 in West Lafayette, across the
 // daylight-saving changes.
@@ -78,5 +78,21 @@ describe("briefOpen", () => {
     expect(briefOpen({ choice: undefined, owner: true, phone: true, openByDefault: true })).toBe(false);
     expect(briefOpen({ choice: undefined, owner: false, phone: false, openByDefault: true })).toBe(false);
     expect(briefOpen({ choice: "junk", owner: false, phone: false, openByDefault: true })).toBe(false);
+  });
+});
+
+describe("briefWanted", () => {
+  const now = new Date("2026-12-03T15:00:00Z");
+  const daysAgo = (n: number) => new Date(now.getTime() - n * 86_400_000);
+
+  it("waits in a workspace under a week old with no outreach logged", () => {
+    expect(briefWanted({ createdAt: now, now, hasOutreach: false })).toBe(false);
+    expect(briefWanted({ createdAt: daysAgo(6.9), now, hasOutreach: false })).toBe(false);
+  });
+
+  it("shows once the workspace is a week old, or as soon as any outreach is logged", () => {
+    expect(briefWanted({ createdAt: daysAgo(7), now, hasOutreach: false })).toBe(true);
+    expect(briefWanted({ createdAt: daysAgo(40), now, hasOutreach: false })).toBe(true);
+    expect(briefWanted({ createdAt: now, now, hasOutreach: true })).toBe(true);
   });
 });

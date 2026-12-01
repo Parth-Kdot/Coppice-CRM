@@ -12,12 +12,12 @@ import { WeeklyBrief } from "@/components/ledger/weekly-brief";
 import { claimState, dbToday } from "@/lib/claims";
 import { isFeatureOn } from "@/lib/features";
 import { daysBetween, day } from "@/lib/dates";
-import { prisma } from "@/lib/db";
+import { prisma, withTenant } from "@/lib/db";
 import { clampUpto, getQueueHome, QUEUE_STEP, type QueueGroup, type QueueRow as QueueRecord } from "@/lib/queue";
 import { queueFiltersSchema, queueQuery } from "@/lib/validation";
 import { STAGE_LABELS } from "@/lib/stages";
 import { readWeeklyBrief } from "@/lib/weekly-brief";
-import { BRIEF_COOKIE, briefOpen } from "@/lib/weekly-brief/week";
+import { BRIEF_COOKIE, briefOpen, briefWanted } from "@/lib/weekly-brief/week";
 import { loadWorkspace } from "./load-workspace";
 import { pageTitle } from "./page-title";
 
@@ -63,7 +63,13 @@ export default async function QueuePage({ params, searchParams }: PageProps<"/[w
   const [home, today] = await Promise.all([getQueueHome(membership, { upto, now }), dbToday()]);
   // The Monday brief: with AI off, only the week counted by code. Reads what is stored and makes no
   // AI call; the card's browser side asks for a write after the page is on screen.
-  const brief = await readWeeklyBrief(membership, { now, today });
+  // A brand-new workspace (under a week old, nothing logged yet) has no week to sum up, so no card.
+  const wanted = briefWanted({
+    createdAt: (await prisma.workspace.findUniqueOrThrow({ where: { id: workspaceId }, select: { createdAt: true } })).createdAt,
+    now,
+    hasOutreach: (await withTenant(membership, (tx) => tx.outreach.findFirst({ where: { workspaceId }, select: { id: true } }))) !== null,
+  });
+  const brief = wanted ? await readWeeklyBrief(membership, { now, today }) : null;
   // Decided here, before the page is drawn, so the card never opens or shuts after load.
   const briefStartsOpen = brief
     ? briefOpen({
