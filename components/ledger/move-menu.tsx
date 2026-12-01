@@ -29,6 +29,7 @@ export function MoveMenu({
   onClose,
   disabledReason,
   actions = [],
+  align = "right",
 }: {
   anchor: HTMLElement;
   companyName: string;
@@ -37,8 +38,12 @@ export function MoveMenu({
   onClose: (restoreFocus: boolean) => void;
   disabledReason?: string;
   actions?: MoveMenuAction[];
+  // Which edges line up: "right" (a slip's glyph button, a ⋯ button at the right) or "left" (the
+  // company page's Move button, so the menu opens over the page, not leftward over the spine). It
+  // is kept inside the window either way (usePopover).
+  align?: "left" | "right";
 }) {
-  const card = usePopover(anchor, true, { align: "right", onDismiss: () => onClose(false) });
+  const card = usePopover(anchor, true, { align, onDismiss: () => onClose(false) });
   const items = useRef<(HTMLButtonElement | null)[]>([]);
 
   const list: Item[] = [

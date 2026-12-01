@@ -12,7 +12,7 @@ import { useBoardDrag } from "./board-drag";
 import { inBoardView, rove, settleRoving, SLIP_LINK, slipOf, stripButton } from "./board-dom";
 import { ShortcutsDialog } from "./board-shortcuts";
 import { Slip, type BoardCardData } from "./board-slip";
-import { BoardStrip, GROUPS } from "./board-strip";
+import { BoardStrip, GROUPS, stageIndexFromUrl } from "./board-strip";
 import { focusSoon } from "./focus";
 import { completeStamp, prefersReducedMotion, preloadMotion, restore, sendTo } from "./motion-kit";
 import { CloseIcon, ImportIcon, PlusIcon, StageGlyph } from "./icons";
@@ -263,7 +263,7 @@ export function BoardView(props: Props) {
           await quickReply({ workspaceId, companyId: id, choice: single, moved, avoid: slipOf(id) });
           return;
         }
-        // The note keeps clear of the slip it is about (it moves to the top if it would cover it).
+        // The note keeps clear of the slip it is about (it steps aside if it would cover it).
         if (away) notify(moved, "ok", { action: { label: "See it", onSelect: () => seeIt(id, to) } });
         else notify(moved, "ok", { avoid: slipOf(id) });
         if (list && single === null) setReplyAsk({ id, name: card.name, choices: list, declined });
@@ -333,6 +333,15 @@ export function BoardView(props: Props) {
       () => undefined,
     );
   }, [shown, only]);
+
+  // Back from a company (or a reload) on a phone: the board opens on the column it was showing,
+  // which the strip keeps in the address. Before the first paint, so it never jumps.
+  useLayoutEffect(() => {
+    const at = stageIndexFromUrl();
+    const root = scroller.current;
+    const col = at > 0 ? root?.querySelectorAll<HTMLElement>(":scope > .lg-bcol")[at] : null;
+    if (root && col) root.scrollTo({ left: col.offsetLeft, behavior: "auto" });
+  }, []);
 
   // Opening a slip's menu usually means a move is next: start loading the motion kit's engine
   // (never under reduced motion, where no move plays).
@@ -526,7 +535,9 @@ export function BoardView(props: Props) {
     ...(workspaceTotal > 0 && !coarse ? [{ key: "keys", label: "Keyboard shortcuts", onSelect: () => setShortcuts(true) }] : []),
   ];
   const empty = workspaceTotal === 0;
-  const moreLabel = `More board actions${duplicateCount > 0 ? `, ${duplicateLabel} possible duplicates to review` : ""}`;
+  // "1 possible duplicate", "3 possible duplicates" (the label may read "20+").
+  const dupesWords = `${duplicateLabel} possible ${duplicateCount === 1 ? "duplicate" : "duplicates"} to review`;
+  const moreLabel = `More board actions${duplicateCount > 0 ? `, ${dupesWords}` : ""}`;
   // The end of the toolbar: the ⋯ menu and Add a company. BoardSearch draws it (so that on a phone
   // the industry filter can be a choice in the menu) and hands over those items, and a note for
   // the menu button's name while an industry filter is on.
@@ -536,7 +547,7 @@ export function BoardView(props: Props) {
       {(!empty || archivedCount > 0) && moreItems.length + items.length > 0 && (
         <span className="lg-bmore" data-badge={duplicateCount > 0 || undefined}>
           <OverflowMenu label={note ? `${moreLabel}, ${note}` : moreLabel} items={[...moreItems, ...items]} data-tour="board-more" />
-          {duplicateCount > 0 && <span className="lg-bmore-badge" aria-hidden="true" title={`${duplicateLabel} possible duplicates to review, under More`} />}
+          {duplicateCount > 0 && <span className="lg-bmore-badge" aria-hidden="true" title={`${dupesWords}, under More`} />}
         </span>
       )}
       {!empty && (

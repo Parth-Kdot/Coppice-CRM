@@ -495,6 +495,48 @@
     gap: 6px;
     max-width: 100%;
   }
+  /* "Move to Replied" and its chevron, joined as one split button (stage-form.tsx). */
+  .lg-movesplit {
+    display: inline-flex;
+    align-items: stretch;
+    max-width: 100%;
+  }
+  .lg-movesplit-main {
+    min-width: 0;
+    border-top-right-radius: 0;
+    border-bottom-right-radius: 0;
+  }
+  .lg-movesplit-main > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .lg-movesplit-more {
+    flex: none;
+    justify-content: center;
+    width: 34px;
+    margin-left: -1px;
+    padding: 0;
+    border-top-left-radius: 0;
+    border-bottom-left-radius: 0;
+  }
+  .lg-movesplit-more[aria-expanded="true"] {
+    background: var(--paper-2);
+  }
+  .lg-movesplit-more[aria-expanded="true"] svg {
+    transform: rotate(180deg);
+  }
+  .lg-movesplit-main:hover,
+  .lg-movesplit-main:focus-visible,
+  .lg-movesplit-more:hover,
+  .lg-movesplit-more:focus-visible {
+    position: relative;
+    z-index: 1;
+  }
+  @media (pointer: coarse) {
+    .lg-movesplit-more {
+      width: 44px;
+    }
+  }
 
   /* Text clamped to two lines, with "Show more" when it is cut off. */
   .lg-clamp {
@@ -586,24 +628,14 @@
     line-height: 1.15;
     text-wrap: balance;
   }
-  .lg-route-short {
-    display: none;
-  }
-  /* A phone: one-word names for the two long stages, so no label wraps (route-map.tsx). */
+  /* A phone: the same full stage names as the board and the menus, in smaller type, on two lines
+     where they need them ("Not / contacted", "In / conversation"). */
   @media (max-width: 480px) {
-    .lg-route-name[title] .lg-route-full {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      overflow: hidden;
-      clip: rect(0 0 0 0);
-      white-space: nowrap;
-    }
-    .lg-route-short {
-      display: inline;
-    }
-    .lg-route-label {
-      white-space: nowrap;
+    .lg-route-stop .lg-route-label {
+      max-width: calc(100% + 8px);
+      font-size: 0.6875rem;
+      letter-spacing: -0.005em;
+      line-height: 1.1;
     }
   }
   .lg-route-stop[data-state="passed"] .lg-route-label {

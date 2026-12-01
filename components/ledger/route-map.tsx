@@ -11,10 +11,6 @@ import { STAGE_LABELS } from "@/lib/stages";
 
 const LINE: Stage[] = ["NOT_CONTACTED", "CONTACTED", "REPLIED", "IN_CONVERSATION", "COMMITTED"];
 
-// On a phone the two long names would wrap onto two lines; these one-word names take their place
-// on screen there (company.css), and screen readers still hear the full name.
-const SHORT: Partial<Record<Stage, string>> = { NOT_CONTACTED: "New", IN_CONVERSATION: "Talking" };
-
 type Move = { fromStage: Stage; toStage: Stage };
 
 // Where the branch leaves the line: the stage the company was in when it was declined, from the
@@ -46,14 +42,7 @@ export function RouteMap({ stage, stageChanges, hasOutreach }: { stage: Stage; s
             <li key={s} className="lg-route-stop" data-state={st}>
               <span className="lg-route-dot" aria-hidden="true" />
               <span className="lg-route-label">
-                <span className="lg-route-name" title={SHORT[s] ? STAGE_LABELS[s] : undefined}>
-                  <span className="lg-route-full">{STAGE_LABELS[s]}</span>
-                  {SHORT[s] && (
-                    <span className="lg-route-short" aria-hidden="true">
-                      {SHORT[s]}
-                    </span>
-                  )}
-                </span>
+                <span className="lg-route-name">{STAGE_LABELS[s]}</span>
                 <span className="lg-sr">, {words[st]}</span>
               </span>
             </li>

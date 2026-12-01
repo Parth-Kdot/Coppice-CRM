@@ -638,18 +638,25 @@
       padding-right: 100px;
     }
     .lg-slip-claim {
-      top: 50%;
       right: 50px;
-      transform: translateY(-50%);
     }
   }
+  /* The holder's chip ("You", initials) sits on the second line, beside the due mark, so it never
+     lies over the name: a long name keeps the whole first line (and wraps to a second). */
   .lg-slip-claim {
     position: absolute;
     z-index: 1;
-    top: 34px;
+    bottom: 6px;
     right: 8px;
     display: flex;
     align-items: center;
+  }
+  /* A held slip with nothing else for the second line keeps that line for its chip. */
+  .lg-slipcard:has(.lg-claimchip:not([data-kind="free"])) .lg-slip-due:empty {
+    display: flex;
+  }
+  .lg-slipcard:has(.lg-claimchip:not([data-kind="free"])) .lg-slip-link:has(> .lg-slip-due:empty) {
+    grid-template-rows: minmax(26px, auto) 24px;
   }
   .lg-slip-claim:empty {
     display: none;
@@ -1216,7 +1223,7 @@
       white-space: nowrap;
       cursor: pointer;
     }
-    .lg-bstrip-btn[aria-current="true"] {
+    .lg-bstrip-btn[aria-pressed="true"] {
       border-color: var(--moss);
       background: var(--moss);
       color: var(--paper);
@@ -1231,10 +1238,13 @@
       min-height: 72px;
     }
     .lg-slip-link {
-      grid-template-rows: 30px 28px;
+      grid-template-rows: minmax(30px, auto) 28px;
     }
     .lg-slip-link:has(> .lg-slip-due:empty) {
       grid-template-rows: minmax(58px, auto);
+    }
+    .lg-slipcard:has(.lg-claimchip:not([data-kind="free"])) .lg-slip-link:has(> .lg-slip-due:empty) {
+      grid-template-rows: minmax(30px, auto) 28px;
     }
     .lg-slip-name {
       padding-right: 46px;
@@ -1250,9 +1260,8 @@
       transform: translateY(-50%);
     }
     .lg-slip-claim {
-      top: 50%;
+      bottom: 8px;
       right: 50px;
-      transform: translateY(-50%);
     }
     .lg-bd {
       scroll-snap-type: x mandatory;
@@ -1306,26 +1315,21 @@
 }
 
 /* ---------- Margin notes on the board ---------- */
-/* The board fills the window with slips, so a note at the foot of the page would lie over them (and
-   on a phone over the slip being worked on). Here the lane sits at the top right, over the toolbar,
-   for the moment a note shows. */
-@layer components {
-  .lg-pagecol:has(.lg-board) .lg-notes-lane:not([data-at]) {
-    top: 70px;
-    right: 32px;
-    bottom: auto;
-    left: auto;
-    align-items: flex-end;
-  }
-  @media (max-width: 760px) {
-    .lg-pagecol:has(.lg-board) .lg-notes-lane:not([data-at]) {
-      top: calc(56px + env(safe-area-inset-top));
-      right: 12px;
-      left: 12px;
-      width: auto;
-      align-items: stretch;
+/* The shared 44 px tap-target rule (ledger.css, utilities layer) is for things you press. A slip's
+   holder chip is read-only text, so it keeps its 24 px and fits the slip's second line. */
+@layer utilities {
+  @media (pointer: coarse), (max-width: 760px) {
+    .lg-slip-claim span.lg-chipbody {
+      min-height: 24px;
     }
-    /* One note at a time here, the newest, so the pair never reaches down over the slips. */
+  }
+}
+
+/* Notes sit where they do on every page: at the foot, clear of the toolbar and the stage strip
+   (providers.tsx placeLane steps them aside from the slip that just moved). */
+@layer components {
+  @media (max-width: 760px) {
+    /* One note at a time here, the newest, so the pair never reaches up over the slips. */
     .lg-pagecol:has(.lg-board) .lg-notes-lane > .lg-note:not(:last-child) {
       display: none;
     }
