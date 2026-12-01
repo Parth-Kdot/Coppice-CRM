@@ -30,7 +30,7 @@ export default async function ProspectsPage({ params }: PageProps<"/[workspaceId
 
   if (!usage.enabled) {
     return (
-      <div>
+      <div className="lg-page-prospects">
         <PageHead title="Find prospects" sub={SUB} />
         <AiOffNotice isOwner={member.role === "owner"} workspaceId={workspaceId} className="lg-draftoff" />
       </div>
@@ -42,7 +42,7 @@ export default async function ProspectsPage({ params }: PageProps<"/[workspaceId
   const scoutPages = sources.flatMap((s) => (s.scoutLane ? [{ id: s.id, label: s.label, lane: s.scoutLane, url: s.url }] : []));
 
   return (
-    <div>
+    <div className="lg-page-prospects">
       <PageHead title="Find prospects" count={list.prospects.length} sub={SUB} />
       <ProspectsScreen
         workspaceId={workspaceId}

@@ -385,15 +385,23 @@
   /* The officer's claim-window sentence sits where the owner's section would. */
   .lg-set-line {
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
     gap: 0 8px;
     min-height: 44px;
-    padding-left: 24px;
     border-top: 1px solid var(--rule);
     color: var(--ink-2);
   }
+  /* In the chevron's place, so the title lines up with the titles of the rows that open. */
+  .lg-set-line-icon {
+    flex: none;
+    color: var(--ink-2);
+  }
+  /* Like the rows that open: the title stays on one line and the value wraps beside it. */
+  .lg-set-line > .lg-disc-count {
+    min-width: 0;
+  }
   .lg-set-line-title {
+    white-space: nowrap;
     color: var(--ink);
     font-family: var(--font-display);
     font-size: var(--fs-4);
@@ -580,9 +588,6 @@
     }
     .lg-inviteform > .lg-btn {
       justify-self: stretch;
-    }
-    .lg-set-line {
-      padding-left: 24px;
     }
     .lg-settings .lg-disc[data-variant="section"] > .lg-disc-body {
       padding-left: 0;

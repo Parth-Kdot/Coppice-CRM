@@ -16,6 +16,7 @@ import { listMyWorkspaces } from "@/lib/workspaces";
 import { acceptInvitation, createWorkspace } from "./actions";
 import "@/components/ledger/ledger.css";
 import "@/components/ledger/auth.css";
+import { EmailText } from "@/components/ledger/email-text";
 
 export const metadata: Metadata = { title: "Your workspaces" };
 
@@ -153,7 +154,9 @@ export default async function WorkspacesPage() {
                 <h2 className="lg-h3">Joining your club&apos;s team?</h2>
                 <p>
                   Ask your president or workspace owner to invite the Google email you just used:{" "}
-                  <strong className="break-words">{user.email}</strong>. Their invite shows up here with a Join button. Coppice doesn&apos;t email you, so check back once they say it&apos;s sent.
+                  <strong className="break-words">
+                    <EmailText email={user.email} />
+                  </strong>. Their invite shows up here with a Join button. Coppice doesn&apos;t email you, so check back once they say it&apos;s sent.
                 </p>
                 <div className="lg-wspath-acts">
                   <Link href="/workspaces" className="lg-btn" prefetch={false}>

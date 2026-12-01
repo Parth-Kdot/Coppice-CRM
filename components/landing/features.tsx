@@ -1,6 +1,21 @@
-import { EngravedBoard, EngravedClaim, EngravedDraft, EngravedFacts, EngravedImport, EngravedLog, EngravedQueue } from "../ledger/icons";
+import {
+  EngravedAsk,
+  EngravedBoard,
+  EngravedBrief,
+  EngravedClaim,
+  EngravedDraft,
+  EngravedFacts,
+  EngravedImport,
+  EngravedLog,
+  EngravedPlug,
+  EngravedQueue,
+  EngravedSeal,
+  EngravedSheet,
+  EngravedStats,
+} from "../ledger/icons";
 import { FEATURES } from "./copy";
 
+// One icon per row and none repeated, so each feature reads as its own thing at a glance.
 const ICONS = {
   claim: EngravedClaim,
   queue: EngravedQueue,
@@ -9,12 +24,12 @@ const ICONS = {
   import: EngravedImport,
   facts: EngravedFacts,
   draft: EngravedDraft,
-  stats: EngravedLog,
-  smart: EngravedImport,
-  brief: EngravedFacts,
-  assistants: EngravedClaim,
-  ask: EngravedQueue,
-  capsule: EngravedLog,
+  stats: EngravedStats,
+  smart: EngravedSheet,
+  brief: EngravedBrief,
+  assistants: EngravedPlug,
+  ask: EngravedAsk,
+  capsule: EngravedSeal,
 } as const;
 
 // Features: one ruled column. The engraved icon sits in the margin, the title and its one line in

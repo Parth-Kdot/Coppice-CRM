@@ -9,14 +9,7 @@
    ========================================================================================== */
 
 @layer components {
-  /* ---------- Page widths ---------- */
-  .lg-page-import {
-    max-width: 1220px;
-  }
-  .lg-page-facts,
-  .lg-page-settings {
-    max-width: 920px;
-  }
+  /* Page widths are shared by every workspace page: see "Page widths" in ledger.css. */
   /* A ruled panel of paper: the object most of these pages are made of. */
   .lg-panel {
     margin-top: 20px;

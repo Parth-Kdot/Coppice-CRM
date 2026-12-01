@@ -180,7 +180,7 @@ function pageItems(workspaceId: string, query: string, askOn: boolean, scoutOn: 
     found.push({
       kind: "page",
       key: "board-filter",
-      label: `Filter the board for "${text}"`,
+      label: `Filter the board for \u201c${text}\u201d`,
       hint: "Board search",
       href: `${base}/board?q=${encodeURIComponent(text)}`,
       words: "",

@@ -1,10 +1,10 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { LogoMark } from "../brand/logo";
+import { Logo } from "../brand/logo";
 import { FOOTER } from "./copy";
 
-// The frame for the two plain pages anyone can read signed out: Privacy and Terms. A quiet header
-// with the mark, one readable column, and the same small print as the landing footer.
+// The frame for the two plain pages anyone can read signed out: Privacy and Terms. A header bar
+// like the landing page's, one readable column, and the same small print as the landing footer.
 export const LEGAL_UPDATED = "December 1, 2026";
 
 const link = "text-moss underline decoration-1 underline-offset-4 hover:decoration-2";
@@ -19,19 +19,21 @@ export function LegalPage({ title, intro, current, children }: { title: string; 
       >
         Skip to the page
       </a>
-      <header className="mx-auto flex w-full max-w-[1100px] items-center justify-between gap-3 px-4 pt-3.5 pb-2.5 sm:px-8">
-        <Link href="/" className="inline-flex min-h-11 items-center gap-2 text-moss no-underline" aria-label="Coppice, home">
-          <LogoMark size={36} />
-          <span className="font-display text-[length:var(--fs-4)] tracking-[0.01em] text-ink">Coppice</span>
-        </Link>
-        <Link
-          href="/signin"
-          className="inline-flex min-h-11 items-center rounded-[3px] border border-[var(--edge)] bg-[var(--sheet)] px-3.5 text-[length:var(--fs-2)] font-medium text-ink no-underline hover:bg-[var(--paper-2)]"
-        >
-          Sign in
-        </Link>
+      {/* The same bar as the landing page: full width, a hairline under it, the mark and word on
+          the left and the green sign-in button on the right. */}
+      <header className="border-b border-[var(--rule)] bg-paper">
+        <div className="mx-auto flex h-16 w-full max-w-[1240px] items-center justify-between gap-3 px-3.5 sm:px-8">
+          <Link href="/" className="inline-flex min-h-11 items-center rounded-[3px] no-underline" aria-label="Coppice, home">
+            <Logo size={34} />
+          </Link>
+          <Link
+            href="/signin"
+            className="inline-flex min-h-11 items-center justify-center rounded-[3px] border border-moss bg-moss px-3.5 text-[length:var(--fs-2)] leading-[1.1] font-medium whitespace-nowrap text-paper no-underline transition-colors hover:border-moss-2 hover:bg-moss-2"
+          >
+            Sign in with Google
+          </Link>
+        </div>
       </header>
-      <div className="mx-auto w-[calc(100%-32px)] max-w-[1100px] border-t-[3px] border-double border-[var(--rule)] sm:w-[calc(100%-64px)]" />
 
       <main id="main" tabIndex={-1} className="mx-auto w-full max-w-[720px] flex-1 px-4 pt-10 pb-16 outline-none sm:px-8 sm:pt-14">
         <p className="text-[length:var(--fs-1)] font-semibold tracking-[0.06em] text-ink-2 uppercase">Last updated {LEGAL_UPDATED}</p>

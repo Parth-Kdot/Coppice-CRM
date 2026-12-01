@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useId, useRef, useState, type FocusEvent, type ReactNode } from "react";
 import { SignOutButton } from "@/components/auth-buttons";
+import { EmailText } from "./email-text";
 
 // The account menu: who you are, your role and claim window in one muted line, switch workspace,
 // sign out. It sits at the foot of the spine; on a phone the same panel opens from the account row
@@ -104,7 +105,9 @@ export function UserMenuPanel({
       {showName && (
         <>
           <p className="lg-menu-name lg-wrap-any">{me.name}</p>
-          <p className="lg-menu-email">{me.email}</p>
+          <p className="lg-menu-email">
+            <EmailText email={me.email} />
+          </p>
         </>
       )}
       {line && <p className="lg-menu-email">{line}</p>}

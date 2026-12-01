@@ -3,14 +3,14 @@ import { BoardIcon, FactsIcon, ImportIcon, QueueIcon, SearchIcon, SettingsIcon, 
 import { LogoMark } from "../brand/logo";
 import { Ribbon } from "../ledger/marks";
 import { OverdueMark, overdueLevel } from "../ledger/overdue";
-import { MINI_NEVER, MINI_ROWS, MINI_TOTAL, type MiniRow } from "./mini-data";
+import { MINI_NEVER, MINI_TOTAL, type MiniRow } from "./mini-data";
 
 // A small queue built from the same pieces as the real one: the spine, the ruled table with its
 // board-year margin, the overdue levels, the three claim states and the status line. It is drawn
 // once, in its finished state, from made-up rows, and labeled as an example wherever it appears.
 // The whole window is decoration (aria-hidden); the caption beside it says what it is.
 
-export function MiniQueue({ rows = MINI_ROWS, name = "Example workspace" }: { rows?: MiniRow[]; name?: string }) {
+export function MiniQueue({ rows, name = "Example workspace" }: { rows: MiniRow[]; name?: string }) {
   const overdue = rows.filter((r) => r.days > 0).length;
   const week = rows.filter((r) => r.days <= 0 && r.days >= -7).length;
   const mine = rows.filter((r) => r.claim.kind === "mine").length;
@@ -43,7 +43,7 @@ export function MiniQueue({ rows = MINI_ROWS, name = "Example workspace" }: { ro
           <span>
             Due this week <b>{week}</b>
           </span>
-          <span>
+          <span className="ldm-totals-held">
             Held by you <b>{mine}</b>
           </span>
           <span className="ldm-totals-never">
@@ -80,11 +80,12 @@ export function MiniQueue({ rows = MINI_ROWS, name = "Example workspace" }: { ro
                 ) : row.claim.kind === "mine" ? (
                   <span className="ldm-chip ldm-chip-mine">
                     <Ribbon size="sm" className="ldm-chip-ribbon" />
-                    Yours until {row.claim.until}
+                    Yours<span className="ldm-chip-until"> until {row.claim.until}</span>
                   </span>
                 ) : (
                   <span className="ldm-chip ldm-chip-theirs">
-                    {row.claim.who} until {row.claim.until}
+                    {row.claim.who}
+                    <span className="ldm-chip-until"> until {row.claim.until}</span>
                   </span>
                 )}
               </span>
@@ -97,7 +98,7 @@ export function MiniQueue({ rows = MINI_ROWS, name = "Example workspace" }: { ro
           <span className="ldm-status-sep">&middot;</span>
           <span>{rows.filter((r) => r.days >= 0).length} due</span>
           <span className="ldm-status-sep">&middot;</span>
-          <span>claim window 14 days</span>
+          <span>14-day claims</span>
           <span className="ldm-status-sep ldm-status-extra">&middot;</span>
           <span className="ldm-status-extra">Officer view</span>
         </footer>

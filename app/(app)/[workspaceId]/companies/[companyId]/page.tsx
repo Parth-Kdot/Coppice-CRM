@@ -84,7 +84,9 @@ export async function generateMetadata({ params, searchParams }: PageProps<"/[wo
   const { workspaceId, companyId } = await params;
   const { olderOutreach, olderHistory } = await flags(searchParams);
   const data = await loadPage(workspaceId, companyId, olderOutreach, olderHistory);
-  return pageTitle(workspaceId, data ? data.company.name : "Company not found");
+  // A missing company gets the same tab title as any other missing page.
+  if (!data) return { title: { absolute: "Page not found | Coppice" } };
+  return pageTitle(workspaceId, data.company.name);
 }
 
 // "example.com" for a link to https://www.example.com/a/very/long/path, so a long address never
@@ -178,7 +180,9 @@ export default async function CompanyPage({ params, searchParams }: PageProps<"/
   ) : company.nextFollowUpAt && followDays !== null ? (
     <span className="lg-cofollow">
       <span>Follow up {day(company.nextFollowUpAt)}</span>
-      <OverdueMark days={followDays} dueOn={day(company.nextFollowUpAt)} size={15} />
+      {/* No dueOn: the date is already printed beside it, so a far-off follow-up reads
+          "Follow up Dec 10, Due in 9 days" and never names the same day twice. */}
+      <OverdueMark days={followDays} size={15} />
       {isLongOverdue(followDays) && <span className="sr-only">Long overdue.</span>}
     </span>
   ) : null;
@@ -335,10 +339,8 @@ export default async function CompanyPage({ params, searchParams }: PageProps<"/
     />
   );
 
-  // The log form is the tall block on the right page. Without it the right page is just the claim
-  // ticket (or the archived ticket), so the contacts move under it and the two pages end at about
-  // the same height.
-  const contactsBesideClaim = !canLog;
+  // The contacts always sit on the left page, under the route, whoever holds the claim: claiming
+  // or releasing changes only the right page, so nothing you were reading jumps across.
   const contacts = archived ? (
     <ArchivedContacts contacts={company.contacts} />
   ) : (
@@ -429,11 +431,10 @@ export default async function CompanyPage({ params, searchParams }: PageProps<"/
               {aiTools}
             </>
           )}
-          {contactsBesideClaim && contacts}
         </div>
         {/* After the side page in the markup (so on a phone it still follows the log form), under both pages on a wide screen. */}
         {!archived && <div className="lg-co-outreach">{outreach}</div>}
-        {!contactsBesideClaim && <div className="lg-co-contacts">{contacts}</div>}
+        <div className="lg-co-contacts">{contacts}</div>
         <div className="lg-co-history">{history}</div>
       </div>
     </article>

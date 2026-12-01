@@ -17,7 +17,7 @@ export default function WorkspaceNotFound() {
   }, []);
   return (
     <div className="max-w-[640px] py-6">
-      <title>Page not found</title>
+      <title>Page not found | Coppice</title>
       <h1 ref={heading} tabIndex={-1} className="lg-h1 outline-none">
         Page not found
       </h1>
