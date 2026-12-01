@@ -798,13 +798,20 @@
       font-size: var(--fs-5);
     }
     /* Six steps in one row would be too narrow to read: numbers only, the name of the step in hand under them. */
+    /* Hidden from sight only: the button keeps its name ("Review") for screen readers. */
     .lg-cap-steplabel {
-      display: none;
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0 0 0 0);
+      white-space: nowrap;
     }
     .lg-cap-stepof {
       display: block;
     }
     .lg-cap-stepbtn {
+      position: relative;
       min-height: 46px;
     }
     .lg-cap-bullet {

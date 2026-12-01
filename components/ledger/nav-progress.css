@@ -1,0 +1,45 @@
+/* The page-change bar (nav-progress.tsx): a thin moss line along the top edge of the screen while
+   the next page is on its way. It grows quickly at first and then slows, so it always looks busy
+   and never looks finished early. When the page lands it fills the width and fades out. */
+
+@layer components {
+  .lg-navbar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 300;
+    height: 3px;
+    background: var(--moss-2);
+    transform-origin: 0 50%;
+    transform: scaleX(1);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity var(--dur-base) var(--ease-out);
+  }
+  .lg-navbar[data-active] {
+    opacity: 1;
+    /* A tap that lands at once (a prefetched page) shows no bar at all. */
+    transition: opacity var(--dur-fast) var(--ease-out) 80ms;
+    animation: lg-navbar-grow 8s cubic-bezier(0.1, 0.6, 0.2, 1) both;
+  }
+  @keyframes lg-navbar-grow {
+    0% {
+      transform: scaleX(0);
+    }
+    8% {
+      transform: scaleX(0.35);
+    }
+    100% {
+      transform: scaleX(0.92);
+    }
+  }
+
+  /* Reduced motion: no growing, a steady line that simply appears and goes. */
+  @media (prefers-reduced-motion: reduce) {
+    .lg-navbar[data-active] {
+      animation: none;
+      transform: scaleX(1);
+    }
+  }
+}

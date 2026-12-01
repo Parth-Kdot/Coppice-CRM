@@ -4,6 +4,7 @@ import { LANE_LABELS, PROSPECT_LANES, SOURCE_LABEL_MAX } from "@/lib/limits";
 import type { ActionResult } from "@/lib/validation";
 import { SOURCE_URL_MAX } from "@/lib/research/urls";
 import { day } from "@/lib/dates";
+import { Disclosure } from "./disclosure";
 import "./pages.css";
 import "./settings.css";
 import "./research.css";
@@ -91,8 +92,7 @@ export function ResearchSourcesSection({
                       <input type="hidden" name="sourceId" value={source.id} />
                     </ActionForm>
                     {scoutOn && (
-                    <details className="lg-factedit">
-                      <summary>Use for</summary>
+                    <Disclosure summary="Use for" variant="inline" className="lg-factedit">
                       <ActionForm action={actions.lane} submitLabel="Save" successMessage="Saved." className="lg-editform lg-source-lane" small>
                         {ids}
                         <input type="hidden" name="sourceId" value={source.id} />
@@ -105,10 +105,9 @@ export function ResearchSourcesSection({
                           </select>
                         </div>
                       </ActionForm>
-                    </details>
+                    </Disclosure>
                     )}
-                    <details className="lg-factedit">
-                      <summary>Rename</summary>
+                    <Disclosure summary="Rename" variant="inline" className="lg-factedit">
                       <ActionForm action={actions.rename} submitLabel="Save label" successMessage="Label saved." className="lg-editform" small>
                         {ids}
                         <input type="hidden" name="sourceId" value={source.id} />
@@ -117,7 +116,7 @@ export function ResearchSourcesSection({
                         </label>
                         <input id={`label-${source.id}`} name="label" required maxLength={SOURCE_LABEL_MAX} defaultValue={source.label} className="lg-input" />
                       </ActionForm>
-                    </details>
+                    </Disclosure>
                   </div>
                 )}
               </li>
