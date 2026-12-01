@@ -255,6 +255,9 @@ export type Scorecard = {
   noTemplate: TemplateLine;
   // Best and worst among every template, archived ones included (history).
   verdict: Verdict<string>;
+  // Template key to the touch most of its sends were (ties go to the earlier touch), so the page can
+  // say when a best and a worst were used at different points (a follow-up against a first email).
+  mainTouch: Record<string, Touch>;
   // Best and worst among the templates people can still use, which is what the page names; and a
   // retired template that did better than all of them, noted underneath.
   activeVerdict: ActiveVerdict;
@@ -331,12 +334,12 @@ export function formatPct(x: number): string {
 
 // "98% chance". Never "0%" or "100%": the figure is a chance, so it is never shown as certain.
 export const formatChance = (p: number) => `${formatPct(Math.min(0.999, Math.max(0.001, p)))} chance`;
-// "98% chance above the other rated templates".
-export const vsOthersText = (p: number) => `${formatChance(p)} above the other rated templates`;
-// "Alumni angle against Career fair: 89% chance of the higher true reply rate".
-export const pairText = (first: string, second: string, p: number) => `${first} against ${second}: ${formatChance(p)} of the higher true reply rate`;
-// "63% chance AI-drafted emails have the higher true reply rate".
-export const authorshipChanceText = (p: number) => `${formatChance(p)} AI-drafted emails have the higher true reply rate`;
+// "98% chance it gets more replies than your other templates" (the other rated ones in use).
+export const vsOthersText = (p: number) => `${formatChance(p)} it gets more replies than your other templates`;
+// "89% chance Alumni angle gets more replies than Career fair".
+export const pairText = (first: string, second: string, p: number) => `${formatChance(p)} ${first} gets more replies than ${second}`;
+// "63% chance AI-drafted emails get more replies than hand-written ones".
+export const authorshipChanceText = (p: number) => `${formatChance(p)} AI-drafted emails get more replies than hand-written ones`;
 
 // "12% to 31%".
 export const formatRange = (i: Interval) => `${formatPct(i.low)} to ${formatPct(i.high)}`;
@@ -382,11 +385,22 @@ export function scorecard(input: ScorecardInput, split: Split = "none", min = MI
   const all = tally(rows, now);
 
   const standing = activeVerdict(templates);
+  const mainTouch: Record<string, Touch> = {};
+  for (const [key, group] of byTemplate) {
+    if (key === NO_TEMPLATE) continue;
+    const counts = new Map<Touch, number>(TOUCHES.map((t) => [t, 0]));
+    for (const row of group) {
+      const t = touchOf(touches.get(row.id) ?? 1);
+      counts.set(t, (counts.get(t) ?? 0) + 1);
+    }
+    mainTouch[key] = TOUCHES.reduce((best, t) => ((counts.get(t) ?? 0) > (counts.get(best) ?? 0) ? t : best), TOUCHES[0]);
+  }
 
   return {
     templates,
     noTemplate: line(NO_TEMPLATE, "No template", false),
     verdict: verdict(templates.map((t) => ({ key: t.key, stat: t.stat }))),
+    mainTouch,
     activeVerdict: standing,
     authorship: { ai, hand, lead: authorVerdict.best },
     chances: chancesOf(templates, standing, ai, hand, min),

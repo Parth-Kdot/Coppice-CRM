@@ -8,7 +8,7 @@ import { monthName, plural } from "./format";
 // companies it rests on. No model wrote any of it. Draws on the server.
 
 const sentence = (stat: Rated) =>
-  `${formatPct(stat.rate ?? 0)} of ${formatCount(stat.counted)} counted sends got a reply (likely ${formatRange(stat.interval ?? { low: 0, high: 0 })})`;
+  `${formatPct(stat.rate ?? 0)} of ${formatCount(stat.counted)} sends got a reply (probably ${formatRange(stat.interval ?? { low: 0, high: 0 })})`;
 
 function Standing({ label, line }: { label: "Best" | "Worst"; line: TemplateLine }) {
   return (

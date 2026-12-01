@@ -25,6 +25,7 @@ import {
   type LeadingPair,
   type Rated,
   type TemplateLine,
+  type Touch,
 } from "@/lib/stats-math";
 import { getExperimentView } from "@/lib/template-lab/lab";
 import { statsFiltersSchema } from "@/lib/validation";
@@ -45,9 +46,24 @@ export async function generateMetadata({ params }: PageProps<"/[workspaceId]/sta
 // with no outreach yet gets one sentence and nothing else.
 
 const sentence = (stat: Rated) =>
-  `${formatPct(stat.rate ?? 0)} of ${formatCount(stat.counted)} counted sends got a reply (likely ${formatRange(stat.interval ?? { low: 0, high: 0 })})`;
+  `${formatPct(stat.rate ?? 0)} of ${formatCount(stat.counted)} sends got a reply (probably ${formatRange(stat.interval ?? { low: 0, high: 0 })})`;
 
-function Verdict({ templates, verdict, pair }: { templates: TemplateLine[]; verdict: ActiveVerdict; pair: LeadingPair | null }) {
+// When in a company's outreach a template was mostly sent, in plain words.
+const TOUCH_WORDS: Record<Touch, string> = { "1": "mostly sent as a first email", "2": "mostly sent as a first follow-up", "3+": "mostly sent as a later follow-up" };
+
+function Verdict({
+  templates,
+  verdict,
+  pair,
+  mainTouch,
+  touchHref,
+}: {
+  templates: TemplateLine[];
+  verdict: ActiveVerdict;
+  pair: LeadingPair | null;
+  mainTouch: Record<string, Touch>;
+  touchHref: string;
+}) {
   const find = (key: string | null) => templates.find((t) => t.key === key);
   const b = find(verdict.best);
   const w = find(verdict.worst);
@@ -57,20 +73,24 @@ function Verdict({ templates, verdict, pair }: { templates: TemplateLine[]; verd
   const second = pair && !b ? find(pair.second) : undefined;
   const { rated } = verdict;
   const inUse = templates.filter((t) => !t.archived).length;
+  // Each named template says when it was mostly sent, so a follow-up and a first email aren't read
+  // as like for like: follow-ups usually get fewer replies whatever the wording.
   const named = (label: "Best" | "Worst", line: TemplateLine) => (
     <p className="lg-verdict-line" data-standing={label === "Best" ? "best" : "worst"}>
       <span className={`lg-badge ${label === "Best" ? "lg-best" : "lg-worst"}`}>{label}</span>
       <span>
-        <strong className="lg-verdict-name">{line.name}</strong>: {sentence(line.stat)}.
+        <strong className="lg-verdict-name">{line.name}</strong>
+        {mainTouch[line.key] && <span className="lg-muted"> ({TOUCH_WORDS[mainTouch[line.key]]})</span>}: {sentence(line.stat)}.
       </span>
     </p>
   );
+  const mixed = b && w && mainTouch[b.key] && mainTouch[w.key] && mainTouch[b.key] !== mainTouch[w.key];
   let why: string | null = null;
   if (rated < 2) {
     why =
       rated === 0
-        ? `Too few sends yet to name a best or worst: no template in use has ${MIN_SENDS} counted sends.`
-        : `Too few sends yet to name a best or worst: only one template in use has ${MIN_SENDS} counted sends.`;
+        ? `Too few sends yet to name a best or worst: no template in use has ${MIN_SENDS} sends old enough to count.`
+        : `Too few sends yet to name a best or worst: only one template in use has ${MIN_SENDS} sends old enough to count.`;
   } else if (!b && !w) {
     why = "No clear best or worst yet: the likely ranges overlap, so the data can't tell the templates apart.";
   }
@@ -89,6 +109,15 @@ function Verdict({ templates, verdict, pair }: { templates: TemplateLine[]; verd
       <div className="lg-panel-body">
         {b && named("Best", b)}
         {w && named("Worst", w)}
+        {mixed && (
+          <p className="lg-hint">
+            These two were sent at different points, and follow-ups usually get fewer replies than first emails.{" "}
+            <Link href={touchHref} className="lg-link">
+              Split the table by touch
+            </Link>{" "}
+            to compare like with like.
+          </p>
+        )}
         {rated >= 2 && b && !w && <p className="lg-muted">No clear worst: the others&apos; ranges overlap.</p>}
         {rated >= 2 && w && !b && <p className="lg-muted">No clear best: the others&apos; ranges overlap.</p>}
         {why && <p>{why}</p>}
@@ -162,7 +191,7 @@ export default async function StatsPage({ params, searchParams }: PageProps<"/[w
   const gapParts = [
     gaps.repliedUnmarked > 0 && `${formatCount(gaps.repliedUnmarked)} replied ${gaps.repliedUnmarked === 1 ? "company has" : "companies have"} no reply marked`,
     gaps.noTemplate > 0 && `${formatCount(gaps.noTemplate)} ${gaps.noTemplate === 1 ? "send has" : "sends have"} no template`,
-    gaps.maturing > 0 && `${formatCount(gaps.maturing)} still maturing`,
+    gaps.maturing > 0 && `${formatCount(gaps.maturing)} too new to count yet`,
   ].filter(Boolean);
 
   return (
@@ -178,7 +207,7 @@ export default async function StatsPage({ params, searchParams }: PageProps<"/[w
         </ul>
       </Disclosure>
 
-      <Verdict templates={stats.templates} verdict={stats.activeVerdict} pair={stats.chances.pair} />
+      <Verdict templates={stats.templates} verdict={stats.activeVerdict} pair={stats.chances.pair} mainTouch={stats.mainTouch} touchHref={`${base}?by=touch`} />
 
       {(aiOn || explained.narrative) && (
         <ExplainPanel
@@ -258,7 +287,7 @@ export default async function StatsPage({ params, searchParams }: PageProps<"/[w
               <dd data-tone={gaps.repliedUnmarked > 0 ? "bad" : undefined}>{formatCount(gaps.repliedUnmarked)}</dd>
             </div>
             <div>
-              <dt>Sends still maturing</dt>
+              <dt>Sends too new to count yet</dt>
               <dd>{formatCount(gaps.maturing)}</dd>
             </div>
           </dl>

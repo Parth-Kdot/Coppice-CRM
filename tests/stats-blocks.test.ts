@@ -7,7 +7,7 @@ import { rate, type Part, type TemplateLine } from "@/lib/stats-math";
 // The templates table rendered on the server: the chance line appears only on the main row of a
 // rated template in use that has one, never on the No template row, a split row or a retired row.
 
-const PHRASE = "chance above the other rated templates";
+const PHRASE = "chance it gets more replies than your other templates";
 
 const line = (key: string, replies: number, counted: number, archived = false, parts: Part[] = []): TemplateLine => ({
   key,
