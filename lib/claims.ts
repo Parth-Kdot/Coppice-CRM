@@ -95,6 +95,10 @@ export function claimView(claim: { claimedById: string | null; claimExpiresAt: D
 // Companies this person holds with a claim that hasn't expired:
 export const heldBy = (userId: string, now: Date): Prisma.CompanyWhereInput => ({ claimedById: userId, claimExpiresAt: { gt: now } });
 // Companies nobody else holds right now (free, expired, or held by this person):
+// Holder's newest claim first: a claim's end moves forward with each claim and log. Kept here so
+// claim fields are only ever named in this file.
+export const latestClaimFirst: Prisma.CompanyOrderByWithRelationInput = { claimExpiresAt: "desc" };
+
 export const notHeldByOthers = (userId: string, now: Date): Prisma.CompanyWhereInput => ({
   OR: [{ claimedById: null }, { claimExpiresAt: { lte: now } }, { claimedById: userId }],
 });

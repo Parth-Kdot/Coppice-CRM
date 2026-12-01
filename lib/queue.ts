@@ -1,6 +1,6 @@
 import type { Prisma } from "@/generated/prisma/client";
 import type { Stage } from "@/generated/prisma/enums";
-import { dbNow, heldBy, notHeldByOthers } from "@/lib/claims";
+import { dbNow, heldBy, latestClaimFirst, notHeldByOthers } from "@/lib/claims";
 import { withTenant, type Tenant } from "@/lib/db";
 import { TERMINAL_STAGES } from "@/lib/stages";
 import type { QueueFilters } from "@/lib/validation";
@@ -135,7 +135,7 @@ export async function getQueueHome(tenant: Tenant, options: { upto?: number | nu
         ? await tx.company.findMany({
             where: yoursNotDueWhere(tenant, now),
             select: { id: true, name: true, stage: true, nextFollowUpAt: true },
-            orderBy: [{ claimExpiresAt: "desc" }, { name: "asc" }, { id: "asc" }],
+            orderBy: [latestClaimFirst, { name: "asc" }, { id: "asc" }],
             take: NOT_DUE_SHOWN,
           })
         : [];
