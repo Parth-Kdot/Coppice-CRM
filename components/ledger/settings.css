@@ -686,4 +686,24 @@
     padding-left: 18px;
     list-style: disc;
   }
+  /* "Full details": one short heading per feature, so a reader can find the one they care about. */
+  .lg-privacy-h {
+    margin-top: 14px;
+    font-size: var(--fs-2);
+    font-weight: 600;
+    color: var(--ink);
+  }
+  .lg-privacy-h + p {
+    margin-top: 2px;
+  }
+  .lg-privacy-full > .lg-disc-body > .lg-privacy-h:first-child {
+    margin-top: 4px;
+  }
+  /* "What it turns on" under the AI switch's one-line lead. */
+  .lg-set-aifeat {
+    margin-top: 2px;
+  }
+  .lg-set-aifeat .lg-rules {
+    margin-top: 4px;
+  }
 }

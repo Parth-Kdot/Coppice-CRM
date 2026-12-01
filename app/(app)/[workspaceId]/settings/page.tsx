@@ -55,9 +55,33 @@ export async function generateMetadata({ params }: PageProps<"/[workspaceId]/set
   return pageTitle(workspaceId, "Settings");
 }
 
-// Everything the workspace's AI switch turns on, said the same way to owners and officers.
-const AI_FEATURES =
-  "pitch drafts and the Claim Checker, Who to contact research briefs, Prospect Scout, Smart import, the Monday brief, Ask Coppice, Time Capsule cards read from notes, Explain these numbers on Template stats, and the Template Lab";
+// What the workspace's AI switch does, in one line, then everything it turns on, said the same way
+// to owners and officers. Research briefs and Prospect Scout are listed only while they are shown.
+const AI_LEAD = "AI helps draft emails, read sheets and summarize your year. Nothing is sent while it's off.";
+function aiFeatureList(flags: { SHOW_RESEARCH_BRIEF: boolean; SHOW_PROSPECT_SCOUT: boolean }): string[] {
+  return [
+    "Pitch drafts and the Claim Checker",
+    ...(flags.SHOW_RESEARCH_BRIEF ? ["Who to contact research briefs"] : []),
+    ...(flags.SHOW_PROSPECT_SCOUT ? ["Prospect Scout"] : []),
+    "Smart import",
+    "The Monday brief",
+    "Ask Coppice",
+    "Time Capsule cards read from notes",
+    "Explain these numbers on Template stats",
+    "The Template Lab",
+  ];
+}
+function AiFeatures({ items }: { items: string[] }) {
+  return (
+    <Disclosure variant="inline" summary="What it turns on" className="lg-set-aifeat">
+      <ul className="lg-rules">
+        {items.map((item) => (
+          <li key={item}>{item}</li>
+        ))}
+      </ul>
+    </Disclosure>
+  );
+}
 
 // A name an assistant registered with, set apart (first-strong isolate) inside a sentence, so a
 // name in a right-to-left script can't reorder the punctuation around it, as <bdi> does in the row.
@@ -278,8 +302,9 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
               dataTour="ai-switch"
               description={
                 <>
-                  <p>Turns on, for everyone here: {AI_FEATURES}. Everything else works with it off.</p>
-                  <p>Saved as soon as you switch it. AI assistants (MCP) have their own switch, below.</p>
+                  <p>{AI_LEAD}</p>
+                  <AiFeatures items={aiFeatureList(flags)} />
+                  <p className="lg-hint">Saved as soon as you switch it, for everyone here. AI assistants (MCP) have their own switch, below.</p>
                 </>
               }
             />
@@ -288,7 +313,8 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
               <p>
                 AI is <strong>{state === "on" ? "on" : "off"}</strong> for this workspace. Only an owner can change that.
               </p>
-              <p className="lg-hint mt-1">When it is on, it covers {AI_FEATURES}.</p>
+              <p className="mt-1">{AI_LEAD}</p>
+              <AiFeatures items={aiFeatureList(flags)} />
             </div>
           )}
           {state !== "unavailable" && (
@@ -338,7 +364,8 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
               <li>Email addresses and phone numbers are masked first. A name in a note, a packet or a template can still reach them, so keep names out.</li>
               <li>Nothing is sent while AI is off. AI assistants a member connects are separate and see more: read AI assistants below.</li>
             </ul>
-            <Disclosure variant="inline" summary="Full details">
+            <Disclosure variant="inline" summary="Full details" className="lg-privacy-full">
+              <h4 className="lg-privacy-h">Drafts</h4>
               <p className="max-w-[66ch]">
                 Drafts pitch emails from facts your workspace has verified. AI runs on Google&apos;s free Gemini tier, which may use what
                 it&apos;s sent to improve Google&apos;s products. Contact names are filled in after a draft comes back, and email addresses and
@@ -347,30 +374,44 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
                 your verified facts, the company&apos;s name, industry, website and stage, the contact&apos;s job title and any note you add. For a
                 follow-up it also carries the date and channel of each of the last five earlier outreach entries, whether they replied and whether that reply was followed by a decline, and the
                 subject of its AI draft with the names put back to placeholders.
-                {flags.SHOW_RESEARCH_BRIEF && (
-                  <>
-                    {" "}A &ldquo;Who to contact&rdquo; brief sends Gemini only the public text and addresses of the research pages an owner approved, with email
-                    addresses and phone numbers masked, plus the company&apos;s name and website and your verified facts that name a sponsorship tier or price,
-                    so the brief can suggest which tier to ask for; never your notes or contacts.
-                  </>
-                )}
                 {" "}The claim check on a draft also sends the research brief items someone accepted for that company (the brief&apos;s own text,
                 written from public pages an owner approved, never the notes field itself) and a summary of the company&apos;s history by board
                 year: how many outreach entries and replies, and the month of any move to Committed or Declined. Never note text, names or who did what.
-                {flags.SHOW_PROSPECT_SCOUT && (
-                  <>
-                    {" "}Prospect Scout sends Gemini only the public text of pages an owner marked for Scout, image descriptions included, with email
-                    addresses and phone numbers masked the same way, never your companies, notes or contacts.
-                  </>
-                )}
               </p>
+              {(flags.SHOW_RESEARCH_BRIEF || flags.SHOW_PROSPECT_SCOUT) && (
+                <>
+                  <h4 className="lg-privacy-h">Research and Scout</h4>
+                  <p className="max-w-[66ch]">
+                    {flags.SHOW_RESEARCH_BRIEF && (
+                      <>
+                        A &ldquo;Who to contact&rdquo; brief sends Gemini only the public text and addresses of the research pages an owner approved, with email
+                        addresses and phone numbers masked, plus the company&apos;s name and website and your verified facts that name a sponsorship tier or price,
+                        so the brief can suggest which tier to ask for; never your notes or contacts.
+                      </>
+                    )}
+                    {flags.SHOW_RESEARCH_BRIEF && flags.SHOW_PROSPECT_SCOUT && " "}
+                    {flags.SHOW_PROSPECT_SCOUT && (
+                      <>
+                        Prospect Scout sends Gemini only the public text of pages an owner marked for Scout, image descriptions included, with email
+                        addresses and phone numbers masked the same way, never your companies, notes or contacts.
+                      </>
+                    )}
+                  </p>
+                </>
+              )}
+              <h4 className="lg-privacy-h">Stats</h4>
               <p className="max-w-[66ch]">
                 &ldquo;Explain these numbers&rdquo; on the stats page sends Gemini your template names and the numbers on that page (sends, replies and
-                rates), never a note, a company or a contact. The Template Lab, which proposes one-change variants of a template, sends Gemini that
+                rates), never a note, a company or a contact.
+              </p>
+              <h4 className="lg-privacy-h">Template Lab</h4>
+              <p className="max-w-[66ch]">
+                The Template Lab, which proposes one-change variants of a template, sends Gemini that
                 template&apos;s text, masked like a draft&apos;s, and up to 40 of your verified facts. A template with an email address or phone number in
                 it is not sent: take contact details out first. Check with AI on a template sends Gemini that template&apos;s text and your
                 verified facts. A template with an email address or phone number in it is not sent.
               </p>
+              <h4 className="lg-privacy-h">Smart import</h4>
               <p className="max-w-[66ch]">
                 Smart import, an option on the CSV importer, sends Gemini a sheet&apos;s headers only when they are plain spreadsheet words (like
                 &ldquo;Last contacted&rdquo;), and otherwise their shape (like &ldquo;2 words&rdquo;), the company names and industries from columns plainly
@@ -380,13 +421,21 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
                 &ldquo;Acme&rdquo;) or left out if it is only a note; with more than 600 names in all, that check is skipped. Its free-text cells, which can include
                 names, go to Groq instead, with email addresses and phone numbers in US or international (+) format masked. Groq says it doesn&apos;t keep what it&apos;s sent by default, apart from logs it may hold for up to 30 days to
                 look into errors or abuse.
+              </p>
+              <h4 className="lg-privacy-h">Ask Coppice</h4>
+              <p className="max-w-[66ch]">
                 Ask Coppice sends Groq your question, your last few questions in that conversation, the names of companies it just showed you, and the industry names your workspace uses,
                 and Groq keeps them as described above. Notes, contacts and outreach history are not sent; answers are read from your workspace by code.
+              </p>
+              <h4 className="lg-privacy-h">Monday brief</h4>
+              <p className="max-w-[66ch]">{WEEKLY_BRIEF_PRIVACY}</p>
+              <h4 className="lg-privacy-h">Time Capsule</h4>
+              <p className="max-w-[66ch]">{CAPSULE_PRIVACY}</p>
+              <h4 className="lg-privacy-h">AI assistants</h4>
+              <p className="max-w-[66ch]">
                 An AI assistant a member connects is separate (see AI assistants below): what it reads, including contact names and emails, notes and the values a change replaced in the last hour,
                 facts, templates and stats, goes to the company behind it, and Coppice&apos;s masking does not apply.
               </p>
-              <p className="max-w-[66ch]">{CAPSULE_PRIVACY}</p>
-              <p className="max-w-[66ch]">{WEEKLY_BRIEF_PRIVACY}</p>
             </Disclosure>
           </div>
         </Disclosure>
