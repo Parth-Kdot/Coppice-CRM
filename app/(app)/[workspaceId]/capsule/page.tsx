@@ -17,7 +17,8 @@ import { aiUsage, DAILY_ARCHIVE_QUESTIONS_PER_PERSON } from "@/lib/ai/run";
 import { requireMembershipOr404 } from "@/lib/authz";
 import { currentBoardYear, listMembers, listYears, loadCalendar, loadPlaybook, loadRecap, memberView, ownerView, PAST_YEARS, yearWindow } from "@/lib/capsule";
 import { yearAllowed } from "@/lib/capsule/year";
-import { dbToday } from "@/lib/claims";
+import { dbNow, dbToday } from "@/lib/claims";
+import { prisma } from "@/lib/db";
 import { capsulePageSchema } from "@/lib/validation";
 import "@/components/ledger/pages.css";
 import "@/components/ledger/stats.css";
@@ -34,6 +35,9 @@ export async function generateMetadata({ params }: PageProps<"/[workspaceId]/cap
 // six steps, and everyone reads what was published for a board year (read-only, with a year
 // switcher) and can ask the archive a question when AI is on. Each part is read by the function
 // that decides who may see it (lib/capsule/view.ts), so the page only draws what it is given.
+
+// How long a workspace counts as brand new for the handoff's folded state.
+const NEW_WORKSPACE_DAYS = 30;
 
 const unwrap = <T,>(result: { ok: true; data: T } | { ok: false; error: string }): T => {
   if (!result.ok) throw new Error(result.error);
@@ -65,6 +69,11 @@ export default async function CapsulePage({ params, searchParams }: PageProps<"/
   const label = yearWindow(year).label;
 
   const view = owner ? unwrap(await ownerView(member, year)) : null;
+  // A brand-new or empty workspace has nothing to hand off for a long while, so the handoff starts
+  // folded away (still one press from open) until a handoff exists or the year has outreach and the
+  // workspace is past its first month.
+  const createdAt = owner && !view ? (await prisma.workspace.findUniqueOrThrow({ where: { id: workspaceId }, select: { createdAt: true } })).createdAt : null;
+  const dormant = owner && !view && year === current && (recap.empty || (createdAt !== null && (await dbNow()).getTime() - createdAt.getTime() < NEW_WORKSPACE_DAYS * 86_400_000));
   const members = owner ? unwrap(await listMembers(member)) : [];
   const calendar = owner && view && view.counts.approved > 0 ? unwrap(await loadCalendar(member, view.report.id)) : [];
   const published = await memberView(member, year);
@@ -77,6 +86,19 @@ export default async function CapsulePage({ params, searchParams }: PageProps<"/
       })
     : years.map((y) => ({ year: y.boardYearStart, label: y.label, hint: undefined }));
 
+  const handoff = (
+    <Handoff
+      key={year}
+      workspaceId={workspaceId}
+      year={{ start: year, label }}
+      view={view}
+      members={members}
+      calendar={calendar}
+      today={today}
+      playbook={playbook ? <PlaybookView playbook={playbook} /> : null}
+      initialStep={firstStep(view)}
+    />
+  );
   const pages = recapPages(recap);
   const { team } = recap;
 
@@ -122,17 +144,20 @@ export default async function CapsulePage({ params, searchParams }: PageProps<"/
             <p className="lg-hint lg-cap-board">
               Board of {label}. {view ? (view.report.status === "PUBLISHED" ? "Published." : "Draft, only owners see it.") : "Not started."}
             </p>
-            <Handoff
-              key={year}
-              workspaceId={workspaceId}
-              year={{ start: year, label }}
-              view={view}
-              members={members}
-              calendar={calendar}
-              today={today}
-              playbook={playbook ? <PlaybookView playbook={playbook} /> : null}
-              initialStep={firstStep(view)}
-            />
+            {dormant ? (
+              // Nothing to hand off yet: the six steps wait behind one line instead of filling the page.
+              <>
+                <p className="lg-muted lg-cap-dormant">
+                  Not needed until the end of your year. When your board is about to step down, this walks you through passing your companies,
+                  notes and dates to the next one.
+                </p>
+                <Disclosure variant="inline" summary="Look at the six steps now" className="lg-cap-dormant-open">
+                  {handoff}
+                </Disclosure>
+              </>
+            ) : (
+              handoff
+            )}
           </div>
         </section>
       )}
@@ -155,33 +180,23 @@ export default async function CapsulePage({ params, searchParams }: PageProps<"/
         </section>
       )}
 
-      <section className="lg-panel lg-cap-section" aria-labelledby="ask-h">
-        <div className="lg-panel-head">
-          <h2 id="ask-h" className="lg-panel-title">
-            Ask the Archive
-          </h2>
-        </div>
-        <div className="lg-panel-body">
-          {archiveOn ? (
-            <ArchiveAsk workspaceId={workspaceId} perDay={DAILY_ARCHIVE_QUESTIONS_PER_PERSON} />
-          ) : (
-            <p className="lg-hint">
-              {usage.enabled
-                ? "Ask the Archive isn't set up on this server yet. Everything else on this page works."
-                : "Ask the Archive is hidden while AI is off for this workspace."}
-              {owner && !usage.enabled && (
-                <>
-                  {" "}
-                  <Link href={`/${workspaceId}/settings`} className="lg-link">
-                    Open Settings
-                  </Link>
-                  .
-                </>
-              )}
-            </p>
-          )}
-        </div>
-      </section>
+      {/* With AI off the archive can't be asked, so the card is left out rather than saying so. */}
+      {usage.enabled && (
+        <section className="lg-panel lg-cap-section" aria-labelledby="ask-h">
+          <div className="lg-panel-head">
+            <h2 id="ask-h" className="lg-panel-title">
+              Ask the Archive
+            </h2>
+          </div>
+          <div className="lg-panel-body">
+            {archiveOn ? (
+              <ArchiveAsk workspaceId={workspaceId} perDay={DAILY_ARCHIVE_QUESTIONS_PER_PERSON} />
+            ) : (
+              <p className="lg-hint">Ask the Archive isn&apos;t set up on this server yet. Everything else on this page works.</p>
+            )}
+          </div>
+        </section>
+      )}
 
       <Disclosure variant="inline" summary="How the capsule is made" className="lg-cap-how">
         <ul className="lg-rules">

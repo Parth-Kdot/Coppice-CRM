@@ -56,6 +56,16 @@
   .lg-cap-board {
     margin-bottom: 8px;
   }
+  /* The handoff folded away in a new or empty workspace. */
+  .lg-cap-dormant {
+    max-width: 62ch;
+  }
+  .lg-cap-dormant-open {
+    margin-top: 8px;
+  }
+  .lg-cap-dormant-open > .lg-disc-body {
+    padding-top: 12px;
+  }
   .lg-cap-how {
     margin-top: 14px;
   }

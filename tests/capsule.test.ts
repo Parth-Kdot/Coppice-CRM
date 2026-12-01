@@ -460,6 +460,21 @@ describe("2b: starting a handoff and choosing the companies", () => {
     expect(report.chunkCount).toBe(2);
   });
 
+  it("says which companies with outreach in the year are outside the handoff, so its count can be told apart from the recap's", async () => {
+    await startOk();
+    // Gamma is archived with outreach in the year; nothing else has been added yet.
+    expect(ok(await capsule.ownerView(OWNER, year))?.outside).toEqual({ addedSince: 0, archived: 1 });
+    await withTenant(OWNER, async (tx) => {
+      await tx.company.create({ data: { id: "co-late", workspaceId: "a", name: "Late", nameKey: "late", stage: "CONTACTED" } });
+      await tx.outreach.create({ data: { id: "o-late", workspaceId: "a", companyId: "co-late", senderId: "ownerA", sentAt: inYear(year, 11, 2) } });
+    });
+    const view = ok(await capsule.ownerView(OWNER, year))!;
+    expect(view.report.companies).toBe(6);
+    expect(view.outside).toEqual({ addedSince: 1, archived: 1 });
+    // The recap counts every company with outreach in the year: the six, Gamma and the late one.
+    expect((await capsule.loadRecap(OWNER, year)).team.companiesContacted).toBe(view.report.companies + view.outside.addedSince + view.outside.archived);
+  });
+
   it("starts nothing more than once per year: asking again returns the same handoff", async () => {
     const first = await startOk();
     const again = await startOk();
