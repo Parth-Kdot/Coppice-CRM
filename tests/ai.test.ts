@@ -3,12 +3,13 @@ import { afterAll, afterEach, beforeEach, describe, expect, it, test, vi } from 
 import { z } from "zod";
 import { updateAiSettings } from "@/app/(app)/[workspaceId]/settings/actions";
 import { generate, isCutOffJson, ROUTES } from "@/lib/ai/client";
-import { AI_ERROR_MESSAGES, aiUsage, DAILY_DRAFTS_PER_PERSON, draftsToday, isRetryableAiError, releaseAi, reserveAi, runAi } from "@/lib/ai/run";
+import { AI_ERROR_MESSAGES, aiBreakdown, aiUsage, DAILY_DRAFTS_PER_PERSON, draftsToday, isRetryableAiError, releaseAi, reserveAi, runAi } from "@/lib/ai/run";
 import { clamped, clampText, droppedItems, keptItems, toGeminiSchema } from "@/lib/ai/schema";
 import { dbNow } from "@/lib/claims";
 import { prisma, withTenant, type Tenant } from "@/lib/db";
 import { form, redirectTo } from "./helpers/form";
-import { answer, apiError, calls, fakeGemini, reply } from "./helpers/gemini";
+import { answer, apiError, calls, fakeGemini, quotaError, reply } from "./helpers/gemini";
+import { groqError } from "./helpers/groq";
 import { asUser, signedOut } from "./helpers/next-request";
 import { resetAndSeed } from "./helpers/seed";
 
@@ -729,5 +730,120 @@ describe("telling a reply the token cap cut off from one that is whole but wrong
     ["empty", "   ", false],
   ] as const)("%s", ([, text, cut]) => {
     expect(isCutOffJson(text)).toBe(cut);
+  });
+});
+
+// Owner decision (Dec 1): only calls that reached the model count toward the workspace's 30-day
+// limit and each person's daily limits (lib/ai/run.ts reachedModel).
+describe("runAi: only calls that reached the model count", () => {
+  const turnOn = (limit = 300) => prisma.workspace.update({ where: { id: "a" }, data: { aiEnabled: true, aiMonthlyLimit: limit } });
+  const claimCheck = { ...request, feature: "CLAIM_CHECK" as const };
+  const LIMIT_1 = "This workspace has used its 1 AI calls for the last 30 days. An owner can raise the limit in Settings.";
+  const fetchFailed = () => new TypeError("fetch failed");
+
+  it("a call that couldn't connect to the AI service doesn't count", async () => {
+    await turnOn(1);
+    // The claim check's two models, neither reachable (connections aren't retried).
+    fakeGemini(fetchFailed(), fetchFailed());
+    expect(await runAi(A, claimCheck)).toEqual({ ok: false, error: AI_ERROR_MESSAGES.unavailable });
+    expect(await aiUsage(A)).toEqual({ enabled: true, limit: 1, used: 0 });
+    expect((await aiBreakdown(A)).total).toBe(0);
+    // The one call left is still there.
+    fakeGemini(answer(JSON.stringify(GOOD)));
+    expect((await runAi(A, claimCheck)).ok).toBe(true);
+  });
+
+  it("a call that succeeded counts", async () => {
+    await turnOn(1);
+    fakeGemini(answer(JSON.stringify(GOOD)));
+    expect((await runAi(A, claimCheck)).ok).toBe(true);
+    expect((await aiUsage(A)).used).toBe(1);
+    fakeGemini();
+    expect(await runAi(A, claimCheck)).toEqual({ ok: false, error: LIMIT_1 });
+    expect(calls).toHaveLength(0);
+  });
+
+  it("a reply that broke Coppice's rules counts, since the model answered", async () => {
+    await turnOn(1);
+    fakeGemini(answer(JSON.stringify(GOOD)));
+    expect((await runAi(A, request, { accept: () => "broke_rules" })).ok).toBe(false);
+    expect(await aiUsage(A)).toEqual({ enabled: true, limit: 1, used: 1 });
+    expect(await aiBreakdown(A)).toMatchObject({ total: 1, failed: 1 });
+    expect(await draftsToday(A)).toBe(1);
+    expect(await runAi(A, request)).toEqual({ ok: false, error: LIMIT_1 });
+  });
+
+  it("an unusable or blocked reply counts; a timeout, a 429, a used-up quota, a bad key or a refused request doesn't", async () => {
+    await turnOn(5000);
+    const write = (status: "SUCCEEDED" | "FAILED", error: string | null) =>
+      withTenant(OFFICER_A, (tx) => tx.aiRun.create({ data: { workspaceId: "a", userId: "officerA", feature: "DRAFT", model: "m", status, error, latencyMs: 1 } }));
+    for (const code of ["invalid_output", "truncated", "blocked", "broke_rules"]) await write("FAILED", code);
+    await write("SUCCEEDED", "fallback after gemini-3.6-flash timeout 20004ms");
+    for (const code of ["timeout", "rate_limited", "quota_exhausted", "unavailable", "bad_key", "rejected", "not_configured"]) await write("FAILED", code);
+    expect((await aiUsage(A)).used).toBe(5);
+    expect(await aiBreakdown(A)).toMatchObject({ total: 5, failed: 4 });
+    expect(await draftsToday(OFFICER_A)).toBe(5);
+  });
+
+  it("a reservation in flight still blocks a call racing it, and stops counting once it ends without reaching the model", async () => {
+    await turnOn(1);
+    const reserved = await reserveAi(A, "CLAIM_CHECK");
+    if (!reserved.ok) throw new Error(reserved.error);
+    // While A's call is RUNNING it holds the last call.
+    expect(await reserveAi(OFFICER_A, "CLAIM_CHECK")).toEqual({ ok: false, error: LIMIT_1 });
+    expect((await aiUsage(A)).used).toBe(1);
+    // A's call then times out on both models: it never reached one, so the call is free again.
+    const aborted = () => new DOMException("The operation was aborted.", "AbortError");
+    fakeGemini(aborted(), aborted(), aborted());
+    expect(await runAi(A, claimCheck, { reservation: reserved.data })).toEqual({ ok: false, error: AI_ERROR_MESSAGES.timeout });
+    expect((await aiUsage(A)).used).toBe(0);
+    expect((await reserveAi(OFFICER_A, "CLAIM_CHECK")).ok).toBe(true);
+  });
+});
+
+describe("a used-up daily quota is told apart from a per-minute rate limit", () => {
+  const turnOn = () => prisma.workspace.update({ where: { id: "a" }, data: { aiEnabled: true } });
+
+  it("Gemini: a per-day quotaId is quota_exhausted, with a message that says it resets tomorrow, and doesn't count", async () => {
+    fakeGemini(quotaError("day"), quotaError("day"), quotaError("day"));
+    expect(await generate(request)).toMatchObject({ ok: false, error: "quota_exhausted", usage: null });
+    // Each model has its own quota, so every model was tried once.
+    expect(calls).toHaveLength(3);
+
+    await turnOn();
+    fakeGemini(quotaError("day"), quotaError("day"), quotaError("day"));
+    expect(await runAi(A, request)).toEqual({ ok: false, error: "Today's free AI quota is used up. It resets tomorrow; everything else still works." });
+    expect(AI_ERROR_MESSAGES.quota_exhausted).not.toMatch(/minute/);
+    expect(await withTenant(A, (tx) => tx.aiRun.findMany({ select: { status: true, error: true } }))).toEqual([{ status: "FAILED", error: "quota_exhausted" }]);
+    expect((await aiUsage(A)).used).toBe(0);
+    // Waiting a minute won't help, so no Try again.
+    expect(isRetryableAiError(AI_ERROR_MESSAGES.quota_exhausted)).toBe(false);
+  });
+
+  it("Gemini: a per-minute quotaId stays a rate limit, and so does a bare RESOURCE_EXHAUSTED", async () => {
+    fakeGemini(quotaError("minute"), quotaError("minute"), quotaError("minute"));
+    expect(await generate(request)).toMatchObject({ ok: false, error: "rate_limited" });
+    fakeGemini(...[1, 2, 3].map(() => apiError(429, "Resource exhausted", "RESOURCE_EXHAUSTED")));
+    expect(await generate(request)).toMatchObject({ ok: false, error: "rate_limited" });
+  });
+
+  it("Gemini: the main model out of quota for the day moves on to the fallback", async () => {
+    fakeGemini(quotaError("day"), answer(JSON.stringify(GOOD)));
+    expect(await generate(request)).toMatchObject({ ok: true, model: "gemini-3.8-flash", fellBack: [{ model: "gemini-3.6-flash", error: "quota_exhausted" }] });
+  });
+
+  it("Groq: tokens or requests per day is quota_exhausted; per minute is a rate limit", async () => {
+    process.env.GROQ_API_KEY = "test-groq-key";
+    try {
+      const copilot = { ...request, feature: "COPILOT" as const };
+      fakeGemini(groqError(429, "Rate limit reached for model openai/gpt-oss-120b in organization org_x service tier on_demand on tokens per day (TPD): Limit 200000, Used 199500, Requested 1200. Please try again in 7m12s."));
+      expect(await generate(copilot)).toMatchObject({ ok: false, error: "quota_exhausted" });
+      fakeGemini(groqError(429, "Rate limit reached for model openai/gpt-oss-120b on requests per day (RPD): Limit 1000, Used 1000, Requested 1."));
+      expect(await generate(copilot)).toMatchObject({ ok: false, error: "quota_exhausted" });
+      fakeGemini(groqError(429, "Rate limit reached for model openai/gpt-oss-120b on tokens per minute (TPM): Limit 8000, Used 7900, Requested 900. Please try again in 6s."));
+      expect(await generate(copilot)).toMatchObject({ ok: false, error: "rate_limited" });
+    } finally {
+      delete process.env.GROQ_API_KEY;
+    }
   });
 });

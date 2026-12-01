@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { Prisma } from "@/generated/prisma/client";
 import type { BriefStatus } from "@/generated/prisma/enums";
-import { AI_WINDOW_DAYS, aiGate, DAILY_BRIEFS_PER_PERSON, runAi } from "@/lib/ai/run";
+import { AI_WINDOW_DAYS, aiGate, countedSince, DAILY_BRIEFS_PER_PERSON, runAi } from "@/lib/ai/run";
 import { promptSafe } from "@/lib/ai/text";
 import { dbNow } from "@/lib/claims";
 import { DAY_MS } from "@/lib/dates";
@@ -105,7 +105,7 @@ async function reserveBrief(tenant: Tenant, companyId: string): Promise<ActionRe
             return { ok: false, error: RUNNING_ERROR };
           }
           const { aiMonthlyLimit: aiLimit } = await tx.workspace.findUniqueOrThrow({ where: { id: tenant.workspaceId }, select: { aiMonthlyLimit: true } });
-          const used = await tx.aiRun.count({ where: { workspaceId: tenant.workspaceId, createdAt: { gte: aiSince } } });
+          const used = await tx.aiRun.count({ where: countedSince(tenant.workspaceId, aiSince) });
           const running = await tx.companyBrief.count({ where: { workspaceId: tenant.workspaceId, status: "RUNNING", createdAt: { gte: runningSince } } });
           if (aiLimit - used - 2 * running < 2) return { ok: false, error: WORKSPACE_LIMIT_ERROR };
           const brief = await tx.companyBrief.create({

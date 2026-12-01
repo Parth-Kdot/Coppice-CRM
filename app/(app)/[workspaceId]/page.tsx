@@ -61,8 +61,8 @@ export default async function QueuePage({ params, searchParams }: PageProps<"/[w
 
   // `today` is for the rows' own log form ("Log outreach" opens it under the row); fetched alongside.
   const [home, today] = await Promise.all([getQueueHome(membership, { upto, now }), dbToday()]);
-  // The Monday brief: null (no card, nothing read) when AI is off. Reads what is stored and makes
-  // no AI call; the card's browser side asks for a write after the page is on screen.
+  // The Monday brief: with AI off, only the week counted by code. Reads what is stored and makes no
+  // AI call; the card's browser side asks for a write after the page is on screen.
   const brief = await readWeeklyBrief(membership, { now, today });
   // Decided here, before the page is drawn, so the card never opens or shuts after load.
   const briefStartsOpen = brief

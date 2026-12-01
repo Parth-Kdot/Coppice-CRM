@@ -87,13 +87,25 @@ describe("writing the brief", () => {
     expect((await row())?.startedById).toBe("officerA");
   });
 
-  it("does nothing with AI off: no card, no row, no call", async () => {
+  it("with AI off shows only the week counted by Coppice: no row, no call, no AI text", async () => {
     await prisma.workspace.update({ where: { id: "a" }, data: { aiEnabled: false } });
     fakeGemini();
     expect(await ensureWeeklyBrief(WEEKLY_OWNER)).toBe("off");
-    expect(await readWeeklyBrief(WEEKLY_OWNER)).toBeNull();
+    const view = await readWeeklyBrief(WEEKLY_OWNER);
+    expect(view).toMatchObject({ state: "code-only", paragraphs: [], writtenAt: null });
+    expect(view?.lines[0]).toBe("Last week 2 members logged 5 outreach entries to 4 companies, 3 more than the week before.");
     expect(await rows()).toEqual([]);
     expect(calls).toHaveLength(0);
+  });
+
+  it("with AI turned off after a brief was written, shows the counted lines instead of the stored AI text", async () => {
+    fakeGemini(groqAnswer(WEEKLY_GOOD_REPLY));
+    expect(await ensureWeeklyBrief(WEEKLY_OWNER)).toBe("ready");
+    expect((await readWeeklyBrief(WEEKLY_OWNER))?.state).toBe("ready");
+    await prisma.workspace.update({ where: { id: "a" }, data: { aiEnabled: false } });
+    const view = await readWeeklyBrief(WEEKLY_OWNER);
+    expect(view).toMatchObject({ state: "code-only", paragraphs: [], writtenAt: null });
+    expect(view?.lines.length).toBeGreaterThan(0);
   });
 
   it("shows code lines only when Groq isn't set up: no row, no call", async () => {

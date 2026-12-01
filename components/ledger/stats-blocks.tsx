@@ -36,13 +36,13 @@ export function RangeBar({ stat }: { stat: Rated }) {
 
 export type Standing = "best" | "worst" | null;
 
-// "880 counted sends, 264 replies, 12 still maturing".
+// "880 sends old enough to count, 264 replies, 12 too new to count yet".
 function countsText(stat: Rated): string {
   const parts = [
-    `${formatCount(stat.counted)} counted ${stat.counted === 1 ? "send" : "sends"}`,
+    `${formatCount(stat.counted)} ${stat.counted === 1 ? "send" : "sends"} old enough to count`,
     `${formatCount(stat.replies)} ${stat.replies === 1 ? "reply" : "replies"}`,
   ];
-  if (stat.maturing > 0) parts.push(`${formatCount(stat.maturing)} still maturing`);
+  if (stat.maturing > 0) parts.push(`${formatCount(stat.maturing)} too new to count yet`);
   return parts.join(", ");
 }
 
@@ -79,7 +79,7 @@ function StatCells({ stat, standing = null, rated = true, chance }: { stat: Rate
           <span className={stat.status === "rated" ? "" : "lg-muted"}>{formatPct(stat.rate)}</span>
         )}
       </td>
-      <td data-label="Likely range" className="lg-c-range" title={stat.interval ? `${formatRange(stat.interval)}. ${counts}.` : counts}>
+      <td data-label="Probably between" className="lg-c-range" title={stat.interval ? `${formatRange(stat.interval)}. ${counts}.` : counts}>
         {stat.interval ? (
           <span className="lg-range">
             <span className="lg-num lg-range-text">{formatRange(stat.interval)}</span>
@@ -118,7 +118,7 @@ function Head({ first }: { first: string }) {
       <tr>
         <th scope="col">{first}</th>
         <th scope="col">Reply rate</th>
-        <th scope="col">Likely range</th>
+        <th scope="col">Probably between</th>
         <th scope="col">Standing</th>
       </tr>
     </thead>
@@ -259,10 +259,10 @@ export function CompareTable({ first, rows }: { first: string; rows: { label: st
 }
 
 export const RULES_NOTE = [
-  `A send counts once it is ${MATURITY_DAYS} days old, so a recent email with no answer yet isn't held against its template. Younger sends show as maturing.`,
-  `A template is rated only after ${MIN_SENDS} counted sends. Below that it says "too few yet" and isn't ranked.`,
-  "The likely range is a 95% Wilson interval: where the true reply rate probably sits. Small samples give wide ranges.",
-  "The chance figures treat each reply rate as uncertain, starting from no opinion (as if one reply and one miss), and work out how likely one group's true rate is to be higher than another's. A template is compared only with the other rated templates people can still use. The figures never decide best or worst.",
+  `A send counts once it is ${MATURITY_DAYS} days old, so a recent email with no answer yet isn't held against its template. Newer sends show as too new to count yet.`,
+  `A template gets a rating only after ${MIN_SENDS} sends old enough to count. Below that it says "too few yet" and isn't ranked.`,
+  "\u201cProbably between\u201d is where the template's real reply rate most likely sits (a 95% Wilson interval). A few sends give a wide range; more sends narrow it.",
+  "The chance figures say how likely it is that one template really gets more replies than another, treating each rate as uncertain and starting from no opinion (as if one reply and one miss). A template is compared only with the other rated templates people can still use. The figures never decide best or worst.",
   "Best and worst are named only when one template's whole range sits above (or below) every other rated template's range. Overlapping ranges mean the data can't tell them apart yet, so nothing is called. Retired templates are never named.",
   "A reply counts when someone marks which outreach got it, and a no counts too. Coppice asks when a company moves into Replied, In conversation or Committed, or into Declined from Not contacted or Contacted, and the company page has a link to mark it. A mark on the wrong entry comes off with “Not the reply” beside it.",
   "An AI draft based on a template is counted under AI-drafted, not under that template, so a template's sends are only the emails logged with it by hand.",

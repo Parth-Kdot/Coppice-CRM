@@ -16,7 +16,7 @@ import { isConfigured } from "@/lib/ai/client";
 import { factNumbers } from "@/lib/claim-rules";
 import { features } from "@/lib/features";
 import { AI_WINDOW_DAYS, aiUsageDetail } from "@/lib/ai/run";
-import { describeAiFailures, describeAiUsage } from "@/lib/ai/usage";
+import { describeAiFailures, describeAiUsage, NOT_COUNTED_NOTE } from "@/lib/ai/usage";
 import { requireMembershipOr404, roleLabel } from "@/lib/authz";
 import { day } from "@/lib/dates";
 import { prisma } from "@/lib/db";
@@ -307,8 +307,8 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
               {ai.breakdown.parts.length > 0 && (
                 <Disclosure variant="inline" summary="See what used them">
                   <p className="lg-usage-detail">
-                    That is {describeAiUsage(ai.breakdown)} {describeAiFailures(ai.breakdown.failed)} Everyone in the workspace is counted. One Draft
-                    click uses two calls: one to write, one to check.
+                    That is {describeAiUsage(ai.breakdown)} {describeAiFailures(ai.breakdown.failed)} {NOT_COUNTED_NOTE} Everyone in the workspace is
+                    counted. One Draft click uses two calls: one to write, one to check.
                   </p>
                 </Disclosure>
               )}

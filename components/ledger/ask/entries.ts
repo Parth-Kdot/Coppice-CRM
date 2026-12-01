@@ -1,9 +1,10 @@
 import type { CopilotAnswer, Entry, TurnView } from "./types";
 
 // The thread as the screen keeps it, and the small moves between its states. Pure, so they are
-// tested directly (tests/ask-entries.test.ts). Only one answered turn at a time carries its rows:
-// the newest, or the one the person asked to see again. Every other turn is a question, a sentence
-// and chips, which is exactly what a reloaded thread has.
+// tested directly (tests/ask-entries.test.ts). At most two answered turns carry their rows: the
+// newest, and while a new question is on its way or just answered, the one before it, so what the
+// person just read stays on screen. Every older turn is a question, a sentence and chips, which is
+// exactly what a reloaded thread has.
 
 const blank = (): Omit<Entry, "key" | "question" | "status"> => ({
   turnId: null,
@@ -46,8 +47,13 @@ export function failedEntry(entry: Entry, failure: { error: string; turnId: stri
   return { ...entry, status: "failed", turnId: failure.turnId, error: failure.error, retryable: failure.retryable, rateLimited: failure.rateLimited };
 }
 
-// Every entry without its rows, so the one just answered is the only one that has them.
-export const collapse = (entries: Entry[]): Entry[] => entries.map((e) => (e.answer ? { ...e, answer: null } : e));
+// Before a new question: every entry gives up its rows except the newest one that has them, so the
+// answer the person just read stays open above the new one and only older ones fold.
+export function collapse(entries: Entry[]): Entry[] {
+  let keep: string | null = null;
+  for (const e of entries) if (e.answer) keep = e.key;
+  return entries.map((e) => (e.answer && e.key !== keep ? { ...e, answer: null } : e));
+}
 
 // The thread a reloaded page starts from: every turn, and the newest answered turn's rows.
 export function initialEntries(turns: TurnView[], latest: CopilotAnswer | null): Entry[] {

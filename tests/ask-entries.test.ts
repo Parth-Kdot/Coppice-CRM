@@ -90,10 +90,15 @@ describe("the thread", () => {
     });
   });
 
-  it("keeps rows on one entry at a time", () => {
+  it("keeps the answer just read open when a new question goes in, and folds only older ones", () => {
     const first = fromAnswer("a", answer({ turnId: "t1" }));
     const second = fromAnswer("b", answer({ turnId: "t2" }));
-    expect(collapse([first, second]).map((e) => e.answer)).toEqual([null, null]);
+    expect(collapse([first, second]).map((e) => e.answer?.turnId ?? null)).toEqual([null, "t2"]);
+    // The next question folds the one before; the newest answered one stays open.
+    const third = fromAnswer("c", answer({ turnId: "t3" }));
+    expect(collapse([...collapse([first, second]), third]).map((e) => e.answer?.turnId ?? null)).toEqual([null, null, "t3"]);
+    // A pending or failed entry has no rows to keep, so the last answered one stays open.
+    expect(collapse([first, pendingEntry("p", "Who's next?")]).map((e) => e.answer?.turnId ?? null)).toEqual(["t1", null]);
     // Reading an older turn again gives it the rows and takes them from the other.
     const swapped = withAnswer([{ ...first, answer: null }, second], "a", answer({ turnId: "t1" }));
     expect(swapped.map((e) => e.answer?.turnId ?? null)).toEqual(["t1", null]);

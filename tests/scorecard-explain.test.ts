@@ -420,8 +420,8 @@ describe("the prompt", () => {
       ...table,
       facts: [
         ...table.facts,
-        { key: "t1.chanceVsOthers", value: 0.9861, text: "99% chance above the other rated templates", what: "chance" },
-        { key: "verdict.pairChance", value: 0.8916, text: "Alumni angle against Career fair: 89% chance of the higher true reply rate", what: "chance" },
+        { key: "t1.chanceVsOthers", value: 0.9861, text: "99% chance it gets more replies than your other templates", what: "chance" },
+        { key: "verdict.pairChance", value: 0.8916, text: "89% chance Alumni angle gets more replies than Career fair", what: "chance" },
       ],
     };
     // With the verdict sentence too, so code has nothing of its own to add.

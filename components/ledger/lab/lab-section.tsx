@@ -73,7 +73,7 @@ function ArmCard({ arm }: { arm: ArmView }) {
           <dd className="lg-num">{rateText(stat)}</dd>
         </div>
         <div>
-          <dt>Likely range</dt>
+          <dt>Probably between</dt>
           <dd className="lg-num">{rangeText(stat)}</dd>
         </div>
       </dl>
