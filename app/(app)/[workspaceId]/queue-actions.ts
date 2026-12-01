@@ -7,7 +7,7 @@ import { notFound } from "@/lib/messages";
 import { getFreshLeads } from "@/lib/queue";
 import { freshLeadsSchema, type ActionResult } from "@/lib/validation";
 
-// The queue's Fresh leads list: companies nobody has written to yet and nobody else holds, newest
+// The queue's Fresh leads list: companies nobody has written to yet and nobody holds, newest
 // first, 20 at a time up to 100. Loaded only when the person opens the list, so the home screen
 // never pays for it. A read only; membership is checked first and the read runs in withTenant.
 
@@ -30,7 +30,7 @@ export async function loadFreshLeads(workspaceId: string, offset: number): Promi
     throw e;
   }
 
-  const page = await getFreshLeads(member, parsed.data.offset);
+  const page = await getFreshLeads(member, parsed.data.offset, undefined, { free: true });
   return {
     ok: true,
     data: {
