@@ -4,7 +4,7 @@ import { LogoMark } from "@/components/brand/logo";
 
 // The tab title for an unknown address. The <title> element below covers a layout calling notFound()
 // in the production build, where this export did not reach the head.
-export const metadata: Metadata = { title: { absolute: "Page not found" } };
+export const metadata: Metadata = { title: { absolute: "Page not found | Coppice" } };
 
 // Shown for any address the app does not have, and for a workspace or company the signed-in
 // person cannot open. It is our own page because the framework's default one adds an inline
@@ -15,7 +15,7 @@ export const metadata: Metadata = { title: { absolute: "Page not found" } };
 export default function NotFound() {
   return (
     <main className="mx-auto grid min-h-dvh max-w-[640px] content-center justify-items-start gap-3.5 px-5 py-12 sm:px-12">
-      <title>Page not found</title>
+      <title>Page not found | Coppice</title>
       <Link href="/" className="inline-flex items-center gap-2 text-moss" aria-label="Coppice home">
         <LogoMark size={32} />
         <span className="font-display text-[1.375rem] text-ink">Coppice</span>

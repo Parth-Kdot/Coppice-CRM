@@ -83,7 +83,9 @@ export async function generateMetadata({ params, searchParams }: PageProps<"/[wo
   const { workspaceId, companyId } = await params;
   const { olderOutreach, olderHistory } = await flags(searchParams);
   const data = await loadPage(workspaceId, companyId, olderOutreach, olderHistory);
-  return pageTitle(workspaceId, data ? data.company.name : "Company not found");
+  // A missing company gets the same tab title as any other missing page.
+  if (!data) return { title: { absolute: "Page not found | Coppice" } };
+  return pageTitle(workspaceId, data.company.name);
 }
 
 // "example.com" for a link to https://www.example.com/a/very/long/path, so a long address never
