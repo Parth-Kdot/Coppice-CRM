@@ -95,6 +95,7 @@ describe("aiSteps", () => {
   test.each<[string, AiContext, string[]]>([
     ["AI on, owner", { role: "owner", aiConfigured: true, aiOn: true, mcpOn: true }, ["facts", "smart", "drafter", "checker", "research", "ask", "stats", "capsule", "mcp", "usage", "done"]],
     ["AI on, officer", { role: "member", aiConfigured: true, aiOn: true, mcpOn: true }, ["facts", "smart", "drafter", "checker", "research", "ask", "stats", "mcp", "usage", "done"]],
+    ["AI on, research brief switched off", { role: "owner", aiConfigured: true, aiOn: true, mcpOn: true, researchOn: false }, ["facts", "smart", "drafter", "checker", "ask", "stats", "capsule", "mcp", "usage", "done"]],
     ["AI off for the workspace", { role: "owner", aiConfigured: true, aiOn: false, mcpOn: false }, ["facts", "ai-off", "capsule", "mcp", "done"]],
     ["AI not set up on the server", { role: "owner", aiConfigured: false, aiOn: true, mcpOn: false }, ["facts", "ai-off", "capsule", "mcp", "done"]],
     ["AI not set up, officer", { role: "member", aiConfigured: false, aiOn: false, mcpOn: false }, ["facts", "ai-off", "mcp", "done"]],

@@ -65,6 +65,8 @@ export type TourProps = {
   aiConfigured: boolean;
   aiOn: boolean;
   mcpOn: boolean;
+  // The Who to contact brief is shown (lib/features.ts); off leaves its card out of the AI tour.
+  researchOn?: boolean;
   claimWindowDays: number;
   progress: TourProgress;
   // The basics were due at the first full page load: open them (or the pill) by themselves.
@@ -94,7 +96,7 @@ let navCounter = 0;
 const nextNav = () => ++navCounter;
 
 export function Tour(props: TourProps) {
-  const { workspaceId, workspaceName, role, empty, aiConfigured, aiOn, mcpOn, claimWindowDays, request } = props;
+  const { workspaceId, workspaceName, role, empty, aiConfigured, aiOn, mcpOn, researchOn = true, claimWindowDays, request } = props;
   const router = useRouter();
   const pathname = usePathname();
   const notify = useNotify();
@@ -104,7 +106,7 @@ export function Tour(props: TourProps) {
   const [progress, setProgress] = useState<TourProgress>(props.progress);
   const [autoStart] = useState(props.autoStart);
   const upgrade = progress.basicsDone && progress.basicsRole === "member" && role === "owner";
-  const aiList = useMemo(() => aiSteps({ role, aiConfigured, aiOn, mcpOn, empty }), [role, aiConfigured, aiOn, mcpOn, empty]);
+  const aiList = useMemo(() => aiSteps({ role, aiConfigured, aiOn, mcpOn, empty, researchOn }), [role, aiConfigured, aiOn, mcpOn, empty, researchOn]);
   const aiCards = aiList.filter((s) => s.kind === "coach").length;
   const basicsList = useMemo(
     () => basicsSteps({ role, empty, basicsRole: progress.basicsDone ? progress.basicsRole : null, claimWindowDays, aiCards, aiConfigured }),

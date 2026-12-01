@@ -76,6 +76,8 @@ export type AiContext = {
   mcpOn: boolean;
   // The workspace has no companies yet, so there is no company page to show.
   empty?: boolean;
+  // The Who to contact brief is shown (lib/features.ts SHOW_RESEARCH_BRIEF). Off: no card for it.
+  researchOn?: boolean;
 };
 
 export const ROUTE_LABELS: Record<TourRoute, string> = {
@@ -192,7 +194,7 @@ export function basicsSteps({ role, empty, basicsRole, claimWindowDays = 14, aiC
   return steps;
 }
 
-export function aiSteps({ role, aiConfigured, aiOn, mcpOn, empty = false }: AiContext): TourStep[] {
+export function aiSteps({ role, aiConfigured, aiOn, mcpOn, empty = false, researchOn = true }: AiContext): TourStep[] {
   const owner = role === "owner";
   const aiWorks = aiConfigured && aiOn;
   const steps: TourStep[] = [
@@ -244,15 +246,19 @@ export function aiSteps({ role, aiConfigured, aiOn, mcpOn, empty = false }: AiCo
         open: "ai-tools",
         illustration: "check",
       }),
-      onCompany({
-        key: "research",
-        title: "Who to contact",
-        body: "A research brief from pages an owner approved; you choose what goes into notes.",
-        emptyBody: "On a company page, once companies are in: a research brief from pages an owner approved.",
-        anchors: ["research-brief", "ai-tools"],
-        open: "ai-tools",
-        illustration: "brief",
-      }),
+      ...(researchOn
+        ? [
+            onCompany({
+              key: "research",
+              title: "Who to contact",
+              body: "A research brief from pages an owner approved; you choose what goes into notes.",
+              emptyBody: "On a company page, once companies are in: a research brief from pages an owner approved.",
+              anchors: ["research-brief", "ai-tools"],
+              open: "ai-tools",
+              illustration: "brief",
+            }),
+          ]
+        : []),
       {
         key: "ask",
         kind: "coach",
