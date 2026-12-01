@@ -47,6 +47,7 @@ import { disconnectAssistant } from "./assistant-actions";
 import { addResearchSource, archiveResearchSource, renameResearchSource, setResearchSourceLane } from "./source-actions";
 import "@/components/ledger/pages.css";
 import "@/components/ledger/settings.css";
+import { EmailText } from "@/components/ledger/email-text";
 import { pageTitle } from "../page-title";
 
 export async function generateMetadata({ params }: PageProps<"/[workspaceId]/settings">): Promise<Metadata> {
@@ -184,7 +185,9 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
                   {invitations.map((invite) => (
                     <li key={invite.id}>
                       <div className="lg-invite-text">
-                        <p className="lg-invite-email">{invite.email}</p>
+                        <p className="lg-invite-email">
+                          <EmailText email={invite.email} />
+                        </p>
                         <p className="lg-hint">
                           {roleLabel(toRole(invite.role ?? "member"))} · pending until {day(invite.expiresAt)}
                         </p>

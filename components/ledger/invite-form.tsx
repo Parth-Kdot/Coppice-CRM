@@ -9,6 +9,7 @@ import { ErrorLine } from "@/components/ledger/shared";
 import { ShowMore } from "@/components/ledger/show-more";
 import { roleLabel } from "@/lib/roles";
 import type { ActionResult } from "@/lib/validation";
+import { EmailText } from "./email-text";
 import "./company.css";
 import "./pages.css";
 import "./settings.css";
@@ -141,7 +142,11 @@ export function InviteForm({ workspaceId, workspaceName, action }: { workspaceId
       {last && (
         <div className="lg-invitecopy">
           <p className="lg-wrap-any">
-            {last.renewed ? "Renewed" : "Invited"} <strong>{last.email}</strong> until {last.until}. Coppice sends no email, so send them the invite
+            {last.renewed ? "Renewed" : "Invited"}{" "}
+            <strong>
+              <EmailText email={last.email} />
+            </strong>{" "}
+            until {last.until}. Coppice sends no email, so send them the invite
             message yourself.
           </p>
           <button type="button" className="lg-btn lg-btn-sm lg-btn-primary" onClick={copy} data-tour="invite-copy">
