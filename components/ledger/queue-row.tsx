@@ -239,10 +239,11 @@ export function QueueRow({
           if (open) focusSoon(`#${panelId} input[name="channel"]:checked`);
         }}
       >
-        Log outreach
+        {/* While its form is open the toggle closes it, and says so (the form has its own "Log outreach"). */}
+        {logging ? "Cancel" : "Log outreach"}
         <span className="lg-sr">
           {" "}
-          for {row.name}
+          {logging ? "logging outreach " : ""}for {row.name}
           {until && !claimedHere ? `, yours until ${until}` : ""}
         </span>
       </button>

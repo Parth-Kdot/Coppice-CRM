@@ -138,6 +138,9 @@ export default async function CompanyPage({ params, searchParams }: PageProps<"/
   // Someone else's live claim, seen by an officer: the server refuses moves, logs and archive.
   const heldByOther = claim === "theirs" && !isOwner;
   const canControl = !archived && !heldByOther;
+  // "Undo" beside a "Got the reply" badge: for whoever holds the company, or, when nobody does (a
+  // free or closed company), the owner. Everyone else just reads the badge.
+  const canUndoReply = !archived && (claim === "mine" || claim === "expired-mine" || (isOwner && claim !== "theirs"));
   const canLog = !archived && !closed && (claim === "mine" || claim === "expired-mine");
   // The AI tools: never on an archived or closed company, nor for an officer on someone else's claim.
   // Drafting claims the company, so it's offered only when that could work.
@@ -332,7 +335,7 @@ export default async function CompanyPage({ params, searchParams }: PageProps<"/
       olderHref={olderOutreachHref}
       older={olderOutreach}
       canMarkReply={canControl && REPLY_STAGES.includes(company.stage)}
-      canUnmarkReply={canControl}
+      canUnmarkReply={canUndoReply}
       declined={company.stage === "DECLINED"}
       emptyHint={outreachHint}
     />
