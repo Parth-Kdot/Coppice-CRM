@@ -28,9 +28,10 @@ import "./tour.css";
 // Loaded with next/dynamic by tour-gate.tsx only when a tour is due or was asked for, so an
 // ordinary page load never downloads it.
 //
-//   Welcome    A native modal <dialog> (focus trapped, Escape ignored), shown once on the first full
-//              page load in a workspace. "Start (2 min)" goes to the queue; opened on another page
-//              (a link someone shared), it stays on that page and offers "Later" as well.
+//   Welcome    A native modal <dialog> (focus trapped), shown once on the first full page load in a
+//              workspace. "Start (2 min)" goes to the queue (opened on another page, a link someone
+//              shared, it stays on that page). "Skip for now", or Escape, folds it into the pill
+//              ("Basics · Start"), remembered like Hide, so nobody is stuck in front of it.
 //   Coach card Every later card: a non-modal role=dialog beside the highlighted real control (a 3px
 //              moss outline, no scrim, the page stays usable). Back, Next, Hide; Escape hides it into
 //              the Resume pill (the basics) or ends it (a replay, the AI tour). Each card takes focus
@@ -38,7 +39,7 @@ import "./tour.css";
 //              the card from anywhere. Next stays in one place on every card. On a phone it is a
 //              bottom sheet above the tab bar; the page gets room at its end for the sheet, so the
 //              control can always be scrolled into the space above it.
-//   Pill       "Basics 3 of 8 · Resume", bottom left (above the tab bar on a phone). Hide is saved:
+//   Pill       "Basics 3 of 7 · Resume", bottom left (above the tab bar on a phone). Hide is saved:
 //              later page loads show only the pill until the person resumes.
 //
 // It never interrupts work: it opens by itself only on a full page load and only when no dialog
@@ -107,8 +108,8 @@ export function Tour(props: TourProps) {
   const aiList = useMemo(() => aiSteps({ role, aiConfigured, aiOn, mcpOn, empty }), [role, aiConfigured, aiOn, mcpOn, empty]);
   const aiCards = aiList.filter((s) => s.kind === "coach").length;
   const basicsList = useMemo(
-    () => basicsSteps({ role, empty, basicsRole: progress.basicsDone ? progress.basicsRole : null, claimWindowDays, aiCards, aiConfigured }),
-    [role, empty, progress.basicsDone, progress.basicsRole, claimWindowDays, aiCards, aiConfigured],
+    () => basicsSteps({ role, empty, basicsRole: progress.basicsDone ? progress.basicsRole : null, claimWindowDays, aiCards, aiConfigured, aiOn }),
+    [role, empty, progress.basicsDone, progress.basicsRole, claimWindowDays, aiCards, aiConfigured, aiOn],
   );
 
   const [run, setRun] = useState<Run | null>(() =>
@@ -116,7 +117,7 @@ export function Tour(props: TourProps) {
   );
   const [view, setView] = useState<View>(autoStart ? "waiting" : "closed");
   // The page the tour opened on by itself, when that was not the queue (a shared link): Start then
-  // stays on it, and the welcome offers Later.
+  // stays on it.
   const [deepLink] = useState(() => autoStart && pathname.slice(`/${workspaceId}`.length).replace(/\/+$/, "") !== "");
   const [handled, setHandled] = useState(0);
   const [companyId, setCompanyId] = useState<string | null | undefined>(undefined);
@@ -141,6 +142,10 @@ export function Tour(props: TourProps) {
   const step: TourStep | null = run ? steps[index] : null;
   const stepKey = run && step ? `${run.tour}:${index}:${step.key}` : "";
   const firstCoach = steps.findIndex((s) => s.kind === "coach");
+  // The count and the pips cover the coach cards only: the welcome and the done card are not steps
+  // of their own, so the first card reads "1 of 7" and the AI tour's count matches the done card's.
+  const coachTotal = steps.filter((s) => s.kind === "coach").length;
+  const coachNumber = Math.max(1, index - Math.max(0, firstCoach) + 1);
   // A company-page card with no company to show (none open, or all held by others): it stays put.
   const noCompany = step?.route === "company" && companyId === null;
 
@@ -272,7 +277,7 @@ export function Tour(props: TourProps) {
 
   const escape = () => {
     if (!run || !step || step.kind === "welcome") return;
-    if (step.kind === "done") return run.tour === "basics" && !progress.aiDone ? later() : close();
+    if (step.kind === "done") return run.tour === "basics" && !progress.aiDone && aiConfigured && aiOn ? later() : close();
     if (run.tour === "ai") return endAi();
     return run.replay ? close() : hide();
   };
@@ -443,20 +448,21 @@ export function Tour(props: TourProps) {
     return () => cancelAnimationFrame(raf);
   }, [view, stepKey]);
 
-  // The welcome card is a real modal: opened with showModal, never closed by Escape. Browsers that
-  // close a dialog anyway after repeated Escapes get it opened again.
+  // The welcome card is a real modal, opened with showModal. Escape (the dialog's cancel) does what
+  // "Skip for now" does; a close that comes some other way (a browser closing it by itself) is
+  // treated the same, so the welcome never lingers closed but mounted.
   const welcome = view === "card" && step?.kind === "welcome";
+  const skipRef = useRef<() => void>(() => {});
   useEffect(() => {
     const dialog = welcomeRef.current;
     if (!welcome || !dialog) return;
-    dialog.setAttribute("closedby", "none");
     if (!dialog.open) dialog.showModal();
     titleRef.current?.focus({ preventScroll: true });
-    const reopen = () => {
-      if (dialog.isConnected && !dialog.open) dialog.showModal();
+    const closed = () => {
+      if (dialog.isConnected) skipRef.current();
     };
-    dialog.addEventListener("close", reopen);
-    return () => dialog.removeEventListener("close", reopen);
+    dialog.addEventListener("close", closed);
+    return () => dialog.removeEventListener("close", closed);
   }, [welcome]);
 
   // Next's reward, once the new card is drawn (the motion kit skips it under reduced motion).
@@ -473,15 +479,18 @@ export function Tour(props: TourProps) {
     }
   }, [stepKey, step]);
 
-  // The Alt+T listener calls the latest resume (it reads the current card and progress).
+  // The Alt+T listener calls the latest resume, and the welcome's close listener the latest hide
+  // (both read the current card and progress).
   useLayoutEffect(() => {
     resumeRef.current = resume;
+    skipRef.current = hide;
   });
 
   if (!run || !step || view === "closed" || view === "waiting") return null;
 
   if (view === "pill") {
-    const label = step.kind === "welcome" ? "Basics · Start" : `${run.tour === "ai" ? "AI tour" : "Basics"} ${index + 1} of ${steps.length} · Resume`;
+    const label =
+      step.kind === "welcome" ? "Basics · Start" : step.kind === "done" ? `${run.tour === "ai" ? "AI tour" : "Basics"} · Finish` : `${run.tour === "ai" ? "AI tour" : "Basics"} ${coachNumber} of ${coachTotal} · Resume`;
     return (
       <button type="button" className="lg-tour-pill" onClick={resume} aria-keyshortcuts="Alt+T">
         {label}
@@ -497,7 +506,11 @@ export function Tour(props: TourProps) {
         aria-labelledby={titleId}
         aria-describedby={bodyId}
         data-tour-card=""
-        onCancel={(event) => event.preventDefault()}
+        onCancel={(event) => {
+          // Escape skips for now, like the button; the pill keeps the tour one click away.
+          event.preventDefault();
+          hide();
+        }}
         onKeyDown={(event) => {
           // Tab moves between the buttons and stays in the dialog rather than leaving for the browser's toolbar.
           if (event.key === "Tab") {
@@ -519,11 +532,9 @@ export function Tour(props: TourProps) {
           <button type="button" className="lg-btn lg-btn-primary" onClick={next}>
             Start (2 min)
           </button>
-          {deepLink && (
-            <button type="button" className="lg-btn lg-tour-quiet" onClick={hide}>
-              Later
-            </button>
-          )}
+          <button type="button" className="lg-btn lg-tour-quiet" onClick={hide}>
+            Skip for now
+          </button>
         </div>
       </dialog>
     );
@@ -572,12 +583,12 @@ export function Tour(props: TourProps) {
         <>
           {/* One pip per card along the top, filled as each is finished; the count says the same. */}
           <span className="lg-tour-pips" aria-hidden="true">
-            {steps.map((s, i) => (
-              <span key={s.key} data-pip={i} data-state={i < index ? "done" : i === index ? "now" : undefined} />
-            ))}
+            {steps.map((s, i) =>
+              s.kind === "coach" ? <span key={s.key} data-pip={i} data-state={i < index ? "done" : i === index ? "now" : undefined} /> : null,
+            )}
           </span>
           <p className="lg-tour-count">
-            {tourName} · {index + 1} of {steps.length}
+            {tourName} · {coachNumber} of {coachTotal}
             {!phone && <span className="lg-tour-keys"> · Alt+T returns here</span>}
           </p>
         </>
@@ -641,16 +652,12 @@ export function Tour(props: TourProps) {
               {run.tour === "ai" || run.replay ? "End tour" : "Hide"}
             </button>
           </>
-        ) : run.tour === "basics" && !progress.aiDone && !aiConfigured ? (
-          // AI isn't set up here: finishing is the main button, the AI tour an option.
-          <>
-            <button type="button" className="lg-btn lg-btn-sm lg-btn-primary" onClick={later}>
-              Done
-            </button>
-            <button type="button" className="lg-btn lg-btn-sm lg-tour-quiet" onClick={startAi}>
-              Take the AI tour
-            </button>
-          </>
+        ) : run.tour === "basics" && !progress.aiDone && !(aiConfigured && aiOn) ? (
+          // AI is unavailable or off here: no AI tour now. It is offered once AI is switched on
+          // (Settings), and stays in the account menu, so nothing is recorded as declined.
+          <button type="button" className="lg-btn lg-btn-sm lg-btn-primary" onClick={close}>
+            Done
+          </button>
         ) : run.tour === "basics" && !progress.aiDone ? (
           <>
             <button type="button" className="lg-btn lg-btn-sm lg-btn-primary" onClick={startAi}>

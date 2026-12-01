@@ -50,7 +50,9 @@ export default async function WorkspaceLayout({ children, params }: LayoutProps<
       volume={boardYear(now).long}
       askOn={workspace.aiEnabled}
       me={{ name: user.name, email: user.email, roleLabel: roleLabel(membership.role), claimWindowDays: workspace.claimWindowDays }}
-      accountItems={<TourMenuItems aiRecommended={!progress?.aiDoneAt} />}
+      // The AI tour is recommended only while AI works here; with it off, most cards would be about
+      // features nobody can use yet.
+      accountItems={<TourMenuItems aiRecommended={!progress?.aiDoneAt && isConfigured() && workspace.aiEnabled} />}
       overlay={
         // useSearchParams (the ?tour= request) inside; the boundary keeps the rest of the page static-safe.
         <Suspense fallback={null}>
