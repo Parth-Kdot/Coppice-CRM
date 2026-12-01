@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { AiDraftIcon, BoardIcon, CapsuleIcon, ChevronDownIcon, ChevronRightIcon, CloseIcon, FactsIcon, ImportIcon, MoreIcon, PlusIcon, QueueIcon, SearchIcon, SettingsIcon, SproutIcon, StatsIcon } from "./icons";
 import { LogoMark } from "@/components/brand/logo";
+import { lastBoardUrl } from "./board-dom";
 import { PaletteProvider, SearchBar, usePalette } from "./palette";
 import { useNoteLane } from "./providers";
 import { initialsOf, UserMenu, UserMenuPanel, type Me } from "./user-menu";
@@ -41,13 +42,24 @@ function screenOf(pathname: string, workspaceId: string): Screen {
 
 const LIST_KEY = "lg-list-tab";
 type ListTab = "queue" | "board";
-// A company page opened straight from a link (nothing stored) belongs to the queue, the home page.
+// Nothing stored (a new tab): a page loaded from the board (the referrer says so) belongs to the
+// board; one opened straight from a link belongs to the queue, the home page.
+const fromBoardReferrer = () => {
+  try {
+    const from = new URL(document.referrer);
+    return from.origin === window.location.origin && /^\/[^/]+\/board$/.test(from.pathname);
+  } catch {
+    return false;
+  }
+};
 const readListTab = (): ListTab => {
   try {
-    return window.sessionStorage.getItem(LIST_KEY) === "board" ? "board" : "queue";
+    const stored = window.sessionStorage.getItem(LIST_KEY);
+    if (stored) return stored === "board" ? "board" : "queue";
   } catch {
-    return "queue";
+    // Storage blocked: fall back to the referrer.
   }
+  return fromBoardReferrer() ? "board" : "queue";
 };
 const subscribeNothing = () => () => undefined;
 
@@ -65,10 +77,16 @@ function useListTab(screen: Screen): ListTab {
 
 // The company page's way back: to the list the spine lights (the one you came from), so the two
 // always agree.
+// Back to the board goes to the column the phone was showing (board-dom.ts lastBoardUrl).
 export function BackToList({ workspaceId, className, icon }: { workspaceId: string; className?: string; icon?: ReactNode }) {
   const tab = useSyncExternalStore(subscribeNothing, readListTab, () => "queue" as ListTab);
+  const boardHref = useSyncExternalStore(
+    subscribeNothing,
+    () => lastBoardUrl(workspaceId),
+    () => `/${workspaceId}/board`,
+  );
   return (
-    <Link href={tab === "board" ? `/${workspaceId}/board` : `/${workspaceId}`} className={className}>
+    <Link href={tab === "board" ? boardHref : `/${workspaceId}`} className={className}>
       {icon}
       {tab === "board" ? "Board" : "Queue"}
     </Link>
@@ -258,13 +276,30 @@ const toSheetLink = (item: NavItem): SheetLink => ({ key: item.key, label: item.
 // A link in a sheet: the sheet stays open with the row pulsing (TabPending) until the new page is
 // in, then closes as the shell moves focus to that page's heading. A tap on the page you are
 // already on just closes the sheet.
+// The tapped row says so at once ("Opening...", the other rows dimmed), so a slow page never looks
+// like an ignored tap.
 function SheetRow({ link, href, current, onSame }: { link: SheetLink; href: string; current: boolean; onSame: () => void }) {
+  const [opening, setOpening] = useState(false);
   return (
     <li>
-      <Link href={href} className="lg-more-link" aria-current={current ? "page" : undefined} onClick={current ? onSame : undefined}>
+      <Link
+        href={href}
+        className="lg-more-link"
+        aria-current={current ? "page" : undefined}
+        data-opening={opening || undefined}
+        onClick={(event) => {
+          if (current) return onSame();
+          if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+          setOpening(true);
+        }}
+      >
         {link.icon}
         <span>{link.label}</span>
-        <ChevronRightIcon size={18} />
+        {opening ? (
+          <em className="lg-more-opening">Opening...</em>
+        ) : (
+          <ChevronRightIcon size={18} />
+        )}
         <TabPending />
       </Link>
     </li>

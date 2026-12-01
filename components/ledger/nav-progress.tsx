@@ -63,5 +63,22 @@ export function NavProgress() {
 
   // Arrived: forget where we left from (adjusting state while rendering, so it never flashes).
   if (leaving !== null && leaving !== here) setLeaving(null);
-  return <div className="lg-navbar" data-active={leaving === here || undefined} aria-hidden="true" />;
+  const active = leaving === here;
+
+  // The bar lives in the browser's top layer (a manual popover), raised again each time it starts,
+  // so an open sheet or dialog (the phone's More sheet, which is modal) and its dimmed backdrop
+  // never cover it. It stays in the top layer when idle, at zero opacity, so it can fade out.
+  const bar = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = bar.current;
+    if (!el || typeof el.showPopover !== "function") return;
+    try {
+      if (active && el.matches(":popover-open")) el.hidePopover();
+      if (!el.matches(":popover-open")) el.showPopover();
+    } catch {
+      // No popover support: the bar is an ordinary fixed line under any open dialog.
+    }
+  }, [active]);
+
+  return <div ref={bar} popover="manual" className="lg-navbar" data-active={active || undefined} aria-hidden="true" />;
 }

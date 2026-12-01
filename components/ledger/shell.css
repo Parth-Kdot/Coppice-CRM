@@ -372,10 +372,13 @@
   .lg-notes-lane > * {
     pointer-events: auto;
   }
-  /* Moved up while a note at the foot would cover what the person is working on (top is set from
-     the header's measured bottom). */
-  .lg-notes-lane[data-at="top"] {
-    bottom: auto;
+  /* Stepped aside while a note at the foot would cover what the person is working on
+     (providers.tsx placeLane): to the bottom right, or raised just above that control ("lifted",
+     bottom set from its measured top). */
+  .lg-notes-lane[data-at="end"] {
+    left: auto;
+    right: 32px;
+    align-items: flex-end;
   }
 
   .lg-pagehead {
@@ -678,6 +681,28 @@
     color: var(--moss);
     font-weight: 600;
   }
+  /* The row just tapped, while its page is on the way: pressed, "Opening...", its foot bar
+     breathing; the sheet's other rows step back. */
+  .lg-more-link[data-opening] {
+    background: var(--moss-wash);
+    color: var(--moss);
+  }
+  .lg-more-link[data-opening] .lg-tab-pend {
+    opacity: 0.7;
+    animation: lg-skel-pulse 700ms ease-in-out infinite alternate;
+  }
+  .lg-more-link .lg-more-opening {
+    flex: none;
+    padding-right: 4px;
+    font-size: var(--fs-1);
+    font-style: normal;
+    font-weight: 600;
+  }
+  .lg-more-body:has([data-opening]) .lg-more-link:not([data-opening]),
+  .lg-more-body:has([data-opening]) .lg-acct-row {
+    opacity: 0.5;
+    transition: opacity var(--dur-fast) ease;
+  }
   /* The More sheet's groups (Insights, Setup), named like the spine's. */
   .lg-more-group-label {
     padding: 14px 0 4px;
@@ -827,10 +852,13 @@
     .lg-main {
       padding: 12px 16px calc(84px + env(safe-area-inset-bottom));
     }
-    .lg-notes-lane {
+    .lg-notes-lane,
+    .lg-notes-lane[data-at="end"] {
       left: 12px;
+      right: auto;
       bottom: calc(72px + env(safe-area-inset-bottom));
       width: calc(100vw - 24px);
+      align-items: stretch;
     }
     /* The palette fills the screen. */
     .lg-pal {
