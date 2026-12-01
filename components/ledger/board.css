@@ -1299,7 +1299,7 @@
    for the moment a note shows. */
 @layer components {
   .lg-pagecol:has(.lg-board) .lg-notes-lane:not([data-at]) {
-    top: 74px;
+    top: 70px;
     right: 32px;
     bottom: auto;
     left: auto;
@@ -1312,6 +1312,10 @@
       left: 12px;
       width: auto;
       align-items: stretch;
+    }
+    /* One note at a time here, the newest, so the pair never reaches down over the slips. */
+    .lg-pagecol:has(.lg-board) .lg-notes-lane > .lg-note:not(:last-child) {
+      display: none;
     }
   }
 }
