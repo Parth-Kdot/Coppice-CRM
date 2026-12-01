@@ -65,11 +65,13 @@ export function UserMenu({ me, placement, extraItems }: { me: Me; placement: "sp
         className="lg-user-btn"
         aria-expanded={open}
         aria-controls={`${id}-menu`}
-        aria-label={`${me.name}${me.roleLabel ? `, ${me.roleLabel}` : ""}. Account menu`}
+        title={`${me.name}: account menu`}
         data-tour="account-menu"
         onClick={() => setOpen((v) => !v)}
       >
-        {initialsOf(me.name)}
+        {/* The initials are a picture of the person; screen readers hear the full name instead. */}
+        <span aria-hidden="true">{initialsOf(me.name)}</span>
+        <span className="lg-sr">{`${me.name}${me.roleLabel ? `, ${me.roleLabel}` : ""}. Account menu`}</span>
       </button>
       {open && (
         <div id={`${id}-menu`} className={`lg-menu ${placement === "spine" ? "lg-menu-spine" : "lg-menu-header"}`}>
