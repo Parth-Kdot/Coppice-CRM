@@ -442,9 +442,13 @@
     line-height: 1.4;
     max-width: 100%;
   }
+  /* A quiet status label ("Too few yet", "Retired", "archived"): filled and borderless, so it never
+     reads as a button. */
   .lg-badge-stale {
-    border-color: var(--edge);
-    background: transparent;
+    border-color: transparent;
+    background: var(--paper-2);
+    color: var(--ink-2);
+    font-weight: 400;
   }
   .lg-late {
     color: var(--rust);

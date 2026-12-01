@@ -68,6 +68,10 @@
     color: var(--ink-2);
     font-size: var(--fs-3);
   }
+  .lg-stats-empty-what {
+    margin-top: 6px;
+    max-width: 60ch;
+  }
   .lg-stats-empty-act {
     margin-top: 14px;
   }

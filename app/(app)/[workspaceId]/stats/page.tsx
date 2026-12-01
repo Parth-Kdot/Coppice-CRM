@@ -164,6 +164,9 @@ export default async function StatsPage({ params, searchParams }: PageProps<"/[w
           {more}
         </PageHead>
         <p className="lg-stats-empty">Stats appear after about {MIN_SENDS} emails are logged with a template.</p>
+        <p className="lg-hint lg-stats-empty-what">
+          A template is a reusable email you start from. Pick one when you log outreach, and this page shows which ones get replies.
+        </p>
         <p className="lg-stats-empty-act">
           {role === "owner" ? (
             <Link href={`/${workspaceId}/settings#templates`} className="lg-btn lg-btn-primary">
