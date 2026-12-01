@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { SEASONS } from "./copy";
+import type { MiniRow } from "./mini-data";
 import { MiniQueue } from "./mini-queue";
 import { PIN_OK, setupGsap } from "./motion";
 import { Captions, RightPage } from "./seasons-book";
@@ -29,7 +30,7 @@ import "./seasons.css";
 // Without motion (or script) the section is a plain page: the scene in summer, the four steps as
 // captions with their beats, the finished panes of the right page, and the framed queue below.
 
-export function Seasons() {
+export function Seasons({ miniRows }: { miniRows: MiniRow[] }) {
   const root = useRef<HTMLElement>(null);
 
   useEffect(() => {
@@ -111,7 +112,7 @@ export function Seasons() {
 
           <figure className="ld-frame">
             <div className="ld-frame-win ldm-wrap">
-              <MiniQueue />
+              <MiniQueue rows={miniRows} />
             </div>
             <figcaption>
               <span className="ld-frame-title">{SEASONS.queue.title}</span>

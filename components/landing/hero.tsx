@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef } from "react";
 import { SHOOTS_THREE, Stool } from "../brand/stool";
 import { HERO } from "./copy";
+import type { MiniRow } from "./mini-data";
 import { MiniQueue } from "./mini-queue";
 import { MOTION_OK, setupGsap } from "./motion";
 
@@ -11,7 +12,7 @@ import { MOTION_OK, setupGsap } from "./motion";
 // stool beside them draws itself once in about two seconds (the stump strokes in, three shoots
 // grow, leaves open along the stems) and then stays. On the right, the product in its finished
 // state: a queue made of made-up rows, labeled as an example, running past the edge of the window.
-export function Hero({ signedIn }: { signedIn: boolean }) {
+export function Hero({ signedIn, miniRows }: { signedIn: boolean; miniRows: MiniRow[] }) {
   const root = useRef<HTMLElement>(null);
   const stool = useRef<SVGSVGElement>(null);
 
@@ -77,7 +78,7 @@ export function Hero({ signedIn }: { signedIn: boolean }) {
         <figure className="ld-hero-window">
           <figcaption>{HERO.exampleLabel}</figcaption>
           <div className="ldm-wrap">
-            <MiniQueue />
+            <MiniQueue rows={miniRows} />
           </div>
         </figure>
       </div>
