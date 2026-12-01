@@ -25,10 +25,11 @@ export function buildSeasonsTimeline(el: HTMLElement, g: Gsap) {
   const pane = (i: number) => one(`.ld-pane[data-i="${i}"]`);
 
   // The moss check beside a beat draws as the beat happens, and the beat's line comes up to full ink.
+  // A beat still to come rests at 0.75 opacity, which keeps its text above 4.5:1 on the page.
   const beat = (season: number, index: number, t: number) => {
     const li = el.querySelectorAll(".ld-caption")[season]?.querySelectorAll(".ld-beat")[index];
     if (!li) return;
-    tl.fromTo(li, { opacity: 0.55 }, { opacity: 1, duration: 0.1 }, t);
+    tl.fromTo(li, { opacity: 0.75 }, { opacity: 1, duration: 0.1 }, t);
     draw(li.querySelector(".ld-tick path"), t);
   };
   const draw = (path: Element | null, t: number, dur = 0.1) => {

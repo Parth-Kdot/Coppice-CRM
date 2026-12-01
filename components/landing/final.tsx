@@ -82,6 +82,12 @@ export function Final({ signedIn }: { signedIn: boolean }) {
                   <a href={l.href}>{l.label}</a>
                 </li>
               ))}
+              <li>
+                <Link href="/privacy">Privacy</Link>
+              </li>
+              <li>
+                <Link href="/terms">Terms</Link>
+              </li>
               {!signedIn && (
                 <li>
                   <Link href="/signin">Sign in</Link>
