@@ -568,11 +568,12 @@ export function BoardView(props: Props) {
           <p className="lg-empty-title">No companies yet.</p>
           <p>Bring in your list from a spreadsheet, or add companies one at a time.</p>
           <p className="lg-empty-acts">
-            <Link href={`/${workspaceId}/import`} className="lg-btn">
+            {/* Import leads, as on the queue's first-run panel: most clubs already keep a sheet. */}
+            <Link href={`/${workspaceId}/import`} className="lg-btn lg-btn-primary">
               <ImportIcon size={16} />
               Import a spreadsheet
             </Link>
-            <Link href={`/${workspaceId}/companies/new`} className="lg-btn lg-btn-primary">
+            <Link href={`/${workspaceId}/companies/new`} className="lg-btn">
               <PlusIcon size={16} />
               Add a company
             </Link>
