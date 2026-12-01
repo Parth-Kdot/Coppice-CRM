@@ -158,6 +158,26 @@
     color: var(--ink);
     text-wrap: balance;
   }
+  /* ---------- Page widths ----------
+     Two widths inside a workspace, so right edges stay put as you move between pages:
+     - Full: the board runs to the right end of the top bar, because its columns use every pixel.
+     - Content: every other page (queue, company, import, prospects, stats, Time Capsule, fact
+       sheet, Settings) shares one maximum. At a laptop width it ends exactly where the top bar's
+       rule ends; on a very wide screen pages stop there instead of stretching lines too far.
+     All pages start on the same left edge (the main column's padding). Long paragraphs inside a
+     page are held to a reading measure by their own rules (65ch and the like), not by the page. */
+  .lg-queue,
+  .lg-company,
+  .lg-page-import,
+  .lg-page-prospects,
+  .lg-page-stats,
+  .lg-page-capsule,
+  .lg-page-facts,
+  .lg-page-settings,
+  .lg-skel-panels[data-narrow] {
+    max-width: var(--lg-page-content, 1136px);
+  }
+
   .lg-h1 {
     font-size: var(--fs-5);
     line-height: 1.12;
@@ -1298,9 +1318,6 @@
       border-top: 0;
       border-left: 1px solid var(--edge);
     }
-  }
-  .lg-skel-panels[data-narrow] {
-    max-width: 920px;
   }
   .lg-skel-panel {
     display: grid;

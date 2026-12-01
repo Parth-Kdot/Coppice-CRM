@@ -7,9 +7,6 @@
    ========================================================================================== */
 
 @layer components {
-  .lg-page-capsule {
-    max-width: 1100px;
-  }
   .lg-page-capsule .lg-panel {
     margin-top: 14px;
   }
