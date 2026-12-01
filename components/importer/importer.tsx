@@ -5,7 +5,7 @@ import { fileProblem } from "@/lib/csv-file";
 import { DuplicateGroups, groupHeadingId } from "@/components/importer/duplicates";
 import { ImportDone, type Done } from "@/components/importer/result";
 import { SampleRows } from "@/components/importer/sample";
-import { ColumnsGrid, ColumnsLine, Entry, RowProblems, RowWarnings, swapColumn, UnusedColumns } from "@/components/importer/steps";
+import { ColumnsGrid, ColumnsLine, Entry, MalformedRows, RowProblems, RowWarnings, swapColumn, UnusedColumns } from "@/components/importer/steps";
 import { ImportSummary } from "@/components/importer/summary";
 import { SmartColumns } from "@/components/importer/smart/columns";
 import { SmartReview } from "@/components/importer/smart/review";
@@ -209,8 +209,14 @@ export function CsvImporter({ workspaceId, preview, run, smart }: Props) {
   const busy = pending || smartState.busy;
   // The drop zone (and the input in it) gives way to the review, or the review to the drop zone:
   // focus that fell to <body> goes to the file input, so the keyboard carries on from there.
+  // Not on the first load, though: the page opens with nothing focused, so "Choose a CSV file"
+  // doesn't greet the person with a focus ring before they have done anything.
   const reviewing = Boolean(view);
+  const was = useRef({ reviewing, busy });
   useEffect(() => {
+    const before = was.current;
+    was.current = { reviewing, busy };
+    if (before.reviewing === reviewing && before.busy === busy) return;
     if (!busy && (!document.activeElement || document.activeElement === document.body)) document.getElementById(inputId)?.focus({ preventScroll: true });
   }, [reviewing, busy, inputId]);
 
@@ -457,6 +463,7 @@ export function CsvImporter({ workspaceId, preview, run, smart }: Props) {
         <Entry n={3} done={open.length === 0} title="Review">
           <RowProblems errors={view.errors} allFail={validRows === 0} />
           <RowWarnings warnings={view.warnings} />
+          <MalformedRows rows={view.malformed} skips={skips} choose={choose} />
           <SampleRows sample={view.sample} defaultOpen={Boolean(view.encodingGuess)} />
           <DuplicateGroups
             idPrefix={id}

@@ -1,10 +1,13 @@
 import type { Metadata } from "next";
 import { CsvImporter } from "@/components/importer/importer";
+import { ChevronLeftIcon } from "@/components/ledger/icons";
 import { PageHead } from "@/components/ledger/shared";
+import { BackToList } from "@/components/ledger/shell";
 import { requireMembershipOr404 } from "@/lib/authz";
 import { smartOptions } from "@/lib/smart-import";
 import { previewImport, runImport } from "./actions";
 import { readSmartChunk, runSmartImport, startSmartRead, suggestColumns } from "./smart-actions";
+import "@/components/ledger/company.css";
 import "@/components/ledger/pages.css";
 import { pageTitle } from "../page-title";
 
@@ -27,6 +30,8 @@ export default async function ImportPage({ params }: PageProps<"/[workspaceId]/i
 
   return (
     <div className="lg-page-import">
+      {/* The same way back as Add a company: above the heading, to the list you came from. */}
+      <BackToList workspaceId={workspaceId} className="lg-back" icon={<ChevronLeftIcon size={18} />} />
       <PageHead title="Import companies" sub="Add companies from a .csv file (up to 2,000 rows)." />
       <CsvImporter workspaceId={workspaceId} preview={previewImport} run={runImport} smart={smart} />
     </div>

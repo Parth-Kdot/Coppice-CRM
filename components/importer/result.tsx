@@ -149,7 +149,7 @@ export function ImportDone({ workspaceId, result, again }: { workspaceId: string
         {added > 0 ? (
           // New companies start in Not contacted (unless Smart import read a stage): the board opens with that column showing all of them.
           <Link href={`/${workspaceId}/board?all=NOT_CONTACTED`} className="lg-link">
-            See the new companies on the board
+            Open the board
           </Link>
         ) : (
           <Link href={`/${workspaceId}/board`} className="lg-link">

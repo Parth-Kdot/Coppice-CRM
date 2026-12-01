@@ -85,6 +85,36 @@
   .lg-groups {
     margin-top: 28px;
   }
+  /* Rows that look like a broken line: each with its reason and a Skip / Import anyway switch. */
+  .lg-malformed {
+    margin-top: 20px;
+  }
+  .lg-malformed .lg-h3 {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .lg-malformed .lg-h3 svg {
+    color: var(--rust);
+  }
+  .lg-malformed-list {
+    display: grid;
+    gap: 10px;
+    margin-top: 10px;
+    list-style: none;
+  }
+  .lg-malformed-row {
+    padding: 10px 12px 4px;
+    border: 1px solid var(--edge);
+    background: var(--paper-2);
+  }
+  .lg-malformed-name {
+    font-family: var(--font-mono, ui-monospace, monospace);
+    font-size: var(--fs-2);
+  }
+  .lg-malformed-row .lg-choice {
+    margin-top: 8px;
+  }
   .lg-group {
     margin-top: 14px;
     padding: 12px 14px 14px;

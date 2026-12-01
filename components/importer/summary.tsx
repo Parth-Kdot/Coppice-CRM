@@ -58,13 +58,15 @@ export function ImportSummary({
     ...(skipping > 0 ? [`Skipping ${formatCount(skipping)}`] : []),
     ...(errored > 0 ? [`${formatCount(errored)} with problems`] : []),
   ];
-  const one = undecidedSkips === 1;
+  // Counted in groups, like the "Possible duplicates" heading below, so the two numbers always agree;
+  // the rows a group's suggestion skips are said after.
+  const groups = `${formatCount(toReview)} ${toReview === 1 ? "group" : "groups"} of possible duplicates`;
   const undecided =
     toReview === 0
       ? null
       : undecidedSkips > 0
-        ? `${formatCount(undecidedSkips)} possible ${one ? "duplicate" : "duplicates"} not decided yet: we'll skip ${one ? "it" : "them"} unless you choose to import ${one ? "it" : "them"}.`
-        : `${formatCount(toReview)} look-alike ${toReview === 1 ? "group" : "groups"} not confirmed yet: imported as shown.`;
+        ? `${groups} not decided yet: we'll skip ${formatCount(undecidedSkips)} ${undecidedSkips === 1 ? "row" : "rows"} in ${toReview === 1 ? "it" : "them"} unless you choose to import.`
+        : `${groups} not confirmed yet: imported as shown.`;
 
   return (
     <section className="lg-importbar" aria-label="Import summary" ref={bar}>
