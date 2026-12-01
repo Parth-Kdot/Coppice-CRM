@@ -313,26 +313,35 @@
   .lg-inviteform-error {
     grid-column: 1 / -1;
   }
-  .lg-invitecopy {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 6px 12px;
-    max-width: 700px;
-    margin-top: 10px;
-    padding: 10px 12px;
-    border: 1px solid var(--rule);
-    background: var(--paper);
+  /* The invite form's role picker: one joined control, the chosen side raised on paper with a moss
+     underline, so it never looks like a second filled button beside Invite. */
+  .lg-segmented .lg-chips {
+    display: inline-flex;
+    gap: 0;
+    padding: 2px;
+    border: 1px solid var(--edge);
+    border-radius: 4px;
+    background: var(--paper-2);
   }
-  .lg-invitecopy > p:first-child {
-    flex: 1 1 260px;
-    min-width: 0;
+  .lg-segmented .lg-chipx > span {
+    min-height: 34px;
+    border: 1px solid transparent;
+    border-radius: 3px;
+    background: transparent;
+    color: var(--ink-2);
+    font-weight: 500;
   }
-  .lg-invitecopy > .lg-hint:empty {
-    display: none;
+  .lg-segmented .lg-chipx:hover > span {
+    background: transparent;
+    border-color: transparent;
+    color: var(--ink);
   }
-  .lg-invitecopy > .lg-hint {
-    flex-basis: 100%;
+  .lg-segmented .lg-chipx input:checked + span {
+    border-color: var(--edge);
+    background: var(--sheet);
+    color: var(--ink);
+    font-weight: 600;
+    box-shadow: inset 0 -2px 0 var(--moss);
   }
   .lg-set-invites {
     max-width: 700px;

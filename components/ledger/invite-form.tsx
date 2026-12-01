@@ -71,26 +71,23 @@ export function CopyInviteButton({ email, role, until, workspaceName }: { email:
   );
 }
 
-export function InviteForm({ workspaceId, workspaceName, action }: { workspaceId: string; workspaceName: string; action: Action<InviteResult> }) {
+export function InviteForm({ workspaceId, action }: { workspaceId: string; workspaceName: string; action: Action<InviteResult> }) {
   const id = useId();
   const notify = useNotify();
   const [role, setRole] = useState<InviteRole>("member");
-  const copyInvite = useCopyInvite(workspaceName);
-  // The role the last invitation was sent with, for its message (the chips may change afterwards).
-  const [sentRole, setSentRole] = useState<InviteRole>("member");
+  // One short note. The new invitation appears under Waiting to join, and its row's Copy invite is the
+  // one place to copy the message from, so nothing here repeats it.
   const [state, formAction, pending] = useActionState(async (prev: ActionResult<InviteResult> | null, data: FormData) => {
     const result = await action(prev, data);
     if (result.ok) {
-      notify(result.data.renewed ? `Already invited; renewed until ${result.data.until}.` : "Invitation created. Copy the message below and send it to them.");
-      setSentRole(data.get("role") === "owner" ? "owner" : "member");
+      notify(
+        result.data.renewed
+          ? `Already invited; renewed until ${result.data.until}. Use Copy invite to send it.`
+          : `Invited ${result.data.email}. Coppice sends no email: use Copy invite to send it.`,
+      );
     }
     return result;
   }, null);
-  const last = state?.ok ? state.data : null;
-
-  const copy = async () => {
-    if (last) await copyInvite({ email: last.email, role: sentRole, until: last.until });
-  };
 
   return (
     <div className="lg-invite">
@@ -119,9 +116,11 @@ export function InviteForm({ workspaceId, workspaceName, action }: { workspaceId
             className="lg-input"
           />
         </div>
+        {/* A segmented control, so the chosen role never looks like a second Invite button. */}
         <ChipGroup
           legend="Role"
           name="role"
+          className="lg-segmented"
           value={role}
           onChange={setRole}
           options={[
@@ -138,17 +137,6 @@ export function InviteForm({ workspaceId, workspaceName, action }: { workspaceId
           </div>
         )}
       </form>
-      {last && (
-        <div className="lg-invitecopy">
-          <p className="lg-wrap-any">
-            {last.renewed ? "Renewed" : "Invited"} <strong>{last.email}</strong> until {last.until}. Coppice sends no email, so send them the invite
-            message yourself.
-          </p>
-          <button type="button" className="lg-btn lg-btn-sm lg-btn-primary" onClick={copy} data-tour="invite-copy">
-            Copy invite message
-          </button>
-        </div>
-      )}
     </div>
   );
 }
