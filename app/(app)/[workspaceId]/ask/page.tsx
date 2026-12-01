@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { AskScreen } from "@/components/ledger/ask/ask-screen";
+import { AiOffNotice } from "@/components/ledger/ai-off-notice";
 import { PageHead } from "@/components/ledger/shared";
-import { AI_OFF_MESSAGE } from "@/lib/ai/run";
 import { requireMembershipOr404 } from "@/lib/authz";
 import { dbToday } from "@/lib/claims";
 import { copilotStatus, openThread, STARTER_CHIPS } from "@/lib/copilot";
@@ -31,17 +30,7 @@ export default async function AskPage({ params }: PageProps<"/[workspaceId]/ask"
     return (
       <div className="lg-page-ask">
         <PageHead title="Ask Coppice" sub="Ask about your pipeline or how Coppice works. Answers are read from your workspace." />
-        <p className="lg-ask-off">
-          {AI_OFF_MESSAGE}
-          {member.role === "owner" && (
-            <>
-              {" "}
-              <Link href={`/${workspaceId}/settings`} className="lg-link">
-                Open Settings
-              </Link>
-            </>
-          )}
-        </p>
+        <AiOffNotice isOwner={member.role === "owner"} workspaceId={workspaceId} className="lg-ask-off" />
       </div>
     );
   }

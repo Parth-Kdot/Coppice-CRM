@@ -1026,6 +1026,11 @@
   .lg-aitools {
     padding: 4px 0;
   }
+  /* AI off, for an owner: one line in place of the section. */
+  .lg-aitools-off {
+    margin-top: 4px;
+    padding-bottom: 14px;
+  }
   /* The AI tools sit in the right-hand column on a wide screen, so the panels inside are laid out by
      the width they get (container queries below), not by the window's width. */
   .lg-aitools > .lg-disc-body {

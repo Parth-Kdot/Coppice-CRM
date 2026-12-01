@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { ProspectsScreen } from "@/components/ledger/prospects";
+import { AiOffNotice } from "@/components/ledger/ai-off-notice";
 import { PageHead } from "@/components/ledger/shared";
-import { AI_OFF_MESSAGE, aiUsage, DAILY_SCOUT_RUNS_PER_PERSON } from "@/lib/ai/run";
+import { aiUsage, DAILY_SCOUT_RUNS_PER_PERSON } from "@/lib/ai/run";
 import { requireMembershipOr404 } from "@/lib/authz";
 import { listProspects, scoutRunsToday } from "@/lib/research/prospects";
 import { listSources } from "@/lib/research/sources";
@@ -32,17 +32,7 @@ export default async function ProspectsPage({ params }: PageProps<"/[workspaceId
     return (
       <div>
         <PageHead title="Find prospects" sub={SUB} />
-        <p className="lg-draftoff">
-          {AI_OFF_MESSAGE}
-          {member.role === "owner" && (
-            <>
-              {" "}
-              <Link href={`/${workspaceId}/settings`} className="lg-link">
-                Open Settings
-              </Link>
-            </>
-          )}
-        </p>
+        <AiOffNotice isOwner={member.role === "owner"} workspaceId={workspaceId} className="lg-draftoff" />
       </div>
     );
   }

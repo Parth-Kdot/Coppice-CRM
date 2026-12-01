@@ -6,6 +6,7 @@ import { dbNow } from "@/lib/claims";
 import { DAY_MS } from "@/lib/dates";
 import { advisoryXactLock, withTenant, type Tenant } from "@/lib/db";
 import { breakdownAiUsage, type AiBreakdown } from "@/lib/ai/usage";
+import { AI_OFF_MESSAGE } from "@/lib/ai/messages";
 import { SCOUT_RUNS_PER_DAY } from "@/lib/limits";
 import type { ActionResult } from "@/lib/validation";
 import { workspaceRow } from "@/lib/workspaces";
@@ -130,7 +131,7 @@ export async function aiUsageDetail(tenant: Tenant): Promise<AiUsage & { breakdo
 export const GROQ_NOT_CONFIGURED = "Smart import isn't set up on this server yet. Ask the app admin. The normal import below still works.";
 // The same for the Time Capsule's two features, which also use Groq.
 export const CAPSULE_NOT_CONFIGURED = "The Time Capsule's AI isn't set up on this server yet. Ask the app admin. Cards without AI, the recap and the playbook still work.";
-export const AI_OFF_MESSAGE = "AI is turned off for this workspace. An owner can turn it on in Settings.";
+export { AI_OFF_MESSAGE };
 
 function configProblem(feature: AiFeature): string | null {
   if (providerOf(feature) === "groq") {

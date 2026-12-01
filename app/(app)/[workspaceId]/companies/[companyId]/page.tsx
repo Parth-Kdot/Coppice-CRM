@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 import { ActionForm } from "@/components/action-form";
@@ -14,6 +13,7 @@ import { HistoryBlock, OutreachBlock } from "@/components/ledger/company/entries
 import { CompanyHeader } from "@/components/ledger/company/header";
 import { LogHashFocus } from "@/components/ledger/company/log-hash-focus";
 import { PreviousVersions } from "@/components/ledger/company/previous-versions";
+import { AiOffNotice } from "@/components/ledger/ai-off-notice";
 import { LazyDisclosure } from "@/components/ledger/disclosure";
 import { ChevronLeftIcon, ReleaseIcon } from "@/components/ledger/icons";
 import { LogOutreachForm } from "@/components/ledger/log-form";
@@ -38,6 +38,7 @@ import { listSources } from "@/lib/research/sources";
 import { verifiedFacts } from "@/lib/facts";
 import { REPLY_STAGES, TERMINAL_STAGES, STAGE_LABELS } from "@/lib/stages";
 import { websiteHref } from "@/lib/validation";
+import { workspaceRow } from "@/lib/workspaces";
 import {
   addContact,
   archiveAsDuplicate,
@@ -230,29 +231,22 @@ export default async function CompanyPage({ params, searchParams }: PageProps<"/
     />
   );
 
-  const aiTools = showAi && (canDraft || researchOn) && (
+  // With AI off there is nothing to open: an owner gets one line with the way to turn it on, an
+  // officer (who can't) sees no AI section at all.
+  // The workspace's switch is read even when the server has no key, so "off" wins over "not set up".
+  const aiOff = showAi && !(ai?.enabled ?? (await workspaceRow(workspaceId)).aiEnabled);
+  const aiTools = !(showAi && (canDraft || researchOn)) ? null : aiOff ? (
+    isOwner ? (
+      <AiOffNotice isOwner workspaceId={workspaceId} lead="AI tools are off for this workspace." className="lg-hint lg-aitools-off" id="draft-email" />
+    ) : null
+  ) : (
     <LazyDisclosure summary="AI tools" className="lg-block lg-aitools" data-tour="ai-tools">
       {canDraft &&
         (!configured ? (
           <p id="draft-email" className="lg-hint">
             AI drafting isn&apos;t set up on this server. Everything else here works without it.
           </p>
-        ) : !ai?.enabled ? (
-          <p id="draft-email" className="lg-hint">
-            AI drafting is off for this workspace.{" "}
-            {isOwner ? (
-              <>
-                Turn it on in{" "}
-                <Link href={`/${workspaceId}/settings`} className="lg-link">
-                  Settings
-                </Link>
-                .
-              </>
-            ) : (
-              "An owner can turn it on in Settings."
-            )}
-          </p>
-        ) : (
+        ) : !ai?.enabled ? null : (
           <DraftPanel
             workspaceId={workspaceId}
             companyId={company.id}
