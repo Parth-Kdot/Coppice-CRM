@@ -297,9 +297,9 @@ export const FEATURES = {
     {
       icon: "assistants",
       title: "Your own AI assistant, if you connect one",
-      short: "An assistant that supports remote MCP servers can do most of what you do in your workspace, as you.",
+      short: "Connect an assistant that supports remote MCP servers. It can do most of what you do in your workspace, as you.",
       tag: "Optional, off by default",
-      detail: "An owner turns assistants on for the workspace. Each member decides whether their assistant may only read, or also make changes as them: companies, contacts, claims, outreach, follow-ups, stages, imports and, for owners, facts, templates and the handoff. Permanent deletes need the member's yes, and an assistant cannot change members, roles, the claim window, the AI settings or the assistants switch. Claims, outreach, stage moves and follow-up dates are marked via assistant, every change is listed in Settings for the whole team (lines about who is leaving show to owners only), and a member can disconnect it at any time.",
+      detail: "An owner turns assistants on for the workspace. Each member decides whether their assistant may only read, or also make changes as them. Changes cover companies, contacts, claims, outreach, follow-ups, stages and imports, and for owners also facts, templates and the handoff. Permanent deletes need the member's yes. An assistant cannot change members, roles, the claim window, the AI settings or the assistants switch. Claims, outreach, stage moves and follow-up dates it makes are marked via assistant. Every change is listed in Settings for the whole team, and lines about who is leaving show to owners only. A member can disconnect it at any time.",
     },
     {
       icon: "ask",
