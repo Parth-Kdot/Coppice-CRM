@@ -9,6 +9,7 @@ import type { SmartStart } from "@/lib/smart-import";
 import { SMART_MAX_ROWS } from "@/lib/limits";
 import { readingMatches, type SmartActions, type SmartState } from "./use-smart-import";
 import "@/components/ledger/smart-import.css";
+import { Meter } from "@/components/ledger/meter";
 
 // Step 2 of the importer with Smart import on: the switch, the columns to read, the sheet's board
 // year, and how far the reading has got. Whatever goes wrong (the column suggestion, starting the
@@ -206,12 +207,9 @@ function AutoContinue({ onGo }: { onGo: () => void }) {
   );
 }
 
-const METER_CELLS = 20;
-
 function SmartProgress({ smart, done }: { smart: SmartState; done: boolean }) {
   const session = smart.session as SmartStart;
   const read = Math.min(session.rowsToRead, smart.next * session.chunkRows);
-  const filled = session.chunkCount === 0 ? METER_CELLS : Math.round((smart.next / session.chunkCount) * METER_CELLS);
   return (
     <div className="lg-usage">
       <p className="lg-usage-line" role="status">
@@ -223,11 +221,7 @@ function SmartProgress({ smart, done }: { smart: SmartState; done: boolean }) {
         {session.overCap > 0 && ` ${session.overCap} more ${session.overCap === 1 ? "row is" : "rows are"} past the ${SMART_MAX_ROWS}-row limit and will import the normal way.`}
       </p>
       {session.rowsToRead > 0 && (
-        <div className="lg-meter" aria-hidden="true">
-          {Array.from({ length: METER_CELLS }, (_, i) => (
-            <span key={i} data-on={i < filled || undefined} />
-          ))}
-        </div>
+        <Meter value={done ? session.rowsToRead : read} max={session.rowsToRead} />
       )}
       {session.lookalikeNote && <p className="lg-hint mt-1">{session.lookalikeNote}</p>}
     </div>

@@ -8,6 +8,7 @@ import { WarningIcon } from "@/components/ledger/icons";
 import { CopyInviteButton, DeleteWorkspaceForm, InviteForm, MemberList, OpenFromHash, type MemberRow } from "@/components/ledger/invite-form";
 import { ResearchSourcesSection } from "@/components/ledger/research-sources";
 import { SettingSwitch } from "@/components/ledger/setting-switch";
+import { Meter } from "@/components/ledger/meter";
 import { PageHead } from "@/components/ledger/shared";
 import { ShowMore } from "@/components/ledger/show-more";
 import { Stepper } from "@/components/ledger/stepper";
@@ -53,8 +54,6 @@ export async function generateMetadata({ params }: PageProps<"/[workspaceId]/set
   const { workspaceId } = await params;
   return pageTitle(workspaceId, "Settings");
 }
-
-const METER_CELLS = 20;
 
 // Everything the workspace's AI switch turns on, said the same way to owners and officers.
 const AI_FEATURES =
@@ -146,7 +145,6 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
       <li>Coppice shows what the assistant asks for. Allow it, or deny it.</li>
     </ol>
   );
-  const filled = ai.limit > 0 ? Math.min(METER_CELLS, Math.ceil((ai.used / ai.limit) * METER_CELLS)) : ai.used > 0 ? METER_CELLS : 0;
   const atLimit = ai.used >= ai.limit;
   const claimLine = `Claims last ${workspace.claimWindowDays} ${workspace.claimWindowDays === 1 ? "day" : "days"}`;
   const aiSummary = state === "unavailable" ? AI_STATE_LABEL[state] : `${AI_STATE_LABEL[state]} · ${ai.used} of ${ai.limit} calls`;
@@ -298,11 +296,7 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
               <p className="lg-usage-line">
                 {ai.used} of {ai.limit} AI {ai.limit === 1 ? "call" : "calls"} used in the last {AI_WINDOW_DAYS} days.
               </p>
-              <div className="lg-meter" data-full={atLimit || undefined} aria-hidden="true">
-                {Array.from({ length: METER_CELLS }, (_, i) => (
-                  <span key={i} data-on={i < filled || undefined} />
-                ))}
-              </div>
+              <Meter value={ai.used} max={ai.limit} full={atLimit} />
               {atLimit && ai.limit > 0 && <p className="lg-error">Limit reached. {isOwner ? "Raise it below." : "Ask an owner to raise it."}</p>}
               {ai.breakdown.parts.length > 0 && (
                 <Disclosure variant="inline" summary="See what used them">

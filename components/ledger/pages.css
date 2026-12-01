@@ -174,14 +174,16 @@
     font-weight: 500;
     font-variant-numeric: tabular-nums;
   }
+  /* One box per step, however many steps there are (components/ledger/meter.tsx). */
   .lg-meter {
-    display: grid;
-    grid-template-columns: repeat(20, minmax(0, 1fr));
+    display: flex;
     gap: 2px;
     max-width: 420px;
     margin-top: 8px;
   }
   .lg-meter span {
+    flex: 1 1 0;
+    min-width: 0;
     height: 10px;
     border: 1px solid var(--edge);
     background: var(--paper);
@@ -192,6 +194,36 @@
   }
   .lg-meter[data-full] span[data-on] {
     border-color: var(--rust);
+    background: var(--rust);
+  }
+  /* Many steps: one bar filled in proportion. */
+  .lg-meterbar {
+    display: block;
+    width: 100%;
+    max-width: 420px;
+    height: 10px;
+    margin-top: 8px;
+    appearance: none;
+    border: 1px solid var(--edge);
+    background: var(--paper);
+    color: var(--moss);
+  }
+  .lg-meterbar::-webkit-progress-bar {
+    background: var(--paper);
+  }
+  .lg-meterbar::-webkit-progress-value {
+    background: var(--moss);
+  }
+  .lg-meterbar::-moz-progress-bar {
+    background: var(--moss);
+  }
+  .lg-meterbar[data-full] {
+    color: var(--rust);
+  }
+  .lg-meterbar[data-full]::-webkit-progress-value {
+    background: var(--rust);
+  }
+  .lg-meterbar[data-full]::-moz-progress-bar {
     background: var(--rust);
   }
   .lg-file:focus-visible + .lg-linkbtn {
