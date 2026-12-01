@@ -208,6 +208,30 @@
   .lg-bcol[data-split] .lg-bstage + .lg-bstage {
     border-top: 1px solid var(--ink-2);
   }
+  /* Committed over Declined scroll together as one column, so no slip is cut off halfway by the
+     Declined head. Each head stays pinned at the top while its own slips scroll past. */
+  .lg-bcol[data-split] {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: var(--edge) transparent;
+  }
+  .lg-bcol[data-split] > .lg-bstage {
+    flex: none;
+  }
+  .lg-bcol[data-split] > .lg-bstage > .lg-bbody {
+    flex: none;
+    overflow: visible;
+  }
+  .lg-bcol[data-split] > .lg-bstage > .lg-st-h {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+  }
+  /* A Closed column that is all rail (another stage picked) keeps filling the height. */
+  .lg-bcol[data-split][data-rail] > .lg-bstage {
+    flex: 1 1 0;
+  }
   .lg-bstage[data-over] {
     background: var(--moss-wash);
   }
@@ -547,6 +571,77 @@
   .lg-slip-move[aria-expanded="true"] {
     border-color: var(--edge);
     background: var(--paper-2);
+  }
+  /* Hovering the slip outlines its menu button, so it reads as something to press. */
+  .lg-slipcard:hover .lg-slip-move,
+  .lg-slip-move:focus-visible {
+    border-color: var(--rule);
+  }
+  /* The word under the glyph, on touch screens only (see below). */
+  .lg-slip-move-word {
+    display: none;
+  }
+  /* With a mouse: a small "Move" label beside the button while it is hovered or focused. */
+  @media (hover: hover) and (pointer: fine) {
+    .lg-slip-move::after {
+      content: attr(data-tip);
+      position: absolute;
+      top: 50%;
+      right: calc(100% + 4px);
+      padding: 2px 7px 3px;
+      border-radius: 2px;
+      background: var(--ink);
+      color: var(--paper);
+      font-size: var(--fs-1);
+      font-weight: 600;
+      line-height: 1.4;
+      white-space: nowrap;
+      opacity: 0;
+      transform: translateY(-50%);
+      pointer-events: none;
+      transition: opacity 120ms ease;
+    }
+    .lg-slip-move:hover::after,
+    .lg-slip-move:focus-visible::after {
+      opacity: 1;
+      transition-delay: 120ms;
+    }
+    .lg-slip-move[aria-expanded="true"]::after {
+      opacity: 0;
+      transition-delay: 0ms;
+    }
+  }
+  /* On a touch screen the button is at least 44 px and says "Move" under its glyph. */
+  @media (pointer: coarse) {
+    .lg-slip-move {
+      top: 50%;
+      right: 2px;
+      width: 44px;
+      height: 44px;
+      transform: translateY(-50%);
+      grid-template-rows: auto auto;
+      align-content: center;
+      gap: 1px;
+      border-color: var(--rule);
+      background: var(--sheet);
+    }
+    .lg-slip-move-word {
+      display: block;
+      font-size: var(--fs-1);
+      font-weight: 600;
+      line-height: 1;
+    }
+    .lg-slip-name {
+      padding-right: 46px;
+    }
+    .lg-slip-due {
+      padding-right: 100px;
+    }
+    .lg-slip-claim {
+      top: 50%;
+      right: 50px;
+      transform: translateY(-50%);
+    }
   }
   .lg-slip-claim {
     position: absolute;
@@ -1084,15 +1179,19 @@
       flex: none;
       gap: 6px;
       margin-bottom: 8px;
-      padding: 0 16px 2px;
+      padding: 0 40px 2px 16px;
       overflow-x: auto;
       scrollbar-width: none;
       scroll-padding-inline: 16px;
+      scroll-snap-type: x proximity;
+      /* Soft edges say there is more to the side; the padding lets the last stage scroll clear of them. */
+      mask-image: linear-gradient(to right, transparent 0, #000 14px, #000 calc(100% - 36px), transparent 100%);
     }
     .lg-bstrip::-webkit-scrollbar {
       display: none;
     }
     .lg-bstrip-btn {
+      scroll-snap-align: start;
       display: inline-flex;
       flex: none;
       align-items: center;
@@ -1191,5 +1290,28 @@
   }
   .lg-board:has(.lg-bsearch[aria-busy="true"]) .lg-bd {
     transition: none;
+  }
+}
+
+/* ---------- Margin notes on the board ---------- */
+/* The board fills the window with slips, so a note at the foot of the page would lie over them (and
+   on a phone over the slip being worked on). Here the lane sits at the top right, over the toolbar,
+   for the moment a note shows. */
+@layer components {
+  .lg-pagecol:has(.lg-board) .lg-notes-lane:not([data-at]) {
+    top: 74px;
+    right: 32px;
+    bottom: auto;
+    left: auto;
+    align-items: flex-end;
+  }
+  @media (max-width: 760px) {
+    .lg-pagecol:has(.lg-board) .lg-notes-lane:not([data-at]) {
+      top: calc(56px + env(safe-area-inset-top));
+      right: 12px;
+      left: 12px;
+      width: auto;
+      align-items: stretch;
+    }
   }
 }

@@ -1,7 +1,7 @@
 "use client";
 
-import { useActionState, useId, useRef, useState } from "react";
-import { markReply } from "@/app/(app)/[workspaceId]/companies/actions";
+import { useActionState, useCallback, useId, useRef, useState } from "react";
+import { markReply, unmarkReply } from "@/app/(app)/[workspaceId]/companies/actions";
 import { CHANNEL_LABELS } from "@/lib/channels";
 import type { ReplyChoice } from "@/lib/companies";
 import { day, when } from "@/lib/dates";
@@ -25,6 +25,46 @@ import "./templates.css";
 // entry, since many declines are the club giving up and one click shouldn't turn that into a reply.
 
 const NEWEST = 5;
+
+// After a move that opens a reply, a company with exactly one outreach entry needs no question: that
+// entry got the reply. The mover marks it straight away (useQuickReply) and says so in one note with
+// "Not the reply" to take it back. Not for Declined (many declines are the club giving up), and an
+// entry already marked needs nothing at all. Returns the entry to mark, "none" when nothing needs
+// doing, or null when the question should be asked.
+export function singleReply(choices: ReplyChoice[], declined: boolean): ReplyChoice | "none" | null {
+  if (declined || choices.length !== 1) return null;
+  return choices[0].gotReply ? "none" : choices[0];
+}
+
+// Marks the one entry as the reply and writes one note for the move and the mark together
+// ("Moved to Replied. Marked the Nov 21 outreach as the reply."), with "Not the reply" to undo the
+// mark. If the mark is refused, the note says the move happened and why the mark did not.
+export function useQuickReply() {
+  const notify = useNotify();
+  return useCallback(
+    async ({ workspaceId, companyId, choice, moved, avoid }: { workspaceId: string; companyId: string; choice: ReplyChoice; moved: string; avoid?: Element | null }) => {
+      const form = new FormData();
+      form.set("workspaceId", workspaceId);
+      form.set("companyId", companyId);
+      form.set("outreachId", choice.id);
+      const result = await markReply(null, form);
+      if (!result.ok) {
+        notify(`${moved} ${result.error}`, "error");
+        return;
+      }
+      notify(`${moved} Marked the ${day(choice.sentAt)} outreach as the reply.`, "ok", {
+        avoid,
+        action: {
+          label: "Not the reply",
+          onSelect: () => {
+            void unmarkReply(null, form).then((undone) => notify(undone.ok ? "Reply mark taken off." : undone.error, undone.ok ? "ok" : "error"));
+          },
+        },
+      });
+    },
+    [notify],
+  );
+}
 
 type Props = {
   workspaceId: string;

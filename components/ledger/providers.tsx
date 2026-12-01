@@ -2,6 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { usePathname } from "next/navigation";
 import { CheckIcon, WarningIcon } from "./icons";
 import "./ledger.css";
 
@@ -14,13 +15,17 @@ import "./ledger.css";
 // `avoid` names what the note must not cover (the heading a fact just landed on): the lane moves to
 // the top of the screen instead while it would.
 type NoteOptions = { action?: { label: string; onSelect: () => void }; avoid?: Element | null };
-type Note = { id: number; text: string; tone: "ok" | "error"; action?: NoteOptions["action"] };
+type Note = { id: number; text: string; tone: "ok" | "error"; action?: NoteOptions["action"]; at: number };
 type Notify = (text: string, tone?: "ok" | "error", options?: NoteOptions) => void;
 
 // At most two notes at once, each held briefly (the CSS fade-out starts just before the timer).
 const MAX_NOTES = 2;
 const HOLD_MS = 2700;
 const HOLD_ACTION_MS = 6000;
+// A note belongs to the page it was written on: going to another page clears it, so it never lies
+// over the next page's controls (a "Claimed" note over the company page's follow-up chips). A note
+// written just before the move (an action that saves, then opens the next page) is kept.
+const KEEP_ACROSS_MS = 800;
 
 function overlaps(a: DOMRect, b: DOMRect): boolean {
   return a.width > 0 && b.width > 0 && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
@@ -90,7 +95,7 @@ export function LedgerProviders({ children }: { children: ReactNode }) {
   const notify = useCallback<Notify>((text, tone = "ok", options) => {
     const id = nextId.current++;
     avoid.current = options?.avoid ?? null;
-    setNotes((current) => [...current.slice(-(MAX_NOTES - 1)), { id, text, tone, action: options?.action }]);
+    setNotes((current) => [...current.slice(-(MAX_NOTES - 1)), { id, text, tone, action: options?.action, at: Date.now() }]);
     const timer = window.setTimeout(
       () => {
         timers.current.delete(timer);
@@ -105,6 +110,15 @@ export function LedgerProviders({ children }: { children: ReactNode }) {
     const pending = timers.current;
     return () => pending.forEach((t) => window.clearTimeout(t));
   }, []);
+
+  const pathname = usePathname();
+  const seenPath = useRef(pathname);
+  useEffect(() => {
+    if (seenPath.current === pathname) return;
+    seenPath.current = pathname;
+    const now = Date.now();
+    setNotes((current) => (current.some((n) => now - n.at > KEEP_ACROSS_MS) ? current.filter((n) => now - n.at <= KEEP_ACROSS_MS) : current));
+  }, [pathname]);
 
   const [pending, setPending] = useState<{ options: ConfirmOptions; resolve: (ok: boolean) => void } | null>(null);
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -142,6 +156,12 @@ export function LedgerProviders({ children }: { children: ReactNode }) {
           onClick={() => {
             dismiss(note.id);
             note.action?.onSelect();
+            // The note (and this button) goes: unless the action moved focus somewhere, it lands on
+            // the page itself rather than falling to <body>.
+            requestAnimationFrame(() => {
+              const active = document.activeElement;
+              if (!active || active === document.body) document.querySelector<HTMLElement>("#main")?.focus({ preventScroll: true });
+            });
           }}
         >
           {note.action.label}
