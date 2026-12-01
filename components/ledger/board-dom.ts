@@ -29,3 +29,16 @@ export function settleRoving(root: HTMLElement | null) {
     for (const el of links) el.setAttribute("tabindex", el === stop ? "0" : "-1");
   });
 }
+
+// The board's address as a phone last showed it (with its column, ?stage=REPLIED; board-strip.tsx
+// writes it), so the company page's way back returns to the same column.
+export const BOARD_URL_KEY = "lg-board-url";
+export function lastBoardUrl(workspaceId: string): string {
+  const fallback = `/${workspaceId}/board`;
+  try {
+    const stored = window.sessionStorage.getItem(BOARD_URL_KEY);
+    return stored && (stored === fallback || stored.startsWith(`${fallback}?`)) ? stored : fallback;
+  } catch {
+    return fallback;
+  }
+}
