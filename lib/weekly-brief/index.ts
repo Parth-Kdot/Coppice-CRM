@@ -168,10 +168,17 @@ async function callable(member: Membership): Promise<boolean> {
 // Makes no AI call and writes nothing. `clock` is the page's own read of the database clock.
 export async function readWeeklyBrief(member: Membership, clock?: Clock): Promise<WeeklyBriefView | null> {
   const workspace = await workspaceRow(member.workspaceId);
-  if (!workspace.aiEnabled) return null;
   const { now, today } = await readClock(clock);
   const weekStart = weekStartOf(today);
   const ranges = weekRanges(weekStart);
+
+  // With AI off the card still shows the week counted by code (and this person's claims), never a
+  // stored AI text, and the browser is never asked to write one.
+  if (!workspace.aiEnabled) {
+    const mine = await myClaimsEnding(member, now, ranges.nextStart);
+    const lines = weeklyLines(await countsNow(member, weekStart, { now, today }));
+    return { weekStart, weekLabel: `Week of ${day(ranges.thisStart)}`, mine, openByDefault: isOpenByDefault(today), state: "code-only", paragraphs: [], dropped: 0, lines, writtenAt: null };
+  }
 
   const row = await withTenant(member, (tx) =>
     tx.weeklyBrief.findUnique({
