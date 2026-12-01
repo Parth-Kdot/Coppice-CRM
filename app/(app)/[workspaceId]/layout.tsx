@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { boardYear } from "@/components/ledger/board-year";
+import { NavProgress } from "@/components/ledger/nav-progress";
 import { WorkspaceShell } from "@/components/ledger/shell";
 import { TourGate } from "@/components/ledger/tour-gate";
 import { TourMenuItems } from "@/components/ledger/user-menu";
@@ -52,8 +53,10 @@ export default async function WorkspaceLayout({ children, params }: LayoutProps<
       me={{ name: user.name, email: user.email, roleLabel: roleLabel(membership.role), claimWindowDays: workspace.claimWindowDays }}
       accountItems={<TourMenuItems aiRecommended={!progress?.aiDoneAt} />}
       overlay={
-        // useSearchParams (the ?tour= request) inside; the boundary keeps the rest of the page static-safe.
+        // useSearchParams inside (the ?tour= request, and the address the page-change bar watches);
+        // the boundary keeps the rest of the page static-safe.
         <Suspense fallback={null}>
+          <NavProgress />
           <TourGate
             pending={basicsPending(basicsDone ? { basicsDoneAt: true, basicsRole } : progress, membership.role)}
             workspaceId={workspaceId}
