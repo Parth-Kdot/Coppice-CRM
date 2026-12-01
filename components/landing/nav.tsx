@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Logo } from "../brand/logo";
 import { NAV_LINKS } from "./copy";
 
@@ -9,11 +9,15 @@ import { NAV_LINKS } from "./copy";
 // solid paper. Below 860 px the section links sit in a menu that opens under the bar.
 export function LandingNav({ signedIn }: { signedIn: boolean }) {
   const [open, setOpen] = useState(false);
+  const menuButton = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (!open) return;
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setOpen(false);
+      if (event.key !== "Escape") return;
+      setOpen(false);
+      // Closing with Escape puts focus back on the Menu button, so keyboard users keep their place.
+      menuButton.current?.focus();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -45,7 +49,7 @@ export function LandingNav({ signedIn }: { signedIn: boolean }) {
             )}
           </ul>
         </nav>
-        <button type="button" className="lg-btn ld-nav-menu-btn" aria-expanded={open} aria-controls="ld-sections" onClick={() => setOpen((v) => !v)}>
+        <button ref={menuButton} type="button" className="lg-btn ld-nav-menu-btn" aria-expanded={open} aria-controls="ld-sections" onClick={() => setOpen((v) => !v)}>
           {open ? "Close" : "Menu"}
         </button>
         <div className="ld-nav-cta">
