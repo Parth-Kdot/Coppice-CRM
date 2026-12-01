@@ -55,9 +55,11 @@ export function collapse(entries: Entry[]): Entry[] {
   return entries.map((e) => (e.answer && e.key !== keep ? { ...e, answer: null } : e));
 }
 
-// The thread a reloaded page starts from: every turn, and the newest answered turn's rows.
+// The thread a reloaded page starts from: every answered turn, and the newest answered turn's rows.
+// A question that failed before the reload is left out: its error is stale by now, and a red line
+// at the top of a fresh page reads as if something just went wrong. Asking it again is one line.
 export function initialEntries(turns: TurnView[], latest: CopilotAnswer | null): Entry[] {
-  return turns.map((turn) => {
+  return turns.filter((turn) => turn.status !== "FAILED").map((turn) => {
     const entry = fromTurn(turn);
     return latest && latest.turnId === turn.turnId ? fromAnswer(entry.key, latest) : entry;
   });

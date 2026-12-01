@@ -68,6 +68,14 @@ describe("the thread", () => {
     ]);
   });
 
+  it("leaves out turns that failed before the reload, and keeps the answered ones in order", () => {
+    const entries = initialEntries(
+      [turn({ turnId: "t1", status: "FAILED", error: "The AI took too long to answer. Try again.", reply: "" }), turn({ turnId: "t2" }), turn({ turnId: "t3", status: "FAILED", error: "Busy.", reply: "" })],
+      answer({ turnId: "t2" }),
+    );
+    expect(entries.map((e) => [e.key, e.status, e.answer?.turnId ?? null])).toEqual([["t2", "answered", "t2"]]);
+  });
+
   it("shows a failed turn as a failure with its line, and an answered one as an answer", () => {
     expect(fromTurn(turn({ status: "FAILED", error: "The AI took too long to answer. Try again.", retryable: true, reply: "" }))).toMatchObject({
       status: "failed",

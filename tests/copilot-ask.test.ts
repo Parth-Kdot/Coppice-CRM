@@ -727,6 +727,16 @@ describe("conversations", () => {
     expect(failed).toMatchObject({ question: "Who's overdue?", error: COPILOT_RATE_LIMITED, retryable: true, reply: "" });
     expect(opened.latest).toBeNull();
   });
+
+  it("a failed question after an answered one still reopens the answered one with its rows", async () => {
+    fakeGemini(groqAnswer(list({ claim: "mine" })), groqError(429, "Rate limit reached"));
+    const first = ok(await askCopilot(OFFICER, { threadId: null, question: "Which do I hold?" }));
+    await askCopilot(OFFICER, { threadId: first.threadId, question: "Who's overdue?" });
+    const opened = await openThread(OFFICER);
+    expect(opened.turns.map((t) => t.status)).toEqual(["ANSWERED", "FAILED"]);
+    expect(opened.latest).toMatchObject({ turnId: first.turnId });
+    expect(names(opened.latest as CopilotAnswer)).toEqual([NAMES.bramble]);
+  });
 });
 
 describe("expiry", () => {

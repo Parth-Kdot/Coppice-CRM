@@ -278,9 +278,11 @@ export type OpenedThread = {
 export async function openThread(member: Membership, threadId: string | null = null): Promise<OpenedThread> {
   const thread = await readThread(member, threadId);
   if (!thread) return { threadId: null, turns: [], latest: null };
-  const last = thread.turns[thread.turns.length - 1];
+  // The newest answered turn gets its rows, even when a failed question came after it (the screen
+  // leaves failed turns out of a reloaded thread, so this is the last thing it shows).
+  const last = thread.turns.findLast((turn) => turn.status === "ANSWERED" && turn.intent);
   let latest: CopilotAnswer | null = null;
-  if (last && last.status === "ANSWERED" && last.intent) {
+  if (last && last.intent) {
     const checked = recheckStored(last.intent, await checkContext(member, last.question, await dbToday()));
     if (checked.usable) {
       const built = await buildView(member, checked.intent, checked.notes, await dbNow());
