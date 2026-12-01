@@ -58,6 +58,8 @@ const PREFIX = "weekly:";
 const MESSAGES = Object.fromEntries([...Object.keys(AI_ERROR_MESSAGES), "broke_rules"].map((code) => [code, `${PREFIX}${code}`])) as Partial<Record<AiRunError, string>>;
 export function codeOfError(message: string): WeeklyErrorCode {
   const code = message.startsWith(PREFIX) ? message.slice(PREFIX.length) : "refused";
+  // The table's CHECK predates "quota_exhausted"; it is stored as the 429 it is.
+  if (code === "quota_exhausted") return "rate_limited";
   return (WEEKLY_ERROR_CODES as readonly string[]).includes(code) ? (code as WeeklyErrorCode) : "refused";
 }
 

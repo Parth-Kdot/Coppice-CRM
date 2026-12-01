@@ -53,6 +53,7 @@ export const AI_ERROR_MESSAGES: Record<AiErrorCode, string> = {
   not_configured: "AI isn't set up on this server yet.",
   bad_key: "The AI service rejected this server's key. Tell the app admin.",
   rate_limited: "The AI is busy right now. Try again in a minute.",
+  quota_exhausted: "Today's free AI quota is used up. It resets tomorrow; everything else still works.",
   timeout: "The AI took too long to answer. Try again.",
   // Features with something the person can change say so through runAi's `messages` (drafts: the note).
   blocked: "The AI declined to answer this request. Try again later.",
@@ -68,11 +69,27 @@ const BROKE_RULES = "The AI's answer didn't pass Coppice's checks. Try again.";
 const RETRYABLE: AiRunError[] = ["rate_limited", "timeout", "unavailable", "truncated", "invalid_output", "broke_rules"];
 export const isRetryableAiError = (message: string) => RETRYABLE.some((code) => (code === "broke_rules" ? BROKE_RULES : AI_ERROR_MESSAGES[code]) === message);
 
-// Failures that are the AI service's, not the person's: they don't count toward a person's daily
-// drafts, so a bad provider day can't lock someone out (they still count toward the workspace's
-// limit, which is what the provider's quota is shared by).
-const PROVIDER_ERRORS: AiErrorCode[] = ["rate_limited", "timeout", "unavailable", "rejected", "bad_key", "not_configured"];
-const countsForPerson: Prisma.AiRunWhereInput = { OR: [{ status: { not: "FAILED" } }, { error: { notIn: PROVIDER_ERRORS } }] };
+// What counts toward the workspace's 30-day limit and each person's daily limits: only calls that
+// reached the model. A call "reached the model" when the AI service took the request and a model
+// worked on it, whatever we then thought of the answer:
+// - SUCCEEDED counts (a fallback model answering included);
+// - FAILED with "broke_rules" (our own checks refused the reply), "invalid_output" (the reply wasn't
+//   the asked shape), "truncated" (the reply hit the token cap) or "blocked" (the model's safety
+//   filter declined) counts, because a model read the prompt and wrote or refused something;
+// - RUNNING counts, so a reservation in flight still holds its place and calls made at the same
+//   moment can't race past a limit (reserveAi). Once it ends, it is judged again by how it ended;
+// - FAILED with a code in NOT_REACHED doesn't count: the request never got a model's answer (no
+//   key, a rejected key, a 429 rate limit or used-up daily quota, a timeout, a connection failure
+//   or provider error, or a request the service refused before any model saw it).
+// Calls refused before reserving (AI off, no key, a limit) never write a row, so they never count.
+// A FAILED row always keeps its bare code in the error column (finish), which is what this reads.
+export const NOT_REACHED: AiErrorCode[] = ["not_configured", "bad_key", "rate_limited", "quota_exhausted", "timeout", "unavailable", "rejected"];
+// A FAILED row with no code at all (never written by finish) is counted, to be safe.
+export const reachedModel: Prisma.AiRunWhereInput = { OR: [{ status: { not: "FAILED" } }, { error: null }, { error: { notIn: NOT_REACHED } }] };
+// Whether a finished call reached the model, from its code (null when it succeeded).
+export const didReachModel = (error: AiRunError | null): boolean => error === null || !(NOT_REACHED as AiRunError[]).includes(error);
+// The workspace's calls that count toward its limit, since a time.
+export const countedSince = (workspaceId: string, since: Date): Prisma.AiRunWhereInput => ({ workspaceId, createdAt: { gte: since }, ...reachedModel });
 
 export type AiUsage = { enabled: boolean; limit: number; used: number };
 
@@ -80,18 +97,19 @@ export type AiUsage = { enabled: boolean; limit: number; used: number };
 export async function aiUsage(tenant: Tenant): Promise<AiUsage> {
   const workspace = await workspaceRow(tenant.workspaceId);
   const since = new Date((await dbNow()).getTime() - AI_WINDOW_DAYS * DAY_MS);
-  const used = await withTenant(tenant, (tx) => tx.aiRun.count({ where: { workspaceId: tenant.workspaceId, createdAt: { gte: since } } }));
+  const used = await withTenant(tenant, (tx) => tx.aiRun.count({ where: countedSince(tenant.workspaceId, since) }));
   return { enabled: workspace.aiEnabled, limit: workspace.aiMonthlyLimit, used };
 }
 
 // What the same 30-day count is made of, by feature. One grouped query, scoped to the workspace,
-// counting failed calls too (they count toward the limit).
+// counting only calls that reached the model (reachedModel): an unusable reply is in it, a call
+// that never got an answer isn't.
 export async function aiBreakdown(tenant: Tenant): Promise<AiBreakdown> {
   const since = new Date((await dbNow()).getTime() - AI_WINDOW_DAYS * DAY_MS);
   const groups = await withTenant(tenant, (tx) =>
     tx.aiRun.groupBy({
       by: ["feature", "status"],
-      where: { workspaceId: tenant.workspaceId, createdAt: { gte: since } },
+      where: countedSince(tenant.workspaceId, since),
       _count: { _all: true },
     }),
   );
@@ -127,7 +145,7 @@ function configProblem(feature: AiFeature): string | null {
 async function gateIn(tx: Prisma.TransactionClient, tenant: Tenant, feature: AiFeature, now: Date): Promise<string | null> {
   const workspace = await tx.workspace.findUniqueOrThrow({ where: { id: tenant.workspaceId }, select: { aiEnabled: true, aiMonthlyLimit: true } });
   if (!workspace.aiEnabled) return AI_OFF_MESSAGE;
-  const used = await tx.aiRun.count({ where: { workspaceId: tenant.workspaceId, createdAt: { gte: new Date(now.getTime() - AI_WINDOW_DAYS * DAY_MS) } } });
+  const used = await tx.aiRun.count({ where: countedSince(tenant.workspaceId, new Date(now.getTime() - AI_WINDOW_DAYS * DAY_MS)) });
   if (used >= workspace.aiMonthlyLimit) {
     return `This workspace has used its ${workspace.aiMonthlyLimit} AI calls for the last ${AI_WINDOW_DAYS} days. An owner can raise the limit in Settings.`;
   }
@@ -137,7 +155,7 @@ async function gateIn(tx: Prisma.TransactionClient, tenant: Tenant, feature: AiF
   const since = new Date(now.getTime() - DAY_MS);
   const mine = { workspaceId: tenant.workspaceId, userId: tenant.userId, createdAt: { gte: since } };
   if (feature === "DRAFT") {
-    if ((await tx.aiRun.count({ where: { ...mine, feature: "DRAFT", ...countsForPerson } })) >= DAILY_DRAFTS_PER_PERSON) {
+    if ((await tx.aiRun.count({ where: { ...mine, feature: "DRAFT", ...reachedModel } })) >= DAILY_DRAFTS_PER_PERSON) {
       return `You've made ${DAILY_DRAFTS_PER_PERSON} drafts in the last 24 hours. Try again tomorrow.`;
     }
   }
@@ -145,27 +163,27 @@ async function gateIn(tx: Prisma.TransactionClient, tenant: Tenant, feature: AiF
   // (lib/research/brief.ts) also counts every brief row, written as RUNNING before any page is
   // fetched, which includes ones that made no call or failed.
   if (feature === "RESEARCH_READ") {
-    if ((await tx.aiRun.count({ where: { ...mine, feature: "RESEARCH_READ" } })) >= DAILY_BRIEFS_PER_PERSON) {
+    if ((await tx.aiRun.count({ where: { ...mine, feature: "RESEARCH_READ", ...reachedModel } })) >= DAILY_BRIEFS_PER_PERSON) {
       return `You've asked for ${DAILY_BRIEFS_PER_PERSON} research briefs in the last 24 hours. Try again tomorrow.`;
     }
   }
-  // Counted like drafts: a provider failure (a rate limit, a timeout) doesn't count against the person.
+  // Counted like drafts: a call that never reached the model (a rate limit, a timeout) doesn't count.
   if (feature === "COPILOT") {
-    if ((await tx.aiRun.count({ where: { ...mine, feature: "COPILOT", ...countsForPerson } })) >= DAILY_COPILOT_PER_PERSON) {
+    if ((await tx.aiRun.count({ where: { ...mine, feature: "COPILOT", ...reachedModel } })) >= DAILY_COPILOT_PER_PERSON) {
       return `You've asked Coppice ${DAILY_COPILOT_PER_PERSON} questions in the last 24 hours. Try again tomorrow.`;
     }
   }
-  // Questions to the archive, per person. A call that failed on the AI service's side doesn't count.
+  // Questions to the archive, per person. A call that never reached the model doesn't count.
   if (feature === "ARCHIVE_ASK") {
-    if ((await tx.aiRun.count({ where: { ...mine, feature: "ARCHIVE_ASK", ...countsForPerson } })) >= DAILY_ARCHIVE_QUESTIONS_PER_PERSON) {
+    if ((await tx.aiRun.count({ where: { ...mine, feature: "ARCHIVE_ASK", ...reachedModel } })) >= DAILY_ARCHIVE_QUESTIONS_PER_PERSON) {
       return `You've asked ${DAILY_ARCHIVE_QUESTIONS_PER_PERSON} questions in the last 24 hours. Try again tomorrow.`;
     }
   }
-  // A run starts with its one SCOUT_READ call, so those count runs, failed ones included (each
-  // fetched outside pages). startScout (lib/research/scout.ts) also counts every run row, written as
-  // RUNNING before any page is fetched, which includes ones that read no page.
+  // A run makes one SCOUT_READ call, so the ones that reached the model count runs. startScout
+  // (lib/research/scout.ts) counts its own run rows the same way: a run that read no page, or whose
+  // call never reached the model, doesn't use up one of the day's runs.
   if (feature === "SCOUT_READ") {
-    if ((await tx.aiRun.count({ where: { ...mine, feature: "SCOUT_READ" } })) >= DAILY_SCOUT_RUNS_PER_PERSON) {
+    if ((await tx.aiRun.count({ where: { ...mine, feature: "SCOUT_READ", ...reachedModel } })) >= DAILY_SCOUT_RUNS_PER_PERSON) {
       return `You've run Prospect Scout ${DAILY_SCOUT_RUNS_PER_PERSON} times in the last 24 hours. Try again tomorrow.`;
     }
   }
@@ -215,7 +233,7 @@ export async function releaseAi(tenant: Tenant, reservation: AiReservation): Pro
 export async function draftsToday(tenant: Tenant): Promise<number> {
   const since = new Date((await dbNow()).getTime() - DAY_MS);
   return withTenant(tenant, (tx) =>
-    tx.aiRun.count({ where: { workspaceId: tenant.workspaceId, userId: tenant.userId, feature: "DRAFT", createdAt: { gte: since }, ...countsForPerson } }),
+    tx.aiRun.count({ where: { workspaceId: tenant.workspaceId, userId: tenant.userId, feature: "DRAFT", createdAt: { gte: since }, ...reachedModel } }),
   );
 }
 
@@ -223,7 +241,7 @@ export async function draftsToday(tenant: Tenant): Promise<number> {
 export async function copilotToday(tenant: Tenant): Promise<number> {
   const since = new Date((await dbNow()).getTime() - DAY_MS);
   return withTenant(tenant, (tx) =>
-    tx.aiRun.count({ where: { workspaceId: tenant.workspaceId, userId: tenant.userId, feature: "COPILOT", createdAt: { gte: since }, ...countsForPerson } }),
+    tx.aiRun.count({ where: { workspaceId: tenant.workspaceId, userId: tenant.userId, feature: "COPILOT", createdAt: { gte: since }, ...reachedModel } }),
   );
 }
 
@@ -245,10 +263,20 @@ export async function runAi<S extends z.ZodType>(
   request: GenerateRequest<S>,
   options: RunOptions<z.output<S>> = {},
 ): Promise<AiResult<z.output<S>>> {
+  return (await runAiReached(tenant, request, options)).result;
+}
+
+// runAi, plus whether the call reached the model (didReachModel) and which model it reached, for a
+// feature that keeps its own count of runs (Prospect Scout) and must count them the same way.
+export async function runAiReached<S extends z.ZodType>(
+  tenant: Tenant,
+  request: GenerateRequest<S>,
+  options: RunOptions<z.output<S>> = {},
+): Promise<{ result: AiResult<z.output<S>>; reachedModel: string | null }> {
   let reservation = options.reservation;
   if (!reservation) {
     const reserved = await reserveAi(tenant, request.feature);
-    if (!reserved.ok) return reserved;
+    if (!reserved.ok) return { result: reserved, reachedModel: null };
     reservation = reserved.data;
   }
 
@@ -265,9 +293,10 @@ export async function runAi<S extends z.ZodType>(
   const error: AiRunError | null = result.ok ? (options.accept?.(result.data) ?? null) : result.error;
   await finish(tenant, reservation.id, { model: result.model, error, usage: result.usage, latencyMs, fellBack: result.fellBack });
 
-  if (error === null && result.ok) return { ok: true, data: result.data, model: result.model };
+  const reached = didReachModel(error) ? result.model : null;
+  if (error === null && result.ok) return { result: { ok: true, data: result.data, model: result.model }, reachedModel: reached };
   const code = error ?? "invalid_output";
-  return { ok: false, error: options.messages?.[code] ?? (code === "broke_rules" ? BROKE_RULES : AI_ERROR_MESSAGES[code]) };
+  return { result: { ok: false, error: options.messages?.[code] ?? (code === "broke_rules" ? BROKE_RULES : AI_ERROR_MESSAGES[code]) }, reachedModel: reached };
 }
 
 type Finished = {
@@ -281,7 +310,7 @@ type Finished = {
 // A call that a fallback model answered keeps, in its error column, which models failed first, how
 // and after how long ("fallback after gemini-3.6-flash timeout 20004ms"), so a slow fallback shows
 // in the log even though the call SUCCEEDED. A FAILED call's column stays its bare code, which the
-// daily limit reads (countsForPerson).
+// daily limit reads (reachedModel).
 export const fallbackNote = (tries: FailedTry[] | undefined): string | null =>
   tries?.length ? `fallback after ${tries.map((t) => `${t.model} ${t.error} ${t.ms}ms`).join(", ")}` : null;
 

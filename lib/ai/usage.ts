@@ -5,7 +5,8 @@ import type { AiFeature, AiRunStatus } from "@/generated/prisma/enums";
 
 export type AiUsageRow = { feature: AiFeature; status: AiRunStatus; count: number };
 export type AiUsagePart = { key: string; label: string; count: number };
-// `total` is every call counted, the same number as the 30-day count.
+// `total` is every call counted, the same number as the 30-day count. Only calls that reached the
+// model are fed in (lib/ai/run.ts reachedModel), so `failed` is the ones whose answer was unusable.
 export type AiBreakdown = { parts: AiUsagePart[]; failed: number; total: number };
 
 // Display order. Smart import's three features are one line, and so are a research brief's two. A
@@ -47,5 +48,10 @@ export function describeAiUsage(breakdown: AiBreakdown): string {
 
 export function describeAiFailures(failed: number): string {
   if (failed <= 0) return "";
-  return `${failed} of them failed. Failed calls still count.`;
+  return failed === 1
+    ? "1 of them came back with an answer Coppice couldn't use, which still counts."
+    : `${failed} of them came back with answers Coppice couldn't use, which still count.`;
 }
+
+// Said under the breakdown whether or not anything failed.
+export const NOT_COUNTED_NOTE = "Calls that never reached the AI (it was busy, timed out or couldn't be reached) don't count.";

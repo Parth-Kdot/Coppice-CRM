@@ -329,7 +329,7 @@ export function aiSteps({ role, aiConfigured, aiOn, mcpOn, empty = false }: AiCo
       key: "usage",
       kind: "coach",
       title: "AI usage",
-      body: "Every AI call counts toward the limit for the last 30 days. A Draft click uses 2; failed calls count too.",
+      body: "Every call that reaches the AI counts toward the limit for the last 30 days. A Draft click uses 2. A call that times out or finds the AI busy doesn't count.",
       route: "settings",
       anchors: [".lg-usage", "ai-usage"],
     });

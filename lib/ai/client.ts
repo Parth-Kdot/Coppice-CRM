@@ -167,6 +167,9 @@ export type AiErrorCode =
   | "not_configured"
   | "bad_key"
   | "rate_limited"
+  // A 429 that means the provider's daily quota is used up (Gemini's "per day" quota, Groq's tokens
+  // or requests per day), so waiting a minute won't help. A per-minute limit stays "rate_limited".
+  | "quota_exhausted"
   | "timeout"
   | "blocked"
   | "truncated"
@@ -213,13 +216,19 @@ const usageOf = (response: GenerateContentResponse): Usage => ({
   thinkingTokens: response.usageMetadata?.thoughtsTokenCount ?? null,
 });
 
+// Whether a 429's text says a daily quota ran out rather than a per-minute one. Gemini sends
+// RESOURCE_EXHAUSTED for both, and tells them apart only in its QuotaFailure details' quotaId
+// ("GenerateRequestsPerDayPerProjectPerModel-FreeTier" against "...PerMinute..."). Groq writes
+// "on tokens per day (TPD)" or "requests per day (RPD)" in its message.
+export const isDailyQuota = (text: string): boolean => /PerDay|per[ _-]day|\b(TPD|RPD)\b|daily (limit|quota)/i.test(text);
+
 // What went wrong with a thrown error, in our own words. Timeouts surface as AbortError; HTTP
 // errors as the SDK's ApiError with a numeric status (checked by name so tests needn't build one).
 function errorCode(error: unknown): AiErrorCode {
   if (error instanceof Error && error.name === "AbortError") return "timeout";
   const status = (error as { status?: unknown }).status;
   if (error instanceof Error && error.name === "ApiError" && typeof status === "number") {
-    if (status === 429) return "rate_limited";
+    if (status === 429) return isDailyQuota(error.message) ? "quota_exhausted" : "rate_limited";
     if (status === 401 || status === 403 || (status === 400 && /API_KEY_INVALID|API key not valid/i.test(error.message))) return "bad_key";
     // Any other 4xx: the request itself was refused, so neither a retry nor the fallback helps.
     if (status >= 400 && status < 500) return "rejected";
@@ -274,8 +283,8 @@ export async function generate<S extends z.ZodType>(request: GenerateRequest<S>)
 const REFUSALS = new Set(["SAFETY", "RECITATION", "BLOCKLIST", "PROHIBITED_CONTENT", "SPII", "IMAGE_SAFETY", "LANGUAGE"]);
 export const finishError = (finish: string | undefined): AiErrorCode => (finish && REFUSALS.has(finish) ? "blocked" : "unavailable");
 
-// Free-tier quotas are per model, so a rate limit sends the call on too.
-const MOVE_ON: AiErrorCode[] = ["unavailable", "timeout", "rate_limited"];
+// Free-tier quotas are per model, so a rate limit or a used-up daily quota sends the call on too.
+const MOVE_ON: AiErrorCode[] = ["unavailable", "timeout", "rate_limited", "quota_exhausted"];
 
 // One model, a number of tries (a second try only for server errors and timeouts; a rate limit is
 // never retried on the same model), and the reply checked against the request's schema.
@@ -371,7 +380,7 @@ function groqErrorCode(error: unknown, route?: GroqRoute): AiErrorCode {
   if (error instanceof Groq.APIConnectionTimeoutError || (error instanceof Error && error.name === "AbortError")) return "timeout";
   if (error instanceof Groq.APIUserAbortError) return "timeout";
   if (error instanceof Groq.APIError && typeof error.status === "number") {
-    if (error.status === 429) return "rate_limited";
+    if (error.status === 429) return isDailyQuota(JSON.stringify(error.error ?? "") + error.message) ? "quota_exhausted" : "rate_limited";
     if (error.status === 401 || error.status === 403) return "bad_key";
     if (error.status === 400 && /json_validate_failed/i.test(JSON.stringify(error.error ?? "") + error.message)) {
       const failed = failedGeneration(error);
