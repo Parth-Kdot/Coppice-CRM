@@ -351,14 +351,37 @@ export function OpenFromHash() {
       // No smooth scroll: it would ignore reduced motion, and focusing scrolls the target into view.
       const summary = target instanceof HTMLDetailsElement ? target.querySelector("summary") : null;
       focusSoon(summary ?? target);
+      // A client-side arrival scrolls the new page to the top after this runs, which would undo the
+      // scroll that focusing did. For a few frames, bring the section back into view if it isn't.
+      let settle = 0;
+      const keepInView = () => {
+        const top = target.getBoundingClientRect().top;
+        if (top < 0 || top > window.innerHeight * 0.5) target.scrollIntoView({ block: "start" });
+        if (++settle < 30) requestAnimationFrame(keepInView);
+      };
+      requestAnimationFrame(keepInView);
     };
     open();
+    // Arriving by a client-side link (Find prospects' "Settings"), the router writes the new address,
+    // hash included, after this page's effects have run and without a hashchange event. So look
+    // again on each frame for about a second.
+    let frames = 0;
+    let raf = 0;
+    const retry = () => {
+      if (done.current || ++frames > 60) return;
+      open();
+      raf = requestAnimationFrame(retry);
+    };
+    raf = requestAnimationFrame(retry);
     const onHash = () => {
       done.current = "";
       open();
     };
     window.addEventListener("hashchange", onHash);
-    return () => window.removeEventListener("hashchange", onHash);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener("hashchange", onHash);
+    };
   }, []);
   return null;
 }

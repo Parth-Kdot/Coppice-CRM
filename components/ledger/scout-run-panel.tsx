@@ -55,12 +55,15 @@ export function RunPanel<R>({ workspaceId, scoutPages, runsLeft, callsLeft, star
         </p>
       </div>
       {scoutPages.length === 0 ? (
+        // One span, so the grid lg-draftoff lays out keeps the sentence and its link on one line.
         <p className="lg-draftoff">
-          No Scout pages yet. In{" "}
-          <Link href={`/${workspaceId}/settings#research-sources`} className="lg-link">
-            Settings
-          </Link>
-          , give a research page a lane, such as another club&apos;s sponsor page.
+          <span>
+            No Scout pages yet. In{" "}
+            <Link href={`/${workspaceId}/settings#research-sources`} className="lg-link">
+              Settings
+            </Link>
+            , give a research page a lane, such as another club&apos;s sponsor page.
+          </span>
         </p>
       ) : (
         <form
