@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { GoogleSignInButton } from "@/components/auth-buttons";
 import { SHOOTS_THREE, Stool } from "@/components/brand/stool";
 import { auth } from "@/lib/auth";
+import { workspaceRequestHref } from "@/lib/contact";
 import { safeNextPath } from "@/lib/validation";
 import "@/components/ledger/ledger.css";
 import "@/components/ledger/auth.css";
@@ -29,14 +30,26 @@ export default async function SignInPage({ searchParams }: PageProps<"/signin">)
       </div>
       <main id="main" tabIndex={-1} className="lg-auth-main lg-page-enter">
         <h1 className="lg-auth-title">Coppice</h1>
-        <p className="lg-auth-sub">Your team&apos;s shared outreach book. Sign in with Google to open it.</p>
+        <p className="lg-auth-sub">Your club&apos;s shared outreach book. Sign in with Google to open it.</p>
         <GoogleSignInButton next={next} />
-        <p className="lg-auth-who">Officers: your workspace owner invites your Google email first.</p>
-        <p className="lg-auth-back">
-          <Link href="/" className="lg-link">
+        <p className="lg-auth-who">Joining your club? Use the Google email your workspace owner invited.</p>
+        <p className="lg-auth-who">
+          Starting a new club?{" "}
+          <a href={workspaceRequestHref()} className="lg-link lg-auth-tap">
+            Request a workspace
+          </a>
+        </p>
+        <nav aria-label="More" className="lg-auth-foot">
+          <Link href="/" className="lg-link lg-auth-tap">
             Back to the home page
           </Link>
-        </p>
+          <Link href="/privacy" className="lg-link lg-auth-tap">
+            Privacy
+          </Link>
+          <Link href="/terms" className="lg-link lg-auth-tap">
+            Terms
+          </Link>
+        </nav>
       </main>
     </div>
   );

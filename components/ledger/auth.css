@@ -70,6 +70,25 @@
     margin-top: 8px;
     font-size: var(--fs-2);
   }
+  /* Small links under the sign-in button: each one at least 44 px tall to tap. */
+  .lg-auth-tap {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+  .lg-auth-who .lg-auth-tap {
+    min-height: 0;
+    padding-block: 12px;
+    margin-block: -12px;
+  }
+  .lg-auth-foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: 20px;
+    margin-top: 4px;
+    font-size: var(--fs-2);
+  }
   .lg-auth-who {
     max-width: 44ch;
     font-size: var(--fs-2);
@@ -272,10 +291,67 @@
     min-width: 0;
   }
   .lg-wsnone-email {
-    margin-top: 4px;
     color: var(--ink);
     font-weight: 600;
     overflow-wrap: anywhere;
+  }
+  .lg-wsnone {
+    max-width: 880px;
+  }
+  .lg-wsnone .lg-empty-title {
+    font-size: var(--fs-4);
+    line-height: 1.2;
+  }
+  /* Two ways in, side by side: an officer waiting for an invite, a president asking for a workspace. */
+  .lg-wspaths {
+    list-style: none;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+    margin: 4px 0 0;
+    padding: 0;
+  }
+  .lg-wspath {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 20px 20px 18px;
+    border: 1px solid var(--edge);
+    border-radius: 3px;
+    background: var(--sheet);
+    color: var(--ink-2);
+  }
+  .lg-wspath .lg-h3 {
+    color: var(--ink);
+    font-family: var(--font-display);
+    font-weight: 400;
+    font-size: var(--fs-4);
+    line-height: 1.2;
+  }
+  .lg-wspath strong {
+    color: var(--ink);
+    font-weight: 600;
+  }
+  .lg-wspath-acts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: auto;
+    padding-top: 4px;
+  }
+  .lg-wspath-acts .lg-btn {
+    min-height: 44px;
+  }
+  @media (max-width: 720px) {
+    .lg-wspaths {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .lg-wspath {
+      padding: 16px;
+    }
+    .lg-wspath-acts .lg-btn {
+      flex: 1 1 auto;
+    }
   }
   @media (max-width: 640px) {
     .lg-wsme-name {
