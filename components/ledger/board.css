@@ -559,6 +559,15 @@
   .lg-slip-claim:empty {
     display: none;
   }
+  /* No follow-up and no industry: nothing for the second line, so the name sits in the middle of
+     the slip instead of above an empty row. The slip keeps its height, so columns stay even and
+     a holder's chip still has its place. */
+  .lg-slip-due:empty {
+    display: none;
+  }
+  .lg-slip-link:has(> .lg-slip-due:empty) {
+    grid-template-rows: minmax(50px, auto);
+  }
   .lg-slip-claim .lg-claimchip {
     padding: 0;
   }
@@ -1124,6 +1133,9 @@
     }
     .lg-slip-link {
       grid-template-rows: 30px 28px;
+    }
+    .lg-slip-link:has(> .lg-slip-due:empty) {
+      grid-template-rows: minmax(58px, auto);
     }
     .lg-slip-name {
       padding-right: 46px;

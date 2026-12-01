@@ -291,7 +291,8 @@
         "n n"
         "t act";
       row-gap: 0;
-      padding: 6px 4px 6px;
+      /* 12 px on the left clears the rust rule of a long overdue row, and every row lines up with it. */
+      padding: 6px 4px 6px 12px;
     }
     .lg-qrow[data-variant="fresh"] .lg-qgrid {
       grid-template-areas: "n act";
@@ -304,8 +305,15 @@
       gap: 0;
     }
     .lg-qopen {
+      position: relative;
       padding: 6px 0 2px;
       font-size: var(--fs-3);
+    }
+    /* A 44 px tap area around the name without making the row taller. */
+    .lg-qopen::after {
+      content: "";
+      position: absolute;
+      inset: -5px 0;
     }
     .lg-qtime {
       grid-area: t;
@@ -329,10 +337,10 @@
       min-height: 44px;
     }
     .lg-rownote {
-      margin-inline: 4px;
+      margin-inline: 12px 4px;
     }
     .lg-qlogpanel {
-      padding: 2px 4px 12px;
+      padding: 2px 4px 12px 12px;
     }
     /* Rows start at the edge here: the ribbon still hangs at the left end of the rule, as on a
        wide screen, in the page's gutter. */
