@@ -289,7 +289,7 @@
       align-self: start;
     }
     /* The outreach ledger runs under both pages, so a long list never leaves the left page empty.
-       Its entries sit in two columns, ruled where the pages meet. */
+       One column, newest first, so the timeline reads straight down. */
     .lg-company[data-layout="spread"] .lg-co-outreach {
       grid-area: outreach;
       padding: 0 26px 20px;
@@ -300,12 +300,7 @@
       padding-top: 18px;
     }
     .lg-company[data-layout="spread"] .lg-co-outreach .lg-entries {
-      columns: 2;
-      column-gap: 52px;
-      column-rule: 1px solid var(--edge);
-    }
-    .lg-company[data-layout="spread"] .lg-co-outreach .lg-entry {
-      break-inside: avoid;
+      max-width: 860px;
     }
     .lg-company[data-layout="spread"] .lg-co-side {
       grid-area: side;
@@ -590,6 +585,26 @@
     font-weight: 500;
     line-height: 1.15;
     text-wrap: balance;
+  }
+  .lg-route-short {
+    display: none;
+  }
+  /* A phone: one-word names for the two long stages, so no label wraps (route-map.tsx). */
+  @media (max-width: 480px) {
+    .lg-route-name[title] .lg-route-full {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0 0 0 0);
+      white-space: nowrap;
+    }
+    .lg-route-short {
+      display: inline;
+    }
+    .lg-route-label {
+      white-space: nowrap;
+    }
   }
   .lg-route-stop[data-state="passed"] .lg-route-label {
     color: var(--ink);
