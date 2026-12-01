@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
+import { cookies, headers } from "next/headers";
 import Link from "next/link";
 import { FirstRun } from "@/components/ledger/first-run";
-import { PlusIcon } from "@/components/ledger/icons";
+import { PlusIcon, StageGlyph } from "@/components/ledger/icons";
 import { Ribbon } from "@/components/ledger/marks";
 import { OverflowMenu } from "@/components/ledger/overflow-menu";
 import { FreshLeads, HeldByOthers, QueueProvider, QueueRow, type QueueRowData, type RowVariant } from "@/components/ledger/queue-row";
@@ -13,7 +14,9 @@ import { daysBetween, day } from "@/lib/dates";
 import { prisma } from "@/lib/db";
 import { clampUpto, getQueueHome, QUEUE_STEP, type QueueGroup, type QueueRow as QueueRecord } from "@/lib/queue";
 import { queueFiltersSchema, queueQuery } from "@/lib/validation";
+import { STAGE_LABELS } from "@/lib/stages";
 import { readWeeklyBrief } from "@/lib/weekly-brief";
+import { BRIEF_COOKIE, briefOpen } from "@/lib/weekly-brief/week";
 import { loadWorkspace } from "./load-workspace";
 import { pageTitle } from "./page-title";
 
@@ -60,6 +63,15 @@ export default async function QueuePage({ params, searchParams }: PageProps<"/[w
   // The Monday brief: null (no card, nothing read) when AI is off. Reads what is stored and makes
   // no AI call; the card's browser side asks for a write after the page is on screen.
   const brief = await readWeeklyBrief(membership, { now, today });
+  // Decided here, before the page is drawn, so the card never opens or shuts after load.
+  const briefStartsOpen = brief
+    ? briefOpen({
+        choice: (await cookies()).get(BRIEF_COOKIE)?.value,
+        owner: membership.role === "owner",
+        phone: /Mobi|Android|iPhone|iPad/i.test((await headers()).get("user-agent") ?? ""),
+        openByDefault: brief.openByDefault,
+      })
+    : false;
   const total = home.yours.count + home.grabs.count + home.heldByOthers.count;
   const windowDays = workspace.claimWindowDays;
 
@@ -96,14 +108,34 @@ export default async function QueuePage({ params, searchParams }: PageProps<"/[w
     );
   };
 
+  // The companies you hold that aren't due yet, listed right under Yours (the latest claim first),
+  // so a company you just claimed is easy to find. Five at most, then a link to the board.
   const notDueLine =
     home.yoursNotDue > 0 ? (
-      <p className="lg-muted lg-qhint">
-        {home.yours.count > 0 ? "You also hold" : "You hold"} {home.yoursNotDue} {home.yoursNotDue === 1 ? "company that isn't" : "companies that aren't"} due yet.{" "}
-        <Link href={`${base}/board`} className="lg-link">
-          See the board
-        </Link>
-      </p>
+      <div className="lg-qlater">
+        <p className="lg-qlater-h" id="yours-later">
+          {home.yours.count > 0 ? "Also yours, not due yet" : "Not due yet"} <span className="lg-qgroup-n">{home.yoursNotDue.toLocaleString("en-US")}</span>
+        </p>
+        <ul className="lg-qlater-list" aria-labelledby="yours-later">
+          {home.yoursNotDueRows.map((row) => (
+            <li key={row.id}>
+              <Link href={`${base}/companies/${row.id}`} className="lg-qlater-row" data-later-id={row.id}>
+                <span className="lg-qlater-name">{row.name}</span>
+                <span className="lg-qlater-stage">
+                  <StageGlyph stage={row.stage} size={14} aria-hidden="true" />
+                  {STAGE_LABELS[row.stage]}
+                </span>
+                <span className="lg-qlater-due">{row.nextFollowUpAt ? `Due ${day(row.nextFollowUpAt)}` : "No follow-up yet"}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+        <p className="lg-muted lg-qhint">
+          <Link href={`${base}/board`} className="lg-link">
+            {home.yoursNotDue > home.yoursNotDueRows.length ? `See all ${home.yoursNotDue.toLocaleString("en-US")} on the board` : "See them on the board"}
+          </Link>
+        </p>
+      </div>
     ) : null;
 
   return (
@@ -124,7 +156,7 @@ export default async function QueuePage({ params, searchParams }: PageProps<"/[w
           />
         </PageHead>
 
-        {brief && <WeeklyBrief workspaceId={workspaceId} initial={brief} />}
+        {brief && <WeeklyBrief workspaceId={workspaceId} initial={brief} defaultOpen={briefStartsOpen} />}
 
         {/* Nothing due: with fresh leads waiting (a sheet just imported, say) that is where to start,
             so they open below; "All caught up" is only said when there is nothing left to pick. */}

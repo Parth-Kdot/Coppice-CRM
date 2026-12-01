@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { Disclosure } from "@/components/ledger/disclosure";
 import { FactChip } from "@/components/ledger/lab/explain-panel";
 import type { WeeklyBriefView } from "@/lib/weekly-brief";
+import { BRIEF_COOKIE } from "@/lib/weekly-brief/week";
 import "./weekly-brief.css";
 
 // The Monday brief at the top of the queue home. The page renders it at once from what is stored
@@ -13,11 +14,22 @@ import "./weekly-brief.css";
 // never wait behind the AI. It never polls: a brief someone else is writing shows on the next visit.
 // Every number in the narrated text is a chip drawn from the stored facts, as on the stats page.
 
-type Props = { workspaceId: string; initial: WeeklyBriefView };
+// Whether it starts open is decided on the server (the page, with briefOpen in lib/weekly-brief/week.ts),
+// so it never opens or closes after the page is drawn and nothing below it jumps. Opening or closing
+// it is remembered in a cookie the page reads next time.
+type Props = { workspaceId: string; initial: WeeklyBriefView; defaultOpen: boolean };
 type Asked = "no" | "done" | "failed";
 
-export function WeeklyBrief({ workspaceId, initial }: Props) {
+export function WeeklyBrief({ workspaceId, initial, defaultOpen }: Props) {
   const [view, setView] = useState(initial);
+  // The state last remembered; a toggle event for the state it already has (a browser fires one for
+  // a <details> drawn open) is not a choice.
+  const remembered = useRef(defaultOpen);
+  const remember = (open: boolean) => {
+    if (open === remembered.current) return;
+    remembered.current = open;
+    document.cookie = `${BRIEF_COOKIE}=${open ? "open" : "closed"}; path=/; max-age=31536000; samesite=lax`;
+  };
   const [asked, setAsked] = useState<Asked>("no");
   const started = useRef(false);
   // The chip the person last pressed, spelled out under the text.
@@ -54,7 +66,7 @@ export function WeeklyBrief({ workspaceId, initial }: Props) {
   );
 
   return (
-    <Disclosure summary="Monday brief" count={view.weekLabel} defaultOpen={view.openByDefault} id="monday-brief" className="lg-wbrief">
+    <Disclosure summary="Monday brief" count={view.weekLabel} defaultOpen={defaultOpen} onToggle={remember} id="monday-brief" className="lg-wbrief">
       <div className="lg-wbrief-body" aria-busy={writing || undefined}>
         {narrated ? (
           <>
