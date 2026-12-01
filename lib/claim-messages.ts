@@ -10,7 +10,7 @@ import type { Stage } from "@/generated/prisma/enums";
 // and checks every wording against what they return, so the two cannot drift.
 
 export const claimClosed = (stage: Stage) => `This company is ${STAGE_LABELS[stage]}, so it can't be claimed.`;
-export const claimTaken = (holderName: string | null, claimEnds: Date) => `${holderName} claimed this first. They hold it until ${day(claimEnds)}.`;
+export const claimTaken = (holderName: string | null, claimEnds: Date) => `${holderName} claimed this first and holds it until ${day(claimEnds)}.`;
 
 export const NOT_YOURS_TO_RELEASE = "You don't hold this company.";
 export const OWNERS_FORCE_RELEASE = "Only an owner can force-release a claim.";

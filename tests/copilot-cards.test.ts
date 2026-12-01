@@ -63,7 +63,7 @@ describe("a card says exactly what will happen, and whether it can", () => {
   it("CLAIM under someone else's live claim is disabled with the app's own words", async () => {
     const result = await card(OFFICER, { companyId: p.id.globex, type: "CLAIM" });
     expect(result.legal).toBe(false);
-    expect(result.reason).toMatch(/^ownerA claimed this first\. They hold it until [A-Z][a-z]{2} \d{1,2}\.$/);
+    expect(result.reason).toMatch(/^ownerA claimed this first and holds it until [A-Z][a-z]{2} \d{1,2}\.$/);
   });
 
   it("CLAIM on a closed company is disabled", async () => {
@@ -167,7 +167,7 @@ describe("a card says exactly what will happen, and whether it can", () => {
 
   it("claimTaken and stageHeld are the app's words", () => {
     // The wordings the cards share with lib/claims.ts (tests/copilot-moves.test.ts checks them against the real actions).
-    expect(claimTaken("Sam", new Date("2026-11-20T12:00:00Z"))).toBe("Sam claimed this first. They hold it until Nov 20.");
+    expect(claimTaken("Sam", new Date("2026-11-20T12:00:00Z"))).toBe("Sam claimed this first and holds it until Nov 20.");
     expect(stageHeld("Sam", new Date("2026-11-20T12:00:00Z"))).toBe("Sam holds this company until Nov 20. Ask them, or an owner.");
   });
 });

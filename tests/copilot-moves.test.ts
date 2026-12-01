@@ -106,7 +106,7 @@ describe("legalMoves (pure)", () => {
   it("states the app's own reasons", () => {
     const theirs = heldByOther(true);
     const moves = legalMoves(theirs, OFFICER, NOW);
-    expect(moves.CLAIM.reason).toBe("Sam claimed this first. They hold it until Nov 20.");
+    expect(moves.CLAIM.reason).toBe("Sam claimed this first and holds it until Nov 20.");
     expect(moves.LOG.reason).toBe("Sam holds this company now, until Nov 20.");
     expect(moves.SET_FOLLOW_UP.reason).toBe("Sam holds this company until Nov 20.");
     const closed = legalMoves(state({ stage: "COMMITTED" }), OFFICER, NOW);
@@ -161,7 +161,7 @@ describe("nextBestMove", () => {
     expect(nextBestMove(state(), OFFICER, NOW)).toMatchObject({ type: "CLAIM", label: "Claim", legal: true });
     expect(nextBestMove(heldByOther(false), OFFICER, NOW)).toMatchObject({ type: "CLAIM", legal: true });
     for (const actor of [OFFICER, OWNER]) {
-      expect(nextBestMove(heldByOther(true), actor, NOW)).toMatchObject({ type: "CLAIM", legal: false, reason: "Sam claimed this first. They hold it until Nov 20." });
+      expect(nextBestMove(heldByOther(true), actor, NOW)).toMatchObject({ type: "CLAIM", legal: false, reason: "Sam claimed this first and holds it until Nov 20." });
     }
   });
 

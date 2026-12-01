@@ -132,7 +132,7 @@ export function claimCompany(actor: Tenant, companyId: string, via: Via = "APP")
     // no test can time reliably, so coverage skips it.
     /* v8 ignore next */
     if (!row.live) return { ok: false, error: "The claim on this company just changed. Try again." };
-    return { ok: false, error: `${row.holderName} claimed this first. They hold it until ${until(row)}.` };
+    return { ok: false, error: `${row.holderName} claimed this first and holds it until ${until(row)}.` };
   });
 }
 
