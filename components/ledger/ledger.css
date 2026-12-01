@@ -1237,10 +1237,11 @@
   .lg-skel-title[data-sub] {
     margin-bottom: 8px;
   }
+  /* The back link is 32 px tall (44 on a phone) with 4 px under it (company.css .lg-back). */
   .lg-skel-back {
     width: 72px;
     height: 16px;
-    margin: 2px 0 18px;
+    margin: 8px 0 12px;
     border-radius: 2px;
     background: var(--paper-2);
     animation: lg-skel-pulse 1200ms ease-in-out infinite alternate;
@@ -1265,6 +1266,38 @@
   }
   .lg-skel-card .lg-skel-title {
     margin-bottom: 4px;
+  }
+  .lg-skel-cardpage {
+    display: grid;
+    gap: 14px;
+    align-content: start;
+  }
+  .lg-skel-cardpage[data-side] {
+    padding-top: 20px;
+    border-top: 1px solid var(--rule);
+  }
+  .lg-skel-box {
+    display: block;
+    height: 96px;
+    border-radius: 2px;
+    background: var(--paper-2);
+    animation: lg-skel-pulse 1200ms ease-in-out infinite alternate;
+  }
+  /* A wide screen: the company sheet is two pages side by side (company.css .lg-cogrid). */
+  @media (min-width: 1101px) {
+    .lg-skel-panel.lg-skel-card {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: 0;
+      padding: 0;
+    }
+    .lg-skel-cardpage {
+      padding: 16px 26px 20px;
+    }
+    .lg-skel-cardpage[data-side] {
+      padding-top: 16px;
+      border-top: 0;
+      border-left: 1px solid var(--edge);
+    }
   }
   .lg-skel-panels[data-narrow] {
     max-width: 920px;
@@ -1318,6 +1351,103 @@
     .lg-skel-col:not(:first-child) {
       display: none;
     }
+    .lg-skel-back {
+      margin: 14px 0 18px;
+    }
+  }
+
+  /* BoardSkeleton: placeholders sized like the board's own toolbar and slips (board.css). */
+  .lg-skel-board .lg-skel-title {
+    width: 150px;
+    height: 40px;
+    margin: 0 8px 0 0;
+  }
+  .lg-skel-tool {
+    display: block;
+    flex: none;
+    height: 40px;
+    border-radius: 3px;
+    background: var(--paper-2);
+    animation: lg-skel-pulse 1200ms ease-in-out infinite alternate;
+  }
+  .lg-skel-tool[data-kind="search"] {
+    width: 260px;
+  }
+  .lg-skel-tool[data-kind="filter"] {
+    width: 142px;
+  }
+  .lg-skel-tool[data-kind="more"] {
+    width: 40px;
+    margin-left: auto;
+  }
+  .lg-skel-tool[data-kind="add"] {
+    width: 146px;
+  }
+  .lg-skel-tool[data-kind="chip"] {
+    width: 128px;
+    height: 44px;
+    background: var(--sheet);
+    border: 1px solid var(--rule);
+  }
+  /* The column heads are paper-2 already, so their bar is a shade darker. */
+  .lg-skel-sthead {
+    flex: 0 0 50%;
+    height: 14px;
+    background: var(--rule);
+  }
+  .lg-skel-board .lg-st {
+    cursor: default;
+  }
+  .lg-skel-slip.lg-slipcard {
+    display: grid;
+    gap: 12px;
+    align-content: center;
+    min-height: 64px;
+    padding: 12px;
+    cursor: default;
+  }
+  .lg-skel-slip.lg-slipcard:hover {
+    border-color: var(--rule);
+  }
+  .lg-skel-slip .lg-skel-bar {
+    width: 78%;
+  }
+  .lg-skel-slip[data-w="1"] .lg-skel-bar {
+    width: 62%;
+  }
+  .lg-skel-slip[data-w="2"] .lg-skel-bar {
+    width: 70%;
+  }
+  .lg-skel-slip .lg-skel-bar[data-short] {
+    width: 38%;
+    height: 10px;
+  }
+  @media (max-width: 1100px) {
+    .lg-skel-tool[data-kind="add"] {
+      width: 40px;
+    }
+  }
+  @media (max-width: 760px) {
+    .lg-skel-board .lg-skel-title {
+      flex: 1 0 auto;
+      max-width: 140px;
+      margin-right: auto;
+    }
+    .lg-skel-tool[data-kind="filter"] {
+      display: none;
+    }
+    .lg-skel-tool[data-kind="more"] {
+      margin-left: 0;
+    }
+    .lg-skel-tool[data-kind="search"],
+    .lg-skel-tool[data-kind="more"],
+    .lg-skel-tool[data-kind="add"] {
+      width: 44px;
+      height: 44px;
+    }
+    .lg-skel-slip.lg-slipcard {
+      min-height: 72px;
+    }
   }
 }
 
@@ -1335,20 +1465,33 @@
     display: inline-block;
     vertical-align: bottom;
   }
+  /* A short link at the end of a sentence ("Open Settings") wraps as one piece, never "Open / Settings". */
+  :where(.lg-ask-off, .lg-hint, .lg-draftoff, .lg-muted) > a.lg-link {
+    white-space: nowrap;
+  }
   /* User strings that may hold one long word (emails, URLs, company names). */
   .lg-wrap-any {
     min-width: 0;
     overflow-wrap: anywhere;
   }
 
-  /* Tap targets: at least 44 px tall on touch screens (padding, not font size). */
-  @media (pointer: coarse) {
+  /* Tap targets: at least 44 px on touch screens and phone-width windows (padding, not font size).
+     Desktop keeps its denser 32 to 38 px controls. */
+  @media (pointer: coarse), (max-width: 760px) {
     .lg-btn,
     summary,
     .lg-chipbody,
     .lg-linkbtn,
     .lg-omenu-item,
-    .lg-seg-opt {
+    .lg-seg-opt,
+    .lg-back {
+      min-height: 44px;
+    }
+    .lg-omenu-btn,
+    .lg-copybtn {
+      min-width: 44px;
+    }
+    .lg-copybtn {
       min-height: 44px;
     }
   }
@@ -1360,6 +1503,8 @@
   .lg-skel-sub,
   .lg-skel-back,
   .lg-skel-bar,
+  .lg-skel-box,
+  .lg-skel-tool,
   .lg-seg-pend[data-pending] {
     animation: none !important;
   }
