@@ -27,6 +27,10 @@ export type Table = { headers: string[]; rows: { row: number; cells: string[] }[
 // Parses CSV text into headers and rows. `row` is the spreadsheet row number (the header is row
 // 1), so messages match what people see in Google Sheets or Excel. Handles a byte-order mark,
 // Windows line endings, quoted commas and line breaks, and blank lines; refuses broken quoting.
+// A quote mark opened and never closed: everything after it reads as one cell, so the file can't
+// be split into rows past that point.
+export const unclosedQuote = (row: number) =>
+  `Row ${row} has a quote mark (") that opens but never closes, so Coppice can't tell where that row ends. Open the file in a text editor, delete that " or add the closing one on row ${row}, save, and choose the file again.`;
 const NOT_UTF8 = "This file isn't UTF-8 text. In Excel choose CSV UTF-8; in Google Sheets, File, Download, Comma-separated values.";
 export function parseCsv(text: string): ActionResult<Table> {
   // A NUL character means binary or UTF-16 text read the wrong way; Postgres would refuse it.
@@ -34,8 +38,10 @@ export function parseCsv(text: string): ActionResult<Table> {
   const parsed = Papa.parse<string[]>(text.replace(/^﻿/, ""), { skipEmptyLines: false });
   const quoteError = parsed.errors.find((e) => e.type === "Quotes");
   if (quoteError) {
-    // Papa Parse always says which record a quote error is in (0 is the header row).
-    return { ok: false, error: `Row ${(quoteError.row as number) + 1} has a quote that never closes. Fix it in the sheet and export again.` };
+    // Papa Parse always says which record a quote error is in (0 is the header row). The row can't
+    // be skipped alone: an open quote swallows every line after it, so where the row ends is lost.
+    // The message says exactly what to change.
+    return { ok: false, error: unclosedQuote((quoteError.row as number) + 1) };
   }
 
   const [headerCells = [], ...records] = parsed.data;
