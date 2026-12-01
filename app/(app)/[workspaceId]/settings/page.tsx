@@ -136,7 +136,6 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
   const ownerCount = rows.filter((r) => r.role === "owner").length;
 
   const ids = <input type="hidden" name="workspaceId" value={workspaceId} />;
-  const mcpQuiet = !workspace.mcpEnabled && connections.length === 0 && activity.length === 0;
   const connectSteps = (
     <ol className="lg-mcp-steps">
       <li>
@@ -444,71 +443,64 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
                 {connectSteps}
               </Disclosure>
             )}
-            {/* Off, with nothing connected and nothing changed: the two empty lists are left out. */}
-            {mcpQuiet ? (
-              <p className="mt-4">No assistant is connected here yet, and none has changed anything.</p>
+            <h3 className="lg-h3 mt-4" id="set-mcp-mine">
+              Your connected assistants
+            </h3>
+            <p className="lg-hint max-w-[66ch]">
+              Only you see this list. Removing the connector in your assistant may not end its access; Disconnect here ends it at once, in
+              every workspace you are in. An owner turning assistants off blocks every one in this workspace until it is turned back on.
+            </p>
+            {connections.length === 0 ? (
+              <p className="mt-2">None connected.</p>
             ) : (
-              <>
-                <h3 className="lg-h3 mt-4" id="set-mcp-mine">
-                  Your connected assistants
-                </h3>
-                <p className="lg-hint max-w-[66ch]">
-                  Only you see this list. Removing the connector in your assistant may not end its access; Disconnect here ends it at once, in
-                  every workspace you are in. An owner turning assistants off blocks every one in this workspace until it is turned back on.
-                </p>
-                {connections.length === 0 ? (
-                  <p className="mt-2">None connected.</p>
-                ) : (
-                  <div className="lg-set-invites !mt-2">
-                    <ShowMore initial={5} label="assistants" as="ul" listClassName="lg-invitelist" listLabel="Your connected assistants">
-                      {connections.map((c) => (
-                        <li key={c.clientId}>
-                          <div className="lg-invite-text">
-                            {/* The name is whatever the assistant registered with: cleaned, and isolated so it can't reorder the text around it. */}
-                            <p className="lg-invite-email">
-                              <bdi>{c.name}</bdi>
-                            </p>
-                            <p className="lg-hint">
-                              {!workspace.mcpEnabled && <>Off in this workspace · </>}
-                              Returns to {c.returnsTo} · {accessLabel(c)} · allowed {day(c.allowedAt)}
-                              {c.identifiedBy && (
-                                <>
-                                  {" "}
-                                  · Its details come from <bdi>{c.identifiedBy}</bdi>
-                                </>
-                              )}
-                              {c.lastRenewedAt && <> · last connected {day(c.lastRenewedAt)}</>}
-                            </p>
-                          </div>
-                          <ActionForm
-                            action={disconnectAssistant}
-                            submitLabel="Disconnect"
-                            submitAriaLabel={`Disconnect ${isolate(c.name)}`}
-                            confirmMessage={`Disconnect ${isolate(c.name)}? It loses access to Coppice at once, in every workspace. To use it again, connect it again.`}
-                            successMessage={`${isolate(c.name)} disconnected.`}
-                            focusAfter="#set-mcp-mine"
-                            leaveRow
-                            refreshOnError
-                            className="lg-invite-cancel"
-                            small
-                          >
-                            {ids}
-                            <input type="hidden" name="clientId" value={c.clientId} />
-                          </ActionForm>
-                        </li>
-                      ))}
-                    </ShowMore>
-                  </div>
-                )}
-                <h3 className="lg-h3 mt-4" id="set-mcp-changes">
-                  What assistants changed
-                </h3>
-                <p className="lg-hint max-w-[66ch]">
-                  Every member sees this list, with each assistant&apos;s name. Lines about who is leaving show to owners only. It shows the last {ACTIVITY_SHOWN} changes in this workspace, newest first.
-                </p>
-                <AssistantActivityList items={activity} />
-              </>
+              <div className="lg-set-invites !mt-2">
+                <ShowMore initial={5} label="assistants" as="ul" listClassName="lg-invitelist" listLabel="Your connected assistants">
+                  {connections.map((c) => (
+                    <li key={c.clientId}>
+                      <div className="lg-invite-text">
+                        {/* The name is whatever the assistant registered with: cleaned, and isolated so it can't reorder the text around it. */}
+                        <p className="lg-invite-email">
+                          <bdi>{c.name}</bdi>
+                        </p>
+                        <p className="lg-hint">
+                          {!workspace.mcpEnabled && <>Off in this workspace · </>}
+                          Returns to {c.returnsTo} · {accessLabel(c)} · allowed {day(c.allowedAt)}
+                          {c.identifiedBy && (
+                            <>
+                              {" "}
+                              · Its details come from <bdi>{c.identifiedBy}</bdi>
+                            </>
+                          )}
+                          {c.lastRenewedAt && <> · last connected {day(c.lastRenewedAt)}</>}
+                        </p>
+                      </div>
+                      <ActionForm
+                        action={disconnectAssistant}
+                        submitLabel="Disconnect"
+                        submitAriaLabel={`Disconnect ${isolate(c.name)}`}
+                        confirmMessage={`Disconnect ${isolate(c.name)}? It loses access to Coppice at once, in every workspace. To use it again, connect it again.`}
+                        successMessage={`${isolate(c.name)} disconnected.`}
+                        focusAfter="#set-mcp-mine"
+                        leaveRow
+                        refreshOnError
+                        className="lg-invite-cancel"
+                        small
+                      >
+                        {ids}
+                        <input type="hidden" name="clientId" value={c.clientId} />
+                      </ActionForm>
+                    </li>
+                  ))}
+                </ShowMore>
+              </div>
             )}
+            <h3 className="lg-h3 mt-4" id="set-mcp-changes">
+              What assistants changed
+            </h3>
+            <p className="lg-hint max-w-[66ch]">
+              Every member sees this list, with each assistant&apos;s name. Lines about who is leaving show to owners only. It shows the last {ACTIVITY_SHOWN} changes in this workspace, newest first.
+            </p>
+            <AssistantActivityList items={activity} />
             {isOwner ? (
               <ActionForm
                 action={updateMcpSettings}
