@@ -178,6 +178,8 @@ export function CsvImporter({ workspaceId, preview, run, smart }: Props) {
   const suggested = new Set([...(view?.defaultSkips ?? []), ...doNotContact.keys()]);
   const open = groups.filter((g) => !confirmed.has(g.key));
   const importing = view ? view.rowCount - view.errors.length - skips.size : 0;
+  // Rows in groups nobody has decided yet that will be skipped as things stand (the suggestion).
+  const undecidedSkips = new Set(open.flatMap((g) => g.rows.map((r) => r.row)).filter((row) => skips.has(row))).size;
 
   // Picking a file: checked here first (name and size), so a wrong file is refused at once.
   // A refused file leaves whatever is on the page as it was.
@@ -313,7 +315,8 @@ export function CsvImporter({ workspaceId, preview, run, smart }: Props) {
               <span role="status">Reading {file.name}...</span>
             ) : (
               <>
-                Drop a .csv here or{" "}
+                {/* A touch screen has nothing to drop from: only the button shows there (import.css). */}
+                <span className="lg-dropwords">Drop a .csv here or </span>
                 <span className="lg-filerow">
                   {input}
                   <label htmlFor={inputId} className="lg-btn lg-btn-primary">
@@ -367,6 +370,7 @@ export function CsvImporter({ workspaceId, preview, run, smart }: Props) {
         importing={importing}
         skipping={skips.size}
         toReview={open.length}
+        undecidedSkips={undecidedSkips}
         errored={view.errors.length}
         zeroReason={zeroReason}
         onJump={open.length > 0 ? () => jumpTo(open.find((g) => g.key === current)?.key ?? open[0].key) : null}
