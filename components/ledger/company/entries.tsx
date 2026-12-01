@@ -220,12 +220,14 @@ export function OutreachBlock({
   canMarkReply,
   canUnmarkReply = false,
   declined = false,
-  claimable,
+  emptyHint,
 }: {
   workspaceId: string;
   companyId: string;
   companyName: string;
-  claimable: boolean;
+  // Under "No outreach logged yet.": what to do next, which depends on who holds the company (the
+  // page decides). Nothing on a closed or archived company.
+  emptyHint?: ReactNode;
   outreach: OutreachData[];
   total: number;
   thisYear: number;
@@ -246,7 +248,7 @@ export function OutreachBlock({
       {outreach.length === 0 ? (
         <Empty kind="outreach">
           <p className="lg-empty-title">No outreach logged yet.</p>
-          {claimable && <p>Claim it if it is free, then log your first email or call.</p>}
+          {emptyHint && <p>{emptyHint}</p>}
         </Empty>
       ) : (
         <>

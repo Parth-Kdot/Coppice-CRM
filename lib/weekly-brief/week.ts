@@ -38,3 +38,14 @@ export function isOpenByDefault(today: string): boolean {
   const weekday = weekdayOf(today);
   return weekday >= 1 && weekday <= 4;
 }
+
+// The cookie that remembers whether the person last left the brief open or closed.
+export const BRIEF_COOKIE = "lg-brief";
+
+// Does the card start open? The person's last choice wins. Without one: closed for officers and on
+// phones (it would push the claim list a whole screen down); for owners, open Monday to Thursday.
+export function briefOpen({ choice, owner, phone, openByDefault }: { choice: string | undefined; owner: boolean; phone: boolean; openByDefault: boolean }): boolean {
+  if (choice === "open") return true;
+  if (choice === "closed") return false;
+  return owner && !phone && openByDefault;
+}

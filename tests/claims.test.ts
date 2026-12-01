@@ -106,7 +106,7 @@ describe("claimCompany", () => {
   it("refuses while someone else holds it, saying who and until when", async () => {
     const id = await company();
     await claimCompany(OWNER, id);
-    expect(await claimCompany(OFFICER, id)).toEqual({ ok: false, error: expect.stringMatching(/^ownerA claimed this first\. They hold it until /) });
+    expect(await claimCompany(OFFICER, id)).toEqual({ ok: false, error: expect.stringMatching(/^ownerA claimed this first and holds it until /) });
     // The short date used everywhere ("Nov 21"), no clock time.
     expect(await claimCompany(OFFICER, id)).toEqual({ ok: false, error: expect.stringMatching(/until [A-Z][a-z]{2} \d{1,2}\.$/) });
     expect((await row(id)).claimedById).toBe("ownerA");

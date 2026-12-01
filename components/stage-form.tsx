@@ -6,7 +6,7 @@ import { focusSoon } from "@/components/ledger/focus";
 import { ChevronDownIcon } from "@/components/ledger/icons";
 import { MoveMenu } from "@/components/ledger/move-menu";
 import { useConfirm, useNotify } from "@/components/ledger/providers";
-import { ReplyPrompt } from "@/components/ledger/reply-prompt";
+import { ReplyPrompt, singleReply, useQuickReply } from "@/components/ledger/reply-prompt";
 import type { Stage } from "@/generated/prisma/enums";
 import type { ReplyChoice } from "@/lib/companies";
 import { closeQuestion, STAGE_LABELS, TERMINAL_STAGES } from "@/lib/stages";
@@ -68,6 +68,7 @@ export function StageMover({ workspaceId, companyId, companyName, stage, action,
   const [choices, setChoices] = useState<{ list: ReplyChoice[]; declined: boolean } | null>(null);
   const confirm = useConfirm();
   const notify = useNotify();
+  const quickReply = useQuickReply();
   // Where focus goes once a move (and its reply question) is done.
   const after = useRef('[data-tour="stage-move"]');
 
@@ -98,12 +99,22 @@ export function StageMover({ workspaceId, companyId, companyName, stage, action,
         from?.focus();
         return;
       }
-      notify(`Moved to ${STAGE_LABELS[to]}.`);
+      const moved = `Moved to ${STAGE_LABELS[to]}.`;
       // Back to the control that opened the menu, if it stays: a closed company has no Move
       // button, so a move into Committed or Declined (or one made from the ⋯ menu) ends on the ⋯ button.
       after.current = !TERMINAL_STAGES.includes(to) && from?.dataset.tour === "stage-move" ? '[data-tour="stage-move"]' : '[data-tour="company-more"]';
-      if (result.data?.replyChoices) setChoices({ list: result.data.replyChoices, declined: to === "DECLINED" });
-      else startTransition(() => focusSoon(after.current));
+      const list = result.data?.replyChoices;
+      const declined = to === "DECLINED";
+      // One outreach entry: it got the reply, so it is marked without asking (with "Not the reply" in the note).
+      const single = list ? singleReply(list, declined) : "none";
+      if (list && single === null) {
+        notify(moved);
+        setChoices({ list, declined });
+        return;
+      }
+      if (single !== "none" && single !== null) await quickReply({ workspaceId, companyId, choice: single, moved });
+      else notify(moved);
+      startTransition(() => focusSoon(after.current));
     });
   };
 

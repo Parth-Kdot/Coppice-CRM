@@ -171,6 +171,13 @@ export function LogOutreachForm({ workspaceId, companyId, action, today, aiDraft
         onSuccess={() => {
           setLogged((n) => n + 1);
           setClientKey(newKey());
+          // React resets the form's radios to their first-render choice after a save, so the chips
+          // read "Email" and "7 days" again. Bring the state back to match, so the hint below and the
+          // date that is posted next agree with what the chips show.
+          setChannel("EMAIL");
+          setFollowMode("7");
+          setFollowPicked(null);
+          setOpen(false);
         }}
         className={`lg-logform ${compact ? "lg-logform-compact" : ""}`}
       >

@@ -10,7 +10,7 @@ import { ChevronRightIcon } from "./icons";
 //   variant "section" (default): an h2-sized summary with a ruled top, for a block of the page.
 //   variant "inline": a link-sized summary, for "How do I export?" under a paragraph.
 //   defaultOpen opens it on first render; after that the person's toggle wins. `id` and
-//   `data-tour` go on the <details>.
+//   `data-tour` go on the <details>. onToggle (from a client component only) hears each open and close.
 //
 // LazyDisclosure (re-exported from ./lazy-disclosure, a client component) takes the same props plus
 // onOpen, and mounts its children only after the first open: for heavy forms (contact edit,
@@ -24,13 +24,21 @@ export type DisclosureProps = {
   variant?: "section" | "inline";
   className?: string;
   "data-tour"?: string;
+  onToggle?: (open: boolean) => void;
   children: ReactNode;
 };
 
-export function Disclosure({ summary, count, defaultOpen = false, id, variant = "section", className = "", "data-tour": dataTour, children }: DisclosureProps) {
+export function Disclosure({ summary, count, defaultOpen = false, id, variant = "section", className = "", "data-tour": dataTour, onToggle, children }: DisclosureProps) {
   const shown = typeof count === "number" ? formatCount(count) : count;
   return (
-    <details id={id} className={`lg-disc ${className}`.trim()} data-variant={variant} data-tour={dataTour} open={defaultOpen || undefined}>
+    <details
+      id={id}
+      className={`lg-disc ${className}`.trim()}
+      data-variant={variant}
+      data-tour={dataTour}
+      open={defaultOpen || undefined}
+      onToggle={onToggle ? (event) => onToggle(event.currentTarget.open) : undefined}
+    >
       <summary className="lg-disc-summary">
         <ChevronRightIcon size={16} className="lg-disc-chev" />
         <span className="lg-disc-title">{summary}</span>

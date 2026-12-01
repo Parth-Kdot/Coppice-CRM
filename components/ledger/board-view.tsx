@@ -20,7 +20,7 @@ import { MoveMenu, type MoveMenuAction } from "./move-menu";
 import { OverflowMenu, type OverflowItem } from "./overflow-menu";
 import { useCoarsePointer } from "./palette";
 import { useConfirm, useNotify } from "./providers";
-import { ReplyPrompt } from "./reply-prompt";
+import { ReplyPrompt, singleReply, useQuickReply } from "./reply-prompt";
 import { Count, Empty } from "./shared";
 import { MoreLink } from "./show-more";
 import "./board.css";
@@ -84,6 +84,7 @@ export function BoardView(props: Props) {
   } = props;
   const notify = useNotify();
   const confirm = useConfirm();
+  const quickReply = useQuickReply();
   const [, startTransition] = useTransition();
   const [only, setOnly] = useState<Stage | null>(null);
   const [menu, setMenu] = useState<Menu | null>(null);
@@ -252,9 +253,20 @@ export function BoardView(props: Props) {
       const [result] = await Promise.all([moveStage(null, form), moved]);
       if (result.ok) {
         flash(id);
-        if (away) notify(`Moved ${card.name} to ${STAGE_LABELS[to]}.`, "ok", { action: { label: "See it", onSelect: () => seeIt(id, to) } });
-        else notify(`Moved ${card.name} to ${STAGE_LABELS[to]}.`);
-        if (result.data?.replyChoices) setReplyAsk({ id, name: card.name, choices: result.data.replyChoices, declined: to === "DECLINED" });
+        const moved = `Moved ${card.name} to ${STAGE_LABELS[to]}.`;
+        const list = result.data?.replyChoices;
+        const declined = to === "DECLINED";
+        // One outreach entry: it got the reply, so it is marked without asking; the note says so
+        // and offers "Not the reply". More than one: ask which.
+        const single = list ? singleReply(list, declined) : "none";
+        if (single !== "none" && single !== null) {
+          await quickReply({ workspaceId, companyId: id, choice: single, moved, avoid: slipOf(id) });
+          return;
+        }
+        // The note keeps clear of the slip it is about (it moves to the top if it would cover it).
+        if (away) notify(moved, "ok", { action: { label: "See it", onSelect: () => seeIt(id, to) } });
+        else notify(moved, "ok", { avoid: slipOf(id) });
+        if (list && single === null) setReplyAsk({ id, name: card.name, choices: list, declined });
       } else {
         if (landing.current?.id === id) landing.current = null;
         restore(slip);

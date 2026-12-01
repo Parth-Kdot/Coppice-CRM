@@ -1,5 +1,5 @@
 import { describe, expect, it, test } from "vitest";
-import { isOpenByDefault, weekEndOf, weekRanges, weekStartOf } from "@/lib/weekly-brief/week";
+import { briefOpen, isOpenByDefault, weekEndOf, weekRanges, weekStartOf } from "@/lib/weekly-brief/week";
 
 // The Monday brief's week math: pure calendar dates, Monday 00:00 in West Lafayette, across the
 // daylight-saving changes.
@@ -66,5 +66,17 @@ describe("isOpenByDefault", () => {
     ["2026-11-29", false],
   ] as const)("%s open: %s", ([day, open]) => {
     expect(isOpenByDefault(day)).toBe(open);
+  });
+});
+
+describe("briefOpen", () => {
+  it("follows the last choice, else opens only for owners on a wide screen on the open days", () => {
+    expect(briefOpen({ choice: "open", owner: false, phone: true, openByDefault: false })).toBe(true);
+    expect(briefOpen({ choice: "closed", owner: true, phone: false, openByDefault: true })).toBe(false);
+    expect(briefOpen({ choice: undefined, owner: true, phone: false, openByDefault: true })).toBe(true);
+    expect(briefOpen({ choice: undefined, owner: true, phone: false, openByDefault: false })).toBe(false);
+    expect(briefOpen({ choice: undefined, owner: true, phone: true, openByDefault: true })).toBe(false);
+    expect(briefOpen({ choice: undefined, owner: false, phone: false, openByDefault: true })).toBe(false);
+    expect(briefOpen({ choice: "junk", owner: false, phone: false, openByDefault: true })).toBe(false);
   });
 });
