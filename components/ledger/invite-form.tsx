@@ -14,8 +14,9 @@ import "./pages.css";
 import "./settings.css";
 
 // The client parts of Settings > Members: the member list with one ⋯ menu per row, the invitation
-// form with "Copy invite message", the Danger zone's delete form, and the helper that opens the
-// section a link points at (#templates, #research-sources).
+// form with "Copy invite message" (and the same Copy on every invitation still waiting), the Danger
+// zone's delete form, and the helper that opens the section a link points at (#templates,
+// #research-sources).
 
 type Action<T = undefined> = (prev: ActionResult<T> | null, form: FormData) => Promise<ActionResult<T>>;
 
@@ -23,34 +24,72 @@ type Action<T = undefined> = (prev: ActionResult<T> | null, form: FormData) => P
 
 export type InviteResult = { email: string; renewed: boolean; until: string };
 
-// No email is sent, so after an invite the owner gets the words to pass on.
-function inviteMessage(origin: string, email: string, workspaceName: string): string {
-  return `${origin}/signin\nSign in with ${email} and click Join on ${workspaceName}.`;
+type InviteRole = "member" | "owner";
+
+// No email is sent, so the owner gets the words to pass on: one friendly paragraph saying what
+// Coppice is, where to sign in, that it must be the Google account for that exact email (any other
+// account sees no invitation), and when the invitation runs out.
+export function inviteMessage({ origin, email, workspaceName, role, until }: { origin: string; email: string; workspaceName: string; role: InviteRole; until: string }): string {
+  const as = role === "owner" ? "an owner" : "an officer";
+  return (
+    `Hi! You're invited to join ${workspaceName} on Coppice as ${as}. Coppice is where our officers keep one shared list of sponsor companies, ` +
+    `claim who is emailing whom, and log every follow-up so nobody double-pitches. To join, go to ${origin}/signin and sign in with Google as ${email}. ` +
+    `It has to be the Google account for that exact email address, or the invitation won't show up. Then press Join next to ${workspaceName}. ` +
+    `The invitation expires on ${until}.`
+  );
+}
+
+// Copies the invitation message to the clipboard, with a margin note saying it worked (or what to
+// tell them instead). Used after an invite and on every invitation still waiting to join.
+function useCopyInvite(workspaceName: string) {
+  const notify = useNotify();
+  return async (invite: { email: string; role: InviteRole; until: string }): Promise<boolean> => {
+    try {
+      await navigator.clipboard.writeText(inviteMessage({ origin: window.location.origin, workspaceName, ...invite }));
+      notify(`Invite message for ${invite.email} copied. Paste it into a text or an email to them.`);
+      return true;
+    } catch {
+      notify(`Could not copy. Tell them to sign in at ${window.location.origin}/signin with Google as ${invite.email}, then press Join.`, "error");
+      return false;
+    }
+  };
+}
+
+// "Copy invite" on a row of Settings > Members > Waiting to join.
+export function CopyInviteButton({ email, role, until, workspaceName }: { email: string; role: InviteRole; until: string; workspaceName: string }) {
+  const copy = useCopyInvite(workspaceName);
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    if (!copied) return;
+    const t = window.setTimeout(() => setCopied(false), 2000);
+    return () => window.clearTimeout(t);
+  }, [copied]);
+  return (
+    <button type="button" className="lg-btn lg-btn-sm" aria-label={`Copy invite message for ${email}`} onClick={async () => setCopied(await copy({ email, role, until }))}>
+      {copied ? "Copied" : "Copy invite"}
+    </button>
+  );
 }
 
 export function InviteForm({ workspaceId, workspaceName, action }: { workspaceId: string; workspaceName: string; action: Action<InviteResult> }) {
   const id = useId();
   const notify = useNotify();
-  const [role, setRole] = useState<"member" | "owner">("member");
-  const [copied, setCopied] = useState("");
+  const [role, setRole] = useState<InviteRole>("member");
+  const copyInvite = useCopyInvite(workspaceName);
+  // The role the last invitation was sent with, for its message (the chips may change afterwards).
+  const [sentRole, setSentRole] = useState<InviteRole>("member");
   const [state, formAction, pending] = useActionState(async (prev: ActionResult<InviteResult> | null, data: FormData) => {
     const result = await action(prev, data);
     if (result.ok) {
-      notify(result.data.renewed ? `Already invited; renewed until ${result.data.until}.` : "Invitation created.");
-      setCopied("");
+      notify(result.data.renewed ? `Already invited; renewed until ${result.data.until}.` : "Invitation created. Copy the message below and send it to them.");
+      setSentRole(data.get("role") === "owner" ? "owner" : "member");
     }
     return result;
   }, null);
   const last = state?.ok ? state.data : null;
 
   const copy = async () => {
-    if (!last) return;
-    try {
-      await navigator.clipboard.writeText(inviteMessage(window.location.origin, last.email, workspaceName));
-      setCopied("Copied. Paste it into a message to them.");
-    } catch {
-      setCopied("Could not copy. Tell them to sign in with this email and click Join.");
-    }
+    if (last) await copyInvite({ email: last.email, role: sentRole, until: last.until });
   };
 
   return (
@@ -75,7 +114,7 @@ export function InviteForm({ workspaceId, workspaceName, action }: { workspaceId
             type="email"
             required
             maxLength={254}
-            placeholder="name@purdue.edu"
+            placeholder="officer@school.edu"
             autoComplete="off"
             className="lg-input"
           />
@@ -102,14 +141,12 @@ export function InviteForm({ workspaceId, workspaceName, action }: { workspaceId
       {last && (
         <div className="lg-invitecopy">
           <p className="lg-wrap-any">
-            {last.renewed ? "Renewed" : "Invited"} <strong>{last.email}</strong> until {last.until}. No email is sent.
+            {last.renewed ? "Renewed" : "Invited"} <strong>{last.email}</strong> until {last.until}. Coppice sends no email, so send them the invite
+            message yourself.
           </p>
-          <button type="button" className="lg-btn lg-btn-sm" onClick={copy} data-tour="invite-copy">
+          <button type="button" className="lg-btn lg-btn-sm lg-btn-primary" onClick={copy} data-tour="invite-copy">
             Copy invite message
           </button>
-          <p className="lg-hint" role="status">
-            {copied}
-          </p>
         </div>
       )}
     </div>

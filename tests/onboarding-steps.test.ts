@@ -71,10 +71,27 @@ describe("basicsSteps", () => {
     expect(steps.at(-1)?.body).toBe("Recommended next: the AI tour, 7 short cards.");
   });
 
-  it("without AI set up on the server, the done card offers the AI tour as optional, not recommended", () => {
-    const body = basicsSteps({ role: "owner", empty: false, basicsRole: null, aiCards: 3, aiConfigured: false }).at(-1)?.body ?? "";
-    expect(body).toMatch(/^Optional: the AI tour, 3 short cards\./);
-    expect(body).not.toMatch(/Recommended/);
+  it("without AI working here, the done card doesn't offer the AI tour now", () => {
+    for (const role of ["owner", "member"] as const) {
+      const unset = basicsSteps({ role, empty: false, basicsRole: null, aiCards: 3, aiConfigured: false }).at(-1)?.body ?? "";
+      expect(unset).toBe("Replay this tour any time from the account menu.");
+    }
+    // AI is off for the workspace: an owner is told the AI tour comes when they switch AI on.
+    const owner = basicsSteps({ role: "owner", empty: false, basicsRole: null, aiCards: 3, aiConfigured: true, aiOn: false }).at(-1)?.body ?? "";
+    expect(owner).toMatch(/When you switch AI on in Settings/);
+    const officer = basicsSteps({ role: "member", empty: false, basicsRole: null, aiCards: 3, aiConfigured: true, aiOn: false }).at(-1)?.body ?? "";
+    expect(officer).toBe("Replay this tour any time from the account menu.");
+    for (const body of [owner, officer]) expect(body).not.toMatch(/Recommended|short cards/);
+  });
+
+  it("an empty workspace says what the claim, log and board cards will show once companies are in", () => {
+    const steps = basicsSteps({ role: "owner", empty: true, basicsRole: null, claimWindowDays: 14 });
+    const by = (key: string) => steps.find((s) => s.key === key)!;
+    expect(by("claim").body).toMatch(/^Each company you add gets a Claim button\./);
+    expect(by("claim").body).toContain("A claim lasts 14 days.");
+    expect(by("log").body).toMatch(/will have a Log outreach form/);
+    expect(by("board").body).toMatch(/^Once companies are in/);
+    for (const step of steps) expect(step.body.length).toBeLessThanOrEqual(120);
   });
 
   test.each([1, 14, 60])("the claim card says how long a claim lasts (%i)", (days) => {

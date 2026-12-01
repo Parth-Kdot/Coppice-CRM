@@ -7,7 +7,8 @@
 //                     welcome, queue, claim, log with a follow-up, board, add or import, search,
 //                     (owners) invite, done. Officers get 8 cards, owners 9. An officer who finished
 //                     them and is now an owner gets only the invite card.
-//   aiSteps(ctx)      The optional AI tour offered after the basics, grouped by page so it moves as
+//   aiSteps(ctx)      The optional AI tour, offered after the basics when AI works here (otherwise
+//                     in Settings once an owner switches AI on, and always in the account menu), grouped by page so it moves as
 //                     little as it can: fact sheet, Smart import, Pitch Drafter, Claim Checker, Who to
 //                     contact (one company page), Ask Coppice, Explain these numbers (template stats), AI assistants,
 //                     AI usage (Settings), done. With AI
@@ -61,9 +62,11 @@ export type BasicsContext = {
   claimWindowDays?: number;
   // How many cards the AI tour has, for the done card's estimate.
   aiCards?: number;
-  // The server has an AI key. Without one the done card offers the AI tour as optional, not
-  // recommended: most of it would be about features that can't be used here yet.
+  // The server has an AI key, and an owner switched AI on for this workspace. Only then does the
+  // done card offer the AI tour: with AI unavailable or off, most of it would be about features
+  // that can't be used yet, so it is offered later instead (Settings, once AI is switched on).
   aiConfigured?: boolean;
+  aiOn?: boolean;
 };
 
 export type AiContext = {
@@ -103,7 +106,7 @@ const inviteStep: TourStep = {
   anchors: ["invite", "settings-members", '[aria-labelledby="set-invites"]', '[aria-labelledby="set-members"]'],
 };
 
-export function basicsSteps({ role, empty, basicsRole, claimWindowDays = 14, aiCards, aiConfigured = true }: BasicsContext): TourStep[] {
+export function basicsSteps({ role, empty, basicsRole, claimWindowDays = 14, aiCards, aiConfigured = true, aiOn = true }: BasicsContext): TourStep[] {
   // Finished as an officer, an owner now: the one card they have not seen.
   if (basicsRole === "member" && role === "owner") return [inviteStep];
 
@@ -131,7 +134,10 @@ export function basicsSteps({ role, empty, basicsRole, claimWindowDays = 14, aiC
       key: "claim",
       kind: "coach",
       title: "Claim before you email",
-      body: `Claim a company before you email so nobody double-pitches. A claim lasts ${days(claimWindowDays)}.`,
+      // An empty workspace has no Claim button yet: the card says where it will be.
+      body: empty
+        ? `Each company you add gets a Claim button. Claim before you email so nobody double-pitches. A claim lasts ${days(claimWindowDays)}.`
+        : `Claim a company before you email so nobody double-pitches. A claim lasts ${days(claimWindowDays)}.`,
       route: "queue",
       anchors: empty ? [] : ["queue-claim"],
       illustration: "claim",
@@ -141,7 +147,9 @@ export function basicsSteps({ role, empty, basicsRole, claimWindowDays = 14, aiC
       key: "log",
       kind: "coach",
       title: "Log it, pick a follow-up",
-      body: "After you email, log it here and pick a follow-up date. The company comes back to your queue that day.",
+      body: empty
+        ? "Each company page will have a Log outreach form. After you email, log it there and pick a follow-up date."
+        : "After you email, log it here and pick a follow-up date. The company comes back to your queue that day.",
       // An empty workspace has no company page to show yet: the drawing stands in.
       route: empty ? null : "company",
       anchors: empty ? [] : ["log-outreach", "log-followup", "company-claim"],
@@ -152,7 +160,9 @@ export function basicsSteps({ role, empty, basicsRole, claimWindowDays = 14, aiC
       key: "board",
       kind: "coach",
       title: "The board",
-      body: "Every company by stage. When a reply comes in, move it: drag it, or tap its stage mark.",
+      body: empty
+        ? "Once companies are in, the board shows every one by stage. When a reply comes in, you move it along."
+        : "Every company by stage. When a reply comes in, move it: drag it, or tap its stage mark.",
       // An empty board shows nothing yet: the drawing stands in, without leaving the page.
       route: empty ? null : "board",
       anchors: empty ? [] : ["slip-move", "board-columns"],
@@ -183,11 +193,14 @@ export function basicsSteps({ role, empty, basicsRole, claimWindowDays = 14, aiC
     key: "done",
     kind: "done",
     title: "You are set.",
-    body: aiConfigured
-      ? aiCards
-        ? `Recommended next: the AI tour, ${aiCards} short cards.`
-        : "Recommended next: the AI tour."
-      : `Optional: the AI tour${aiCards ? `, ${aiCards} short cards` : ""}. AI drafting isn't set up on this server yet.`,
+    body:
+      aiConfigured && aiOn
+        ? aiCards
+          ? `Recommended next: the AI tour, ${aiCards} short cards.`
+          : "Recommended next: the AI tour."
+        : aiConfigured && role === "owner"
+          ? "When you switch AI on in Settings, you'll be offered a short tour of what it does."
+          : "Replay this tour any time from the account menu.",
     route: "queue",
     anchors: [],
   });

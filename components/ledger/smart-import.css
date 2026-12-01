@@ -172,4 +172,30 @@
       max-width: none;
     }
   }
+
+  /* Smart import: the one failure box (what went wrong, Try again, Continue without AI). */
+  .lg-smart-fail {
+    display: grid;
+    gap: 10px;
+    margin-top: 12px;
+    padding: 10px 12px;
+    border: 1px solid var(--rust);
+    background: var(--rust-wash);
+  }
+  .lg-smart-fail-text {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    color: var(--ink);
+  }
+  .lg-smart-fail-text svg {
+    flex: none;
+    margin-top: 3px;
+    color: var(--rust);
+  }
+  .lg-smart-fail-acts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
 }

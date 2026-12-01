@@ -63,7 +63,10 @@ describe("parseCsv", () => {
     ["", "The file needs a header row with column names."],
     [" , ,\nAcme,x", "The file needs a header row with column names."],
     ["Name,Website\n\n , \n", "The file has no rows under its header."],
-    ['Name,Notes\nAcme,"never closed\nGlobex,ok', "Row 2 has a quote that never closes. Fix it in the sheet and export again."],
+    [
+      'Name,Notes\nAcme,"never closed\nGlobex,ok',
+      `Row 2 has a quote mark (") that opens but never closes, so Coppice can't tell where that row ends. Open the file in a text editor, delete that " or add the closing one on row 2, save, and choose the file again.`,
+    ],
   ] as const)("refuses %j", ([text, error]) => {
     expect(parseCsv(text)).toEqual({ ok: false, error });
   });

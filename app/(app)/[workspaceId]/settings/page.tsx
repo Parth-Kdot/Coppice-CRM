@@ -5,8 +5,9 @@ import { ActionForm } from "@/components/action-form";
 import { AssistantActivityList } from "@/components/ledger/assistant-activity";
 import { Disclosure } from "@/components/ledger/disclosure";
 import { WarningIcon } from "@/components/ledger/icons";
-import { DeleteWorkspaceForm, InviteForm, MemberList, OpenFromHash, type MemberRow } from "@/components/ledger/invite-form";
+import { CopyInviteButton, DeleteWorkspaceForm, InviteForm, MemberList, OpenFromHash, type MemberRow } from "@/components/ledger/invite-form";
 import { ResearchSourcesSection } from "@/components/ledger/research-sources";
+import { SettingSwitch } from "@/components/ledger/setting-switch";
 import { PageHead } from "@/components/ledger/shared";
 import { ShowMore } from "@/components/ledger/show-more";
 import { Stepper } from "@/components/ledger/stepper";
@@ -20,6 +21,7 @@ import { requireMembershipOr404, roleLabel } from "@/lib/authz";
 import { day } from "@/lib/dates";
 import { prisma } from "@/lib/db";
 import { verifiedFacts } from "@/lib/facts";
+import { getProgress } from "@/lib/onboarding";
 import { AI_LIMIT_MAX, CLAIM_WINDOW_MAX_DAYS, CLAIM_WINDOW_MIN_DAYS, WORKSPACE_NAME_MAX } from "@/lib/limits";
 import { mcpResourceUrl } from "@/lib/mcp/config";
 import { ACTIVITY_SHOWN, listActivity } from "@/lib/mcp/activity-list";
@@ -53,6 +55,10 @@ export async function generateMetadata({ params }: PageProps<"/[workspaceId]/set
 }
 
 const METER_CELLS = 20;
+
+// Everything the workspace's AI switch turns on, said the same way to owners and officers.
+const AI_FEATURES =
+  "pitch drafts and the Claim Checker, Who to contact research briefs, Prospect Scout, Smart import, the Monday brief, Ask Coppice, Time Capsule cards read from notes, Explain these numbers on Template stats, and the Template Lab";
 
 // A name an assistant registered with, set apart (first-strong isolate) inside a sentence, so a
 // name in a right-to-left script can't reorder the punctuation around it, as <bdi> does in the row.
@@ -105,7 +111,8 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
   ]);
   // The running experiment's templates are locked in the list below (their text, and archiving them).
   // The verified facts' numbers feed the template rule warnings. Two connections at most.
-  const [experiment, facts] = await Promise.all([getExperimentView(me), verifiedFacts(me)]);
+  // The person's tour progress (one more connection, three at most), for the AI tour offered once AI is on.
+  const [experiment, facts, progress] = await Promise.all([getExperimentView(me), verifiedFacts(me), getProgress(me)]);
   const state = aiState(ai.enabled);
   const aiOn = state === "on";
   // The owner's feature switches (lib/features.ts). Research pages only feed the brief and Scout,
@@ -129,6 +136,17 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
   const ownerCount = rows.filter((r) => r.role === "owner").length;
 
   const ids = <input type="hidden" name="workspaceId" value={workspaceId} />;
+  const mcpQuiet = !workspace.mcpEnabled && connections.length === 0 && activity.length === 0;
+  const connectSteps = (
+    <ol className="lg-mcp-steps">
+      <li>
+        In your assistant, add a custom connector (or remote MCP server) with this address:
+        <code className="lg-mcp-url">{mcpResourceUrl()}</code>
+      </li>
+      <li>Sign in with Google, with the same account you use for Coppice.</li>
+      <li>Coppice shows what the assistant asks for. Allow it, or deny it.</li>
+    </ol>
+  );
   const filled = ai.limit > 0 ? Math.min(METER_CELLS, Math.ceil((ai.used / ai.limit) * METER_CELLS)) : ai.used > 0 ? METER_CELLS : 0;
   const atLimit = ai.used >= ai.limit;
   const claimLine = `Claims last ${workspace.claimWindowDays} ${workspace.claimWindowDays === 1 ? "day" : "days"}`;
@@ -172,19 +190,27 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
                           {roleLabel(toRole(invite.role ?? "member"))} · pending until {day(invite.expiresAt)}
                         </p>
                       </div>
-                      <ActionForm
-                        action={cancelInvitation}
-                        submitLabel="Cancel"
-                        submitAriaLabel={`Cancel invitation for ${invite.email}`}
-                        successMessage="Invitation canceled."
-                        focusAfter="#set-members"
-                        leaveRow
-                        className="lg-invite-cancel"
-                        small
-                      >
-                        {ids}
-                        <input type="hidden" name="invitationId" value={invite.id} />
-                      </ActionForm>
+                      <div className="lg-invite-acts">
+                        <CopyInviteButton
+                          email={invite.email}
+                          role={toRole(invite.role ?? "member")}
+                          until={day(invite.expiresAt)}
+                          workspaceName={workspace.name}
+                        />
+                        <ActionForm
+                          action={cancelInvitation}
+                          submitLabel="Cancel"
+                          submitAriaLabel={`Cancel invitation for ${invite.email}`}
+                          successMessage="Invitation canceled."
+                          focusAfter="#set-members"
+                          leaveRow
+                          className="lg-invite-cancel"
+                          small
+                        >
+                          {ids}
+                          <input type="hidden" name="invitationId" value={invite.id} />
+                        </ActionForm>
+                      </div>
                     </li>
                   ))}
                 </ShowMore>
@@ -233,17 +259,41 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
           </p>
         )}
 
-        <Disclosure summary="AI" count={aiSummary} data-tour="ai-usage">
-          <p className="lg-set-note">AI drafts emails from your verified facts. Email addresses and phone numbers in US or international (+) format are masked.</p>
+        <Disclosure summary="AI" count={aiSummary} data-tour="ai-usage" id="ai">
           {state === "unavailable" &&
             (isOwner ? (
-              <p className="lg-error">
+              <p className="lg-error !mt-0 mb-3">
                 <WarningIcon size={16} />
-                <span>AI isn&apos;t set up on this server yet: it needs a GEMINI_API_KEY.</span>
+                <span>AI isn&apos;t set up on this server yet: it needs a GEMINI_API_KEY. The switch is saved and takes effect once it is.</span>
               </p>
             ) : (
-              <p>AI isn&apos;t available yet. Everything else works.</p>
+              <p className="mb-3">AI isn&apos;t available yet. Everything else works.</p>
             ))}
+          {isOwner ? (
+            <SettingSwitch
+              title="AI for this workspace"
+              enabled={ai.enabled}
+              fields={{ workspaceId, limit: String(ai.limit) }}
+              action={updateAiSettings}
+              onText="Saved. AI is on for everyone in this workspace."
+              offText="Saved. AI is off. Everything else keeps working."
+              tourHref={state === "unavailable" || progress?.aiDoneAt ? null : `/${workspaceId}/settings?tour=ai`}
+              dataTour="ai-switch"
+              description={
+                <>
+                  <p>Turns on, for everyone here: {AI_FEATURES}. Everything else works with it off.</p>
+                  <p>Saved as soon as you switch it. AI assistants (MCP) have their own switch, below.</p>
+                </>
+              }
+            />
+          ) : (
+            <div className="lg-set-note">
+              <p>
+                AI is <strong>{state === "on" ? "on" : "off"}</strong> for this workspace. Only an owner can change that.
+              </p>
+              <p className="lg-hint mt-1">When it is on, it covers {AI_FEATURES}.</p>
+            </div>
+          )}
           {state !== "unavailable" && (
             <div className="lg-usage">
               <p className="lg-usage-line">
@@ -265,72 +315,19 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
               )}
             </div>
           )}
-          <Disclosure variant="inline" summary="What is sent to Google and Groq" className="lg-set-privacy">
-            <p className="max-w-[66ch]">
-              Drafts pitch emails from facts your workspace has verified. AI runs on Google&apos;s free Gemini tier, which may use what
-              it&apos;s sent to improve Google&apos;s products. Contact names are filled in after a draft comes back, and email addresses and
-              phone numbers in US or international (+) format are masked. A name in your packet, a note or an edited draft can still reach it, so leave those out. A
-              template you base a draft on is sent too, masked the same way, so keep names out of templates. A draft request carries
-              your verified facts, the company&apos;s name, industry, website and stage, the contact&apos;s job title and any note you add. For a
-              follow-up it also carries the date and channel of each of the last five earlier outreach entries, whether they replied and whether that reply was followed by a decline, and the
-              subject of its AI draft with the names put back to placeholders.
-              {flags.SHOW_RESEARCH_BRIEF && (
-                <>
-              {" "}A &ldquo;Who to contact&rdquo; brief sends Gemini only the public text and addresses of the research pages an owner approved, with email
-              addresses and phone numbers masked, plus the company&apos;s name and website and your verified facts that name a sponsorship tier or price,
-              so the brief can suggest which tier to ask for; never your notes or contacts.
-                </>
-              )}
-              {" "}The claim check on a draft also sends the research brief items someone accepted for that company (the brief&apos;s own text,
-              written from public pages an owner approved, never the notes field itself) and a summary of the company&apos;s history by board
-              year: how many outreach entries and replies, and the month of any move to Committed or Declined. Never note text, names or who did what.
-              {flags.SHOW_PROSPECT_SCOUT && (
-                <>
-                  {" "}Prospect Scout sends Gemini only the public text of pages an owner marked for Scout, image descriptions included, with email
-                  addresses and phone numbers masked the same way, never your companies, notes or contacts.
-                </>
-              )}
-            </p>
-            <p className="max-w-[66ch]">
-              &ldquo;Explain these numbers&rdquo; on the stats page sends Gemini your template names and the numbers on that page (sends, replies and
-              rates), never a note, a company or a contact. The Template Lab, which proposes one-change variants of a template, sends Gemini that
-              template&apos;s text, masked like a draft&apos;s, and up to 40 of your verified facts. A template with an email address or phone number in
-              it is not sent: take contact details out first. Check with AI on a template sends Gemini that template&apos;s text and your
-              verified facts. A template with an email address or phone number in it is not sent.
-            </p>
-            <p className="max-w-[66ch]">
-              Smart import, an option on the CSV importer, sends Gemini a sheet&apos;s headers only when they are plain spreadsheet words (like
-              &ldquo;Last contacted&rdquo;), and otherwise their shape (like &ldquo;2 words&rdquo;), the company names and industries from columns plainly
-              labeled as such (like &ldquo;Company&rdquo; or &ldquo;Industry&rdquo;), and, for up to 15 sample rows, only the shape of its other cells (like
-              &ldquo;6 words, has a date&rdquo;), not their words. To spot look-alikes it also sends Gemini the sheet&apos;s company names and the names of the
-              companies already saved in this workspace, archived ones included, each cut before any note (&ldquo;Acme (ask Dana)&rdquo; is sent as
-              &ldquo;Acme&rdquo;) or left out if it is only a note; with more than 600 names in all, that check is skipped. Its free-text cells, which can include
-              names, go to Groq instead, with email addresses and phone numbers in US or international (+) format masked. Groq says it doesn&apos;t keep what it&apos;s sent by default, apart from logs it may hold for up to 30 days to
-              look into errors or abuse.
-              Ask Coppice sends Groq your question, your last few questions in that conversation, the names of companies it just showed you, and the industry names your workspace uses,
-              and Groq keeps them as described above. Notes, contacts and outreach history are not sent; answers are read from your workspace by code.
-              An AI assistant a member connects is separate (see AI assistants below): what it reads, including contact names and emails, notes and the values a change replaced in the last hour,
-              facts, templates and stats, goes to the company behind it, and Coppice&apos;s masking does not apply.
-            </p>
-            <p className="max-w-[66ch]">{CAPSULE_PRIVACY}</p>
-            <p className="max-w-[66ch]">{WEEKLY_BRIEF_PRIVACY}</p>
-          </Disclosure>
           {isOwner && (
             <ActionForm
               action={updateAiSettings}
-              submitLabel="Save"
-              submitAriaLabel="Save AI settings"
+              submitLabel="Save limit"
+              submitAriaLabel="Save AI call limit"
               successMessage="Saved."
               savedNote
               className="lg-aiform lg-aiset"
               focusAfter=".lg-aiset button[type=submit]"
             >
               {ids}
-              <label className="lg-switch">
-                <input name="enabled" type="checkbox" defaultChecked={ai.enabled} className="lg-check" />
-                <span>AI on for this workspace</span>
-              </label>
-              <p className="lg-hint">This doesn&apos;t affect AI assistants; turn those off under AI assistants below.</p>
+              {/* The switch above saves by itself; this form only changes the limit, so it sends the switch's saved value. */}
+              {ai.enabled && <input type="hidden" name="enabled" value="on" />}
               <div className="lg-setrow">
                 <span className="lg-label !mb-0">Limit</span>
                 <Stepper name="limit" label={`AI calls allowed per ${AI_WINDOW_DAYS} days`} defaultValue={ai.limit} min={0} max={AI_LIMIT_MAX} step={10} />
@@ -338,6 +335,67 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
               </div>
             </ActionForm>
           )}
+          <div className="lg-set-privacy">
+            <h3 className="lg-h3 mt-4">What is sent to Google and Groq</h3>
+            <ul className="lg-privacy-sum">
+              <li>
+                Each AI feature sends only what it needs. Most go to Google&apos;s free Gemini tier, which may use it to improve Google&apos;s products;
+                Smart import&apos;s free text, Ask Coppice, the Monday brief and the Time Capsule go to Groq.
+              </li>
+              <li>Email addresses and phone numbers are masked first. A name in a note, a packet or a template can still reach them, so keep names out.</li>
+              <li>Nothing is sent while AI is off. AI assistants a member connects are separate and see more: read AI assistants below.</li>
+            </ul>
+            <Disclosure variant="inline" summary="Full details">
+              <p className="max-w-[66ch]">
+                Drafts pitch emails from facts your workspace has verified. AI runs on Google&apos;s free Gemini tier, which may use what
+                it&apos;s sent to improve Google&apos;s products. Contact names are filled in after a draft comes back, and email addresses and
+                phone numbers in US or international (+) format are masked. A name in your packet, a note or an edited draft can still reach it, so leave those out. A
+                template you base a draft on is sent too, masked the same way, so keep names out of templates. A draft request carries
+                your verified facts, the company&apos;s name, industry, website and stage, the contact&apos;s job title and any note you add. For a
+                follow-up it also carries the date and channel of each of the last five earlier outreach entries, whether they replied and whether that reply was followed by a decline, and the
+                subject of its AI draft with the names put back to placeholders.
+                {flags.SHOW_RESEARCH_BRIEF && (
+                  <>
+                    {" "}A &ldquo;Who to contact&rdquo; brief sends Gemini only the public text and addresses of the research pages an owner approved, with email
+                    addresses and phone numbers masked, plus the company&apos;s name and website and your verified facts that name a sponsorship tier or price,
+                    so the brief can suggest which tier to ask for; never your notes or contacts.
+                  </>
+                )}
+                {" "}The claim check on a draft also sends the research brief items someone accepted for that company (the brief&apos;s own text,
+                written from public pages an owner approved, never the notes field itself) and a summary of the company&apos;s history by board
+                year: how many outreach entries and replies, and the month of any move to Committed or Declined. Never note text, names or who did what.
+                {flags.SHOW_PROSPECT_SCOUT && (
+                  <>
+                    {" "}Prospect Scout sends Gemini only the public text of pages an owner marked for Scout, image descriptions included, with email
+                    addresses and phone numbers masked the same way, never your companies, notes or contacts.
+                  </>
+                )}
+              </p>
+              <p className="max-w-[66ch]">
+                &ldquo;Explain these numbers&rdquo; on the stats page sends Gemini your template names and the numbers on that page (sends, replies and
+                rates), never a note, a company or a contact. The Template Lab, which proposes one-change variants of a template, sends Gemini that
+                template&apos;s text, masked like a draft&apos;s, and up to 40 of your verified facts. A template with an email address or phone number in
+                it is not sent: take contact details out first. Check with AI on a template sends Gemini that template&apos;s text and your
+                verified facts. A template with an email address or phone number in it is not sent.
+              </p>
+              <p className="max-w-[66ch]">
+                Smart import, an option on the CSV importer, sends Gemini a sheet&apos;s headers only when they are plain spreadsheet words (like
+                &ldquo;Last contacted&rdquo;), and otherwise their shape (like &ldquo;2 words&rdquo;), the company names and industries from columns plainly
+                labeled as such (like &ldquo;Company&rdquo; or &ldquo;Industry&rdquo;), and, for up to 15 sample rows, only the shape of its other cells (like
+                &ldquo;6 words, has a date&rdquo;), not their words. To spot look-alikes it also sends Gemini the sheet&apos;s company names and the names of the
+                companies already saved in this workspace, archived ones included, each cut before any note (&ldquo;Acme (ask Dana)&rdquo; is sent as
+                &ldquo;Acme&rdquo;) or left out if it is only a note; with more than 600 names in all, that check is skipped. Its free-text cells, which can include
+                names, go to Groq instead, with email addresses and phone numbers in US or international (+) format masked. Groq says it doesn&apos;t keep what it&apos;s sent by default, apart from logs it may hold for up to 30 days to
+                look into errors or abuse.
+                Ask Coppice sends Groq your question, your last few questions in that conversation, the names of companies it just showed you, and the industry names your workspace uses,
+                and Groq keeps them as described above. Notes, contacts and outreach history are not sent; answers are read from your workspace by code.
+                An AI assistant a member connects is separate (see AI assistants below): what it reads, including contact names and emails, notes and the values a change replaced in the last hour,
+                facts, templates and stats, goes to the company behind it, and Coppice&apos;s masking does not apply.
+              </p>
+              <p className="max-w-[66ch]">{CAPSULE_PRIVACY}</p>
+              <p className="max-w-[66ch]">{WEEKLY_BRIEF_PRIVACY}</p>
+            </Disclosure>
+          </div>
         </Disclosure>
 
         {researchShown && (isOwner || aiOn) && (
@@ -375,73 +433,82 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
                 assistants also get members&apos; emails and unverified facts. Coppice&apos;s own masking does not apply.
               </span>
             </p>
-            <h3 className="lg-h3 mt-4">How to connect</h3>
-            <ol className="lg-mcp-steps">
-              <li>
-                In your assistant, add a custom connector (or remote MCP server) with this address:
-                <code className="lg-mcp-url">{mcpResourceUrl()}</code>
-              </li>
-              <li>Sign in with Google, with the same account you use for Coppice.</li>
-              <li>Coppice shows what the assistant asks for. Allow it, or deny it.</li>
-            </ol>
-            <h3 className="lg-h3 mt-4" id="set-mcp-mine">
-              Your connected assistants
-            </h3>
-            <p className="lg-hint max-w-[66ch]">
-              Only you see this list. Removing the connector in your assistant may not end its access; Disconnect here ends it at once, in
-              every workspace you are in. An owner turning assistants off blocks every one in this workspace until it is turned back on.
-            </p>
-            {connections.length === 0 ? (
-              <p className="mt-2">None connected.</p>
+            {/* The address and steps only help once assistants are allowed: folded away while it is off. */}
+            {workspace.mcpEnabled ? (
+              <>
+                <h3 className="lg-h3 mt-4">How to connect</h3>
+                {connectSteps}
+              </>
             ) : (
-              <div className="lg-set-invites !mt-2">
-                <ShowMore initial={5} label="assistants" as="ul" listClassName="lg-invitelist" listLabel="Your connected assistants">
-                  {connections.map((c) => (
-                    <li key={c.clientId}>
-                      <div className="lg-invite-text">
-                        {/* The name is whatever the assistant registered with: cleaned, and isolated so it can't reorder the text around it. */}
-                        <p className="lg-invite-email">
-                          <bdi>{c.name}</bdi>
-                        </p>
-                        <p className="lg-hint">
-                          {!workspace.mcpEnabled && <>Off in this workspace · </>}
-                          Returns to {c.returnsTo} · {accessLabel(c)} · allowed {day(c.allowedAt)}
-                          {c.identifiedBy && (
-                            <>
-                              {" "}
-                              · Its details come from <bdi>{c.identifiedBy}</bdi>
-                            </>
-                          )}
-                          {c.lastRenewedAt && <> · last connected {day(c.lastRenewedAt)}</>}
-                        </p>
-                      </div>
-                      <ActionForm
-                        action={disconnectAssistant}
-                        submitLabel="Disconnect"
-                        submitAriaLabel={`Disconnect ${isolate(c.name)}`}
-                        confirmMessage={`Disconnect ${isolate(c.name)}? It loses access to Coppice at once, in every workspace. To use it again, connect it again.`}
-                        successMessage={`${isolate(c.name)} disconnected.`}
-                        focusAfter="#set-mcp-mine"
-                        leaveRow
-                        refreshOnError
-                        className="lg-invite-cancel"
-                        small
-                      >
-                        {ids}
-                        <input type="hidden" name="clientId" value={c.clientId} />
-                      </ActionForm>
-                    </li>
-                  ))}
-                </ShowMore>
-              </div>
+              <Disclosure variant="inline" summary={isOwner ? "How to connect, once you allow assistants" : "How to connect, once an owner allows assistants"}>
+                {connectSteps}
+              </Disclosure>
             )}
-            <h3 className="lg-h3 mt-4" id="set-mcp-changes">
-              What assistants changed
-            </h3>
-            <p className="lg-hint max-w-[66ch]">
-              Every member sees this list, with each assistant&apos;s name. Lines about who is leaving show to owners only. It shows the last {ACTIVITY_SHOWN} changes in this workspace, newest first.
-            </p>
-            <AssistantActivityList items={activity} />
+            {/* Off, with nothing connected and nothing changed: the two empty lists are left out. */}
+            {mcpQuiet ? (
+              <p className="mt-4">No assistant is connected here yet, and none has changed anything.</p>
+            ) : (
+              <>
+                <h3 className="lg-h3 mt-4" id="set-mcp-mine">
+                  Your connected assistants
+                </h3>
+                <p className="lg-hint max-w-[66ch]">
+                  Only you see this list. Removing the connector in your assistant may not end its access; Disconnect here ends it at once, in
+                  every workspace you are in. An owner turning assistants off blocks every one in this workspace until it is turned back on.
+                </p>
+                {connections.length === 0 ? (
+                  <p className="mt-2">None connected.</p>
+                ) : (
+                  <div className="lg-set-invites !mt-2">
+                    <ShowMore initial={5} label="assistants" as="ul" listClassName="lg-invitelist" listLabel="Your connected assistants">
+                      {connections.map((c) => (
+                        <li key={c.clientId}>
+                          <div className="lg-invite-text">
+                            {/* The name is whatever the assistant registered with: cleaned, and isolated so it can't reorder the text around it. */}
+                            <p className="lg-invite-email">
+                              <bdi>{c.name}</bdi>
+                            </p>
+                            <p className="lg-hint">
+                              {!workspace.mcpEnabled && <>Off in this workspace · </>}
+                              Returns to {c.returnsTo} · {accessLabel(c)} · allowed {day(c.allowedAt)}
+                              {c.identifiedBy && (
+                                <>
+                                  {" "}
+                                  · Its details come from <bdi>{c.identifiedBy}</bdi>
+                                </>
+                              )}
+                              {c.lastRenewedAt && <> · last connected {day(c.lastRenewedAt)}</>}
+                            </p>
+                          </div>
+                          <ActionForm
+                            action={disconnectAssistant}
+                            submitLabel="Disconnect"
+                            submitAriaLabel={`Disconnect ${isolate(c.name)}`}
+                            confirmMessage={`Disconnect ${isolate(c.name)}? It loses access to Coppice at once, in every workspace. To use it again, connect it again.`}
+                            successMessage={`${isolate(c.name)} disconnected.`}
+                            focusAfter="#set-mcp-mine"
+                            leaveRow
+                            refreshOnError
+                            className="lg-invite-cancel"
+                            small
+                          >
+                            {ids}
+                            <input type="hidden" name="clientId" value={c.clientId} />
+                          </ActionForm>
+                        </li>
+                      ))}
+                    </ShowMore>
+                  </div>
+                )}
+                <h3 className="lg-h3 mt-4" id="set-mcp-changes">
+                  What assistants changed
+                </h3>
+                <p className="lg-hint max-w-[66ch]">
+                  Every member sees this list, with each assistant&apos;s name. Lines about who is leaving show to owners only. It shows the last {ACTIVITY_SHOWN} changes in this workspace, newest first.
+                </p>
+                <AssistantActivityList items={activity} />
+              </>
+            )}
             {isOwner ? (
               <ActionForm
                 action={updateMcpSettings}
