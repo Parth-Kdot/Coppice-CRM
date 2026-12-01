@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync } from "node:fs";
-import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { GET as cronGet } from "@/app/api/cron/purge-previous-versions/route";
 import type { Membership } from "@/lib/authz";
 import { claimCompany, dbNow } from "@/lib/claims";
@@ -362,6 +362,21 @@ describe("the cleanup", () => {
     expect(await response.text()).toBe("");
     expect((await allVersions()).map((r) => r.id)).toEqual([two.id]);
     expect((await cronGet(new Request("http://localhost/api/cron/purge-previous-versions"))).status).toBe(204);
+  });
+
+  it("in production without CRON_SECRET it still runs but logs a warning", async () => {
+    const before = process.env.VERCEL_ENV;
+    process.env.VERCEL_ENV = "production";
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const response = await cronGet(new Request("http://localhost/api/cron/purge-previous-versions"));
+      expect(response.status).toBe(204);
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining("CRON_SECRET is not set"));
+    } finally {
+      warn.mockRestore();
+      if (before === undefined) delete process.env.VERCEL_ENV;
+      else process.env.VERCEL_ENV = before;
+    }
   });
 
   it("with CRON_SECRET set, a call without it gets 401 and deletes nothing, and one with it gets 204", async () => {
