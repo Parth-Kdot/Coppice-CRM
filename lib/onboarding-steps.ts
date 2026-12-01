@@ -174,7 +174,9 @@ export function basicsSteps({ role, empty, basicsRole, claimWindowDays = 14, aiC
       title: "Add companies",
       body: "Bring in your sponsor spreadsheet or add one company. Look-alikes are caught for you.",
       route: "queue",
-      anchors: empty ? (role === "owner" ? ["firstrun-import"] : ["firstrun-add"]) : ["add-menu"],
+      // An owner's first-run checklist: the card points at its steps as a whole and sits under them,
+      // so it never covers "Add a company" while it describes it.
+      anchors: empty ? (role === "owner" ? ["firstrun-steps", "firstrun-import"] : ["firstrun-add"]) : ["add-menu"],
       phoneAnchors: empty ? undefined : ["tab-add"],
     },
     {
@@ -201,7 +203,9 @@ export function basicsSteps({ role, empty, basicsRole, claimWindowDays = 14, aiC
         : aiConfigured && role === "owner"
           ? "When you switch AI on in Settings, you'll be offered a short tour of what it does."
           : "Replay this tour any time from the account menu.",
-    route: "queue",
+    // Shown on whatever page the last card left you (often Settings with the invite form open), so
+    // finishing never takes away what you were just doing.
+    route: null,
     anchors: [],
   });
   return steps;
@@ -359,7 +363,8 @@ export function aiSteps({ role, aiConfigured, aiOn, mcpOn, empty = false, resear
     kind: "done",
     title: "That is the AI tour.",
     body: "Replay either tour from the account menu.",
-    route: "queue",
+    // Stays on the page of the last card, like the basics' done card.
+    route: null,
     anchors: [],
   });
   return steps;

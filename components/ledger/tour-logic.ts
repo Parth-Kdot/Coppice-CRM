@@ -9,8 +9,10 @@ export type Box = { top: number; left: number; width: number; height: number };
 export type CardPlace = { place: "beside"; left: number; top: number } | { place: "dock" | "center" | "sheet" };
 
 // Desktop: beside the control (under it, or above when there is no room), never over it. A control
-// taller than about half the screen (the queue, the board) keeps the card docked in the corner,
-// and a card with no control on the page sits centred. Phone: always the bottom sheet (CSS).
+// taller than about half the screen (the queue, the board) keeps the card docked in the corner, and
+// so does a card with no control on the page (a drawing, the done card): centred, it would sit on
+// the very things it describes, like the first-run checklist's buttons. Phone: always the bottom
+// sheet (CSS).
 export function placeCard({
   anchor,
   card,
@@ -23,7 +25,7 @@ export function placeCard({
   phone: boolean;
 }): CardPlace {
   if (phone) return { place: "sheet" };
-  if (!anchor) return { place: "center" };
+  if (!anchor) return { place: "dock" };
   if (anchor.height > viewport.height * 0.45 || anchor.width > viewport.width * 0.7) return { place: "dock" };
   const rect: Rect = { top: anchor.top, left: anchor.left, right: anchor.left + anchor.width, bottom: anchor.top + anchor.height };
   const p = placePopover({ anchor: rect, width: card.width, height: card.height, viewportWidth: viewport.width, viewportHeight: viewport.height, align: "left", gap: 14, margin: 16 });

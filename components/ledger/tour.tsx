@@ -546,6 +546,8 @@ export function Tour(props: TourProps) {
   const goHref = step.route && !here ? hrefOf(step.route) : null;
   const tourName = run.tour === "ai" ? "AI tour" : "Basics";
   const lastCoachAlone = step.kind === "coach" && index === steps.length - 1;
+  // The last coach card before the done card finishes the tour, so its button says so.
+  const lastCoach = step.kind === "coach" && steps[index + 1]?.kind === "done";
   const phone = matches(PHONE);
   const body =
     step.kind === "done" && run.tour === "basics" && progress.aiDone
@@ -635,21 +637,16 @@ export function Tour(props: TourProps) {
       <div className="lg-tour-actions">
         {step.kind === "coach" ? (
           <>
-            {index > firstCoach ? (
+            {/* Next leads the row on every card, so it is always in the same place and never indented
+                behind an empty space on the first card; Back follows it. */}
+            <button type="button" className="lg-btn lg-btn-sm lg-btn-primary" onClick={next}>
+              {lastCoachAlone ? "Done" : lastCoach ? "Finish" : "Next"}
+            </button>
+            {index > firstCoach && (
               <button type="button" className="lg-btn lg-btn-sm" onClick={back}>
                 Back
               </button>
-            ) : (
-              // Holds Back's place on the first card, so Next is in the same spot on every card.
-              !lastCoachAlone && (
-                <span className="lg-btn lg-btn-sm lg-tour-placeholder" aria-hidden="true">
-                  Back
-                </span>
-              )
             )}
-            <button type="button" className="lg-btn lg-btn-sm lg-btn-primary" onClick={next}>
-              {lastCoachAlone ? "Done" : "Next"}
-            </button>
             <button type="button" className="lg-btn lg-btn-sm lg-tour-quiet" onClick={run.tour === "ai" ? endAi : run.replay ? close : hide}>
               {run.tour === "ai" || run.replay ? "End tour" : "Hide"}
             </button>

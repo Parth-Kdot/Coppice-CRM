@@ -41,7 +41,8 @@ describe("basicsSteps", () => {
     expect(by(owner, "log").anchors).toEqual([]);
     expect(by(owner, "log").route).toBeNull();
     expect(by(owner, "board").illustration).toBe("board");
-    expect(by(owner, "add").anchors).toEqual(["firstrun-import"]);
+    // The checklist's steps as a whole, so the card sits below them instead of over "Add a company".
+    expect(by(owner, "add").anchors).toEqual(["firstrun-steps", "firstrun-import"]);
     expect(by(officer, "add").anchors).toEqual(["firstrun-add"]);
   });
 
@@ -178,10 +179,11 @@ describe("aiSteps", () => {
     for (const key of ["drafter", "checker", "research"]) expect(steps.find((s) => s.key === key)?.open).toBe("ai-tools");
   });
 
-  it("grouped by page: each page is visited once, and the tour ends back on the queue", () => {
+  it("grouped by page: each page is visited once, and the done card stays on the last card's page", () => {
     const routes = aiSteps({ role: "owner", aiConfigured: true, aiOn: true, mcpOn: false }).map((s) => s.route);
-    expect(routes).toEqual(["facts", "import", "company", "company", "company", "ask", "stats", "capsule", "settings", "settings", "queue"]);
-    expect(basicsSteps({ role: "owner", empty: false, basicsRole: null }).at(-1)?.route).toBe("queue");
+    expect(routes).toEqual(["facts", "import", "company", "company", "company", "ask", "stats", "capsule", "settings", "settings", null]);
+    // The owner's last card is Invite on Settings: finishing must not leave the invite form for the queue.
+    expect(basicsSteps({ role: "owner", empty: false, basicsRole: null }).at(-1)?.route).toBeNull();
   });
 
   it("with no company yet, the company-page cards draw what they will show and stay put", () => {
@@ -281,7 +283,8 @@ describe("the coach card's placement", () => {
 
   test.each([
     ["a tall control (the queue)", { top: 120, left: 100, width: 800, height: 700 }, "dock"],
-    ["no control on this page", null, "center"],
+    // Centred, a card with no control covered the first-run checklist's Add and Invite buttons at 1280.
+    ["no control on this page", null, "dock"],
   ])("docks or centres for %s", (_, anchor, place) => {
     expect(placeCard({ anchor, card, viewport, phone: false }).place).toBe(place);
   });

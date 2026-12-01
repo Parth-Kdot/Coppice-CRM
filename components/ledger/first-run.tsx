@@ -48,7 +48,7 @@ export function FirstRun({ workspaceId, owner, invited }: { workspaceId: string;
         Get your sponsor list in
       </h1>
       {later}
-      <ol className="lg-firstrun-steps">
+      <ol className="lg-firstrun-steps" data-tour="firstrun-steps">
         {steps.map((step) => (
           <li key={step.n} className="lg-firstrun-step" data-done={step.done || undefined}>
             <span className="lg-firstrun-n" aria-hidden="true">
