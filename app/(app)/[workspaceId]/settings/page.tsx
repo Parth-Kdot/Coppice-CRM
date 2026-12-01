@@ -4,7 +4,7 @@ import type { Metadata } from "next";
 import { ActionForm } from "@/components/action-form";
 import { AssistantActivityList } from "@/components/ledger/assistant-activity";
 import { Disclosure } from "@/components/ledger/disclosure";
-import { WarningIcon } from "@/components/ledger/icons";
+import { LockIcon, WarningIcon } from "@/components/ledger/icons";
 import { CopyInviteButton, DeleteWorkspaceForm, InviteForm, MemberList, OpenFromHash, type MemberRow } from "@/components/ledger/invite-form";
 import { ResearchSourcesSection } from "@/components/ledger/research-sources";
 import { SettingSwitch } from "@/components/ledger/setting-switch";
@@ -254,10 +254,12 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
             <p className="lg-hint mt-2">Claims already taken keep the expiry they were given.</p>
           </Disclosure>
         ) : (
-          // Laid out like the rows around it (a title, then its value), without the chevron.
+          // Laid out like the rows around it: a lock where their chevron is (it doesn't open), the
+          // title, then its value and who can change it.
           <p className="lg-set-line" data-tour="settings-claim-window">
+            <LockIcon size={16} className="lg-set-line-icon" />
             <span className="lg-set-line-title">Claim window</span>
-            <span className="lg-disc-count">{claimLine}</span>
+            <span className="lg-disc-count">{claimLine} &middot; set by an owner</span>
           </p>
         )}
 
