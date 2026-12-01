@@ -36,8 +36,9 @@
     margin-top: 8px;
     font-size: var(--fs-2);
   }
+  /* Clear of the ribbon (12 px wide at the left edge) with a full gap before the words. */
   #yours .lg-qhint {
-    padding-left: 22px;
+    padding-left: 26px;
   }
   /* "See the board" wraps as one piece, never "See the / board". */
   .lg-qhint .lg-link {
@@ -125,7 +126,10 @@
   .lg-qsection + .lg-qsection {
     margin-top: 6px;
   }
-  .lg-qsection > .lg-disc-body {
+  /* The collapsed lists open to rows on the same left edge as Yours and Up for grabs, so the
+     columns line up down the page. */
+  .lg-disc.lg-qsection[data-variant] > .lg-disc-body {
+    padding-left: 0;
     padding-bottom: 8px;
   }
   .lg-qsection .lg-qlist {
@@ -437,13 +441,12 @@
     .lg-qlogpanel {
       padding: 2px 4px 12px 12px;
     }
-    /* Rows start at the edge here: the ribbon still hangs at the left end of the rule, as on a
-       wide screen, in the page's gutter. */
+    /* The ribbon hangs at the left end of the rule, inside the page, as on a wide screen. */
     .lg-qribbon {
-      left: -13px;
+      left: 0;
     }
     #yours .lg-qhint {
-      padding-left: 0;
+      padding-left: 24px;
     }
     .lg-qlater {
       padding-left: 0;
