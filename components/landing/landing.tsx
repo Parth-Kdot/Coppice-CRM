@@ -26,8 +26,9 @@ export function Landing({ signedIn }: { signedIn: boolean }) {
       <SmoothScroll />
       <LandingNav signedIn={signedIn} />
       <main>
-        <Hero signedIn={signedIn} miniRows={rows} />
-        <Proof />
+        <Hero signedIn={signedIn} miniRows={rows}>
+          <Proof />
+        </Hero>
         <Problem />
         <Seasons miniRows={rows} />
         <Example />
