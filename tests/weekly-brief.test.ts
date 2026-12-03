@@ -150,7 +150,7 @@ describe("writing the brief", () => {
     expect(await runs()).toEqual([]);
     const view = await readWeeklyBrief(WEEKLY_OWNER);
     expect(view).toMatchObject({ state: "ready", paragraphs: [] });
-    expect(view?.lines[0]).toBe("Last week nobody logged outreach.");
+    expect(view?.lines[0]).toMatch(/^Last week \([A-Z][a-z]{2} \d{1,2} to ([A-Z][a-z]{2} )?\d{1,2}\) nobody logged outreach\.$/);
   });
 });
 
