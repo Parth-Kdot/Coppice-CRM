@@ -7,7 +7,7 @@ import { loadFacts } from "./facts";
 import { CARD_AI_COMPANIES, OUTREACH_NOTES_PER_COMPANY } from "./limits";
 import { companiesXml, promptCompanies, type CompanyNotes } from "./notes";
 import { planReading, selectCompanies } from "./select";
-import { fail, findReport, isOwner, NO_HANDOFF, OWNER_ONLY, PUBLISHED_LOCK, type Done, type Tx } from "./shared";
+import { fail, findReport, handoffCompanies, isOwner, NO_HANDOFF, OWNER_ONLY, PUBLISHED_LOCK, type Done, type Tx } from "./shared";
 import type { CardBody, CardBullet, CardFacts } from "./types";
 import { currentBoardYear, PAST_YEARS, yearAllowed, yearWindow } from "./year";
 
@@ -51,7 +51,7 @@ export async function startReport(actor: Membership, boardYearStart: number): Pr
     if (found) return { report: found, resumed: true as const };
     const inYear = { gte: window.from, lt: window.to };
     const rows = await tx.company.findMany({
-      where: { workspaceId, archivedAt: null, outreach: { some: { sentAt: inYear } } },
+      where: handoffCompanies(workspaceId, window, boardYearStart === current),
       select: { id: true, name: true, stage: true, _count: { select: { outreach: { where: { sentAt: inYear } } } } },
     });
     if (rows.length === 0) return { empty: true as const };
@@ -66,7 +66,7 @@ export async function startReport(actor: Membership, boardYearStart: number): Pr
     await storeCodeCards(tx, workspaceId, report.id, window, plan.codeOnly);
     return { report, resumed: false as const };
   });
-  if ("empty" in created) return fail(`No company has outreach in ${window.label}, so there is nothing to hand off.`);
+  if ("empty" in created) return fail(`No company has outreach in ${window.label} or is Committed or Declined, so there is nothing to hand off.`);
 
   const { report, resumed } = created;
   const ids = report.companyIds as string[];

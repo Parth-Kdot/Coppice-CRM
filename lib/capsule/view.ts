@@ -4,9 +4,9 @@ import type { Membership } from "@/lib/authz";
 import { withTenant } from "@/lib/db";
 import { isConfigured } from "@/lib/ai/client";
 import { planReading } from "./select";
-import { fail, isOwner, OWNER_ONLY, type Done } from "./shared";
+import { fail, handoffCompanies, isOwner, OWNER_ONLY, type Done } from "./shared";
 import { cardBody, type CardBullet, type CardFacts } from "./types";
-import { yearWindow } from "./year";
+import { currentBoardYear, yearWindow } from "./year";
 
 // What the capsule page reads. Two functions, on purpose, so who may see what is decided in one
 // place each and tested:
@@ -117,6 +117,7 @@ function cardView(row: CardRow): CardView {
 export async function ownerView(actor: Membership, boardYearStart: number): Promise<Done<OwnerView | null>> {
   if (!isOwner(actor)) return fail(OWNER_ONLY);
   const { workspaceId } = actor;
+  const current = await currentBoardYear();
   const [usage, data] = await Promise.all([
     aiUsage(actor),
     withTenant(actor, async (tx) => {
@@ -124,10 +125,9 @@ export async function ownerView(actor: Membership, boardYearStart: number): Prom
       if (!report) return null;
       const rows = await tx.relationshipCard.findMany({ where: { reportId: report.id, workspaceId }, select: CARD_SELECT });
       const window = yearWindow(boardYearStart);
-      const withOutreach = await tx.company.findMany({
-        where: { workspaceId, outreach: { some: { sentAt: { gte: window.from, lt: window.to } } } },
-        select: { id: true, archivedAt: true },
-      });
+      // The same companies a new handoff would pick (archived ones too, to count them apart).
+      const covered = { ...handoffCompanies(workspaceId, window, boardYearStart === current), archivedAt: undefined };
+      const withOutreach = await tx.company.findMany({ where: covered, select: { id: true, archivedAt: true } });
       return { report, rows, withOutreach };
     }),
   ]);
