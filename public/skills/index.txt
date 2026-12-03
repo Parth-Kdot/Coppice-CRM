@@ -1,0 +1,12 @@
+Coppice agent skills
+
+SKILL.md packages that teach an AI agent to work in Coppice through its MCP server, following its rules: claim before contact, the agent proposes and a person commits, and nothing sends email.
+
+Install: download a folder's SKILL.md into your agent's skills folder (for example .claude/skills/<name>/SKILL.md). Start with connect-to-coppice.
+
+connect-to-coppice    /skills/connect-to-coppice/SKILL.md
+weekly-outreach-run   /skills/weekly-outreach-run/SKILL.md
+import-a-tracker      /skills/import-a-tracker/SKILL.md
+board-handover        /skills/board-handover/SKILL.md
+
+Every tool, with input schemas: /agent.json

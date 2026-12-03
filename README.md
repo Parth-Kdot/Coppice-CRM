@@ -88,6 +88,17 @@ Officers and Owners can connect their own AI assistant (any assistant that suppo
 
 Connecting from a coding assistant in a terminal: some ask you to approve a project's MCP servers in the terminal (for a server added at project scope, in a `.mcp.json` file) before their sign-in can start. Approve it there, then start the sign-in from the assistant's MCP menu to open Coppice's consent page. A workspace whose owner hasn't turned assistants on doesn't show in `list_workspaces`; it is named there with a note saying where to turn it on.
 
+## Agent skills
+
+`public/skills/` holds four SKILL.md packages that teach an AI agent to use Coppice through its MCP server and follow its rules (claim before contact, the agent proposes and a person commits, nothing sends email). They are served at `/skills/<name>/SKILL.md`, listed at `/skills/index.txt`, in `/llms.txt` and linked from `/agent`.
+
+- `connect-to-coppice`: connecting, first calls, and the rules.
+- `weekly-outreach-run`: work the follow-up queue, claim, draft from the best template, log what the person sent.
+- `import-a-tracker`: import an old sponsor sheet with a preview and a person deciding every duplicate.
+- `board-handover`: the owner's year-end handoff and Time Capsule.
+
+`tests/agent-skills.test.ts` fails if a skill names a tool the server does not have.
+
 ## Requirements
 
 - Node 24 (the version in `.nvmrc`) and npm 11.
