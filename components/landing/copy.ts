@@ -449,3 +449,13 @@ export const PROOF = {
   schoolsTitle: "Trusted by teams at",
   schools: ["Purdue University", "University of Michigan", "University of Waterloo", "Vanderbilt University", "Carnegie Mellon University", "New York University", "University of Toronto"],
 } as const;
+
+/* The launch video behind "Watch the demo". To ship a new cut, replace the
+   file at public/video/coppice-launch.mp4 (and the poster) and keep these paths. */
+export const DEMO = {
+  label: "Watch the demo",
+  title: "Coppice in 78 seconds",
+  close: "Close",
+  src: "/video/coppice-launch.mp4",
+  poster: "/video/coppice-launch-poster.jpg",
+} as const;

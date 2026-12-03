@@ -1,4 +1,4 @@
-import { AGENT_ICON_PATHS } from "./agent-icons";
+import { AgentDock } from "./agent-dock";
 import { PROOF } from "./copy";
 
 // How many times the school names repeat inside one half of the carousel track, so the list
@@ -15,24 +15,7 @@ export function Proof() {
     <div className="ld-proof">
       <div className="ld-proof-agents">
         <h2 className="ld-proof-label">{PROOF.agentsTitle}</h2>
-        <ul className="ld-proof-icons">
-          {PROOF.agents.map((agent) => (
-            <li key={agent.id} className="ld-proof-agent">
-              <span className="ld-proof-circle">
-                {AGENT_ICON_PATHS[agent.id] ? (
-                  <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                    <path d={AGENT_ICON_PATHS[agent.id]} />
-                  </svg>
-                ) : (
-                  <span className="ld-proof-initial" aria-hidden="true">
-                    {agent.name.charAt(0)}
-                  </span>
-                )}
-              </span>
-              <span className="ld-proof-name">{agent.name}</span>
-            </li>
-          ))}
-        </ul>
+        <AgentDock agents={PROOF.agents} />
       </div>
 
       <div className="ld-proof-schools">

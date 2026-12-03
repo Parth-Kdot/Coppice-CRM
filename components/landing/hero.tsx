@@ -5,6 +5,7 @@ import { type ReactNode, useEffect, useRef } from "react";
 import { SHOOTS_THREE, Stool } from "../brand/stool";
 import { AgentModeButton } from "./agent-mode-button";
 import { HERO } from "./copy";
+import { DemoVideo } from "./demo-video";
 import type { MiniRow } from "./mini-data";
 import { MiniQueue } from "./mini-queue";
 import { MOTION_OK, setupGsap } from "./motion";
@@ -83,6 +84,7 @@ export function Hero({ signedIn, miniRows, children }: { signedIn: boolean; mini
                 </form>
               </>
             )}
+            <DemoVideo />
           </div>
           <AgentModeButton />
           {!signedIn && <p className="ld-micro">{HERO.micro}</p>}
