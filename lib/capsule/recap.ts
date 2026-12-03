@@ -2,7 +2,7 @@ import type { Channel, Stage } from "@/generated/prisma/enums";
 import { dbNow, heldBy } from "@/lib/claims";
 import { withTenant, type Tenant } from "@/lib/db";
 import { scorecard, tally, type OutreachRow, type TemplateInfo } from "@/lib/stats-math";
-import { currentBoardYear, monthOf, yearWindow, type YearWindow } from "./year";
+import { currentBoardYear, dayString, monthOf, yearWindow, type YearWindow } from "./year";
 
 // "Your year in Coppice" (Part 1 of the Time Capsule): code only, no AI. loadYearData reads the
 // workspace's outreach, stage moves, companies and templates in a few flat queries, like
@@ -39,9 +39,13 @@ export type YearData = {
   templates: TemplateInfo[];
   // Companies the person holds right now.
   held: number;
+  // Live companies in Replied or In conversation right now: what the next board picks up.
+  open?: number;
 };
 
 export const MOVES_READ: Stage[] = ["REPLIED", "COMMITTED"];
+// Conversations still going: the recap's last page counts them as what the next board picks up.
+export const OPEN_STAGES: Stage[] = ["REPLIED", "IN_CONVERSATION"];
 
 export async function loadYearData(tenant: Tenant, start: number): Promise<YearData> {
   const now = await dbNow();
@@ -63,7 +67,8 @@ export async function loadYearData(tenant: Tenant, start: number): Promise<YearD
     });
     const templates = await tx.template.findMany({ where: { workspaceId }, select: { id: true, name: true, archivedAt: true }, orderBy: [{ name: "asc" }, { id: "asc" }] });
     const held = await tx.company.count({ where: { workspaceId, archivedAt: null, ...heldBy(tenant.userId, now) } });
-    return { outreach, changes, companies, templates, held };
+    const open = await tx.company.count({ where: { workspaceId, archivedAt: null, stage: { in: OPEN_STAGES } } });
+    return { outreach, changes, companies, templates, held, open };
   });
   return {
     now,
@@ -73,6 +78,7 @@ export async function loadYearData(tenant: Tenant, start: number): Promise<YearD
     companies: new Map(data.companies.map((c) => [c.id, c.name])),
     templates: data.templates.map((t) => ({ id: t.id, name: t.name, archived: t.archivedAt !== null })),
     held: data.held,
+    open: data.open,
   };
 }
 
@@ -97,7 +103,37 @@ export type Recap = {
     bestTemplate: { id: string; name: string; rate: number; replies: number; counted: number } | null;
   };
   you: { outreachLogged: number; repliesOnYours: number; committed: number; holding: number };
+  // The extra detail the story pages draw: charts, short lists and shares, all counted from the same
+  // rows as team and you.
+  story: RecapStory;
 };
+
+export type RecapStory = {
+  // Outreach per month in board order, July first (12 entries).
+  months: { month: number; count: number }[];
+  // Replies marked over outreach logged, 0 to 1; null when nothing was logged.
+  replyRate: number | null;
+  // Distinct companies with an outreach marked as the one that got a reply.
+  companiesReplied: number;
+  // The three companies with the most outreach this year.
+  topThreads: { companyId: string; name: string; count: number }[];
+  // Companies that moved to Committed this year, by name (at most WINS_SHOWN), and how many in all.
+  wins: { companyId: string; name: string }[];
+  // Outreach by channel, largest first, only channels that were used.
+  channels: { channel: Channel; count: number }[];
+  // Outreach that started from an AI draft.
+  aiDrafted: number;
+  // How many people logged outreach this year (a count only, never a ranking).
+  people: number;
+  // The weekday (0 Sunday to 6 Saturday) with the most outreach; ties go to the earlier day from Monday.
+  busiestWeekday: { day: number; count: number } | null;
+  // The person's share of the team's outreach, 0 to 1; null when the team logged nothing.
+  yourShare: number | null;
+  // Live companies in Replied or In conversation right now.
+  open: number;
+};
+
+export const WINS_SHOWN = 6;
 
 // Months in board-year order: July is first.
 const boardOrder = (month: number) => (month + 5) % 12;
@@ -141,6 +177,7 @@ export function recap(data: YearData, userId: string): Recap {
     }
   }
 
+  const story = storyOf(data, rows, committed, userId);
   const best = card.activeVerdict.best ? card.templates.find((t) => t.key === card.activeVerdict.best) : undefined;
   const mine = rows.filter((o) => o.senderId === userId);
   return {
@@ -162,6 +199,58 @@ export function recap(data: YearData, userId: string): Recap {
       committed: new Set(committed.filter((c) => c.changedById === userId).map((c) => c.companyId)).size,
       holding: data.held,
     },
+    story,
+  };
+}
+
+// Monday first, so a tie between Sunday and Monday goes to Monday.
+const weekOrder = (day: number) => (day + 6) % 7;
+const weekdayOf = (date: Date) => new Date(`${dayString(date)}T12:00:00Z`).getUTCDay();
+
+function storyOf(data: YearData, rows: RecapOutreach[], committed: RecapStageChange[], userId: string): RecapStory {
+  const perMonth = new Map<number, number>();
+  const perCompany = new Map<string, number>();
+  const perChannel = new Map<Channel, number>();
+  const perDay = new Map<number, number>();
+  for (const row of rows) {
+    const month = monthOf(row.sentAt);
+    perMonth.set(month, (perMonth.get(month) ?? 0) + 1);
+    perCompany.set(row.companyId, (perCompany.get(row.companyId) ?? 0) + 1);
+    perChannel.set(row.channel, (perChannel.get(row.channel) ?? 0) + 1);
+    const day = weekdayOf(row.sentAt);
+    perDay.set(day, (perDay.get(day) ?? 0) + 1);
+  }
+  const months = Array.from({ length: 12 }, (_, i) => {
+    const month = ((i + 6) % 12) + 1;
+    return { month, count: perMonth.get(month) ?? 0 };
+  });
+  const topThreads = [...perCompany.entries()]
+    .sort((a, b) => b[1] - a[1] || nameOf(data, a[0]).localeCompare(nameOf(data, b[0])) || a[0].localeCompare(b[0]))
+    .slice(0, 3)
+    .map(([companyId, count]) => ({ companyId, name: nameOf(data, companyId), count }));
+  // Each committed company once, in the order it said yes.
+  const seen = new Set<string>();
+  const wins: RecapStory["wins"] = [];
+  for (const c of [...committed].sort((a, b) => a.changedAt.getTime() - b.changedAt.getTime() || a.companyId.localeCompare(b.companyId))) {
+    if (seen.has(c.companyId)) continue;
+    seen.add(c.companyId);
+    if (wins.length < WINS_SHOWN) wins.push({ companyId: c.companyId, name: nameOf(data, c.companyId) });
+  }
+  const channels = [...perChannel.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([channel, count]) => ({ channel, count }));
+  const day = [...perDay.entries()].sort((a, b) => b[1] - a[1] || weekOrder(a[0]) - weekOrder(b[0]))[0];
+  const replies = rows.filter((o) => o.gotReply);
+  return {
+    months,
+    replyRate: rows.length > 0 ? replies.length / rows.length : null,
+    companiesReplied: new Set(replies.map((o) => o.companyId)).size,
+    topThreads,
+    wins,
+    channels,
+    aiDrafted: rows.filter((o) => o.aiDrafted).length,
+    people: new Set(rows.map((o) => o.senderId)).size,
+    busiestWeekday: day ? { day: day[0], count: day[1] } : null,
+    yourShare: rows.length > 0 ? rows.filter((o) => o.senderId === userId).length / rows.length : null,
+    open: data.open ?? 0,
   };
 }
 

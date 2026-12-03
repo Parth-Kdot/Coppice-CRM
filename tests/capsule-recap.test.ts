@@ -144,7 +144,7 @@ describe("the recap, worked out by hand", () => {
     expect((await loadRecap(OFFICER, year)).you).toEqual({ outreachLogged: 26, repliesOnYours: 2, committed: 2, holding: 1 });
     // The team figures are the same whoever asks, and the result has no list of people.
     expect((await loadRecap(OFFICER, year)).team).toEqual((await loadRecap(OWNER, year)).team);
-    expect(Object.keys(await loadRecap(OWNER, year)).sort()).toEqual(["empty", "team", "year", "you"]);
+    expect(Object.keys(await loadRecap(OWNER, year)).sort()).toEqual(["empty", "story", "team", "year", "you"]);
   });
 
   it("only reads its own workspace", async () => {
@@ -323,6 +323,53 @@ describe("recap(): the rules, on rows made by hand", () => {
     expect(r.team.fastestReply).toBeNull();
     expect(r.team.bestTemplate).toBeNull();
     expect(r.empty).toBe(false);
+  });
+
+  it("works out the story pages' detail: months in board order, reply rate, channels, wins in order, shares and the open count", () => {
+    const r = recap(
+      data(
+        [
+          // 2025-09-02 is a Tuesday, 2025-09-03 a Wednesday (West Lafayette).
+          row("1", "c1", "2025-09-02T17:00:00Z", { gotReply: true }),
+          row("2", "c1", "2025-09-02T18:00:00Z", { channel: "LINKEDIN" }),
+          row("3", "c2", "2025-09-03T17:00:00Z", { senderId: "them", aiDrafted: true }),
+          row("4", "c2", "2025-12-02T17:00:00Z", { senderId: "them", gotReply: true }),
+        ],
+        {
+          changes: [
+            { companyId: "c2", changedById: "them", toStage: "COMMITTED", changedAt: at("2025-12-10T17:00:00Z") },
+            { companyId: "c1", changedById: "me", toStage: "COMMITTED", changedAt: at("2025-12-20T17:00:00Z") },
+            { companyId: "c2", changedById: "them", toStage: "COMMITTED", changedAt: at("2026-01-10T17:00:00Z") },
+          ],
+          open: 3,
+        },
+      ),
+      "me",
+    );
+    const { story } = r;
+    expect(story.months.map((m) => m.month)).toEqual([7, 8, 9, 10, 11, 12, 1, 2, 3, 4, 5, 6]);
+    expect(story.months.find((m) => m.month === 9)?.count).toBe(3);
+    expect(story.months.find((m) => m.month === 12)?.count).toBe(1);
+    expect(story.replyRate).toBe(0.5);
+    expect(story.companiesReplied).toBe(2);
+    expect(story.topThreads).toEqual([
+      { companyId: "c1", name: "Atlas", count: 2 },
+      { companyId: "c2", name: "Birch", count: 2 },
+    ]);
+    // Each committed company once, in the order it said yes.
+    expect(story.wins).toEqual([
+      { companyId: "c2", name: "Birch" },
+      { companyId: "c1", name: "Atlas" },
+    ]);
+    expect(story.channels).toEqual([
+      { channel: "EMAIL", count: 3 },
+      { channel: "LINKEDIN", count: 1 },
+    ]);
+    expect(story.aiDrafted).toBe(1);
+    expect(story.people).toBe(2);
+    expect(story.busiestWeekday).toEqual({ day: 2, count: 3 });
+    expect(story.yourShare).toBe(0.5);
+    expect(story.open).toBe(3);
   });
 
   it("calls a year with no sends empty", () => {

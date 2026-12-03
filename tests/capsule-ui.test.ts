@@ -8,7 +8,7 @@ import type { CalendarRow, OwnerView, Recap } from "@/lib/capsule";
 // The Time Capsule screens' decisions that need no browser: what each recap page says, what a key
 // or a swipe means, how a handoff's cards group, and which step the stepper opens on.
 
-const recap = (over: Partial<Recap["team"]> = {}, you: Partial<Recap["you"]> = {}, empty = false): Recap => ({
+const recap = (over: Partial<Recap["team"]> = {}, you: Partial<Recap["you"]> = {}, empty = false, story: Partial<Recap["story"]> = {}): Recap => ({
   year: { start: 2026, label: "2026-27" },
   empty,
   team: {
@@ -23,34 +23,91 @@ const recap = (over: Partial<Recap["team"]> = {}, you: Partial<Recap["you"]> = {
     ...over,
   },
   you: { outreachLogged: 20, repliesOnYours: 3, committed: 1, holding: 4, ...you },
+  story: {
+    months: [7, 8, 9, 10, 11, 12, 1, 2, 3, 4, 5, 6].map((month) => ({ month, count: month === 10 ? 54 : month === 11 ? 27 : 0 })),
+    replyRate: 12 / 81,
+    companiesReplied: 9,
+    topThreads: [
+      { companyId: "c1", name: "Atlas", count: 7 },
+      { companyId: "c3", name: "Birch", count: 5 },
+      { companyId: "c4", name: "Pine", count: 4 },
+    ],
+    wins: ["Atlas", "Birch", "Cedar", "Dune", "Elm", "Fir"].map((name, i) => ({ companyId: `w${i}`, name })),
+    channels: [
+      { channel: "EMAIL", count: 70 },
+      { channel: "LINKEDIN", count: 11 },
+    ],
+    aiDrafted: 6,
+    people: 5,
+    busiestWeekday: { day: 2, count: 30 },
+    yourShare: 20 / 81,
+    open: 7,
+    ...story,
+  },
 });
 
 describe("recapPages", () => {
-  it("makes a cover, one figure per page and a closing page, every line saying this year", () => {
+  it("makes a cover, a story card per figure and a closing summary", () => {
     const pages = recapPages(recap());
-    expect(pages.map((p) => p.key)).toEqual(["cover", "contacted", "outreach", "replies", "committed", "busiest", "longest", "fastest", "template", "you-logged", "you-replies", "you-committed", "you-holding", "close"]);
-    expect(pages[0]).toMatchObject({ kind: "cover", value: "2026-27" });
+    expect(pages.map((p) => p.key)).toEqual(["cover", "contacted", "busiest", "replies", "longest", "fastest", "channels", "template", "wins", "you", "next", "close"]);
+    expect(pages[0]).toMatchObject({ kind: "cover", value: "2026-27", theme: "moss" });
+    expect(pages[0].line).toBe("30 companies, 81 outreach entries and 5 sponsors this year. Here is how this board got there.");
     expect(pages.at(-1)).toMatchObject({ kind: "close" });
-    for (const p of pages.filter((p) => p.kind === "figure" && !["template", "fastest", "you-holding"].includes(p.key))) expect(p.line, p.key).toMatch(/this year/);
-    expect(pages.find((p) => p.key === "contacted")).toMatchObject({ value: "30", line: "companies were contacted this year." });
-    expect(pages.find((p) => p.key === "busiest")).toMatchObject({ value: "October", word: true });
+    for (const p of pages.filter((p) => p.kind === "figure" && !["template", "fastest", "next", "replies"].includes(p.key))) expect(p.line, p.key).toMatch(/this year/);
+    expect(pages.find((p) => p.key === "contacted")).toMatchObject({ value: "30", line: "companies heard from this board this year.", viz: { type: "dots", count: 30, filled: 5, capped: false } });
+    expect(pages.find((p) => p.key === "busiest")).toMatchObject({ value: "October", word: true, note: "Most of it went out on Tuesdays." });
+    expect(pages.find((p) => p.key === "replies")).toMatchObject({ value: "15%", line: "of this year's outreach got a reply: 12 replies from 9 companies.", viz: { type: "ring", pct: 15 } });
     expect(pages.find((p) => p.key === "fastest")).toMatchObject({ value: "25 hours" });
-    expect(pages.find((p) => p.key === "template")).toMatchObject({ value: "35%" });
+    expect(pages.find((p) => p.key === "template")).toMatchObject({ value: "35%", note: "9 replies from 26 counted sends." });
+    expect(pages.find((p) => p.key === "channels")).toMatchObject({ value: "Email", line: "carried 86% of the outreach this year." });
+    expect(pages.find((p) => p.key === "you")?.line).toBe("outreach entries were logged by you this year, 25% of the team's.");
+    expect(pages.find((p) => p.key === "next")).toMatchObject({ value: "7" });
+  });
+
+  it("draws a bar per month in board order with the busiest marked", () => {
+    const busiest = recapPages(recap()).find((p) => p.key === "busiest");
+    expect(busiest?.viz?.type).toBe("bars");
+    if (busiest?.viz?.type !== "bars") return;
+    expect(busiest.viz.bars.map((b) => b.label)).toEqual(["Jul", "Aug", "Sep", "Oct", "Nov", "Dec", "Jan", "Feb", "Mar", "Apr", "May", "Jun"]);
+    expect(busiest.viz.bars.filter((b) => b.peak).map((b) => b.label)).toEqual(["Oct"]);
+  });
+
+  it("names the sponsors who committed and counts the rest", () => {
+    const wins = recapPages(recap({ companiesCommitted: 9 })).find((p) => p.key === "wins");
+    expect(wins).toMatchObject({ value: "9", viz: { type: "names", names: ["Atlas", "Birch", "Cedar", "Dune", "Elm", "Fir"], more: 3 } });
+    const none = recapPages(recap({ companiesCommitted: 0 }, {}, false, { wins: [] })).find((p) => p.key === "wins");
+    expect(none?.viz).toBeUndefined();
+  });
+
+  it("caps the dots and leaves out a picture with one part", () => {
+    const pages = recapPages(recap({ companiesContacted: 400 }, {}, false, { channels: [{ channel: "EMAIL", count: 81 }], aiDrafted: 0 }));
+    expect(pages.find((p) => p.key === "contacted")?.viz).toMatchObject({ count: 120, capped: true });
+    const channels = pages.find((p) => p.key === "channels");
+    expect(channels).toMatchObject({ value: "Email", line: "carried 100% of the outreach this year." });
+    expect(channels?.viz).toBeUndefined();
+    expect(channels?.note).toBeUndefined();
   });
 
   it("leaves out a figure the year doesn't have, and says too early when no template is rated", () => {
     const pages = recapPages(recap({ busiestMonth: null, longestThread: null, fastestReply: null, bestTemplate: null }));
-    expect(pages.map((p) => p.key)).not.toEqual(expect.arrayContaining(["busiest"]));
     expect(pages.some((p) => ["busiest", "longest", "fastest"].includes(p.key))).toBe(false);
     expect(pages.find((p) => p.key === "template")).toMatchObject({ value: "Too early", word: true });
+    const close = pages.at(-1);
+    expect(close?.viz?.type === "tiles" && close.viz.tiles.map((t) => t.label)).toEqual(["companies", "outreach", "reply rate", "committed"]);
   });
 
   it("says singular for one and keeps zero as a number", () => {
-    const pages = recapPages(recap({ companiesContacted: 1, outreachLogged: 1, repliesMarked: 0 }, { holding: 1, committed: 0 }));
-    expect(pages.find((p) => p.key === "contacted")?.line).toBe("company was contacted this year.");
-    expect(pages.find((p) => p.key === "replies")).toMatchObject({ value: "0", line: "replies were marked this year." });
-    expect(pages.find((p) => p.key === "you-holding")?.line).toBe("company is yours to work right now.");
-    expect(pages.find((p) => p.key === "you-committed")?.value).toBe("0");
+    const pages = recapPages(recap({ companiesContacted: 1, outreachLogged: 1, repliesMarked: 0 }, { holding: 1, committed: 0, outreachLogged: 1 }, false, { open: 1, people: 1, companiesReplied: 0 }));
+    expect(pages.find((p) => p.key === "contacted")?.line).toBe("company heard from this board this year.");
+    expect(pages.find((p) => p.key === "contacted")?.note).toMatch(/^1 outreach entry from 1 person\./);
+    expect(pages.find((p) => p.key === "replies")?.line).toBe("of this year's outreach got a reply: 0 replies from 0 companies.");
+    expect(pages.find((p) => p.key === "next")?.line).toMatch(/^conversation is still open/);
+    const you = pages.find((p) => p.key === "you");
+    expect(you?.viz?.type === "tiles" && you.viz.tiles).toEqual([
+      { label: "replies on yours", value: "3" },
+      { label: "you moved to Committed", value: "0" },
+      { label: "company yours right now", value: "1" },
+    ]);
   });
 
   it("is one page that says there is nothing to look back on in an empty year", () => {
@@ -61,7 +118,7 @@ describe("recapPages", () => {
   });
 
   it("never uses an em dash, an arrow or a plus sign", () => {
-    for (const p of [...recapPages(recap()), ...recapPages(recap({}, {}, true))]) expect(`${p.kicker} ${p.value} ${p.line}`).not.toMatch(/[—→+=]/);
+    for (const p of [...recapPages(recap()), ...recapPages(recap({}, {}, true))]) expect(`${p.kicker} ${p.value} ${p.line} ${p.note ?? ""}`).not.toMatch(/[—→+=]/);
   });
 });
 

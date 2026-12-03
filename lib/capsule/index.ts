@@ -24,7 +24,7 @@ export * from "./limits";
 export { EVERYONE_MARKED, NONE_MARKED, departingSummary, listMembers, releaseDepartingClaims, setDeparting, type DepartingSummary, type HandoffMember, type ReleasedClaims } from "./members";
 export { loadPlaybook, type Playbook } from "./playbook";
 export { publishReport, unpublishReport } from "./publish";
-export { loadRecap, type Recap } from "./recap";
+export { loadRecap, type Recap, type RecapStory } from "./recap";
 export { approveCard, approveRest, setHidden } from "./redact";
 export { buildCodeCards, readCardChunk, startReport, type ChunkRead, type ChunkResult, type ReportStart } from "./report";
 export { listYears, memberView, ownerView, type CardView, type MemberCard, type MemberView, type OwnerView, type YearRow } from "./view";
