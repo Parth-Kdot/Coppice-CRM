@@ -73,16 +73,27 @@ const ACTION = { readOnlyHint: false, destructiveHint: false, openWorldHint: fal
 // insufficient_scope), so the assistant can ask the person for more access.
 const needsWrite = requireScopes(READ_SCOPE, WRITE_SCOPE);
 
+// What the register functions below need from a server: only registerTool. buildMcpServer passes
+// a real McpServer; lib/agent/catalog.ts passes a recorder that keeps each tool's name, description,
+// input schema and hints for the public agent mode page, without running anything.
+export type ToolRegistry = Pick<McpServer, "registerTool">;
+
+// The tool groups, in the order of lib/mcp/tools/: W, C, P, K, S, H, I.
+export const TOOL_GROUPS = [
+  { key: "workspace", title: "Workspace", register: registerWorkspaceTools },
+  { key: "companies", title: "Companies, claims and outreach", register: registerCompanyTools },
+  { key: "contacts", title: "Contacts", register: registerContactTools },
+  { key: "knowledge", title: "Facts, templates and research", register: registerKnowledgeTools },
+  { key: "stats", title: "Stats and experiments", register: registerStatsTools },
+  { key: "handoff", title: "Year-end handoff", register: registerHandoffTools },
+  { key: "import", title: "CSV import", register: registerImportTools },
+] as const;
+
+export const MCP_INSTRUCTIONS = INSTRUCTIONS;
+
 export function buildMcpServer(principal: McpPrincipal): McpServer {
   const server = new McpServer({ name: "coppice", title: "Coppice", version: "1.0.0" }, { instructions: INSTRUCTIONS });
-  // One function for each group of tools, in the order of lib/mcp/tools/: W, C, P, K, S, H, I.
-  registerWorkspaceTools(server, principal);
-  registerCompanyTools(server, principal);
-  registerContactTools(server, principal);
-  registerKnowledgeTools(server, principal);
-  registerStatsTools(server, principal);
-  registerHandoffTools(server, principal);
-  registerImportTools(server, principal);
+  for (const group of TOOL_GROUPS) group.register(server, principal);
   return server;
 }
 
@@ -90,7 +101,7 @@ export function buildMcpServer(principal: McpPrincipal): McpServer {
 // word for word.
 
 // Group W, the workspace (read only).
-function registerWorkspaceTools(server: McpServer, principal: McpPrincipal) {
+function registerWorkspaceTools(server: ToolRegistry, principal: McpPrincipal) {
   server.registerTool(
     "list_workspaces",
     { title: "List workspaces", description: "Workspaces you belong to that allow assistants, with your role in each.", annotations: READ },
@@ -119,7 +130,7 @@ function registerWorkspaceTools(server: McpServer, principal: McpPrincipal) {
 }
 
 // Group C, companies and claims.
-function registerCompanyTools(server: McpServer, principal: McpPrincipal) {
+function registerCompanyTools(server: ToolRegistry, principal: McpPrincipal) {
   server.registerTool(
     "list_companies",
     {
@@ -310,7 +321,7 @@ function registerCompanyTools(server: McpServer, principal: McpPrincipal) {
 }
 
 // Group P, contacts.
-function registerContactTools(server: McpServer, principal: McpPrincipal) {
+function registerContactTools(server: ToolRegistry, principal: McpPrincipal) {
   server.registerTool(
     "save_contact",
     {
@@ -338,7 +349,7 @@ function registerContactTools(server: McpServer, principal: McpPrincipal) {
 }
 
 // Group K, knowledge. Nothing here asks a model for anything.
-function registerKnowledgeTools(server: McpServer, principal: McpPrincipal) {
+function registerKnowledgeTools(server: ToolRegistry, principal: McpPrincipal) {
   server.registerTool(
     "list_facts",
     {
@@ -488,7 +499,7 @@ function registerKnowledgeTools(server: McpServer, principal: McpPrincipal) {
 }
 
 // Group S, stats and the Template Lab. The variants are written by the assistant: Coppice asks no model.
-function registerStatsTools(server: McpServer, principal: McpPrincipal) {
+function registerStatsTools(server: ToolRegistry, principal: McpPrincipal) {
   server.registerTool(
     "get_stats",
     {
@@ -527,7 +538,7 @@ function registerStatsTools(server: McpServer, principal: McpPrincipal) {
 }
 
 // Group H, the year-end handoff. Everything that changes it is an owner's.
-function registerHandoffTools(server: McpServer, principal: McpPrincipal) {
+function registerHandoffTools(server: ToolRegistry, principal: McpPrincipal) {
   server.registerTool(
     "get_handoff",
     {
@@ -669,7 +680,7 @@ function registerHandoffTools(server: McpServer, principal: McpPrincipal) {
 }
 
 // Group I, CSV import from text: preview first, then run.
-function registerImportTools(server: McpServer, principal: McpPrincipal) {
+function registerImportTools(server: ToolRegistry, principal: McpPrincipal) {
   server.registerTool(
     "preview_import",
     {

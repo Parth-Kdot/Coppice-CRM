@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef } from "react";
 import { SHOOTS_THREE, Stool } from "../brand/stool";
+import { AgentModeButton } from "./agent-mode-button";
 import { HERO } from "./copy";
 import type { MiniRow } from "./mini-data";
 import { MiniQueue } from "./mini-queue";
@@ -74,6 +75,7 @@ export function Hero({ signedIn, miniRows }: { signedIn: boolean; miniRows: Mini
               </Link>
             )}
           </div>
+          <AgentModeButton />
           {!signedIn && <p className="ld-micro">{HERO.micro}</p>}
         </div>
         <figure className="ld-hero-window" aria-label={HERO.exampleLabel}>

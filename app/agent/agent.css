@@ -1,0 +1,266 @@
+/* Agent mode (app/agent/page.tsx): black, monospace, nothing but the endpoint list. It starts
+   black on the first paint, so the landing page's blackout hands off to it without a flash. */
+.ag {
+  --ag-bg: #050505;
+  --ag-fg: #cfe9c6;
+  --ag-dim: #4f6b4a;
+  --ag-hi: #b6ff9c;
+  --ag-line: #16301a;
+  position: relative;
+  min-height: 100vh;
+  background: var(--ag-bg);
+  color: var(--ag-fg);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  font-size: 14px;
+  line-height: 1.6;
+  overflow-x: hidden;
+}
+.ag ::selection {
+  background: var(--ag-hi);
+  color: var(--ag-bg);
+}
+.ag a {
+  color: var(--ag-hi);
+  text-underline-offset: 3px;
+}
+.ag a:focus-visible,
+.ag summary:focus-visible {
+  outline: 2px solid var(--ag-hi);
+  outline-offset: 2px;
+}
+.ag code {
+  color: var(--ag-hi);
+  overflow-wrap: anywhere;
+}
+.ag-dim {
+  color: var(--ag-dim);
+}
+
+/* One bright line sweeps down the screen as the page boots. */
+.ag-scan {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(to bottom, transparent 0%, rgba(108, 255, 74, 0.09) 48%, rgba(182, 255, 156, 0.35) 50%, transparent 52%);
+  background-size: 100% 220%;
+  animation: ag-scan 1.1s ease-out both;
+  z-index: 2;
+}
+@keyframes ag-scan {
+  from {
+    background-position: 0 100%;
+    opacity: 1;
+  }
+  to {
+    background-position: 0 -20%;
+    opacity: 0;
+  }
+}
+
+.ag-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 16px;
+  background: rgba(5, 5, 5, 0.92);
+  border-bottom: 1px solid var(--ag-line);
+}
+.ag-brand {
+  margin: 0;
+  letter-spacing: 0.14em;
+  color: var(--ag-hi);
+}
+.ag-cursor {
+  display: inline-block;
+  width: 0.6em;
+  height: 1.05em;
+  margin-left: 4px;
+  vertical-align: -0.15em;
+  background: var(--ag-hi);
+  animation: ag-blink 1s steps(1) infinite;
+}
+@keyframes ag-blink {
+  50% {
+    opacity: 0;
+  }
+}
+.ag-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.ag-main {
+  max-width: 980px;
+  margin: 0 auto;
+  padding: 32px 16px 64px;
+}
+.ag-h1 {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: #fff;
+}
+.ag-lede {
+  margin: 12px 0 0;
+  max-width: 72ch;
+  color: var(--ag-fg);
+}
+.ag-block {
+  margin-top: 36px;
+  padding-top: 16px;
+  border-top: 1px dashed var(--ag-line);
+  animation: ag-in 0.4s ease-out both;
+}
+.ag-block:nth-of-type(2) {
+  animation-delay: 0.1s;
+}
+.ag-block:nth-of-type(3) {
+  animation-delay: 0.18s;
+}
+.ag-block:nth-of-type(4) {
+  animation-delay: 0.26s;
+}
+.ag-block:nth-of-type(5) {
+  animation-delay: 0.32s;
+}
+.ag-block:nth-of-type(n + 6) {
+  animation-delay: 0.38s;
+}
+@keyframes ag-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+.ag-h2 {
+  margin: 0 0 12px;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #fff;
+}
+.ag-dl {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 2px 20px;
+  margin: 0;
+}
+.ag-dl-row {
+  display: contents;
+}
+.ag-dl dt {
+  color: var(--ag-dim);
+}
+.ag-dl dd {
+  margin: 0 0 10px;
+  min-width: 0;
+}
+@media (min-width: 720px) {
+  .ag-dl {
+    grid-template-columns: 140px 1fr;
+  }
+  .ag-dl dd {
+    margin-bottom: 6px;
+  }
+}
+.ag-verb {
+  display: inline-block;
+  padding: 0 6px;
+  border: 1px solid var(--ag-hi);
+  color: var(--ag-hi);
+  font-size: 12px;
+}
+.ag-rules {
+  margin: 0;
+  max-width: 80ch;
+}
+
+.ag-tools {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ag-tool {
+  border-bottom: 1px solid var(--ag-line);
+}
+.ag-tool summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  align-items: baseline;
+  padding: 10px 0;
+  cursor: pointer;
+  list-style: none;
+}
+.ag-tool summary::-webkit-details-marker {
+  display: none;
+}
+.ag-tool summary::before {
+  content: ">";
+  color: var(--ag-dim);
+}
+.ag-tool details[open] summary::before {
+  content: "v";
+}
+.ag-tool summary:hover .ag-name {
+  text-decoration: underline;
+}
+.ag-name {
+  color: #fff;
+  font-weight: 600;
+}
+.ag-tag {
+  padding: 0 6px;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  border: 1px solid currentColor;
+}
+.ag-tag-read {
+  color: #7fb8ff;
+}
+.ag-tag-write {
+  color: #ffd36b;
+}
+.ag-tag-danger {
+  color: #ff6b6b;
+}
+.ag-desc {
+  flex-basis: 100%;
+  padding-left: 1.2em;
+  color: var(--ag-fg);
+}
+.ag-schema {
+  margin: 0 0 12px 1.2em;
+  padding: 12px;
+  max-height: 360px;
+  overflow: auto;
+  background: #0b120b;
+  border: 1px solid var(--ag-line);
+  color: var(--ag-fg);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.ag-foot {
+  margin-top: 40px;
+  color: var(--ag-dim);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ag-scan,
+  .ag-cursor,
+  .ag-block {
+    animation: none;
+  }
+  .ag-scan {
+    display: none;
+  }
+}
