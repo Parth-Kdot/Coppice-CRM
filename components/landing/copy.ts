@@ -428,5 +428,5 @@ export const PROOF = {
     { id: "devin", name: "Devin" },
   ],
   schoolsTitle: "Trusted by teams at",
-  schools: ["Purdue University", "University of Michigan", "University of Waterloo"],
+  schools: ["Purdue University", "University of Michigan", "University of Waterloo", "Vanderbilt University", "Carnegie Mellon University", "New York University", "University of Toronto"],
 } as const;

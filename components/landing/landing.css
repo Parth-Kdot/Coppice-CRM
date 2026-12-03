@@ -1600,7 +1600,7 @@ html.lenis body {
 }
 @media (prefers-reduced-motion: no-preference) {
   .ld-marquee-track {
-    animation: ld-marquee 36s linear infinite;
+    animation: ld-marquee 44s linear infinite;
   }
   .ld-marquee:hover .ld-marquee-track {
     animation-play-state: paused;
