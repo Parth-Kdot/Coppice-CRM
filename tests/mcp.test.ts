@@ -562,6 +562,7 @@ describe("tools over the current protocol (the official MCP client)", () => {
         "apply_handoff_calendar",
         "approve_remaining_cards",
         "build_handoff_cards",
+        "call_tool",
         "change_stage",
         "claim_company",
         "create_company",
@@ -599,6 +600,7 @@ describe("tools over the current protocol (the official MCP client)", () => {
         "save_recontact_dates",
         "save_research_source",
         "save_template",
+        "search_tools",
         "set_company_archived",
         "set_departing",
         "set_fact_verified",
@@ -816,6 +818,43 @@ describe("action tools", () => {
     const principal: McpPrincipal = { userId: "ownerA", clientId: "c", scopes: new Set(["coppice:read"]) };
     expect(resultText(await changeStageTool(principal, { workspaceId: "a", companyId: id, stage: "REPLIED" }))).toBe(READ_ONLY);
     expect((await getCompanyDetail(OWNER, id))?.claimedById).toBeNull();
+  });
+
+  it("Code Mode: search_tools finds tools with schemas, call_tool runs them with the same rules", async () => {
+    const id = await company();
+    const client = await mcpClient(await tokenFor("officerA"));
+    const listed = resultJson(await client.callTool({ name: "search_tools", arguments: {} }));
+    expect(listed.count).toBe(52);
+    expect(listed.tools.map((t: { name: string }) => t.name)).not.toContain("call_tool");
+    const found = resultJson(await client.callTool({ name: "search_tools", arguments: { query: "claim a company" } }));
+    expect(found.tools[0].name).toBe("claim_company");
+    expect(found.tools[0].inputSchema.properties).toHaveProperty("companyId");
+
+    const claimed = await client.callTool({ name: "call_tool", arguments: { name: "claim_company", arguments: { workspaceId: "a", companyId: id } } });
+    expect(resultJson(claimed).claimed).toBe(true);
+    expect((await getCompanyDetail(OWNER, id))?.claimedById).toBe("officerA");
+
+    // Bad arguments, unknown tools and nesting are refused before anything runs.
+    const bad = await client.callTool({ name: "call_tool", arguments: { name: "claim_company", arguments: { workspaceId: "a" } } });
+    expect(bad.isError).toBe(true);
+    expect(resultText(bad)).toMatch(/companyId/);
+    const unknown = await client.callTool({ name: "call_tool", arguments: { name: "drop_everything", arguments: {} } });
+    expect(resultText(unknown)).toMatch(/No tool named drop_everything/);
+    const nested = await client.callTool({ name: "call_tool", arguments: { name: "call_tool", arguments: {} } });
+    expect(nested.isError).toBe(true);
+
+    // Membership still applies through call_tool.
+    const theirs = await client.callTool({ name: "call_tool", arguments: { name: "list_companies", arguments: { workspaceId: "b" } } });
+    expect(resultText(theirs)).toBe(NOT_A_MEMBER);
+
+    // A read-only token can read through call_tool but can't change anything.
+    const readOnly = await mcpClient(await tokenFor("ownerA", "coppice:read"));
+    const read = await readOnly.callTool({ name: "call_tool", arguments: { name: "get_company", arguments: { workspaceId: "a", companyId: id } } });
+    expect(read.isError).toBeFalsy();
+    const id2 = await company("Zephyr Labs");
+    const write = await readOnly.callTool({ name: "call_tool", arguments: { name: "claim_company", arguments: { workspaceId: "a", companyId: id2 } } });
+    expect(resultText(write)).toBe(READ_ONLY);
+    expect((await getCompanyDetail(OWNER, id2))?.claimedById).toBeNull();
   });
 
   it("claim, log and move through the assistant are marked via ASSISTANT", async () => {

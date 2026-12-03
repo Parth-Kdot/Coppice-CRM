@@ -135,7 +135,10 @@ describe("the list every connected assistant gets", () => {
       expect(tool.annotations?.openWorldHint, tool.name).toBe(false);
       expect(typeof tool.annotations?.readOnlyHint, tool.name).toBe("boolean");
       const schema = tool.inputSchema as Schema;
-      expect(schema.properties?.workspaceId ?? tool.name === "list_workspaces", `${tool.name} takes workspaceId`).toBeTruthy();
+      // list_workspaces and the two Code Mode tools act on no single workspace; call_tool passes the
+      // named tool's workspaceId through to that tool, which checks it.
+      const noWorkspace = ["list_workspaces", "search_tools", "call_tool"].includes(tool.name);
+      expect(schema.properties?.workspaceId ?? noWorkspace, `${tool.name} takes workspaceId`).toBeTruthy();
       all.push(...problems(schema, tool.name));
       if (schema.properties?.confirm) expect(schema.properties.confirm.type, `${tool.name} confirm`).toBe("boolean");
     }

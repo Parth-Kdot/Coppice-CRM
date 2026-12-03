@@ -1,4 +1,5 @@
 import { McpServer, requireScopes } from "@modelcontextprotocol/server";
+import { z } from "zod";
 import { READ_SCOPE, WRITE_SCOPE } from "@/lib/mcp/config";
 import * as tools from "@/lib/mcp/tools";
 import type { McpPrincipal } from "@/lib/mcp/tools";
@@ -52,6 +53,8 @@ import {
   mcpStartHandoffSchema,
   mcpUpdateCompanySchema,
   mcpWorkspaceSchema,
+  mcpSearchToolsSchema,
+  mcpCallToolSchema,
 } from "@/lib/validation";
 
 // The MCP server one request talks to. A fresh one is built for every request (the transport is
@@ -64,6 +67,7 @@ const INSTRUCTIONS = [
   "Only change things the person asked for. Ask before moving a company to COMMITTED or DECLINED.",
   "Ask the person before anything marked destructive or that needs confirm: true, and send confirm: true only after they agree.",
   "Coppice sends no email itself: logging outreach records what the person did.",
+  "To save context, search_tools finds the tools for a task and call_tool runs one by name, with the same rules.",
   tools.UNTRUSTED_NOTICE,
 ].join(" ");
 
@@ -89,12 +93,164 @@ export const TOOL_GROUPS = [
   { key: "import", title: "CSV import", register: registerImportTools },
 ] as const;
 
+// Every group the server registers: the seven above, then Code Mode, which works over them.
+export const ALL_TOOL_GROUPS = [
+  ...TOOL_GROUPS,
+  { key: "code-mode", title: "Code Mode: search and call", register: registerCodeModeTools },
+] as const;
+
 export const MCP_INSTRUCTIONS = INSTRUCTIONS;
 
 export function buildMcpServer(principal: McpPrincipal): McpServer {
   const server = new McpServer({ name: "coppice", title: "Coppice", version: "1.0.0" }, { instructions: INSTRUCTIONS });
-  for (const group of TOOL_GROUPS) group.register(server, principal);
+  for (const group of ALL_TOOL_GROUPS) group.register(server, principal);
   return server;
+}
+
+// ----- Code Mode -----
+//
+// An assistant with a small context can skip loading every tool: search_tools finds the ones it
+// needs (with their input schemas) and call_tool runs one by name. call_tool hands the call to the
+// same handler the named tool uses, so every check stays where it is: the rate limit, membership,
+// the workspace's assistant switch, the read-only refusal for a token without coppice:write, the
+// claim rules and confirm: true. Nothing here runs code the assistant wrote.
+
+type RecordedTool = {
+  name: string;
+  title: string;
+  description: string;
+  group: string;
+  readOnly: boolean;
+  destructive: boolean;
+  inputSchema?: z.ZodType;
+  handler: (...args: unknown[]) => unknown;
+};
+
+type RecordedConfig = {
+  title?: string;
+  description?: string;
+  inputSchema?: z.ZodType;
+  annotations?: { readOnlyHint?: boolean; destructiveHint?: boolean };
+};
+
+const CODE_MODE_TOOLS = new Set(["search_tools", "call_tool"]);
+
+// Runs the seven register functions against a recorder bound to this person, so each handler
+// captured here acts as them and nobody else.
+function recordTools(principal: McpPrincipal): Map<string, RecordedTool> {
+  const found = new Map<string, RecordedTool>();
+  for (const group of TOOL_GROUPS) {
+    const recorder = {
+      registerTool(name: string, config: RecordedConfig, handler: (...args: unknown[]) => unknown) {
+        const hints = config.annotations ?? {};
+        found.set(name, {
+          name,
+          title: config.title ?? name,
+          description: config.description ?? "",
+          group: group.title,
+          readOnly: Boolean(hints.readOnlyHint),
+          destructive: Boolean(hints.destructiveHint),
+          inputSchema: config.inputSchema,
+          handler,
+        });
+        return undefined;
+      },
+    } as unknown as ToolRegistry;
+    group.register(recorder, principal);
+  }
+  return found;
+}
+
+function jsonSchemaOf(schema: z.ZodType | undefined): unknown {
+  if (!schema) return { type: "object", properties: {} };
+  try {
+    return z.toJSONSchema(schema, { io: "input", unrepresentable: "any" });
+  } catch {
+    return { type: "object" };
+  }
+}
+
+// A plain word match over name, title and description. The name counts most.
+function scoreTool(tool: RecordedTool, words: string[]): number {
+  const name = tool.name.replace(/_/g, " ");
+  const title = tool.title.toLowerCase();
+  const description = tool.description.toLowerCase();
+  let score = 0;
+  for (const word of words) {
+    if (name.includes(word)) score += 3;
+    if (title.includes(word)) score += 2;
+    if (description.includes(word)) score += 1;
+  }
+  return score;
+}
+
+const codeModeResult = (payload: Record<string, unknown>) => ({
+  content: [{ type: "text" as const, text: JSON.stringify(payload, null, 2) }],
+});
+const codeModeError = (message: string) => ({ content: [{ type: "text" as const, text: message }], isError: true });
+
+function registerCodeModeTools(server: ToolRegistry, principal: McpPrincipal) {
+  server.registerTool(
+    "search_tools",
+    {
+      title: "Search Coppice tools",
+      description:
+        "Code Mode. Find the Coppice tools for a task without loading all of them. With no query, lists every tool by name and title. With a query, returns the best matches with their input schemas, ready for call_tool.",
+      inputSchema: mcpSearchToolsSchema,
+      annotations: READ,
+    },
+    (args) =>
+      tools.guarded(async () => {
+        const all = [...recordTools(principal).values()];
+        const query = args.query?.toLowerCase() ?? "";
+        const words = query.split(/[^a-z0-9]+/).filter((w) => w.length > 1);
+        if (words.length === 0) {
+          return codeModeResult({
+            count: all.length,
+            tools: all.map((t) => ({ name: t.name, title: t.title, group: t.group, access: t.readOnly ? "read" : "write" })),
+            next: "Call search_tools with a query to get input schemas, then call_tool with the name and arguments.",
+          });
+        }
+        const limit = args.limit ?? 8;
+        const matches = all
+          .map((tool) => ({ tool, score: scoreTool(tool, words) }))
+          .filter((m) => m.score > 0)
+          .sort((a, b) => b.score - a.score || a.tool.name.localeCompare(b.tool.name))
+          .slice(0, limit)
+          .map(({ tool }) => ({
+            name: tool.name,
+            title: tool.title,
+            description: tool.description,
+            access: tool.readOnly ? "read" : "write",
+            destructive: tool.destructive,
+            inputSchema: jsonSchemaOf(tool.inputSchema),
+          }));
+        return codeModeResult({ count: matches.length, tools: matches });
+      }),
+  );
+  server.registerTool(
+    "call_tool",
+    {
+      title: "Call a Coppice tool by name",
+      description:
+        "Code Mode. Run any Coppice tool found with search_tools, with the same rules as calling it directly: the same checks, rate limits, claims and confirm: true. Ask the person first wherever the named tool says to.",
+      inputSchema: mcpCallToolSchema,
+      annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
+    },
+    (args, ctx) =>
+      tools.guarded(async () => {
+        if (CODE_MODE_TOOLS.has(args.name)) return codeModeError("call_tool runs Coppice tools, not search_tools or call_tool.");
+        const tool = recordTools(principal).get(args.name);
+        if (!tool) return codeModeError(`No tool named ${args.name}. Use search_tools to find one.`);
+        // The named tool's own gate refuses this too; checked here as well so no write tool can
+        // ever run through call_tool on a token without coppice:write.
+        if (!tool.readOnly && !principal.scopes.has(WRITE_SCOPE)) return codeModeError(tools.READ_ONLY);
+        if (!tool.inputSchema) return (await tool.handler(ctx)) as tools.ToolResult;
+        const parsed = tool.inputSchema.safeParse(args.arguments ?? {});
+        if (!parsed.success) return codeModeError(`Arguments for ${tool.name} don't fit its schema:\n${z.prettifyError(parsed.error)}`);
+        return (await tool.handler(parsed.data, ctx)) as tools.ToolResult;
+      }),
+  );
 }
 
 // Every tool body runs inside tools.guarded, so an unexpected error never reaches the assistant

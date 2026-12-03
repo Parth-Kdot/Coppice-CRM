@@ -1349,3 +1349,19 @@ export const mcpRunImportSchema = z.object({
     .describe("The preview's seen list, sent back unchanged."),
   confirm: mcpConfirm("Required as true, after the person agrees. Companies are added to the shared board and there is no bulk undo."),
 });
+
+// Code Mode over MCP: two extra tools, one to find a tool and one to run it by name.
+export const MCP_TOOL_NAME = z
+  .string()
+  .trim()
+  .max(64)
+  .regex(/^[a-z_]{1,64}$/, "Use a tool name from search_tools.")
+  .describe("The tool's name, as search_tools gives it, such as claim_company.");
+export const mcpSearchToolsSchema = z.object({
+  query: z.string().trim().max(200).optional().describe("Words for the task, such as 'claim a company' or 'follow-up queue'. Leave out to list every tool."),
+  limit: z.number().int().min(1).max(20).optional().describe("How many matches to return, 1 to 20. Default 8."),
+});
+export const mcpCallToolSchema = z.object({
+  name: MCP_TOOL_NAME,
+  arguments: z.record(z.string(), z.unknown()).optional().describe("The named tool's arguments, matching the inputSchema search_tools returned."),
+});
