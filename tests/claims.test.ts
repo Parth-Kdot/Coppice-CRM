@@ -423,7 +423,8 @@ describe("claim actions", () => {
     const id = await company();
     await claimCompany(OWNER, id);
     expect(await asUser("officerA", () => claimAction(null, form(ref(id))))).toEqual({ ok: false, error: expect.stringContaining("claimed this first") });
-    expect(await asUser("officerA", () => logOutreachAction(null, form({ ...ref(id), channel: "EMAIL", followUpOn: "2026-12-01" })))).toEqual({
+    const followUpOn = addDays(await dbToday(), 7);
+    expect(await asUser("officerA", () => logOutreachAction(null, form({ ...ref(id), channel: "EMAIL", followUpOn })))).toEqual({
       ok: false,
       error: expect.stringContaining("Nothing was saved."),
     });
