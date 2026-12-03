@@ -241,13 +241,10 @@ html.lenis body {
 /* ---------- Hero: the product, finished, cropped by the edge of the window ---------- */
 .ld-hero {
   position: relative;
-  height: min(100svh, 840px);
-  min-height: 660px;
-  padding-top: 64px;
+  padding: 96px 0 16px;
   overflow: hidden;
 }
 .ld-hero-grid {
-  height: 100%;
   align-items: center;
 }
 .ld-hero-copy {
@@ -313,8 +310,8 @@ html.lenis body {
   }
 }
 
-/* The window sits on the right, inside the grid, and shows the top of the queue: its height is
-   capped so the table ends above the fold, with a short fade into the paper where rows continue. */
+/* The window sits on the right, inside the grid, and shows only the top of the queue: its height is
+   capped at about half the copy beside it, with a short fade into the paper where rows continue. */
 .ld-hero-window {
   grid-column: 6 / -1;
   align-self: center;
@@ -323,7 +320,7 @@ html.lenis body {
 }
 .ld-hero-window .ldm-wrap {
   position: relative;
-  max-height: min(560px, calc(100svh - 230px));
+  max-height: 300px;
   padding: 0 2px 2px 0;
   overflow: hidden;
 }
@@ -340,18 +337,10 @@ html.lenis body {
   /* The one hard offset on the page. */
   box-shadow: 2px 2px 0 var(--edge);
 }
-.ld-hero-window figcaption {
-  margin-bottom: 10px;
-  color: var(--ink-2);
-  font-size: var(--fs-2);
-}
 @media (max-width: 1100px) {
   /* The fixed nav is 64px tall, so 72px keeps the top of the drawing clear of it. */
   .ld-hero {
-    padding-top: 72px;
-  }
-  .ld-hero-grid {
-    align-items: start;
+    padding-top: 96px;
   }
   .ld-hero-copy {
     grid-column: 1 / span 6;
@@ -362,12 +351,9 @@ html.lenis body {
 }
 @media (max-width: 900px) {
   .ld-hero {
-    height: auto;
-    min-height: 0;
-    padding-bottom: 0;
+    padding: 80px 0 8px;
   }
   .ld-hero-grid {
-    height: auto;
     display: block;
     padding-top: 8px;
   }
@@ -383,7 +369,9 @@ html.lenis body {
   }
   .ld-hero-window .ldm {
     width: 100%;
-    max-height: 430px;
+  }
+  .ld-hero-window .ldm-wrap {
+    max-height: 240px;
   }
   .ld-hero-window .ldm-wrap {
     padding-bottom: 28px;
@@ -1435,4 +1423,182 @@ html.lenis body {
 .ld .ld-replay {
   min-height: 44px;
   padding: 0 14px;
+}
+
+/* ---------- Proof: the agents Coppice connects to, and the schools whose teams use it ---------- */
+.ld-proof {
+  padding: 8px 0 clamp(48px, 6vw, 80px);
+}
+.ld-proof-agents {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: 24px 48px;
+  align-items: center;
+  padding: 32px 0;
+  border-top: 1px solid var(--rule);
+  border-bottom: 1px solid var(--rule);
+}
+.ld-proof-body {
+  max-width: 32em;
+  margin-top: 8px;
+  color: var(--ink-2);
+  font-size: var(--fs-2);
+}
+.ld-proof-icons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 20px 24px;
+}
+.ld-proof-agent {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: 76px;
+  text-align: center;
+}
+.ld-proof-circle {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border: 1px solid var(--edge);
+  border-radius: 999px;
+  background: var(--sheet);
+  color: var(--ink);
+  transition: transform var(--dur-base) var(--ease-out), border-color var(--dur-base) var(--ease-out);
+}
+.ld-proof-circle svg {
+  width: 26px;
+  height: 26px;
+  fill: currentColor;
+}
+.ld-proof-agent:hover .ld-proof-circle {
+  transform: translateY(-2px);
+  border-color: var(--moss);
+}
+.ld-proof-name {
+  color: var(--ink-2);
+  font-size: var(--fs-1);
+  line-height: 1.25;
+}
+
+.ld-proof-schools {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 16px 32px;
+  padding-top: 28px;
+}
+.ld-proof-label {
+  color: var(--ink-2);
+  font-size: var(--fs-1);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.ld-marquee {
+  overflow: hidden;
+  mask-image: linear-gradient(to right, transparent, #000 12%, #000 88%, transparent);
+}
+.ld-marquee-track {
+  display: flex;
+  width: max-content;
+}
+.ld-marquee-half {
+  display: flex;
+  flex-shrink: 0;
+}
+.ld-marquee-item {
+  display: flex;
+  align-items: center;
+  padding: 0 28px;
+  font-family: var(--font-display);
+  font-size: var(--fs-4);
+  line-height: 1.2;
+  white-space: nowrap;
+  color: var(--ink);
+}
+.ld-marquee-item::after {
+  content: "";
+  width: 5px;
+  height: 5px;
+  margin-left: 56px;
+  border-radius: 999px;
+  background: var(--moss-2);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ld-marquee-track {
+    animation: ld-marquee 36s linear infinite;
+  }
+  .ld-marquee:hover .ld-marquee-track {
+    animation-play-state: paused;
+  }
+}
+@keyframes ld-marquee {
+  to {
+    transform: translateX(-50%);
+  }
+}
+/* Reduced motion: no loop, just the names once, side by side. */
+@media (prefers-reduced-motion: reduce) {
+  .ld-marquee {
+    mask-image: none;
+  }
+  .ld-marquee-track {
+    display: block;
+    width: auto;
+  }
+  .ld-marquee-half {
+    flex-wrap: wrap;
+    row-gap: 8px;
+  }
+  .ld-marquee .ld-marquee-item {
+    padding: 0 24px 0 0;
+  }
+  .ld-marquee .ld-marquee-item::after {
+    margin-left: 24px;
+  }
+  .ld-marquee-half + .ld-marquee-half,
+  .ld-marquee-item[data-first="false"] {
+    display: none;
+  }
+  .ld-marquee-item[data-last="true"]::after {
+    display: none;
+  }
+}
+@media (max-width: 900px) {
+  .ld-proof-agents {
+    grid-template-columns: 1fr;
+    padding: 24px 0;
+  }
+  .ld-proof-icons {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px 12px;
+  }
+  .ld-proof-agent {
+    width: auto;
+  }
+  .ld-proof-circle {
+    width: 48px;
+    height: 48px;
+  }
+  .ld-proof-circle svg {
+    width: 22px;
+    height: 22px;
+  }
+  .ld-proof-schools {
+    grid-template-columns: 1fr;
+    padding-top: 24px;
+  }
+  .ld-marquee-item {
+    padding: 0 18px;
+    font-size: var(--fs-3);
+  }
+  .ld-marquee-item::after {
+    margin-left: 36px;
+  }
 }
