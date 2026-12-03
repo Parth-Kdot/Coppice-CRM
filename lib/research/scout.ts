@@ -2,7 +2,7 @@ import { z } from "zod";
 import type { Prisma } from "@/generated/prisma/client";
 import type { ProspectLane } from "@/generated/prisma/enums";
 import type { Membership } from "@/lib/authz";
-import { AI_WINDOW_DAYS, aiGate, DAILY_SCOUT_RUNS_PER_PERSON, runAi } from "@/lib/ai/run";
+import { AI_WINDOW_DAYS, aiGate, countedSince, DAILY_SCOUT_RUNS_PER_PERSON, runAiReached } from "@/lib/ai/run";
 import { keptItems } from "@/lib/ai/schema";
 import { dbNow } from "@/lib/claims";
 import { DAY_MS } from "@/lib/dates";
@@ -74,15 +74,27 @@ export const SCOUT_RUNNING_MS = 300_000;
 const RESERVE_ATTEMPTS = 5;
 
 const DAILY_LIMIT_ERROR = `You've run Prospect Scout ${DAILY_SCOUT_RUNS_PER_PERSON} times in the last 24 hours. Try again tomorrow.`;
+// Runs that asked no AI don't use up the day's runs, but each one still fetches outside pages, so
+// all starts together have a looser cap of their own.
+export const SCOUT_STARTS_PER_DAY = DAILY_SCOUT_RUNS_PER_PERSON * 3;
+const STARTS_LIMIT_ERROR = `Prospect Scout has started ${SCOUT_STARTS_PER_DAY} times for you in the last 24 hours, mostly on pages it couldn't read. Check your Scout pages in Settings and try again tomorrow.`;
 const RUNNING_ERROR = "Your last Prospect Scout run is still going. Wait for it to finish, then run it again.";
 const WORKSPACE_LIMIT_ERROR = "This workspace has no AI calls left for the last 30 days. An owner can raise the limit in Settings.";
 const BUSY_ERROR = "Too many runs were started at the same moment. Try again.";
 const STALE_SOURCE = "That page isn't on the approved list any more. Reload the page.";
 const NOT_SCOUT = "That page isn't marked for Prospect Scout. Give it a lane in Settings first.";
 
+// The runs that use up one of a person's daily runs: the ones whose AI call reached the model.
+// That is a run still RUNNING (it holds its place, so parallel starts can't race past the limit), a
+// READY one, and a FAILED one that keeps the model its call reached (a reply that came back
+// unusable). A NO_PAGES run asked no AI, and a FAILED run with no model never got an answer (a
+// timeout, a rate limit, the service down), so neither counts (lib/ai/run.ts reachedModel).
+export const countedRun: Prisma.ProspectRunWhereInput = { OR: [{ status: { in: ["RUNNING", "READY"] } }, { status: "FAILED", model: { not: null } }] };
+
 // Takes this person's slot before anything is fetched: in one serializable transaction, count
-// their runs in the last 24 hours (every status), refuse while one of theirs is running, check the
-// workspace has a call left besides the ones running runs will make, and write the run as RUNNING.
+// their runs in the last 24 hours that count (countedRun) and every start, refuse while one of
+// theirs is running, check the workspace has a call left besides the ones running runs will make,
+// and write the run as RUNNING.
 async function reserveRun(tenant: Tenant): Promise<ActionResult<string>> {
   const now = (await dbNow()).getTime();
   const since = new Date(now - DAY_MS);
@@ -94,14 +106,17 @@ async function reserveRun(tenant: Tenant): Promise<ActionResult<string>> {
         tenant,
         async (tx): Promise<ActionResult<string>> => {
           const mine = { workspaceId: tenant.workspaceId, createdById: tenant.userId };
-          if ((await tx.prospectRun.count({ where: { ...mine, createdAt: { gte: since } } })) >= DAILY_SCOUT_RUNS_PER_PERSON) {
+          if ((await tx.prospectRun.count({ where: { ...mine, createdAt: { gte: since }, ...countedRun } })) >= DAILY_SCOUT_RUNS_PER_PERSON) {
             return { ok: false, error: DAILY_LIMIT_ERROR };
+          }
+          if ((await tx.prospectRun.count({ where: { ...mine, createdAt: { gte: since } } })) >= SCOUT_STARTS_PER_DAY) {
+            return { ok: false, error: STARTS_LIMIT_ERROR };
           }
           if ((await tx.prospectRun.count({ where: { ...mine, status: "RUNNING", createdAt: { gte: runningSince } } })) > 0) {
             return { ok: false, error: RUNNING_ERROR };
           }
           const { aiMonthlyLimit: aiLimit } = await tx.workspace.findUniqueOrThrow({ where: { id: tenant.workspaceId }, select: { aiMonthlyLimit: true } });
-          const used = await tx.aiRun.count({ where: { workspaceId: tenant.workspaceId, createdAt: { gte: aiSince } } });
+          const used = await tx.aiRun.count({ where: countedSince(tenant.workspaceId, aiSince) });
           const running = await tx.prospectRun.count({ where: { workspaceId: tenant.workspaceId, status: "RUNNING", createdAt: { gte: runningSince } } });
           if (aiLimit - used - running < 1) return { ok: false, error: WORKSPACE_LIMIT_ERROR };
           const run = await tx.prospectRun.create({
@@ -124,7 +139,8 @@ type RunPage = ReadRecord & { lane: ProspectLane; label: string };
 
 type Outcome =
   | { ok: true; status: "READY" | "NO_PAGES"; kept: CheckedCandidate[]; counts: { found: number; maybePerson: number; dropped: number }; pages: RunPage[]; model: string | null }
-  | { ok: false; error: string; pages: RunPage[] };
+  // `model`: the model the failed call reached (its reply was unusable), or null when it never got an answer.
+  | { ok: false; error: string; pages: RunPage[]; model: string | null };
 
 export async function startScout(owner: Membership, sourceIds: string[], fetchOptions: FetchOptions = {}): Promise<ActionResult<ScoutResult>> {
   if (owner.role !== "owner") return OWNERS_ONLY;
@@ -158,7 +174,7 @@ export async function startScout(owner: Membership, sourceIds: string[], fetchOp
     outcome = await buildRun(owner, chosen, approvedHosts, fetchOptions);
     summary = await finishRun(owner, runId, outcome);
   } catch (e) {
-    await finishRun(owner, runId, { ok: false, error: "", pages: [] });
+    await finishRun(owner, runId, { ok: false, error: "", pages: [], model: null });
     throw e;
   }
   if (!outcome.ok) return { ok: false, error: outcome.error };
@@ -184,8 +200,8 @@ async function buildRun(tenant: Tenant, chosen: Chosen[], approvedHosts: string[
   const counts = { found: 0, maybePerson: 0, dropped: 0 };
   if (read.length === 0) return { ok: true, status: "NO_PAGES", kept: [], counts, pages, model: null };
 
-  const reply = await runAi(tenant, { feature: "SCOUT_READ", system: SYSTEM, prompt: scoutPrompt(read), schema: ScoutOut }, { messages: { blocked: BLOCKED } });
-  if (!reply.ok) return { ok: false, error: reply.error, pages };
+  const { result: reply, reachedModel } = await runAiReached(tenant, { feature: "SCOUT_READ", system: SYSTEM, prompt: scoutPrompt(read), schema: ScoutOut }, { messages: { blocked: BLOCKED } });
+  if (!reply.ok) return { ok: false, error: reply.error, pages, model: reachedModel };
 
   const checked: Map<number, ScoutPage> = new Map(
     read.map((p) => [p.position, { position: p.position, url: p.url, finalUrl: p.finalUrl, text: p.text, lane: p.lane, flagged: p.injection.length > 0, linkHosts: p.linkHosts ?? [] }]),
@@ -241,7 +257,7 @@ async function finishRun(tenant: Tenant, runId: string, outcome: Outcome): Promi
     }
     await tx.prospectRun.update({
       where: { id: runId, workspaceId: tenant.workspaceId },
-      data: outcome.ok ? { status: outcome.status, summary, model: outcome.model } : { status: "FAILED" },
+      data: outcome.ok ? { status: outcome.status, summary, model: outcome.model } : { status: "FAILED", model: outcome.model },
     });
     await tx.prospectRunPage.createMany({
       // The link hosts were only for the checks; they are never stored.

@@ -2,6 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { usePathname } from "next/navigation";
 import { CheckIcon, WarningIcon } from "./icons";
 import "./ledger.css";
 
@@ -11,24 +12,38 @@ import "./ledger.css";
 // ----- Margin notes -----
 
 // A note may carry one follow-up (e.g. "See it" after a slip moved off screen); it then holds longer.
-// `avoid` names what the note must not cover (the heading a fact just landed on): the lane moves to
-// the top of the screen instead while it would.
+// `avoid` names what the note must not cover (the heading a fact just landed on, the slip that just
+// moved): the lane steps aside while it would (placeLane).
 type NoteOptions = { action?: { label: string; onSelect: () => void }; avoid?: Element | null };
-type Note = { id: number; text: string; tone: "ok" | "error"; action?: NoteOptions["action"] };
+type Note = { id: number; text: string; tone: "ok" | "error"; action?: NoteOptions["action"]; at: number };
 type Notify = (text: string, tone?: "ok" | "error", options?: NoteOptions) => void;
 
 // At most two notes at once, each held briefly (the CSS fade-out starts just before the timer).
 const MAX_NOTES = 2;
 const HOLD_MS = 2700;
 const HOLD_ACTION_MS = 6000;
+// A note belongs to the page it was written on: going to another page clears it, so it never lies
+// over the next page's controls (a "Claimed" note over the company page's follow-up chips). A note
+// written just before the move (an action that saves, then opens the next page) is kept.
+const KEEP_ACROSS_MS = 800;
 
 function overlaps(a: DOMRect, b: DOMRect): boolean {
   return a.width > 0 && b.width > 0 && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
 }
 
-// Where the lane sits: at the foot of the page column, unless a note there would lie over what the
-// person is working on (the focused control, or what the caller asked to keep clear). Then it moves
-// to the top, under the header, for as long as notes are showing. Measured, so it holds on any page.
+// The page's top controls a lifted note must stay under: the header, and the board's toolbar and
+// phone stage strip (Add a company, ⋯, the stage buttons).
+const TOP_CONTROLS = ".lg-head, .lg-btop, .lg-bstrip";
+
+// Where the lane sits: always at the foot of the page column (bottom left; on a phone across the
+// width, above the tab bar), so a note turns up in the same place on every page and never covers
+// the header or a page's toolbar. Only when a note there would lie over what the person is working
+// on (the focused control, or what the caller asked to keep clear, like the slip that just moved):
+//   1. on a wide screen it moves to the other end of the foot (bottom right);
+//   2. if that is in the way too (or on a phone, where the lane is full width), it rises to sit just
+//      above that control, as long as it stays below the page's top controls;
+//   3. otherwise it stays at the foot.
+// Measured, so it holds on any page.
 function placeLane(lane: HTMLElement, avoid: (Element | null | undefined)[]) {
   // The focused control with the small form around it (an open editor's Save sits beside its field).
   const active = document.activeElement;
@@ -38,20 +53,26 @@ function placeLane(lane: HTMLElement, avoid: (Element | null | undefined)[]) {
     (el): el is Element => el instanceof Element && el !== document.body && el !== document.documentElement && !lane.contains(el),
   );
   lane.removeAttribute("data-at");
-  lane.style.removeProperty("top");
+  lane.style.removeProperty("bottom");
   if (keep.length === 0 || lane.childElementCount === 0) return;
-  const covers = () => {
+  const hits = () => {
     const r = lane.getBoundingClientRect();
-    return keep.some((el) => overlaps(r, el.getBoundingClientRect()));
+    return keep.map((el) => el.getBoundingClientRect()).filter((b) => overlaps(r, b));
   };
-  if (!covers()) return;
-  const head = document.querySelector(".lg-head")?.getBoundingClientRect();
-  lane.setAttribute("data-at", "top");
-  lane.style.setProperty("top", `${Math.max(12, Math.round((head?.bottom ?? 0) + 10))}px`);
-  if (covers()) {
-    // Both places are in the way (a very tall control): the foot it is.
-    lane.removeAttribute("data-at");
-    lane.style.removeProperty("top");
+  if (hits().length === 0) return;
+  lane.setAttribute("data-at", "end");
+  const inTheWay = hits();
+  if (inTheWay.length === 0) return;
+  lane.removeAttribute("data-at");
+  const lane0 = lane.getBoundingClientRect();
+  const top = Math.min(...inTheWay.map((b) => b.top));
+  const ceiling = Math.max(
+    0,
+    ...[...document.querySelectorAll(TOP_CONTROLS)].map((el) => el.getBoundingClientRect()).filter((b) => b.height > 0 && b.bottom < window.innerHeight / 2).map((b) => b.bottom),
+  );
+  if (top - 8 - lane0.height >= ceiling + 8) {
+    lane.setAttribute("data-at", "lifted");
+    lane.style.setProperty("bottom", `${Math.round(window.innerHeight - top + 8)}px`);
   }
 }
 
@@ -90,7 +111,7 @@ export function LedgerProviders({ children }: { children: ReactNode }) {
   const notify = useCallback<Notify>((text, tone = "ok", options) => {
     const id = nextId.current++;
     avoid.current = options?.avoid ?? null;
-    setNotes((current) => [...current.slice(-(MAX_NOTES - 1)), { id, text, tone, action: options?.action }]);
+    setNotes((current) => [...current.slice(-(MAX_NOTES - 1)), { id, text, tone, action: options?.action, at: Date.now() }]);
     const timer = window.setTimeout(
       () => {
         timers.current.delete(timer);
@@ -105,6 +126,15 @@ export function LedgerProviders({ children }: { children: ReactNode }) {
     const pending = timers.current;
     return () => pending.forEach((t) => window.clearTimeout(t));
   }, []);
+
+  const pathname = usePathname();
+  const seenPath = useRef(pathname);
+  useEffect(() => {
+    if (seenPath.current === pathname) return;
+    seenPath.current = pathname;
+    const now = Date.now();
+    setNotes((current) => (current.some((n) => now - n.at > KEEP_ACROSS_MS) ? current.filter((n) => now - n.at <= KEEP_ACROSS_MS) : current));
+  }, [pathname]);
 
   const [pending, setPending] = useState<{ options: ConfirmOptions; resolve: (ok: boolean) => void } | null>(null);
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -142,6 +172,12 @@ export function LedgerProviders({ children }: { children: ReactNode }) {
           onClick={() => {
             dismiss(note.id);
             note.action?.onSelect();
+            // The note (and this button) goes: unless the action moved focus somewhere, it lands on
+            // the page itself rather than falling to <body>.
+            requestAnimationFrame(() => {
+              const active = document.activeElement;
+              if (!active || active === document.body) document.querySelector<HTMLElement>("#main")?.focus({ preventScroll: true });
+            });
           }}
         >
           {note.action.label}
@@ -158,11 +194,12 @@ export function LedgerProviders({ children }: { children: ReactNode }) {
     if (!pageLane) return;
     if (newest === undefined) {
       pageLane.removeAttribute("data-at");
-      pageLane.style.removeProperty("top");
+      pageLane.style.removeProperty("bottom");
       return;
     }
     placeLane(pageLane, [avoid.current]);
-    // Again when focus moves, or the page scrolls what has focus under the lane (once per frame).
+    // Again when focus moves, or the page (or a board column) scrolls what has focus under the
+    // lane (once per frame).
     let frame = 0;
     const again = () => {
       if (frame) return;
@@ -172,11 +209,11 @@ export function LedgerProviders({ children }: { children: ReactNode }) {
       });
     };
     document.addEventListener("focusin", again);
-    window.addEventListener("scroll", again, { passive: true });
+    document.addEventListener("scroll", again, { capture: true, passive: true });
     return () => {
       cancelAnimationFrame(frame);
       document.removeEventListener("focusin", again);
-      window.removeEventListener("scroll", again);
+      document.removeEventListener("scroll", again, { capture: true });
     };
   }, [sheetLane, lane, newest]);
 

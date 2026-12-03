@@ -4,6 +4,7 @@ import { LANE_LABELS, PROSPECT_LANES, SOURCE_LABEL_MAX } from "@/lib/limits";
 import type { ActionResult } from "@/lib/validation";
 import { SOURCE_URL_MAX } from "@/lib/research/urls";
 import { day } from "@/lib/dates";
+import { Disclosure } from "./disclosure";
 import "./pages.css";
 import "./settings.css";
 import "./research.css";
@@ -12,7 +13,8 @@ type Action = (prev: ActionResult | null, form: FormData) => Promise<ActionResul
 
 // Settings: the pages research briefs may read. Owners add, label and archive them, and mark one for
 // Prospect Scout with a lane ("Use for"); officers see the list and each page's lane. Kept in its
-// own file so the settings page only gains one section.
+// own file so the settings page only gains one section. With the Scout switch off (lib/features.ts)
+// the lanes are not shown or offered; a lane already saved stays saved.
 const laneOptions = (
   <>
     <option value="">Research briefs only</option>
@@ -28,12 +30,14 @@ export function ResearchSourcesSection({
   sources,
   isOwner,
   aiOn,
+  scoutOn = false,
   actions,
 }: {
   workspaceId: string;
   sources: SourceView[];
   isOwner: boolean;
   aiOn: boolean;
+  scoutOn?: boolean;
   actions: { add: Action; rename: Action; archive: Action; lane: Action };
 }) {
   const ids = <input type="hidden" name="workspaceId" value={workspaceId} />;
@@ -43,13 +47,20 @@ export function ResearchSourcesSection({
         <h2 id="set-research" className="lg-sec-title">
           Research pages
         </h2>
-        <p className="lg-sec-sub">The only pages a &ldquo;Who to contact&rdquo; brief or Prospect Scout may read.</p>
+        <p className="lg-sec-sub">
+          {scoutOn ? <>The only pages a &ldquo;Who to contact&rdquo; brief or Prospect Scout may read.</> : <>The only pages a &ldquo;Who to contact&rdquo; brief may read.</>}
+        </p>
       </div>
       <div className="lg-sec-body">
         <p className="max-w-[66ch]">
           Coppice fetches only these pages (and redirects that stay on their sites), never links on them, never LinkedIn or people-search
-          sites, and never a company&apos;s own website unless it is listed here. It honors each site&apos;s robots.txt. A page marked for
-          Prospect Scout, such as another club&apos;s sponsor page, is where Find prospects looks for new companies; briefs can still read it.
+          sites, and never a company&apos;s own website unless it is listed here. It honors each site&apos;s robots.txt.
+          {scoutOn && (
+            <>
+              {" "}A page marked for Prospect Scout, such as another club&apos;s sponsor page, is where Find prospects looks for new companies; briefs
+              can still read it.
+            </>
+          )}
         </p>
         {!aiOn && <p className="lg-hint mt-2">Briefs are hidden while AI is off for this workspace.</p>}
         {sources.length === 0 ? (
@@ -62,7 +73,9 @@ export function ResearchSourcesSection({
                   <strong>{source.label}</strong>
                 </p>
                 <p className="lg-hint">{source.url}</p>
-                <p className="lg-membermeta">Use for: {source.scoutLane ? `Prospect Scout, ${LANE_LABELS[source.scoutLane]}` : "Research briefs only"}</p>
+                {scoutOn && (
+                  <p className="lg-membermeta">Use for: {source.scoutLane ? `Prospect Scout, ${LANE_LABELS[source.scoutLane]}` : "Research briefs only"}</p>
+                )}
                 <p className="lg-membermeta">
                   Added by {source.addedBy.name} on {day(source.createdAt)}
                 </p>
@@ -78,8 +91,8 @@ export function ResearchSourcesSection({
                       {ids}
                       <input type="hidden" name="sourceId" value={source.id} />
                     </ActionForm>
-                    <details className="lg-factedit">
-                      <summary>Use for</summary>
+                    {scoutOn && (
+                    <Disclosure summary="Use for" variant="inline" className="lg-factedit">
                       <ActionForm action={actions.lane} submitLabel="Save" successMessage="Saved." className="lg-editform lg-source-lane" small>
                         {ids}
                         <input type="hidden" name="sourceId" value={source.id} />
@@ -92,9 +105,9 @@ export function ResearchSourcesSection({
                           </select>
                         </div>
                       </ActionForm>
-                    </details>
-                    <details className="lg-factedit">
-                      <summary>Rename</summary>
+                    </Disclosure>
+                    )}
+                    <Disclosure summary="Rename" variant="inline" className="lg-factedit">
                       <ActionForm action={actions.rename} submitLabel="Save label" successMessage="Label saved." className="lg-editform" small>
                         {ids}
                         <input type="hidden" name="sourceId" value={source.id} />
@@ -103,7 +116,7 @@ export function ResearchSourcesSection({
                         </label>
                         <input id={`label-${source.id}`} name="label" required maxLength={SOURCE_LABEL_MAX} defaultValue={source.label} className="lg-input" />
                       </ActionForm>
-                    </details>
+                    </Disclosure>
                   </div>
                 )}
               </li>
@@ -111,7 +124,7 @@ export function ResearchSourcesSection({
           </ul>
         )}
         {isOwner && (
-          <ActionForm action={actions.add} submitLabel="Add page" successMessage="Page added." className="lg-sourceform lg-sourceform-lane" primary>
+          <ActionForm action={actions.add} submitLabel="Add page" successMessage="Page added." className={scoutOn ? "lg-sourceform lg-sourceform-lane" : "lg-sourceform"} primary>
             {ids}
             <div>
               <label className="lg-label" htmlFor="source-url">
@@ -134,14 +147,16 @@ export function ResearchSourcesSection({
               </label>
               <input id="source-label" name="label" maxLength={SOURCE_LABEL_MAX} placeholder="Acme students" className="lg-input" />
             </div>
-            <div>
-              <label className="lg-label" htmlFor="source-lane">
-                Use for
-              </label>
-              <select id="source-lane" name="lane" defaultValue="" className="lg-select">
-                {laneOptions}
-              </select>
-            </div>
+            {scoutOn && (
+              <div>
+                <label className="lg-label" htmlFor="source-lane">
+                  Use for
+                </label>
+                <select id="source-lane" name="lane" defaultValue="" className="lg-select">
+                  {laneOptions}
+                </select>
+              </div>
+            )}
           </ActionForm>
         )}
       </div>

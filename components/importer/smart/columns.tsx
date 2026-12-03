@@ -4,15 +4,17 @@ import { useEffect, useRef, useState } from "react";
 import { Disclosure } from "@/components/ledger/disclosure";
 import { WarningIcon } from "@/components/ledger/icons";
 import { LedgerMenu } from "@/components/ledger/ledger-menu";
-import { ErrorLine } from "@/components/ledger/shared";
 import type { ImportPreview } from "@/lib/csv";
 import type { SmartStart } from "@/lib/smart-import";
 import { SMART_MAX_ROWS } from "@/lib/limits";
 import { readingMatches, type SmartActions, type SmartState } from "./use-smart-import";
 import "@/components/ledger/smart-import.css";
+import { Meter } from "@/components/ledger/meter";
 
 // Step 2 of the importer with Smart import on: the switch, the columns to read, the sheet's board
-// year, and how far the reading has got.
+// year, and how far the reading has got. Whatever goes wrong (the column suggestion, starting the
+// reading, or a chunk of it) is said in one place with one Try again, which repeats the call that
+// failed, and one "Continue without AI", which turns Smart import off and keeps the normal import.
 
 function FreeTextColumns({ smart, view }: { smart: SmartState; view: ImportPreview }) {
   return (
@@ -65,10 +67,44 @@ function BoardYear({ smart, actions }: { smart: SmartState; actions: SmartAction
   );
 }
 
+type Failure = { text: string; retry: () => void; wait: boolean };
+
+// The one failure box: what went wrong, Try again, and Continue without AI.
+function SmartFailure({ failure, busy, giveUp }: { failure: Failure; busy: boolean; giveUp: () => void }) {
+  return (
+    <div className="lg-smart-fail" role="alert">
+      <p className="lg-smart-fail-text">
+        <WarningIcon size={16} />
+        <span>{failure.text}</span>
+      </p>
+      <div className="lg-smart-fail-acts">
+        <button type="button" className="lg-btn lg-btn-sm lg-btn-primary" disabled={busy} onClick={failure.retry}>
+          Try again
+        </button>
+        <button type="button" className="lg-btn lg-btn-sm" disabled={busy} onClick={giveUp}>
+          Continue without AI
+        </button>
+      </div>
+      {failure.wait && !busy && <AutoContinue onGo={failure.retry} />}
+    </div>
+  );
+}
+
 export function SmartColumns({ smart, actions, view, pending }: { smart: SmartState; actions: SmartActions; view: ImportPreview; pending: boolean }) {
   const { options } = actions;
   const stale = smart.session !== null && !readingMatches(smart, view.mapping);
   const done = smart.session !== null && smart.next >= smart.session.chunkCount;
+  const session = smart.session;
+  // At most one failure is shown: a chunk of the reading, then starting it or the suggestion, then a
+  // suggestion that came back with a note worth retrying.
+  const failure: Failure | null =
+    smart.readError && session && !stale
+      ? { text: smart.readError.error, retry: () => void smart.readFrom(session, smart.next), wait: smart.readError.rateLimited }
+      : smart.error
+        ? { text: smart.error, retry: () => void (smart.errorStep === "suggest" ? smart.turn(true, view) : smart.startReading(view.mapping)), wait: false }
+        : smart.note && smart.noteRetryable
+          ? { text: smart.note, retry: () => void smart.turn(true, view), wait: false }
+          : null;
   return (
     <section className="lg-smart" aria-labelledby="smart-h">
       <h3 id="smart-h" className="lg-h3">
@@ -112,27 +148,26 @@ export function SmartColumns({ smart, actions, view, pending }: { smart: SmartSt
               </button>
             </div>
           )}
-          {smart.note && (
+          {smart.note && !(smart.noteRetryable && failure) && (
             <div className="lg-smart-mapnote" role="status">
               <p>{smart.note}</p>
-              {smart.noteRetryable && (
-                <button type="button" className="lg-btn lg-btn-sm" disabled={smart.busy || pending} onClick={() => smart.turn(true, view)}>
-                  Try again
-                </button>
-              )}
             </div>
           )}
           <FreeTextColumns smart={smart} view={view} />
           <BoardYear smart={smart} actions={actions} />
+          {failure && <SmartFailure failure={failure} busy={smart.busy || pending} giveUp={() => smart.turn(false, view)} />}
           <div className="mt-3 flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              className="lg-btn lg-btn-primary"
-              disabled={smart.busy || pending || smart.freeText.length === 0}
-              onClick={() => smart.startReading(view.mapping)}
-            >
-              {smart.session && !stale ? "Read again" : "Read the free-text cells"}
-            </button>
+            {/* After a failed chunk, Try again above goes on from it: no second button that starts over. */}
+            {!(smart.readError && !stale) && (
+              <button
+                type="button"
+                className="lg-btn lg-btn-primary"
+                disabled={smart.busy || pending || smart.freeText.length === 0}
+                onClick={() => smart.startReading(view.mapping)}
+              >
+                {smart.session && !stale ? "Read again" : "Read the free-text cells"}
+              </button>
+            )}
             {smart.busy && (
               <span className="lg-hint" role="status">
                 Working...
@@ -141,7 +176,6 @@ export function SmartColumns({ smart, actions, view, pending }: { smart: SmartSt
           </div>
           {stale && <p className="lg-hint mt-2">The columns changed since the cells were read. Read them again to use Smart import.</p>}
           {smart.session && !stale && <SmartProgress smart={smart} done={done} />}
-          <ErrorLine>{smart.error}</ErrorLine>
         </div>
       )}
     </section>
@@ -173,12 +207,9 @@ function AutoContinue({ onGo }: { onGo: () => void }) {
   );
 }
 
-const METER_CELLS = 20;
-
 function SmartProgress({ smart, done }: { smart: SmartState; done: boolean }) {
   const session = smart.session as SmartStart;
   const read = Math.min(session.rowsToRead, smart.next * session.chunkRows);
-  const filled = session.chunkCount === 0 ? METER_CELLS : Math.round((smart.next / session.chunkCount) * METER_CELLS);
   return (
     <div className="lg-usage">
       <p className="lg-usage-line" role="status">
@@ -190,25 +221,9 @@ function SmartProgress({ smart, done }: { smart: SmartState; done: boolean }) {
         {session.overCap > 0 && ` ${session.overCap} more ${session.overCap === 1 ? "row is" : "rows are"} past the ${SMART_MAX_ROWS}-row limit and will import the normal way.`}
       </p>
       {session.rowsToRead > 0 && (
-        <div className="lg-meter" aria-hidden="true">
-          {Array.from({ length: METER_CELLS }, (_, i) => (
-            <span key={i} data-on={i < filled || undefined} />
-          ))}
-        </div>
+        <Meter value={done ? session.rowsToRead : read} max={session.rowsToRead} />
       )}
       {session.lookalikeNote && <p className="lg-hint mt-1">{session.lookalikeNote}</p>}
-      {smart.readError && (
-        <div className="mt-2">
-          <ErrorLine>{smart.readError.error}</ErrorLine>
-          {smart.readError.retryable && (
-            <button type="button" className="lg-btn lg-btn-sm mt-2" disabled={smart.busy} onClick={() => smart.readFrom(session, smart.next)}>
-              Continue
-            </button>
-          )}
-          {smart.readError.rateLimited && !smart.busy && <AutoContinue key={smart.next} onGo={() => smart.readFrom(session, smart.next)} />}
-          <p className="lg-hint mt-1">Or import now: rows not read yet import the normal way.</p>
-        </div>
-      )}
     </div>
   );
 }

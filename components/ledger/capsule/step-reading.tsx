@@ -1,11 +1,13 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { buildCodeCards, readHandoffChunk, startHandoff } from "@/app/(app)/[workspaceId]/capsule/actions";
 import type { ChunkRead, OwnerView, ReportStart } from "@/lib/capsule";
 import { CARD_AI_COMPANIES, CARD_COMPANIES_PER_CALL } from "@/lib/capsule/limits";
 import { focusSoon } from "../focus";
+import { Meter } from "../meter";
 import { ErrorLine } from "../shared";
 import { plural } from "./format";
 import { toForm, useRun } from "./use-run";
@@ -17,7 +19,6 @@ import { toForm, useRun } from "./use-run";
 // starts by itself. "Skip the AI" makes facts-only cards for whatever has none yet, which is also
 // how a workspace with AI off builds its handoff.
 
-const METER_CELLS = 20;
 const WAIT_SECONDS = 60;
 
 type ReadError = { error: string; rateLimited: boolean; retryable: boolean };
@@ -44,6 +45,17 @@ function AutoContinue({ onGo }: { onGo: () => void }) {
       <span className="lg-sr">a minute</span>.
     </p>
   );
+}
+
+// Why the recap's "companies contacted" can be higher than this handoff's count, said once.
+function outsideLine(outside: OwnerView["outside"] | undefined): string {
+  if (!outside) return "";
+  const parts: string[] = [];
+  if (outside.addedSince > 0) parts.push(`${plural(outside.addedSince, "company", "companies")} got outreach after it started`);
+  if (outside.archived > 0) parts.push(`${plural(outside.archived, "archived company is", "archived companies are")} left out`);
+  if (parts.length === 0) return "";
+  const line = parts.join(", and ");
+  return ` ${line[0].toUpperCase()}${line.slice(1)}, so "Your year in Coppice" above counts more.`;
 }
 
 const keptIn = (chunk: ChunkRead) => chunk.cards.reduce((sum, c) => sum + c.bullets, 0);
@@ -173,9 +185,9 @@ export function StepReading({ workspaceId, year, view, locked }: { workspaceId: 
   }
 
   const aiCards = view.cards.filter((c) => c.source === "AI").length;
-  const filled = total === 0 ? METER_CELLS : Math.round((doneChunks / total) * METER_CELLS);
   const finished = !remaining;
-  const noAiReason = !ai?.on ? "AI is turned off for this workspace. An owner can turn it on in Settings." : !ai.configured ? "AI isn't set up on this server yet." : null;
+  // Only owners see the handoff, so the reason says where to turn AI on.
+  const noAiReason = !ai?.on ? "off" : !ai.configured ? "AI isn't set up on this server yet." : null;
 
   // When a call failed, the one Continue under the message is the way on, so the page does not show a second one.
   const retryHere = Boolean(readError && (readError.retryable || readError.rateLimited) && !busy);
@@ -184,25 +196,31 @@ export function StepReading({ workspaceId, year, view, locked }: { workspaceId: 
     <div>
       <h3 className="lg-cap-steph">Relationship cards</h3>
       <p className="lg-muted lg-cap-stepsub">
-        {plural(view.report.companies, "company has", "companies have")} outreach in {view.report.label}.
+        {plural(view.report.companies, "company", "companies")} with outreach in {view.report.label} {view.report.companies === 1 ? "is" : "are"} in this handoff.
+        {outsideLine(view.outside)}
         {canRead ? ` Up to ${CARD_AI_COMPANIES} are read with AI, ${CARD_COMPANIES_PER_CALL} to a call. The rest, and any company with no notes, get facts only.` : " Every card is made from facts only."}
         {started && started.callsLeft !== null && started.callsLeft < total && ` The workspace has ${started.callsLeft} AI calls left in its 30 days, fewer than the ${total} this takes.`}
       </p>
 
-      <div className="lg-usage lg-cap-progress">
-        <p className="lg-usage-line" role="status">
-          {finished
-            ? `All ${plural(total, "call", "calls")} are done. ${plural(view.counts.cards, "card", "cards")} made, ${aiCards} read by AI, ${view.counts.cards - aiCards} facts only.`
-            : busy && current !== null
-              ? `Reading call ${current + 1} of ${total}...`
-              : `${doneChunks} of ${plural(total, "call", "calls")} done.`}
-        </p>
-        <div className="lg-meter" aria-hidden="true">
-          {Array.from({ length: METER_CELLS }, (_, i) => (
-            <span key={i} data-on={i < filled || undefined} />
-          ))}
+      {/* Progress only means something while AI can read: with AI off there is nothing to count. */}
+      {canRead ? (
+        <div className="lg-usage lg-cap-progress">
+          <p className="lg-usage-line" role="status">
+            {finished
+              ? `All ${plural(total, "summary", "summaries")} are done. ${plural(view.counts.cards, "card", "cards")} made, ${aiCards} read by AI, ${view.counts.cards - aiCards} facts only.`
+              : busy && current !== null
+                ? `Writing summary ${current + 1} of ${total}...`
+                : `${doneChunks} of ${plural(total, "summary", "summaries")} written.`}
+          </p>
+          <Meter value={finished ? total : doneChunks} max={total} />
         </div>
-      </div>
+      ) : (
+        finished && (
+          <p className="lg-usage-line" role="status">
+            {plural(view.counts.cards, "card", "cards")} made{aiCards > 0 ? `, ${aiCards} read by AI, ${view.counts.cards - aiCards} facts only.` : " from facts."}
+          </p>
+        )
+      )}
 
       {(tally.kept > 0 || tally.dropped > 0 || tally.planted > 0) && (
         <p className="lg-hint lg-cap-tally">
@@ -238,7 +256,22 @@ export function StepReading({ workspaceId, year, view, locked }: { workspaceId: 
           )}
         </div>
       )}
-      {remaining && !canRead && noAiReason && <p className="lg-hint">{noAiReason} Cards without AI hold the facts only, and you can still review, approve and publish them.</p>}
+      {remaining && !canRead && noAiReason && (
+        <p className="lg-hint">
+          {noAiReason === "off" ? (
+            <>
+              AI is turned off for this workspace.{" "}
+              <Link href={`/${workspaceId}/settings#ai`} className="lg-link">
+                Turn it on in Settings
+              </Link>
+              .
+            </>
+          ) : (
+            noAiReason
+          )}{" "}
+          Cards without AI hold the facts only, and you can still review, approve and publish them.
+        </p>
+      )}
       {remaining && canRead && <p className="lg-hint">Skip the AI makes facts-only cards for every company not read yet. Nothing is sent to AI then.</p>}
 
       {readError && (

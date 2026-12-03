@@ -36,13 +36,88 @@
     margin-top: 8px;
     font-size: var(--fs-2);
   }
+  /* Clear of the ribbon (12 px wide at the left edge) with a full gap before the words: the
+     hint and the Not due yet list both start here. */
   #yours .lg-qhint {
-    padding-left: 22px;
+    padding-left: 26px;
   }
   /* "See the board" wraps as one piece, never "See the / board". */
   .lg-qhint .lg-link {
     white-space: nowrap;
   }
+  /* ---------- Yours, not due yet: a short list under the Yours rows ---------- */
+  .lg-qlater {
+    margin-top: 10px;
+    padding-left: 26px;
+  }
+  .lg-qlater-h {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    color: var(--ink-2);
+    font-size: var(--fs-2);
+    font-weight: 600;
+  }
+  .lg-qlater-h .lg-qgroup-n {
+    font-size: var(--fs-2);
+    font-weight: 400;
+  }
+  .lg-qlater-list {
+    list-style: none;
+    margin-top: 4px;
+    border-top: 1px solid var(--rule);
+  }
+  .lg-qlater-list > li {
+    border-bottom: 1px solid var(--rule);
+  }
+  /* The whole line is the link to the company: name, stage, when it comes due. */
+  .lg-qlater-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 150px 120px;
+    align-items: center;
+    column-gap: 14px;
+    min-height: 44px;
+    padding: 4px 14px 4px 0;
+    color: var(--ink);
+    text-decoration: none;
+  }
+  .lg-qlater-row:hover {
+    background: rgb(239 231 214 / 0.55);
+  }
+  .lg-qlater-row:hover .lg-qlater-name {
+    text-decoration: underline;
+    text-decoration-color: var(--moss);
+    text-decoration-thickness: 1.5px;
+    text-underline-offset: 4px;
+  }
+  .lg-qlater-name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-weight: 600;
+  }
+  .lg-qlater-stage {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    color: var(--ink-2);
+    font-size: var(--fs-2);
+    white-space: nowrap;
+  }
+  .lg-qlater-due {
+    color: var(--ink-2);
+    font-size: var(--fs-2);
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+    white-space: nowrap;
+  }
+  #yours .lg-qlater .lg-qhint {
+    margin-top: 6px;
+    padding-left: 0;
+  }
+
   .lg-queue .lg-pagehead {
     margin-bottom: 8px;
   }
@@ -52,7 +127,10 @@
   .lg-qsection + .lg-qsection {
     margin-top: 6px;
   }
-  .lg-qsection > .lg-disc-body {
+  /* The collapsed lists open to rows on the same left edge as Yours and Up for grabs, so the
+     columns line up down the page. */
+  .lg-disc.lg-qsection[data-variant] > .lg-disc-body {
+    padding-left: 0;
     padding-bottom: 8px;
   }
   .lg-qsection .lg-qlist {
@@ -149,6 +227,10 @@
     text-overflow: ellipsis;
     white-space: nowrap;
     color: var(--ink-2);
+  }
+  /* The note's one-line copy under the name, for narrower screens only. */
+  .lg-qnote-line {
+    display: none;
   }
   .lg-qact {
     display: flex;
@@ -261,8 +343,30 @@
     .lg-qrow[data-variant="held"] .lg-qgrid {
       grid-template-columns: 96px minmax(0, 1fr) auto;
     }
+    /* The note column goes; the note is one line under the name instead (inside its link), and the
+       column copy stays for screen readers. */
     .lg-qnote {
-      display: none;
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0 0 0 0);
+      white-space: nowrap;
+    }
+    .lg-qnote-line {
+      display: block;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      margin-top: -2px;
+      color: var(--ink-2);
+      font-size: var(--fs-2);
+      font-weight: 400;
+      text-decoration: none;
+    }
+    .lg-qopen:has(.lg-qnote-line) {
+      padding-bottom: 8px;
     }
     .lg-qlogpanel {
       padding-left: 124px;
@@ -291,7 +395,8 @@
         "n n"
         "t act";
       row-gap: 0;
-      padding: 6px 4px 6px;
+      /* 12 px on the left clears the rust rule of a long overdue row, and every row lines up with it. */
+      padding: 6px 4px 6px 12px;
     }
     .lg-qrow[data-variant="fresh"] .lg-qgrid {
       grid-template-areas: "n act";
@@ -303,8 +408,11 @@
       align-items: flex-start;
       gap: 0;
     }
+    /* The name (and the note under it) is one link at least 44 px tall. */
     .lg-qopen {
-      padding: 6px 0 2px;
+      width: 100%;
+      min-height: 44px;
+      padding: 10px 0 4px;
       font-size: var(--fs-3);
     }
     .lg-qtime {
@@ -329,18 +437,39 @@
       min-height: 44px;
     }
     .lg-rownote {
-      margin-inline: 4px;
+      margin-inline: 12px 4px;
     }
     .lg-qlogpanel {
-      padding: 2px 4px 12px;
+      padding: 2px 4px 12px 12px;
     }
-    /* Rows start at the edge here: the ribbon still hangs at the left end of the rule, as on a
-       wide screen, in the page's gutter. */
+    /* The ribbon hangs at the left end of the rule, inside the page, as on a wide screen. */
     .lg-qribbon {
-      left: -13px;
+      left: 0;
     }
     #yours .lg-qhint {
-      padding-left: 0;
+      padding-left: 24px;
+    }
+    .lg-qlater {
+      padding-left: 24px;
+    }
+    .lg-qlater-row {
+      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-areas:
+        "name name"
+        "stage due";
+      row-gap: 2px;
+      min-height: 56px;
+      padding: 6px 4px;
+    }
+    .lg-qlater-name {
+      grid-area: name;
+      font-size: var(--fs-3);
+    }
+    .lg-qlater-stage {
+      grid-area: stage;
+    }
+    .lg-qlater-due {
+      grid-area: due;
     }
     .lg-qlog-close {
       right: 4px;

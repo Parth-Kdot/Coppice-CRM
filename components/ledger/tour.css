@@ -118,9 +118,6 @@
     font-size: var(--fs-1);
   }
   /* Holds Back's place on the first card so Next never moves under the pointer. */
-  .lg-tour-placeholder {
-    visibility: hidden;
-  }
   /* The title takes focus so each card is announced; it is not a control, so no focus ring. */
   .lg-tour-title {
     font-family: var(--font-display);

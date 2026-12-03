@@ -27,6 +27,10 @@ export type Table = { headers: string[]; rows: { row: number; cells: string[] }[
 // Parses CSV text into headers and rows. `row` is the spreadsheet row number (the header is row
 // 1), so messages match what people see in Google Sheets or Excel. Handles a byte-order mark,
 // Windows line endings, quoted commas and line breaks, and blank lines; refuses broken quoting.
+// A quote mark opened and never closed: everything after it reads as one cell, so the file can't
+// be split into rows past that point.
+export const unclosedQuote = (row: number) =>
+  `Row ${row} has a quote mark (") that opens but never closes, so Coppice can't tell where that row ends. Open the file in a text editor, delete that " or add the closing one on row ${row}, save, and choose the file again.`;
 const NOT_UTF8 = "This file isn't UTF-8 text. In Excel choose CSV UTF-8; in Google Sheets, File, Download, Comma-separated values.";
 export function parseCsv(text: string): ActionResult<Table> {
   // A NUL character means binary or UTF-16 text read the wrong way; Postgres would refuse it.
@@ -34,8 +38,10 @@ export function parseCsv(text: string): ActionResult<Table> {
   const parsed = Papa.parse<string[]>(text.replace(/^﻿/, ""), { skipEmptyLines: false });
   const quoteError = parsed.errors.find((e) => e.type === "Quotes");
   if (quoteError) {
-    // Papa Parse always says which record a quote error is in (0 is the header row).
-    return { ok: false, error: `Row ${(quoteError.row as number) + 1} has a quote that never closes. Fix it in the sheet and export again.` };
+    // Papa Parse always says which record a quote error is in (0 is the header row). The row can't
+    // be skipped alone: an open quote swallows every line after it, so where the row ends is lost.
+    // The message says exactly what to change.
+    return { ok: false, error: unclosedQuote((quoteError.row as number) + 1) };
   }
 
   const [headerCells = [], ...records] = parsed.data;
@@ -181,6 +187,31 @@ export function checkRows(table: Table, mapping: ImportMapping): ActionResult<Ch
   };
 }
 
+// A row that imports as a company but looks like a broken line: more fields than the header has
+// (a stray comma, or a line exported with semicolons, like "Broken Row Co;brokenrow.com;;;;,,,"),
+// or a name holding a semicolon or a tab (the whole line landed in one cell). It isn't refused, as
+// a company name may hold anything; it is suggested as a skip with the reason, for a person to
+// decide. Null when the row looks fine.
+export function malformedReason(cells: string[], headerCount: number, name: string): string | null {
+  if (name.includes("\t")) return "The name has a tab in it, so this line was probably split with tabs instead of commas.";
+  if (name.includes(";")) return "The name has a semicolon in it, so this line was probably split with semicolons instead of commas.";
+  if (cells.length > headerCount) {
+    return `This line has ${cells.length} fields but the header has ${headerCount}, so its cells may have shifted into the wrong columns.`;
+  }
+  return null;
+}
+
+// Every row that checks out but looks malformed, with its reason (rows with errors are reported as
+// errors instead).
+export function malformedRows(table: Table, checked: CheckedRow[]): { row: number; name: string; reason: string }[] {
+  const cellsOf = new Map(table.rows.map((r) => [r.row, r.cells]));
+  return checked.flatMap((r) => {
+    if (r.errors.length > 0) return [];
+    const reason = malformedReason(cellsOf.get(r.row) ?? [], table.headers.length, r.company.name);
+    return reason ? [{ row: r.row, name: r.company.name, reason }] : [];
+  });
+}
+
 export type ExistingMatch = { id: string; name: string; website: string | null; archived: boolean };
 // Rows (and existing companies) that look alike: same name ignoring case and legal suffixes, or
 // same website domain. Linked transitively: if row 3 matches row 5 by name and row 5 matches an
@@ -241,6 +272,8 @@ export type ImportPreview = {
   errors: { row: number; name: string; messages: string[] }[];
   // Rows that import with something left out (a contact without a valid email). Never blocking.
   warnings: { row: number; name: string; messages: string[] }[];
+  // Rows that look like a broken line (malformedReason): suggested as skips, for a person to decide.
+  malformed: { row: number; name: string; reason: string }[];
   // Whether the name column was only assumed (no header looked like a company name).
   nameAssumed: boolean;
   // Set when the file wasn't UTF-8 and was read as Windows (Western) text instead.
@@ -280,6 +313,7 @@ export async function previewImport(
   // Compared after the transaction has closed: it is plain code over every saved name.
   const contained = findContained(valid, saved);
   const grouped = new Set(groups.flatMap((g) => g.rows));
+  const malformed = malformedRows(table.data, checked.data);
   return {
     ok: true,
     data: {
@@ -294,7 +328,8 @@ export async function previewImport(
       groups,
       contained,
       labels: valid.filter((r) => grouped.has(r.row)).map((r) => ({ row: r.row, name: r.company.name, website: r.company.website ?? null })),
-      defaultSkips: defaultSkips(groups),
+      malformed,
+      defaultSkips: [...new Set([...defaultSkips(groups), ...malformed.map((m) => m.row)])].sort((a, b) => a - b),
       seen: groups.flatMap((g) => g.existing.map((c) => c.id)),
       names: valid.map((r) => ({ row: r.row, name: r.company.name })),
     },

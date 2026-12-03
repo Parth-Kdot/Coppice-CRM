@@ -245,6 +245,11 @@
   left: 8px;
   top: 0;
 }
+/* "until Dec 15" is its own flex item (so a narrow window can put it on a second line), and a
+   flex item drops its leading space: the gap is drawn here instead. */
+.ldm-chip-until {
+  margin-left: 0.3em;
+}
 /* Held by someone else: a solid, quiet chip. */
 .ldm-chip-theirs {
   border-color: var(--rule);
@@ -305,6 +310,29 @@
   .ldm-claim {
     grid-area: claim;
     justify-self: end;
+  }
+  /* A clear gap between how late it is and the claim, which never covers the words. */
+  .ldm-row {
+    column-gap: 14px;
+  }
+  .ldm-od {
+    min-width: 0;
+    white-space: nowrap;
+  }
+  /* A held claim says who on one line and until when on the next, so the chip stays narrow. */
+  .ldm-chip {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    padding-block: 4px;
+    line-height: 1.2;
+  }
+  .ldm-chip-until {
+    margin-left: 0;
+    font-weight: 500;
+  }
+  .ldm-totals-held {
+    display: none;
   }
   .ldm-head,
   .ldm-totals,

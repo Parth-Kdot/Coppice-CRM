@@ -8,6 +8,7 @@ import { LogoMark } from "@/components/brand/logo";
 import { Empty } from "@/components/ledger/shared";
 import { canCreateWorkspace } from "@/lib/auth";
 import { requireUser, roleLabel, type Role } from "@/lib/authz";
+import { WORKSPACE_REQUEST_EMAIL, workspaceRequestHref } from "@/lib/contact";
 import { prisma } from "@/lib/db";
 import { WORKSPACE_NAME_MAX, WORKSPACES_SHOWN } from "@/lib/limits";
 import { toRole } from "@/lib/roles";
@@ -15,6 +16,7 @@ import { listMyWorkspaces } from "@/lib/workspaces";
 import { acceptInvitation, createWorkspace } from "./actions";
 import "@/components/ledger/ledger.css";
 import "@/components/ledger/auth.css";
+import { EmailText } from "@/components/ledger/email-text";
 
 export const metadata: Metadata = { title: "Your workspaces" };
 
@@ -85,7 +87,7 @@ export default async function WorkspacesPage() {
       <div className="lg-double-rule" />
 
       <main id="main" tabIndex={-1} className="lg-wsmain lg-page-enter">
-        <h1 className="lg-h1">{canCreate && memberships.length === 0 && invitations.length === 0 ? "Create your workspace" : "Your workspaces"}</h1>
+        <h1 className="lg-h1">{nothingHere ? (canCreate ? "Create your workspace" : "Welcome to Coppice") : "Your workspaces"}</h1>
 
         {memberships.length > 0 && (
           <>
@@ -141,13 +143,44 @@ export default async function WorkspacesPage() {
         {nothingHere && !canCreate && (
           <div className="lg-wsnone">
             <Empty kind="no-workspace">
-              <p className="lg-empty-title">No workspace is linked to this account yet.</p>
-              <p className="lg-wsnone-email">{user.email}</p>
-              <p className="lg-sub mt-1">Ask your workspace owner to invite this email, or sign in with a different Google account.</p>
-              <div className="mt-3">
-                <SignOutButton label="Use a different account" />
-              </div>
+              <p className="lg-empty-title">You&apos;re signed in. Next, get linked to your club&apos;s workspace.</p>
+              <p className="lg-sub mt-1">
+                Coppice is a shared outreach book for student clubs: one officer claims each company, and the history stays when the board
+                changes.
+              </p>
             </Empty>
+            <ul className="lg-wspaths" aria-label="Ways in">
+              <li className="lg-wspath">
+                <h2 className="lg-h3">Joining your club&apos;s team?</h2>
+                <p>
+                  Ask your president or workspace owner to invite the Google email you just used:{" "}
+                  <strong className="break-words">
+                    <EmailText email={user.email} />
+                  </strong>. Their invite shows up here with a Join button. Coppice doesn&apos;t email you, so check back once they say it&apos;s sent.
+                </p>
+                <div className="lg-wspath-acts">
+                  <Link href="/workspaces" className="lg-btn" prefetch={false}>
+                    Check for an invite
+                  </Link>
+                  <SignOutButton label="Use a different account" />
+                </div>
+              </li>
+              <li className="lg-wspath">
+                <h2 className="lg-h3">Starting a new club?</h2>
+                <p>
+                  During the pilot, new workspaces are opened by request. Send a short note with your club&apos;s name and school. Once
+                  you&apos;re approved, this page lets you create the workspace, and you become its owner who invites your officers.
+                </p>
+                <div className="lg-wspath-acts">
+                  <a href={workspaceRequestHref(user.email)} className="lg-btn lg-btn-primary">
+                    Request a workspace
+                  </a>
+                </div>
+                <p className="lg-hint">
+                  Opens your mail app with a note to {WORKSPACE_REQUEST_EMAIL}, ready to fill in.
+                </p>
+              </li>
+            </ul>
           </div>
         )}
 

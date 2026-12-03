@@ -6,7 +6,7 @@ import { createCompany, type CompanyFields, type SaveResult } from "@/lib/compan
 import { withTenant, type Tenant } from "@/lib/db";
 import { COMPANY_LIMITS, LANE_LABELS } from "@/lib/limits";
 import { notFound } from "@/lib/messages";
-import { EMPTY_SUMMARY, type ScoutSummary } from "@/lib/research/scout";
+import { countedRun, EMPTY_SUMMARY, type ScoutSummary } from "@/lib/research/scout";
 import { SKIP_MESSAGES, type SkipReason } from "@/lib/research/urls";
 import type { ActionResult } from "@/lib/validation";
 import { workspaceRow } from "@/lib/workspaces";
@@ -159,7 +159,7 @@ async function latestRun(tx: Prisma.TransactionClient, tenant: Tenant): Promise<
 // This person's runs in the last 24 hours, as the daily limit counts them (for the page).
 export async function scoutRunsToday(tenant: Tenant): Promise<number> {
   const since = new Date((await dbNow()).getTime() - 24 * 60 * 60 * 1000);
-  return withTenant(tenant, (tx) => tx.prospectRun.count({ where: { workspaceId: tenant.workspaceId, createdById: tenant.userId, createdAt: { gte: since } } }));
+  return withTenant(tenant, (tx) => tx.prospectRun.count({ where: { workspaceId: tenant.workspaceId, createdById: tenant.userId, createdAt: { gte: since }, ...countedRun } }));
 }
 
 // The line put in a new company's notes: where Scout found it.

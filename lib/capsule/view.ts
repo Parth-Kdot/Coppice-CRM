@@ -46,6 +46,12 @@ export type CardView = {
 
 export type OwnerView = {
   report: ReportInfo & { companies: number; chunkCount: number };
+  // Why this handoff's company count can differ from the recap's "companies contacted": the
+  // handoff picks its companies once, when it starts, and leaves archived ones out; the recap counts
+  // today's outreach to every company. `addedSince` counts unarchived companies that got their first
+  // outreach of the year after the handoff started; `archived` counts archived companies with
+  // outreach in the year.
+  outside: { addedSince: number; archived: number };
   // Chunks of the reading with all their cards, how many there are, and the first one still to read
   // (null when all are read).
   chunks: { total: number; done: number; next: number | null };
@@ -117,7 +123,12 @@ export async function ownerView(actor: Membership, boardYearStart: number): Prom
       const report = await tx.handoffReport.findUnique({ where: { workspaceId_boardYearStart: { workspaceId, boardYearStart } } });
       if (!report) return null;
       const rows = await tx.relationshipCard.findMany({ where: { reportId: report.id, workspaceId }, select: CARD_SELECT });
-      return { report, rows };
+      const window = yearWindow(boardYearStart);
+      const withOutreach = await tx.company.findMany({
+        where: { workspaceId, outreach: { some: { sentAt: { gte: window.from, lt: window.to } } } },
+        select: { id: true, archivedAt: true },
+      });
+      return { report, rows, withOutreach };
     }),
   ]);
   if (!data) return { ok: true, data: null };
@@ -125,12 +136,18 @@ export async function ownerView(actor: Membership, boardYearStart: number): Prom
   const order = new Map(ids.map((id, i) => [id, i]));
   const cards = data.rows.map((r) => cardView(r as CardRow)).sort((a, b) => (order.get(a.companyId) ?? 0) - (order.get(b.companyId) ?? 0));
   const have = new Set(cards.map((c) => c.companyId));
+  const picked = new Set(ids);
+  const outside = {
+    addedSince: data.withOutreach.filter((c) => c.archivedAt === null && !picked.has(c.id)).length,
+    archived: data.withOutreach.filter((c) => c.archivedAt !== null && !picked.has(c.id)).length,
+  };
   const chunks = planReading(ids).chunks;
   const next = chunks.findIndex((chunk) => !chunk.every((id) => have.has(id)));
   return {
     ok: true,
     data: {
       report: { ...reportInfo(data.report), companies: ids.length, chunkCount: data.report.chunkCount },
+      outside,
       chunks: { total: chunks.length, done: chunks.filter((chunk) => chunk.every((id) => have.has(id))).length, next: next === -1 ? null : next },
       cards,
       counts: {

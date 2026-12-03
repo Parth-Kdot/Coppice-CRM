@@ -46,7 +46,8 @@ export async function POST(request: Request, ctx: RouteContext<"/api/workspaces/
   }
 
   const outcome = await ensureWeeklyBrief(member);
-  return json({ outcome, brief: await readWeeklyBrief(member) });
+  // With AI off nothing was written, and the page already shows the counted lines.
+  return json({ outcome, brief: outcome === "off" ? null : await readWeeklyBrief(member) });
 }
 
 export function GET() {

@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 import { ActionForm } from "@/components/action-form";
@@ -14,6 +13,7 @@ import { HistoryBlock, OutreachBlock } from "@/components/ledger/company/entries
 import { CompanyHeader } from "@/components/ledger/company/header";
 import { LogHashFocus } from "@/components/ledger/company/log-hash-focus";
 import { PreviousVersions } from "@/components/ledger/company/previous-versions";
+import { AiOffNotice } from "@/components/ledger/ai-off-notice";
 import { LazyDisclosure } from "@/components/ledger/disclosure";
 import { ChevronLeftIcon, ReleaseIcon } from "@/components/ledger/icons";
 import { LogOutreachForm } from "@/components/ledger/log-form";
@@ -33,10 +33,12 @@ import { domainKey } from "@/lib/duplicates";
 import { previousItems } from "@/lib/previous-versions";
 import { latestBrief } from "@/lib/research/brief";
 import { tierFacts } from "@/lib/research/section-checks";
+import { isFeatureOn } from "@/lib/features";
 import { listSources } from "@/lib/research/sources";
 import { verifiedFacts } from "@/lib/facts";
 import { REPLY_STAGES, TERMINAL_STAGES, STAGE_LABELS } from "@/lib/stages";
 import { websiteHref } from "@/lib/validation";
+import { workspaceRow } from "@/lib/workspaces";
 import {
   addContact,
   archiveAsDuplicate,
@@ -82,7 +84,9 @@ export async function generateMetadata({ params, searchParams }: PageProps<"/[wo
   const { workspaceId, companyId } = await params;
   const { olderOutreach, olderHistory } = await flags(searchParams);
   const data = await loadPage(workspaceId, companyId, olderOutreach, olderHistory);
-  return pageTitle(workspaceId, data ? data.company.name : "Company not found");
+  // A missing company gets the same tab title as any other missing page.
+  if (!data) return { title: { absolute: "Page not found | Coppice" } };
+  return pageTitle(workspaceId, data.company.name);
 }
 
 // "example.com" for a link to https://www.example.com/a/very/long/path, so a long address never
@@ -137,6 +141,9 @@ export default async function CompanyPage({ params, searchParams }: PageProps<"/
   // Someone else's live claim, seen by an officer: the server refuses moves, logs and archive.
   const heldByOther = claim === "theirs" && !isOwner;
   const canControl = !archived && !heldByOther;
+  // "Undo" beside a "Got the reply" badge: for whoever holds the company, or, when nobody does (a
+  // free or closed company), the owner. Everyone else just reads the badge.
+  const canUndoReply = !archived && (claim === "mine" || claim === "expired-mine" || (isOwner && claim !== "theirs"));
   const canLog = !archived && !closed && (claim === "mine" || claim === "expired-mine");
   // The AI tools: never on an archived or closed company, nor for an officer on someone else's claim.
   // Drafting claims the company, so it's offered only when that could work.
@@ -146,7 +153,8 @@ export default async function CompanyPage({ params, searchParams }: PageProps<"/
   // Read only when the AI tools will show. The usage comes first (it says whether AI is on); then
   // the drafting reads together, then the research reads together, so at most three run at once.
   const ai = showAi && configured ? await aiUsage(tenant) : null;
-  const researchOn = showAi && configured && ai !== null && ai.enabled;
+  // The Who to contact brief also waits on its switch (lib/features.ts); off, nothing about it is read.
+  const researchOn = showAi && configured && ai !== null && ai.enabled && isFeatureOn("SHOW_RESEARCH_BRIEF");
   // Facts load whenever drafting or research shows: the brief needs them to tell an owner viewing
   // someone else's company whether a tier fact exists, even though only the drafter uses their text.
   const [facts, drafts, draftedToday] = await Promise.all([
@@ -172,7 +180,9 @@ export default async function CompanyPage({ params, searchParams }: PageProps<"/
   ) : company.nextFollowUpAt && followDays !== null ? (
     <span className="lg-cofollow">
       <span>Follow up {day(company.nextFollowUpAt)}</span>
-      <OverdueMark days={followDays} dueOn={day(company.nextFollowUpAt)} size={15} />
+      {/* No dueOn: the date is already printed beside it, so a far-off follow-up reads
+          "Follow up Dec 10, Due in 9 days" and never names the same day twice. */}
+      <OverdueMark days={followDays} size={15} />
       {isLongOverdue(followDays) && <span className="sr-only">Long overdue.</span>}
     </span>
   ) : null;
@@ -228,29 +238,22 @@ export default async function CompanyPage({ params, searchParams }: PageProps<"/
     />
   );
 
-  const aiTools = showAi && (canDraft || researchOn) && (
+  // With AI off there is nothing to open: an owner gets one line with the way to turn it on, an
+  // officer (who can't) sees no AI section at all.
+  // The workspace's switch is read even when the server has no key, so "off" wins over "not set up".
+  const aiOff = showAi && !(ai?.enabled ?? (await workspaceRow(workspaceId)).aiEnabled);
+  const aiTools = !(showAi && (canDraft || researchOn)) ? null : aiOff ? (
+    isOwner ? (
+      <AiOffNotice isOwner workspaceId={workspaceId} lead="AI tools are off for this workspace." className="lg-hint lg-aitools-off" id="draft-email" />
+    ) : null
+  ) : (
     <LazyDisclosure summary="AI tools" className="lg-block lg-aitools" data-tour="ai-tools">
       {canDraft &&
         (!configured ? (
           <p id="draft-email" className="lg-hint">
             AI drafting isn&apos;t set up on this server. Everything else here works without it.
           </p>
-        ) : !ai?.enabled ? (
-          <p id="draft-email" className="lg-hint">
-            AI drafting is off for this workspace.{" "}
-            {isOwner ? (
-              <>
-                Turn it on in{" "}
-                <Link href={`/${workspaceId}/settings`} className="lg-link">
-                  Settings
-                </Link>
-                .
-              </>
-            ) : (
-              "An owner can turn it on in Settings."
-            )}
-          </p>
-        ) : (
+        ) : !ai?.enabled ? null : (
           <DraftPanel
             workspaceId={workspaceId}
             companyId={company.id}
@@ -302,6 +305,23 @@ export default async function CompanyPage({ params, searchParams }: PageProps<"/
     />
   );
 
+  // The empty Outreach block says what comes next for this viewer: log (you hold it), claim (free),
+  // or who holds it. Nothing once it is closed or archived.
+  const outreachHint =
+    archived || closed ? null : canLog ? (
+      <>
+        You hold it.{" "}
+        <a href="#log-outreach" className="lg-link">
+          Log your first email or call
+        </a>{" "}
+        once you have sent it.
+      </>
+    ) : claim === "theirs" ? (
+      `${company.claimedBy?.name ?? "Someone else"} holds it${company.claimExpiresAt ? ` until ${day(company.claimExpiresAt)}` : ""} and logs the outreach here.`
+    ) : (
+      "Claim it, then log your first email or call."
+    );
+
   const outreach = (
     <OutreachBlock
       workspaceId={workspaceId}
@@ -313,16 +333,14 @@ export default async function CompanyPage({ params, searchParams }: PageProps<"/
       olderHref={olderOutreachHref}
       older={olderOutreach}
       canMarkReply={canControl && REPLY_STAGES.includes(company.stage)}
-      canUnmarkReply={canControl}
+      canUnmarkReply={canUndoReply}
       declined={company.stage === "DECLINED"}
-      claimable={!archived && !closed}
+      emptyHint={outreachHint}
     />
   );
 
-  // The log form is the tall block on the right page. Without it the right page is just the claim
-  // ticket (or the archived ticket), so the contacts move under it and the two pages end at about
-  // the same height.
-  const contactsBesideClaim = !canLog;
+  // The contacts always sit on the left page, under the route, whoever holds the claim: claiming
+  // or releasing changes only the right page, so nothing you were reading jumps across.
   const contacts = archived ? (
     <ArchivedContacts contacts={company.contacts} />
   ) : (
@@ -413,11 +431,10 @@ export default async function CompanyPage({ params, searchParams }: PageProps<"/
               {aiTools}
             </>
           )}
-          {contactsBesideClaim && contacts}
         </div>
         {/* After the side page in the markup (so on a phone it still follows the log form), under both pages on a wide screen. */}
         {!archived && <div className="lg-co-outreach">{outreach}</div>}
-        {!contactsBesideClaim && <div className="lg-co-contacts">{contacts}</div>}
+        <div className="lg-co-contacts">{contacts}</div>
         <div className="lg-co-history">{history}</div>
       </div>
     </article>

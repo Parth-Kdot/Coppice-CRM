@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect, useId, useRef, useState } from "react";
+import { startTransition, useActionState, useEffect, useId, useRef, useState } from "react";
 import { focusSoon } from "@/components/ledger/focus";
 import { Tick } from "@/components/ledger/marks";
 import { celebrate } from "@/components/ledger/motion-kit";
@@ -60,18 +60,26 @@ export function PacketUpload({
     if (result.ok) notify(`Packet read. Check the facts below.${result.data.leftOut > 0 ? ` ${leftOutLine(result.data.leftOut)}` : ""}`);
     return result;
   }, null);
-  // The chosen name belongs to the result it was chosen before: once the server answers, it clears.
+  // The chosen name belongs to the result it was chosen before: once the packet is read, it clears.
+  // When the upload failed, the file stays chosen, so Try again (or Upload and read) sends it again.
   // A file the server would refuse (not a PDF, over 3.5 MB) is refused here, before it is sent.
   const [chosen, setChosen] = useState<{ name: string; after: typeof state; problem: string | null } | null>(null);
-  const current = chosen && chosen.after === state ? chosen : null;
+  const current = chosen && (chosen.after === state || (state !== null && !state.ok)) ? chosen : null;
   const name = current?.name ?? null;
   const problem = current?.problem ?? null;
-  // Once the server answers, the input lets go of the file, so picking the same file again (fixed
+  // Once the packet is read, the input lets go of the file, so picking the same file again (fixed
   // and re-exported under the same name) fires a change and is read again.
   const input = useRef<HTMLInputElement>(null);
   useEffect(() => {
-    if (state && input.current) input.current.value = "";
+    if (state?.ok && input.current) input.current.value = "";
   }, [state]);
+  // Sent by hand rather than through the form's action, which would reset the form (and drop the
+  // file) even when the upload fails. The last form is kept for Try again.
+  const sent = useRef<FormData | null>(null);
+  const send = (data: FormData) => {
+    sent.current = data;
+    startTransition(() => formAction(data));
+  };
   // The button is disabled while the packet is read, so the browser drops focus to the page; when
   // the answer comes, focus goes to what it says.
   const result = useRef<HTMLDivElement>(null);
@@ -80,7 +88,12 @@ export function PacketUpload({
   }, [state]);
 
   return (
-    <form action={formAction}>
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        send(new FormData(e.currentTarget));
+      }}
+    >
       <input type="hidden" name="workspaceId" value={workspaceId} />
       <div className="lg-filerow">
         <input
@@ -119,7 +132,20 @@ export function PacketUpload({
         )}
         {state?.ok && !pending && state.data.leftOut > 0 && <p className="lg-muted mt-1">{leftOutLine(state.data.leftOut)}</p>}
         {problem && !pending && <ErrorLine>{problem}</ErrorLine>}
-        {state && !state.ok && !pending && !problem && <ErrorLine>{state.error}</ErrorLine>}
+        {state && !state.ok && !pending && !problem && (
+          <>
+            <ErrorLine>{state.error}</ErrorLine>
+            {/* Only when waiting can help: the AI messages that can clear on their own all say "Try again". */}
+            {name && /try again/i.test(state.error) && (
+              <p className="mt-2">
+                <button type="button" className="lg-btn lg-btn-sm" onClick={() => sent.current && send(sent.current)}>
+                  Try again
+                  <span className="lg-sr"> with {name}</span>
+                </button>
+              </p>
+            )}
+          </>
+        )}
       </div>
     </form>
   );

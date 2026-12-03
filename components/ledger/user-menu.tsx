@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useId, useRef, useState, type FocusEvent, type ReactNode } from "react";
 import { SignOutButton } from "@/components/auth-buttons";
+import { EmailText } from "./email-text";
 
 // The account menu: who you are, your role and claim window in one muted line, switch workspace,
 // sign out. It sits at the foot of the spine; on a phone the same panel opens from the account row
@@ -65,11 +66,13 @@ export function UserMenu({ me, placement, extraItems }: { me: Me; placement: "sp
         className="lg-user-btn"
         aria-expanded={open}
         aria-controls={`${id}-menu`}
-        aria-label={`${me.name}${me.roleLabel ? `, ${me.roleLabel}` : ""}. Account menu`}
+        title={`${me.name}: account menu`}
         data-tour="account-menu"
         onClick={() => setOpen((v) => !v)}
       >
-        {initialsOf(me.name)}
+        {/* The initials are a picture of the person; screen readers hear the full name instead. */}
+        <span aria-hidden="true">{initialsOf(me.name)}</span>
+        <span className="lg-sr">{`${me.name}${me.roleLabel ? `, ${me.roleLabel}` : ""}. Account menu`}</span>
       </button>
       {open && (
         <div id={`${id}-menu`} className={`lg-menu ${placement === "spine" ? "lg-menu-spine" : "lg-menu-header"}`}>
@@ -102,7 +105,9 @@ export function UserMenuPanel({
       {showName && (
         <>
           <p className="lg-menu-name lg-wrap-any">{me.name}</p>
-          <p className="lg-menu-email">{me.email}</p>
+          <p className="lg-menu-email">
+            <EmailText email={me.email} />
+          </p>
         </>
       )}
       {line && <p className="lg-menu-email">{line}</p>}

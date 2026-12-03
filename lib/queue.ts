@@ -1,5 +1,6 @@
 import type { Prisma } from "@/generated/prisma/client";
-import { dbNow, heldBy, notHeldByOthers } from "@/lib/claims";
+import type { Stage } from "@/generated/prisma/enums";
+import { dbNow, heldBy, latestClaimFirst, notHeldByOthers } from "@/lib/claims";
 import { withTenant, type Tenant } from "@/lib/db";
 import { TERMINAL_STAGES } from "@/lib/stages";
 import type { QueueFilters } from "@/lib/validation";
@@ -69,6 +70,15 @@ const freshWhere = (tenant: Tenant, now: Date): Prisma.CompanyWhereInput => ({
   ...notHeldByOthers(tenant.userId, now),
 });
 
+// The queue's own Fresh leads list: never contacted and nobody holds them at all. A lead you claim
+// leaves it for the Yours section (yoursNotDueRows), so it is listed once.
+const freeFreshWhere = (tenant: Tenant, now: Date): Prisma.CompanyWhereInput => ({
+  ...open(tenant.workspaceId),
+  stage: "NOT_CONTACTED",
+  nextFollowUpAt: null,
+  ...unclaimed(now),
+});
+
 // Open companies you hold whose follow-up is not due yet, or has no date.
 const yoursNotDueWhere = (tenant: Tenant, now: Date): Prisma.CompanyWhereInput => ({
   ...open(tenant.workspaceId),
@@ -77,15 +87,21 @@ const yoursNotDueWhere = (tenant: Tenant, now: Date): Prisma.CompanyWhereInput =
 });
 
 export type QueueGroup = { rows: QueueRow[]; count: number };
+// A company you hold that is not due yet, for the short list under Yours.
+export type NotDueRow = { id: string; name: string; stage: Stage; nextFollowUpAt: Date | null };
+// How many of them the Yours section lists before "See all on the board".
+export const NOT_DUE_SHOWN = 5;
 export type QueueHome = {
   now: Date;
   yours: QueueGroup;
   grabs: QueueGroup;
   heldByOthers: QueueGroup;
-  // Never contacted and not held by someone else; the rows load only when the list is opened.
+  // Never contacted and held by nobody (yours are under Yours); the rows load only when the list is opened.
   freshCount: number;
   // Companies you hold whose follow-up is not due yet (or has no date), so the home screen can say so.
   yoursNotDue: number;
+  // The first of them, most recently claimed first, so a new claim is easy to find.
+  yoursNotDueRows: NotDueRow[];
 };
 
 export const clampUpto = (upto: number | null | undefined): number =>
@@ -111,8 +127,18 @@ export async function getQueueHome(tenant: Tenant, options: { upto?: number | nu
     const heldRows = await tx.company.findMany({ where: heldWhere, select: ROW, orderBy: DUE_ORDER, take: HELD_SHOWN });
     const heldCount = heldRows.length < HELD_SHOWN ? heldRows.length : await tx.company.count({ where: heldWhere });
 
-    const freshCount = await tx.company.count({ where: freshWhere(tenant, now) });
+    const freshCount = await tx.company.count({ where: freeFreshWhere(tenant, now) });
     const yoursNotDue = await tx.company.count({ where: yoursNotDueWhere(tenant, now) });
+    // A claim's end moves forward with each claim and log, so the latest claim sorts first.
+    const yoursNotDueRows =
+      yoursNotDue > 0
+        ? await tx.company.findMany({
+            where: yoursNotDueWhere(tenant, now),
+            select: { id: true, name: true, stage: true, nextFollowUpAt: true },
+            orderBy: [latestClaimFirst, { name: "asc" }, { id: "asc" }],
+            take: NOT_DUE_SHOWN,
+          })
+        : [];
 
     return {
       now,
@@ -121,6 +147,7 @@ export async function getQueueHome(tenant: Tenant, options: { upto?: number | nu
       heldByOthers: { rows: heldRows.map((r) => ({ ...r, lastNote: null })), count: heldCount },
       freshCount,
       yoursNotDue,
+      yoursNotDueRows,
     };
   });
 }
@@ -128,12 +155,18 @@ export async function getQueueHome(tenant: Tenant, options: { upto?: number | nu
 export type FreshLead = Prisma.CompanyGetPayload<{ select: typeof ROW & { industry: true } }>;
 
 // One page of fresh leads, newest first. `more` says whether another page exists below the cap.
-export async function getFreshLeads(tenant: Tenant, offset: number, now?: Date): Promise<{ now: Date; rows: FreshLead[]; more: boolean }> {
+// `free` leaves out the ones you hold too, as the queue's list does (they are under Yours there).
+export async function getFreshLeads(
+  tenant: Tenant,
+  offset: number,
+  now?: Date,
+  options: { free?: boolean } = {},
+): Promise<{ now: Date; rows: FreshLead[]; more: boolean }> {
   const at = now ?? (await dbNow());
   const skip = Math.max(0, Math.min(FRESH_CAP - FRESH_PAGE, Math.floor(offset)));
   const rows = await withTenant(tenant, (tx) =>
     tx.company.findMany({
-      where: freshWhere(tenant, at),
+      where: options.free ? freeFreshWhere(tenant, at) : freshWhere(tenant, at),
       select: { ...ROW, industry: true },
       orderBy: [{ createdAt: "desc" }, { id: "asc" }],
       skip,

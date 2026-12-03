@@ -34,3 +34,31 @@ export function fakeGemini(...replies: (Response | Error)[]) {
     }),
   );
 }
+
+// A 429 the way Gemini's free tier sends it, with its QuotaFailure details. Both a per-minute limit
+// and a used-up daily quota come back as RESOURCE_EXHAUSTED; only the quotaId tells them apart.
+export const quotaError = (per: "day" | "minute") =>
+  reply(
+    {
+      error: {
+        code: 429,
+        message: `You exceeded your current quota, please check your plan and billing details. Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: ${per === "day" ? 250 : 10}, model: gemini-3.6-flash. Please retry in 31s.`,
+        status: "RESOURCE_EXHAUSTED",
+        details: [
+          {
+            "@type": "type.googleapis.com/google.rpc.QuotaFailure",
+            violations: [
+              {
+                quotaMetric: "generativelanguage.googleapis.com/generate_content_free_tier_requests",
+                quotaId: per === "day" ? "GenerateRequestsPerDayPerProjectPerModel-FreeTier" : "GenerateRequestsPerMinutePerProjectPerModel-FreeTier",
+                quotaDimensions: { location: "global", model: "gemini-3.6-flash" },
+                quotaValue: per === "day" ? "250" : "10",
+              },
+            ],
+          },
+          { "@type": "type.googleapis.com/google.rpc.RetryInfo", retryDelay: "31s" },
+        ],
+      },
+    },
+    429,
+  );

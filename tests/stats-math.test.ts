@@ -255,6 +255,16 @@ describe("scorecard", () => {
     ]);
   });
 
+  it("says at which touch each template was mostly sent, so a follow-up isn't read as a first email", () => {
+    const card = scorecard(input, "none", 4);
+    // Alumni mostly followed Cold up (5 of its sends were a 2nd touch); Cold went out first.
+    expect(card.mainTouch.t1).toBe("2");
+    expect(card.mainTouch.t2).toBe("1");
+    // A template with no sends has no touch, and "No template" is never given one.
+    expect(card.mainTouch.t4).toBeUndefined();
+    expect(card.mainTouch).not.toHaveProperty("none");
+  });
+
   it("compares AI-drafted and hand-written emails only, and calls nothing on thin data", () => {
     const card = scorecard(input, "none", 4);
     expect(card.authorship.ai).toMatchObject({ sent: 1, counted: 1, replies: 1, status: "too_few" });
@@ -544,8 +554,8 @@ describe("chances in the scorecard", () => {
     expect(card.activeVerdict.worst).toBe("A");
     expect(card.activeVerdict.best).toBe("B");
     expect(card.chances.vsOthers.A).toBeCloseTo(6.597e-10, 12);
-    expect(vsOthersText(card.chances.vsOthers.A)).toBe("<1% chance above the other rated templates");
-    expect(vsOthersText(card.chances.vsOthers.B)).toBe(">99% chance above the other rated templates");
+    expect(vsOthersText(card.chances.vsOthers.A)).toBe("<1% chance it gets more replies than your other templates");
+    expect(vsOthersText(card.chances.vsOthers.B)).toBe(">99% chance it gets more replies than your other templates");
   });
 
   it("leaves retired and unrated templates out of every comparison", () => {
@@ -608,8 +618,8 @@ describe("chance wording", () => {
   });
 
   it("writes the three lines the page shows", () => {
-    expect(vsOthersText(0.99916)).toBe(">99% chance above the other rated templates");
-    expect(pairText("A", "B", 0.9785)).toBe("A against B: 98% chance of the higher true reply rate");
-    expect(authorshipChanceText(0.63)).toBe("63% chance AI-drafted emails have the higher true reply rate");
+    expect(vsOthersText(0.99916)).toBe(">99% chance it gets more replies than your other templates");
+    expect(pairText("A", "B", 0.9785)).toBe("98% chance A gets more replies than B");
+    expect(authorshipChanceText(0.63)).toBe("63% chance AI-drafted emails get more replies than hand-written ones");
   });
 });

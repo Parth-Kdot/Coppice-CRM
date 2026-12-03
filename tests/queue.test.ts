@@ -255,17 +255,18 @@ describe("home groups: yours, up for grabs, held by others, fresh leads", () => 
     expect(names(officer.grabs.rows)).toEqual(["Mine, expired", "Owner's, expired", "Free"]);
     expect(names(officer.heldByOthers.rows)).toEqual(["Owner's"]);
     expect([officer.yours.count, officer.grabs.count, officer.heldByOthers.count]).toEqual([1, 3, 1]);
-    // Fresh leads count yours and free ones, never someone else's.
-    expect(officer.freshCount).toBe(2);
-    // Held, open, and not due (no date counts): "Not due, mine" and "Fresh, mine".
+    // Fresh leads count only free ones: yours are listed under Yours, someone else's not at all.
+    expect(officer.freshCount).toBe(1);
+    // Held, open, and not due (no date counts): "Not due, mine" and "Fresh, mine", both listed.
     expect(officer.yoursNotDue).toBe(2);
+    expect(names(officer.yoursNotDueRows)?.sort()).toEqual(["Fresh, mine", "Not due, mine"]);
 
     // The same data from the owner's side: the groups follow the viewer, the total does not.
     const owner = await home(OWNER);
     expect(names(owner.yours.rows)).toEqual(["Owner's"]);
     expect(names(owner.heldByOthers.rows)).toEqual(["Mine"]);
     expect(owner.yours.count + owner.grabs.count + owner.heldByOthers.count).toBe(5);
-    expect(owner.freshCount).toBe(2);
+    expect(owner.freshCount).toBe(1);
   });
 
   it("with no claims at all, everything due is up for grabs and the other groups are empty", async () => {

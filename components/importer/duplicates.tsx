@@ -186,7 +186,7 @@ export function DuplicateGroups({ idPrefix, workspaceId, groups, skips, suggeste
     <section className="lg-groups" aria-labelledby={`${idPrefix}-dup-h`}>
       <h3 id={`${idPrefix}-dup-h`} className="lg-h3">
         Possible duplicates <Count value={open.length.toLocaleString("en-US")} className="lg-muted" />
-        <span className="lg-sr"> to decide</span>
+        <span className="lg-sr"> {open.length === 1 ? "group" : "groups"} to decide</span>
       </h3>
       <p className="lg-sr" role="status">
         {said}

@@ -85,6 +85,36 @@
   .lg-groups {
     margin-top: 28px;
   }
+  /* Rows that look like a broken line: each with its reason and a Skip / Import anyway switch. */
+  .lg-malformed {
+    margin-top: 20px;
+  }
+  .lg-malformed .lg-h3 {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .lg-malformed .lg-h3 svg {
+    color: var(--rust);
+  }
+  .lg-malformed-list {
+    display: grid;
+    gap: 10px;
+    margin-top: 10px;
+    list-style: none;
+  }
+  .lg-malformed-row {
+    padding: 10px 12px 4px;
+    border: 1px solid var(--edge);
+    background: var(--paper-2);
+  }
+  .lg-malformed-name {
+    font-family: var(--font-mono, ui-monospace, monospace);
+    font-size: var(--fs-2);
+  }
+  .lg-malformed-row .lg-choice {
+    margin-top: 8px;
+  }
   .lg-group {
     margin-top: 14px;
     padding: 12px 14px 14px;
@@ -541,6 +571,36 @@
     flex: none;
     white-space: nowrap;
   }
+  /* Possible duplicates not decided yet: what happens to them if you import now. */
+  .lg-importbar-undecided {
+    flex-basis: 100%;
+    color: var(--ink-2);
+    font-size: var(--fs-1);
+  }
+  .lg-importbar-undecided .lg-linkbtn {
+    font-weight: 600;
+  }
+  @media (pointer: coarse) {
+    .lg-dropwords {
+      display: none;
+    }
+  }
+  /* The stacked rows' labels on a phone: wide enough for "Problems" in capitals, never split. */
+  @media (max-width: 760px) {
+    .lg-importer .lg-table td,
+    .lg-importer .lg-table td.lg-c-industry,
+    .lg-importer .lg-table td.lg-c-contact {
+      grid-template-columns: 92px minmax(0, 1fr);
+    }
+    .lg-importer .lg-table td::before {
+      overflow-wrap: normal;
+      word-break: keep-all;
+    }
+    .lg-importer .lg-table td.lg-c-problems,
+    .lg-importer .lg-table td.lg-cellnote {
+      min-width: 0;
+    }
+  }
   .lg-importerr {
     margin-top: 10px;
   }
@@ -682,11 +742,7 @@
     .lg-impsteps .lg-step-body {
       padding-left: 0;
     }
-    .lg-importbar {
-      flex-wrap: nowrap;
-    }
-    .lg-importbar-long,
-    .lg-importbar-review {
+    .lg-importbar-long {
       display: none;
     }
     .lg-dropzone {

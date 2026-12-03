@@ -38,7 +38,8 @@ describe("breakdownAiUsage (pure)", () => {
   it("is empty with no runs, and words failures only when there are some", () => {
     expect(describeAiUsage(breakdownAiUsage([]))).toBe("");
     expect(describeAiFailures(0)).toBe("");
-    expect(describeAiFailures(2)).toBe("2 of them failed. Failed calls still count.");
+    expect(describeAiFailures(2)).toBe("2 of them came back with answers Coppice couldn't use, which still count.");
+    expect(describeAiFailures(1)).toBe("1 of them came back with an answer Coppice couldn't use, which still counts.");
   });
 });
 

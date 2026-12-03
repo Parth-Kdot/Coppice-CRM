@@ -68,6 +68,14 @@ describe("the thread", () => {
     ]);
   });
 
+  it("leaves out turns that failed before the reload, and keeps the answered ones in order", () => {
+    const entries = initialEntries(
+      [turn({ turnId: "t1", status: "FAILED", error: "The AI took too long to answer. Try again.", reply: "" }), turn({ turnId: "t2" }), turn({ turnId: "t3", status: "FAILED", error: "Busy.", reply: "" })],
+      answer({ turnId: "t2" }),
+    );
+    expect(entries.map((e) => [e.key, e.status, e.answer?.turnId ?? null])).toEqual([["t2", "answered", "t2"]]);
+  });
+
   it("shows a failed turn as a failure with its line, and an answered one as an answer", () => {
     expect(fromTurn(turn({ status: "FAILED", error: "The AI took too long to answer. Try again.", retryable: true, reply: "" }))).toMatchObject({
       status: "failed",
@@ -90,10 +98,15 @@ describe("the thread", () => {
     });
   });
 
-  it("keeps rows on one entry at a time", () => {
+  it("keeps the answer just read open when a new question goes in, and folds only older ones", () => {
     const first = fromAnswer("a", answer({ turnId: "t1" }));
     const second = fromAnswer("b", answer({ turnId: "t2" }));
-    expect(collapse([first, second]).map((e) => e.answer)).toEqual([null, null]);
+    expect(collapse([first, second]).map((e) => e.answer?.turnId ?? null)).toEqual([null, "t2"]);
+    // The next question folds the one before; the newest answered one stays open.
+    const third = fromAnswer("c", answer({ turnId: "t3" }));
+    expect(collapse([...collapse([first, second]), third]).map((e) => e.answer?.turnId ?? null)).toEqual([null, null, "t3"]);
+    // A pending or failed entry has no rows to keep, so the last answered one stays open.
+    expect(collapse([first, pendingEntry("p", "Who's next?")]).map((e) => e.answer?.turnId ?? null)).toEqual(["t1", null]);
     // Reading an older turn again gives it the rows and takes them from the other.
     const swapped = withAnswer([{ ...first, answer: null }, second], "a", answer({ turnId: "t1" }));
     expect(swapped.map((e) => e.answer?.turnId ?? null)).toEqual(["t1", null]);

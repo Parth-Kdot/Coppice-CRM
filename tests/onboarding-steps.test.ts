@@ -41,7 +41,8 @@ describe("basicsSteps", () => {
     expect(by(owner, "log").anchors).toEqual([]);
     expect(by(owner, "log").route).toBeNull();
     expect(by(owner, "board").illustration).toBe("board");
-    expect(by(owner, "add").anchors).toEqual(["firstrun-import"]);
+    // The checklist's steps as a whole, so the card sits below them instead of over "Add a company".
+    expect(by(owner, "add").anchors).toEqual(["firstrun-steps", "firstrun-import"]);
     expect(by(officer, "add").anchors).toEqual(["firstrun-add"]);
   });
 
@@ -71,10 +72,27 @@ describe("basicsSteps", () => {
     expect(steps.at(-1)?.body).toBe("Recommended next: the AI tour, 7 short cards.");
   });
 
-  it("without AI set up on the server, the done card offers the AI tour as optional, not recommended", () => {
-    const body = basicsSteps({ role: "owner", empty: false, basicsRole: null, aiCards: 3, aiConfigured: false }).at(-1)?.body ?? "";
-    expect(body).toMatch(/^Optional: the AI tour, 3 short cards\./);
-    expect(body).not.toMatch(/Recommended/);
+  it("without AI working here, the done card doesn't offer the AI tour now", () => {
+    for (const role of ["owner", "member"] as const) {
+      const unset = basicsSteps({ role, empty: false, basicsRole: null, aiCards: 3, aiConfigured: false }).at(-1)?.body ?? "";
+      expect(unset).toBe("Replay this tour any time from the account menu.");
+    }
+    // AI is off for the workspace: an owner is told the AI tour comes when they switch AI on.
+    const owner = basicsSteps({ role: "owner", empty: false, basicsRole: null, aiCards: 3, aiConfigured: true, aiOn: false }).at(-1)?.body ?? "";
+    expect(owner).toMatch(/When you switch AI on in Settings/);
+    const officer = basicsSteps({ role: "member", empty: false, basicsRole: null, aiCards: 3, aiConfigured: true, aiOn: false }).at(-1)?.body ?? "";
+    expect(officer).toBe("Replay this tour any time from the account menu.");
+    for (const body of [owner, officer]) expect(body).not.toMatch(/Recommended|short cards/);
+  });
+
+  it("an empty workspace says what the claim, log and board cards will show once companies are in", () => {
+    const steps = basicsSteps({ role: "owner", empty: true, basicsRole: null, claimWindowDays: 14 });
+    const by = (key: string) => steps.find((s) => s.key === key)!;
+    expect(by("claim").body).toMatch(/^Each company you add gets a Claim button\./);
+    expect(by("claim").body).toContain("A claim lasts 14 days.");
+    expect(by("log").body).toMatch(/will have a Log outreach form/);
+    expect(by("board").body).toMatch(/^Once companies are in/);
+    for (const step of steps) expect(step.body.length).toBeLessThanOrEqual(120);
   });
 
   test.each([1, 14, 60])("the claim card says how long a claim lasts (%i)", (days) => {
@@ -95,6 +113,7 @@ describe("aiSteps", () => {
   test.each<[string, AiContext, string[]]>([
     ["AI on, owner", { role: "owner", aiConfigured: true, aiOn: true, mcpOn: true }, ["facts", "smart", "drafter", "checker", "research", "ask", "stats", "capsule", "mcp", "usage", "done"]],
     ["AI on, officer", { role: "member", aiConfigured: true, aiOn: true, mcpOn: true }, ["facts", "smart", "drafter", "checker", "research", "ask", "stats", "mcp", "usage", "done"]],
+    ["AI on, research brief switched off", { role: "owner", aiConfigured: true, aiOn: true, mcpOn: true, researchOn: false }, ["facts", "smart", "drafter", "checker", "ask", "stats", "capsule", "mcp", "usage", "done"]],
     ["AI off for the workspace", { role: "owner", aiConfigured: true, aiOn: false, mcpOn: false }, ["facts", "ai-off", "capsule", "mcp", "done"]],
     ["AI not set up on the server", { role: "owner", aiConfigured: false, aiOn: true, mcpOn: false }, ["facts", "ai-off", "capsule", "mcp", "done"]],
     ["AI not set up, officer", { role: "member", aiConfigured: false, aiOn: false, mcpOn: false }, ["facts", "ai-off", "mcp", "done"]],
@@ -160,10 +179,11 @@ describe("aiSteps", () => {
     for (const key of ["drafter", "checker", "research"]) expect(steps.find((s) => s.key === key)?.open).toBe("ai-tools");
   });
 
-  it("grouped by page: each page is visited once, and the tour ends back on the queue", () => {
+  it("grouped by page: each page is visited once, and the done card stays on the last card's page", () => {
     const routes = aiSteps({ role: "owner", aiConfigured: true, aiOn: true, mcpOn: false }).map((s) => s.route);
-    expect(routes).toEqual(["facts", "import", "company", "company", "company", "ask", "stats", "capsule", "settings", "settings", "queue"]);
-    expect(basicsSteps({ role: "owner", empty: false, basicsRole: null }).at(-1)?.route).toBe("queue");
+    expect(routes).toEqual(["facts", "import", "company", "company", "company", "ask", "stats", "capsule", "settings", "settings", null]);
+    // The owner's last card is Invite on Settings: finishing must not leave the invite form for the queue.
+    expect(basicsSteps({ role: "owner", empty: false, basicsRole: null }).at(-1)?.route).toBeNull();
   });
 
   it("with no company yet, the company-page cards draw what they will show and stay put", () => {
@@ -263,7 +283,8 @@ describe("the coach card's placement", () => {
 
   test.each([
     ["a tall control (the queue)", { top: 120, left: 100, width: 800, height: 700 }, "dock"],
-    ["no control on this page", null, "center"],
+    // Centred, a card with no control covered the first-run checklist's Add and Invite buttons at 1280.
+    ["no control on this page", null, "dock"],
   ])("docks or centres for %s", (_, anchor, place) => {
     expect(placeCard({ anchor, card, viewport, phone: false }).place).toBe(place);
   });

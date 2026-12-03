@@ -3,7 +3,7 @@ import { Client } from "pg";
 import { afterAll, beforeEach, describe, expect, it, test, vi } from "vitest";
 import { previewImport as previewAction, runImport as runAction } from "@/app/(app)/[workspaceId]/import/actions";
 import { createCompany } from "@/lib/companies";
-import { checkRows, guessMapping, parseCsv, previewImport, runImport, type ImportPreview } from "@/lib/csv";
+import { checkRows, guessMapping, malformedReason, parseCsv, previewImport, runImport, type ImportPreview } from "@/lib/csv";
 import { prisma, withTenant, type Tenant } from "@/lib/db";
 import type { ImportMapping } from "@/lib/validation";
 import { redirectTo } from "./helpers/form";
@@ -63,7 +63,10 @@ describe("parseCsv", () => {
     ["", "The file needs a header row with column names."],
     [" , ,\nAcme,x", "The file needs a header row with column names."],
     ["Name,Website\n\n , \n", "The file has no rows under its header."],
-    ['Name,Notes\nAcme,"never closed\nGlobex,ok', "Row 2 has a quote that never closes. Fix it in the sheet and export again."],
+    [
+      'Name,Notes\nAcme,"never closed\nGlobex,ok',
+      `Row 2 has a quote mark (") that opens but never closes, so Coppice can't tell where that row ends. Open the file in a text editor, delete that " or add the closing one on row 2, save, and choose the file again.`,
+    ],
   ] as const)("refuses %j", ([text, error]) => {
     expect(parseCsv(text)).toEqual({ ok: false, error });
   });
@@ -174,6 +177,43 @@ describe("previewImport", () => {
     await createCompany(OTHER_ORG, { name: "Globex" });
     const preview = ok(await previewImport(OWNER, "Name\nGlobex\nInitech\n", { ...MAPPING, industry: null, website: null, notes: null, contactName: null, contactEmail: null }));
     expect(preview.groups.map((g) => g.rows)).toEqual([[3]]);
+  });
+});
+
+describe("rows that look malformed", () => {
+  const nameSite: ImportMapping = { name: 0, website: 1, industry: null, notes: null, contactName: null, contactEmail: null };
+
+  test.each([
+    ["more fields than the header", ["Acme", "acme.com", "", ""], "Acme", /4 fields but the header has 2/],
+    ["a semicolon in the name", ["Acme;acme.com"], "Acme;acme.com", /semicolon/],
+    ["a tab in the name", ["Acme\tacme.com"], "Acme\tacme.com", /tab/],
+  ])("flags %s", (_, cells, name, reason) => {
+    expect(malformedReason(cells, 2, name)).toMatch(reason);
+  });
+
+  it("leaves ordinary rows alone, short ones included", () => {
+    expect(malformedReason(["Smith, Jones & Co", "smithjones.com"], 2, "Smith, Jones & Co")).toBeNull();
+    expect(malformedReason(["Acme"], 2, "Acme")).toBeNull();
+  });
+
+  it("flags a semicolon line in the review, suggests skipping it, and imports it only when chosen", async () => {
+    const text = "Name,Website\nGood Co,good.com\nBroken Row Co;brokenrow.com;;;;;;;,,,,\n";
+    const preview = ok(await previewImport(OWNER, text, nameSite));
+    expect(preview.errors).toEqual([]);
+    expect(preview.malformed).toEqual([{ row: 3, name: "Broken Row Co;brokenrow.com;;;;;;;", reason: expect.stringMatching(/semicolon/) }]);
+    expect(preview.defaultSkips).toEqual([3]);
+
+    // With the suggested skip, only the good row goes in.
+    expect(ok(await runImport(OWNER, text, nameSite, preview.defaultSkips, preview.seen))).toEqual({ imported: 1, skipped: 1, errored: 0 });
+    expect((await companies()).map((c) => c.name)).toEqual(["Good Co", "Initech"]);
+  });
+
+  it("flags extra fields even when the name looks fine, and keeps them with the duplicate skips in order", async () => {
+    const text = "Name,Website\nAcme,acme.com\nStray,stray.com,oops\nAcme,acme.com\n";
+    const preview = ok(await previewImport(OWNER, text, nameSite));
+    expect(preview.malformed.map((m) => m.row)).toEqual([3]);
+    expect(preview.malformed[0].reason).toMatch(/3 fields but the header has 2/);
+    expect(preview.defaultSkips).toEqual([3, 4]);
   });
 });
 

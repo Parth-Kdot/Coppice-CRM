@@ -140,6 +140,7 @@ describe("keys and swipes in the recap", () => {
 const view = (over: { status?: "DRAFT" | "PUBLISHED"; next?: number | null; pending?: number; approved?: number } = {}): OwnerView =>
   ({
     report: { id: "r", boardYearStart: 2026, label: "2026-27", status: over.status ?? "DRAFT", createdAt: "", publishedAt: null, companies: 3, chunkCount: 1 },
+    outside: { addedSince: 0, archived: 0 },
     chunks: { total: 1, done: 0, next: over.next === undefined ? null : over.next },
     cards: [],
     counts: { cards: 3, approved: over.approved ?? 0, hidden: 0, pending: over.pending ?? 0 },

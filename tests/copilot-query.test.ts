@@ -67,7 +67,7 @@ describe("the default filter", () => {
     expect(move(p.id.acme)).toMatchObject({ type: "CLAIM", label: "Claim", legal: true });
     // Initech's claim ended and was officerA's: logging renews it, so logging is the move.
     expect(move(p.id.initech)).toMatchObject({ type: "LOG", legal: true });
-    expect(move(p.id.globex)).toMatchObject({ type: "CLAIM", legal: false, reason: expect.stringMatching(/^ownerA claimed this first\. They hold it until/) });
+    expect(move(p.id.globex)).toMatchObject({ type: "CLAIM", legal: false, reason: expect.stringMatching(/^ownerA claimed this first and holds it until/) });
     // The same company for the owner: Globex is theirs to log, Bramblewick is officerA's to hold.
     const asOwner = (await run({}, OWNER)).rows;
     expect(asOwner.find((r) => r.id === p.id.globex)!.next).toMatchObject({ type: "LOG", legal: true });

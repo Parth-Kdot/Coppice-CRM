@@ -289,7 +289,7 @@
       align-self: start;
     }
     /* The outreach ledger runs under both pages, so a long list never leaves the left page empty.
-       Its entries sit in two columns, ruled where the pages meet. */
+       One column, newest first, so the timeline reads straight down. */
     .lg-company[data-layout="spread"] .lg-co-outreach {
       grid-area: outreach;
       padding: 0 26px 20px;
@@ -300,12 +300,7 @@
       padding-top: 18px;
     }
     .lg-company[data-layout="spread"] .lg-co-outreach .lg-entries {
-      columns: 2;
-      column-gap: 52px;
-      column-rule: 1px solid var(--edge);
-    }
-    .lg-company[data-layout="spread"] .lg-co-outreach .lg-entry {
-      break-inside: avoid;
+      max-width: 860px;
     }
     .lg-company[data-layout="spread"] .lg-co-side {
       grid-area: side;
@@ -500,6 +495,48 @@
     gap: 6px;
     max-width: 100%;
   }
+  /* "Move to Replied" and its chevron, joined as one split button (stage-form.tsx). */
+  .lg-movesplit {
+    display: inline-flex;
+    align-items: stretch;
+    max-width: 100%;
+  }
+  .lg-movesplit-main {
+    min-width: 0;
+    border-top-right-radius: 0;
+    border-bottom-right-radius: 0;
+  }
+  .lg-movesplit-main > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .lg-movesplit-more {
+    flex: none;
+    justify-content: center;
+    width: 34px;
+    margin-left: -1px;
+    padding: 0;
+    border-top-left-radius: 0;
+    border-bottom-left-radius: 0;
+  }
+  .lg-movesplit-more[aria-expanded="true"] {
+    background: var(--paper-2);
+  }
+  .lg-movesplit-more[aria-expanded="true"] svg {
+    transform: rotate(180deg);
+  }
+  .lg-movesplit-main:hover,
+  .lg-movesplit-main:focus-visible,
+  .lg-movesplit-more:hover,
+  .lg-movesplit-more:focus-visible {
+    position: relative;
+    z-index: 1;
+  }
+  @media (pointer: coarse) {
+    .lg-movesplit-more {
+      width: 44px;
+    }
+  }
 
   /* Text clamped to two lines, with "Show more" when it is cut off. */
   .lg-clamp {
@@ -590,6 +627,16 @@
     font-weight: 500;
     line-height: 1.15;
     text-wrap: balance;
+  }
+  /* A phone: the same full stage names as the board and the menus, in smaller type, on two lines
+     where they need them ("Not / contacted", "In / conversation"). */
+  @media (max-width: 480px) {
+    .lg-route-stop .lg-route-label {
+      max-width: calc(100% + 8px);
+      font-size: 0.6875rem;
+      letter-spacing: -0.005em;
+      line-height: 1.1;
+    }
   }
   .lg-route-stop[data-state="passed"] .lg-route-label {
     color: var(--ink);
@@ -1010,6 +1057,11 @@
   /* ---------- AI tools: the existing draft and research panels, collapsed ---------- */
   .lg-aitools {
     padding: 4px 0;
+  }
+  /* AI off, for an owner: one line in place of the section. */
+  .lg-aitools-off {
+    margin-top: 4px;
+    padding-bottom: 14px;
   }
   /* The AI tools sit in the right-hand column on a wide screen, so the panels inside are laid out by
      the width they get (container queries below), not by the window's width. */

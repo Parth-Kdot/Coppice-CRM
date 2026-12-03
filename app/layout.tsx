@@ -19,10 +19,32 @@ const publicSans = Public_Sans({
   display: "swap",
 });
 
+const TITLE = "Coppice | A shared outreach pipeline for teams that turn over every year";
+const DESCRIPTION =
+  "A shared outreach pipeline for student orgs and nonprofits. One officer claims each company, and the history stays when the board changes.";
+
+// The site's public address, so share cards and canonical links are absolute. BETTER_AUTH_URL is set
+// wherever Google sign-in works; Vercel's production domain is the fallback, then localhost.
+function siteUrl(): URL {
+  const production = process.env.VERCEL_PROJECT_PRODUCTION_URL;
+  for (const candidate of [process.env.BETTER_AUTH_URL, production ? `https://${production}` : undefined]) {
+    if (!candidate) continue;
+    try {
+      return new URL(candidate);
+    } catch {
+      // A malformed value is skipped rather than breaking every page.
+    }
+  }
+  return new URL("http://localhost:3000");
+}
+
 export const metadata: Metadata = {
-  title: { default: "Coppice | A shared outreach pipeline for teams that turn over every year", template: "%s | Coppice" },
-  description:
-    "A shared outreach pipeline for student orgs and nonprofits. One officer claims each company, and the history stays when the board changes.",
+  metadataBase: siteUrl(),
+  title: { default: TITLE, template: "%s | Coppice" },
+  description: DESCRIPTION,
+  applicationName: "Coppice",
+  openGraph: { type: "website", siteName: "Coppice", title: TITLE, description: DESCRIPTION, url: "/" },
+  twitter: { card: "summary_large_image", title: TITLE, description: DESCRIPTION },
 };
 
 export const viewport: Viewport = {

@@ -275,9 +275,9 @@ describe("the chance facts", () => {
   it("gives each rated template in use its chance against the other rated ones, rounded like every value", () => {
     // Equal sends are ordered by name: t1 Alumni angle, t2 Career fair, t3 Cold intro.
     expect(table.names).toEqual({ t1: "Alumni angle", t2: "Career fair", t3: "Cold intro" });
-    expect([byKey["t1.chanceVsOthers"].value, byKey["t1.chanceVsOthers"].text]).toEqual([0.9861, "99% chance above the other rated templates"]);
-    expect([byKey["t2.chanceVsOthers"].value, byKey["t2.chanceVsOthers"].text]).toEqual([0.5094, "51% chance above the other rated templates"]);
-    expect([byKey["t3.chanceVsOthers"].value, byKey["t3.chanceVsOthers"].text]).toEqual([0.0134, "1% chance above the other rated templates"]);
+    expect([byKey["t1.chanceVsOthers"].value, byKey["t1.chanceVsOthers"].text]).toEqual([0.9861, "99% chance it gets more replies than your other templates"]);
+    expect([byKey["t2.chanceVsOthers"].value, byKey["t2.chanceVsOthers"].text]).toEqual([0.5094, "51% chance it gets more replies than your other templates"]);
+    expect([byKey["t3.chanceVsOthers"].value, byKey["t3.chanceVsOthers"].text]).toEqual([0.0134, "1% chance it gets more replies than your other templates"]);
     expect(byKey["t1.chanceVsOthers"].what).toMatch(/never decides best or worst/);
   });
 
@@ -285,9 +285,9 @@ describe("the chance facts", () => {
     expect(byKey["verdict.best"].text).toBe(TOO_EARLY);
     expect([byKey["verdict.pairChance"].value, byKey["verdict.pairChance"].text]).toEqual([
       0.8916,
-      "Alumni angle against Career fair: 89% chance of the higher true reply rate",
+      "89% chance Alumni angle gets more replies than Career fair",
     ]);
-    expect([byKey["authorship.chance"].value, byKey["authorship.chance"].text]).toEqual([0.9861, "99% chance AI-drafted emails have the higher true reply rate"]);
+    expect([byKey["authorship.chance"].value, byKey["authorship.chance"].text]).toEqual([0.9861, "99% chance AI-drafted emails get more replies than hand-written ones"]);
   });
 
   it("keeps every key unique", () => {

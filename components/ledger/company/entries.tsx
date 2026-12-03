@@ -61,11 +61,11 @@ function turnoverBefore(at: Date, newer: Date | undefined): ReactNode {
   return <TurnoverRule endsYear={boardYear(at).long} />;
 }
 
-// Where "Not the reply" can be offered: the company page, when the person could mark a reply there
-// (not archived, and nobody else's live claim in the way).
+// Where "Undo" can be offered: the company page, for whoever holds the company (or the owner when
+// nobody does). The page decides (canUnmarkReply).
 type Unmark = { workspaceId: string; companyId: string };
 
-// "Not the reply", beside an entry's "Got the reply" badge: asks first, then takes the mark off
+// "Undo", beside an entry's "Got the reply" badge: asks first, then takes the mark off
 // (lib/claims.ts unmarkReply), so a reply marked on the wrong entry can be moved to the right one.
 // The button goes with the mark, so the block's heading takes focus.
 function UnmarkReply({ unmark, outreachId, label }: { unmark: Unmark; outreachId: string; label: string }) {
@@ -98,8 +98,15 @@ function UnmarkReply({ unmark, outreachId, label }: { unmark: Unmark; outreachId
     });
   };
   return (
-    <button type="button" className="lg-linkbtn lg-unmark" disabled={pending} aria-label={`Not the reply: take the mark off the ${label} entry`} onClick={(e) => void go(e.currentTarget)}>
-      Not the reply
+    <button
+      type="button"
+      className="lg-linkbtn lg-unmark"
+      disabled={pending}
+      aria-label={`Undo the reply mark on the ${label} entry`}
+      title="Not the reply? Take the mark off"
+      onClick={(e) => void go(e.currentTarget)}
+    >
+      Undo
     </button>
   );
 }
@@ -220,19 +227,21 @@ export function OutreachBlock({
   canMarkReply,
   canUnmarkReply = false,
   declined = false,
-  claimable,
+  emptyHint,
 }: {
   workspaceId: string;
   companyId: string;
   companyName: string;
-  claimable: boolean;
+  // Under "No outreach logged yet.": what to do next, which depends on who holds the company (the
+  // page decides). Nothing on a closed or archived company.
+  emptyHint?: ReactNode;
   outreach: OutreachData[];
   total: number;
   thisYear: number;
   olderHref: string;
   older: boolean;
   canMarkReply: boolean;
-  // "Not the reply" on marked entries, in any stage (the page passes canControl).
+  // "Undo" on marked entries, in any stage: only for the holder, or the owner when nobody holds it.
   canUnmarkReply?: boolean;
   // The company is Declined, so the mark link uses the Declined wording.
   declined?: boolean;
@@ -246,7 +255,7 @@ export function OutreachBlock({
       {outreach.length === 0 ? (
         <Empty kind="outreach">
           <p className="lg-empty-title">No outreach logged yet.</p>
-          {claimable && <p>Claim it if it is free, then log your first email or call.</p>}
+          {emptyHint && <p>{emptyHint}</p>}
         </Empty>
       ) : (
         <>

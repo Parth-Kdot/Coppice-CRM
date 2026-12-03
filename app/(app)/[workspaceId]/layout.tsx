@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { boardYear } from "@/components/ledger/board-year";
+import { NavProgress } from "@/components/ledger/nav-progress";
 import { WorkspaceShell } from "@/components/ledger/shell";
 import { TourGate } from "@/components/ledger/tour-gate";
 import { TourMenuItems } from "@/components/ledger/user-menu";
 import { isConfigured } from "@/lib/ai/client";
 import { roleLabel } from "@/lib/authz";
+import { features } from "@/lib/features";
 import { basicsDoneElsewhere, complete, getProgress } from "@/lib/onboarding";
 import { basicsPending } from "@/lib/onboarding-steps";
 import { loadWorkspace } from "./load-workspace";
@@ -42,6 +44,8 @@ export default async function WorkspaceLayout({ children, params }: LayoutProps<
   if (elsewhere) await complete(membership, "basics", elsewhere);
   const basicsDone = !!progress?.basicsDoneAt || elsewhere !== null;
   const basicsRole = progress?.basicsDoneAt ? progress.basicsRole : (elsewhere ?? progress?.basicsRole ?? null);
+  // The owner's feature switches (lib/features.ts), read here on the server for the client shell.
+  const flags = features();
   return (
     <WorkspaceShell
       workspaceId={workspaceId}
@@ -49,11 +53,16 @@ export default async function WorkspaceLayout({ children, params }: LayoutProps<
       workspaces={workspaces}
       volume={boardYear(now).long}
       askOn={workspace.aiEnabled}
+      scoutOn={flags.SHOW_PROSPECT_SCOUT}
       me={{ name: user.name, email: user.email, roleLabel: roleLabel(membership.role), claimWindowDays: workspace.claimWindowDays }}
-      accountItems={<TourMenuItems aiRecommended={!progress?.aiDoneAt} />}
+      // The AI tour is recommended only while AI works here; with it off, most cards would be about
+      // features nobody can use yet.
+      accountItems={<TourMenuItems aiRecommended={!progress?.aiDoneAt && isConfigured() && workspace.aiEnabled} />}
       overlay={
-        // useSearchParams (the ?tour= request) inside; the boundary keeps the rest of the page static-safe.
+        // useSearchParams inside (the ?tour= request, and the address the page-change bar watches);
+        // the boundary keeps the rest of the page static-safe.
         <Suspense fallback={null}>
+          <NavProgress />
           <TourGate
             pending={basicsPending(basicsDone ? { basicsDoneAt: true, basicsRole } : progress, membership.role)}
             workspaceId={workspaceId}
@@ -63,6 +72,7 @@ export default async function WorkspaceLayout({ children, params }: LayoutProps<
             aiConfigured={isConfigured()}
             aiOn={workspace.aiEnabled}
             mcpOn={workspace.mcpEnabled}
+            researchOn={flags.SHOW_RESEARCH_BRIEF}
             claimWindowDays={workspace.claimWindowDays}
             progress={{
               basicsStep: progress?.basicsStep ?? 0,

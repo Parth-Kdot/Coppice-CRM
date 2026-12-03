@@ -369,13 +369,14 @@ html.lenis body {
   .ld-hero-grid {
     height: auto;
     display: block;
-    padding-top: 28px;
+    padding-top: 8px;
   }
   .ld-hero-copy {
     padding-bottom: 8px;
   }
   .ld-hero-stool {
-    width: 110px;
+    width: 84px;
+    margin-bottom: 12px;
   }
   .ld-hero-window {
     margin: 28px 0 0;
@@ -1246,6 +1247,16 @@ html.lenis body {
 .ld-start-steps p {
   color: var(--ink-2);
   font-size: var(--fs-2);
+}
+/* Step 2's way in for a president: a mailto link, padded to a 44 px tap target. */
+.ld-start-steps .ld-start-request {
+  margin: 0 0 -12px;
+}
+.ld-start-request .lg-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 500;
 }
 .ld-faq {
   grid-column: 7 / -1;

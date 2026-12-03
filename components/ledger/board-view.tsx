@@ -12,14 +12,15 @@ import { useBoardDrag } from "./board-drag";
 import { inBoardView, rove, settleRoving, SLIP_LINK, slipOf, stripButton } from "./board-dom";
 import { ShortcutsDialog } from "./board-shortcuts";
 import { Slip, type BoardCardData } from "./board-slip";
-import { BoardStrip, GROUPS } from "./board-strip";
+import { BoardStrip, GROUPS, stageIndexFromUrl } from "./board-strip";
 import { focusSoon } from "./focus";
 import { completeStamp, prefersReducedMotion, preloadMotion, restore, sendTo } from "./motion-kit";
 import { CloseIcon, ImportIcon, PlusIcon, StageGlyph } from "./icons";
 import { MoveMenu, type MoveMenuAction } from "./move-menu";
 import { OverflowMenu, type OverflowItem } from "./overflow-menu";
+import { useCoarsePointer } from "./palette";
 import { useConfirm, useNotify } from "./providers";
-import { ReplyPrompt } from "./reply-prompt";
+import { ReplyPrompt, singleReply, useQuickReply } from "./reply-prompt";
 import { Count, Empty } from "./shared";
 import { MoreLink } from "./show-more";
 import "./board.css";
@@ -36,8 +37,8 @@ import "./board.css";
 // itself (the slip flies to its column and settles with a stamp, components/ledger/motion-kit.ts).
 //
 // Above the board: the title and count, search, the industry filter (only with 10 or more
-// companies), the More menu (look-alikes, archived, template stats, keyboard shortcuts) and Add
-// company. On a phone a sticky strip of stages jumps between columns. An empty workspace shows only
+// companies), the More menu (look-alikes, archived, and keyboard shortcuts where there is a
+// keyboard; other pages live in the spine and the phone's More sheet) and Add company. On a phone a sticky strip of stages jumps between columns. An empty workspace shows only
 // the way in: Import and Add a company.
 
 export type BoardColumnData = { stage: Stage; count: number; shown: number; moreHref: string; cards: BoardCardData[] };
@@ -52,8 +53,6 @@ type Landing = { id: string; from: Stage; to: Stage; rect: DOMRect; focus: boole
 type Props = {
   workspaceId: string;
   isOwner: boolean;
-  // AI is on for the workspace, so the More menu links to Ask Coppice.
-  askOn?: boolean;
   columns: BoardColumnData[];
   filters: BoardFilters;
   industries: string[];
@@ -85,6 +84,7 @@ export function BoardView(props: Props) {
   } = props;
   const notify = useNotify();
   const confirm = useConfirm();
+  const quickReply = useQuickReply();
   const [, startTransition] = useTransition();
   const [only, setOnly] = useState<Stage | null>(null);
   const [menu, setMenu] = useState<Menu | null>(null);
@@ -105,6 +105,7 @@ export function BoardView(props: Props) {
     setMoving(next);
   }
   const [shortcuts, setShortcuts] = useState(false);
+  const coarse = useCoarsePointer();
   const scroller = useRef<HTMLDivElement>(null);
   const landing = useRef<Landing | null>(null);
   const flashTimers = useRef<Set<number>>(new Set());
@@ -252,9 +253,20 @@ export function BoardView(props: Props) {
       const [result] = await Promise.all([moveStage(null, form), moved]);
       if (result.ok) {
         flash(id);
-        if (away) notify(`Moved ${card.name} to ${STAGE_LABELS[to]}.`, "ok", { action: { label: "See it", onSelect: () => seeIt(id, to) } });
-        else notify(`Moved ${card.name} to ${STAGE_LABELS[to]}.`);
-        if (result.data?.replyChoices) setReplyAsk({ id, name: card.name, choices: result.data.replyChoices, declined: to === "DECLINED" });
+        const moved = `Moved ${card.name} to ${STAGE_LABELS[to]}.`;
+        const list = result.data?.replyChoices;
+        const declined = to === "DECLINED";
+        // One outreach entry: it got the reply, so it is marked without asking; the note says so
+        // and offers "Not the reply". More than one: ask which.
+        const single = list ? singleReply(list, declined) : "none";
+        if (single !== "none" && single !== null) {
+          await quickReply({ workspaceId, companyId: id, choice: single, moved, avoid: slipOf(id) });
+          return;
+        }
+        // The note keeps clear of the slip it is about (it steps aside if it would cover it).
+        if (away) notify(moved, "ok", { action: { label: "See it", onSelect: () => seeIt(id, to) } });
+        else notify(moved, "ok", { avoid: slipOf(id) });
+        if (list && single === null) setReplyAsk({ id, name: card.name, choices: list, declined });
       } else {
         if (landing.current?.id === id) landing.current = null;
         restore(slip);
@@ -321,6 +333,15 @@ export function BoardView(props: Props) {
       () => undefined,
     );
   }, [shown, only]);
+
+  // Back from a company (or a reload) on a phone: the board opens on the column it was showing,
+  // which the strip keeps in the address. Before the first paint, so it never jumps.
+  useLayoutEffect(() => {
+    const at = stageIndexFromUrl();
+    const root = scroller.current;
+    const col = at > 0 ? root?.querySelectorAll<HTMLElement>(":scope > .lg-bcol")[at] : null;
+    if (root && col) root.scrollTo({ left: col.offsetLeft, behavior: "auto" });
+  }, []);
 
   // Opening a slip's menu usually means a move is next: start loading the motion kit's engine
   // (never under reduced motion, where no move plays).
@@ -510,22 +531,23 @@ export function BoardView(props: Props) {
   const moreItems: OverflowItem[] = [
     ...(duplicateCount > 0 ? [{ key: "dupes", label: `Possible duplicates (${duplicateLabel})`, href: dupesHref }] : []),
     ...(archivedCount > 0 ? [{ key: "archived", label: `Archived (${archivedCount.toLocaleString("en-US")})`, href: archivedHref }] : []),
-    { key: "stats", label: "Template stats", href: `/${workspaceId}/stats` },
-    ...(props.askOn ? [{ key: "ask", label: "Ask Coppice", href: `/${workspaceId}/ask` }] : []),
-    { key: "capsule", label: "Time Capsule", href: `/${workspaceId}/capsule` },
-    ...(workspaceTotal > 0 ? [{ key: "keys", label: "Keyboard shortcuts", onSelect: () => setShortcuts(true) }] : []),
+    // Shortcuts need a keyboard: not offered on a touch screen.
+    ...(workspaceTotal > 0 && !coarse ? [{ key: "keys", label: "Keyboard shortcuts", onSelect: () => setShortcuts(true) }] : []),
   ];
   const empty = workspaceTotal === 0;
-  const moreLabel = `More board actions${duplicateCount > 0 ? `, ${duplicateLabel} possible duplicates to review` : ""}`;
+  // "1 possible duplicate", "3 possible duplicates" (the label may read "20+").
+  const dupesWords = `${duplicateLabel} possible ${duplicateCount === 1 ? "duplicate" : "duplicates"} to review`;
+  const moreLabel = `More board actions${duplicateCount > 0 ? `, ${dupesWords}` : ""}`;
   // The end of the toolbar: the ⋯ menu and Add a company. BoardSearch draws it (so that on a phone
   // the industry filter can be a choice in the menu) and hands over those items, and a note for
   // the menu button's name while an industry filter is on.
+  // With nothing to offer (no look-alikes or archived, on a touch screen) the menu is left out.
   const renderEnd = ({ items, note }: { items: OverflowItem[]; note: string }) => (
     <div className="lg-btools-end">
-      {(!empty || archivedCount > 0) && (
+      {(!empty || archivedCount > 0) && moreItems.length + items.length > 0 && (
         <span className="lg-bmore" data-badge={duplicateCount > 0 || undefined}>
           <OverflowMenu label={note ? `${moreLabel}, ${note}` : moreLabel} items={[...moreItems, ...items]} data-tour="board-more" />
-          {duplicateCount > 0 && <span className="lg-bmore-badge" aria-hidden="true" title={`${duplicateLabel} possible duplicates to review, under More`} />}
+          {duplicateCount > 0 && <span className="lg-bmore-badge" aria-hidden="true" title={`${dupesWords}, under More`} />}
         </span>
       )}
       {!empty && (
@@ -557,11 +579,12 @@ export function BoardView(props: Props) {
           <p className="lg-empty-title">No companies yet.</p>
           <p>Bring in your list from a spreadsheet, or add companies one at a time.</p>
           <p className="lg-empty-acts">
-            <Link href={`/${workspaceId}/import`} className="lg-btn">
+            {/* Import leads, as on the queue's first-run panel: most clubs already keep a sheet. */}
+            <Link href={`/${workspaceId}/import`} className="lg-btn lg-btn-primary">
               <ImportIcon size={16} />
               Import a spreadsheet
             </Link>
-            <Link href={`/${workspaceId}/companies/new`} className="lg-btn lg-btn-primary">
+            <Link href={`/${workspaceId}/companies/new`} className="lg-btn">
               <PlusIcon size={16} />
               Add a company
             </Link>

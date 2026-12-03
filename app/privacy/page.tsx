@@ -1,0 +1,121 @@
+import type { Metadata } from "next";
+import { LegalPage, LegalSection } from "@/components/landing/legal-page";
+import { WORKSPACE_REQUEST_EMAIL, deletionRequestHref } from "@/lib/contact";
+
+export const metadata: Metadata = {
+  title: "Privacy",
+  description: "What Coppice stores, where it lives, what its optional AI sends to Google and Groq, and how to have your data deleted.",
+  alternates: { canonical: "/privacy" },
+};
+
+// Plain-language privacy page. Kept in step with the landing page's privacy notes
+// (components/landing/copy.ts) and the "What is sent to Google and Groq" panel in Settings.
+export default function PrivacyPage() {
+  return (
+    <LegalPage
+      current="privacy"
+      title="Privacy"
+      intro={
+        <p>
+          Coppice is a free student project in a pilot with a few clubs. This page says in plain words what it keeps, who else sees it,
+          and how to have it deleted.
+        </p>
+      }
+    >
+      <LegalSection title="What Coppice keeps">
+        <ul>
+          <li>
+            <strong>From Google sign-in:</strong> your name, your email address and your profile picture link, plus the sign-in details
+            Google returns so you stay signed in. Coppice never sees your Google password and does not read your Gmail, contacts or
+            calendar.
+          </li>
+          <li>
+            <strong>Your workspace:</strong> what your team puts in. That is companies, their contacts (names, emails, job titles),
+            notes, the outreach log, claims, follow-up dates, templates, sponsorship packets and the facts taken from them, plus the list
+            of members and invitations.
+          </li>
+          <li>
+            <strong>One sign-in cookie</strong> to keep you signed in. There are no ad cookies and no tracking scripts.
+          </li>
+        </ul>
+      </LegalSection>
+
+      <LegalSection title="Where it lives">
+        <p>
+          Workspace data is stored in a Postgres database hosted by Supabase, and the app runs on Vercel. Both keep ordinary server logs,
+          like IP addresses and request times, to keep the service secure and working.
+        </p>
+        <p>
+          Every workspace is kept apart inside the database with row-level security, so one team cannot see another team&apos;s
+          companies, notes or members. Inside a workspace, officers don&apos;t see other members&apos; email addresses; only owners do.
+          Company contacts never log in and never receive anything from Coppice.
+        </p>
+      </LegalSection>
+
+      <LegalSection title="AI is off until an owner turns it on">
+        <p>
+          AI is off by default for every workspace. The workspace owner decides whether to turn it on and how many AI calls the team may
+          make in 30 days. With AI off, nothing is sent to an AI provider.
+        </p>
+        <p>
+          When it is on, Coppice uses two providers. It is built so that the text most likely to hold people&apos;s names goes to Groq,
+          and Google&apos;s Gemini gets names only as placeholders:
+        </p>
+        <ul>
+          <li>
+            <strong>Google Gemini</strong> writes drafts and reads public pages. It gets your verified facts, the company&apos;s name,
+            industry, website and stage, the contact&apos;s job title, the text of a packet you upload, any note you add to a draft request,
+            the dates and channels of recent outreach, and the public text of web pages an owner approved for research. Contact names, your
+            name and your club&apos;s name are written as placeholders and filled in after the draft comes back, and email addresses and
+            phone numbers are masked. Gemini&apos;s free tier may use what it receives to improve Google&apos;s products.
+          </li>
+          <li>
+            <strong>Groq</strong> handles the text most likely to include names: the Time Capsule and Ask the Archive (company names and
+            notes), free-text cells in a smart CSV import, questions you ask Ask Coppice, and the weekly counts in the Monday brief. Email
+            addresses and phone numbers are masked first. Groq says it doesn&apos;t keep what it&apos;s sent, apart from logs it may hold for
+            up to 30 days to look into errors or abuse.
+          </li>
+        </ul>
+        <p>
+          Masking can&apos;t catch a name you type yourself. A name written into a packet, a note on a draft request, a template or a draft
+          you edit and check again can reach Gemini, so leave names out of those. The full, detailed list is in Settings under AI, in
+          &ldquo;What is sent to Google and Groq&rdquo;.
+        </p>
+        <p>
+          An AI assistant a member connects to Coppice is separate, with its own switch in Settings that is also off by default. Whatever
+          that assistant reads goes to the company behind it.
+        </p>
+      </LegalSection>
+
+      <LegalSection title="What Coppice never does">
+        <ul>
+          <li>It never sells your data or shares it with advertisers.</li>
+          <li>It shows no ads.</li>
+          <li>
+            It never sends email. Drafts open in your own Gmail, Outlook or mail app, and you press Send from your own address.
+          </li>
+        </ul>
+      </LegalSection>
+
+      <LegalSection title="Old values and backups">
+        <p>
+          When someone edits a company or contact, Coppice keeps the value it replaced for one hour so it can be put back, then deletes it.
+          Database backups can keep copies for their usual retention period.
+        </p>
+      </LegalSection>
+
+      <LegalSection title="Deleting your data and questions">
+        <p>
+          To have your account deleted, or a whole workspace you own, email{" "}
+          <a href={deletionRequestHref()}>{WORKSPACE_REQUEST_EMAIL}</a> from the Google email you sign in with. Your data is removed from
+          the live database; backups age out on their own schedule. A workspace owner can also remove a member at any time in Settings.
+        </p>
+        <p>Questions about this page go to the same address.</p>
+      </LegalSection>
+
+      <LegalSection title="Changes">
+        <p>If this page changes, the date at the top changes with it.</p>
+      </LegalSection>
+    </LegalPage>
+  );
+}

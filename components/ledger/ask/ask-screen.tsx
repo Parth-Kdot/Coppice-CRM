@@ -21,7 +21,8 @@ import type { ActionCard, CopilotAnswer, Entry, FilterChip, Starter, TurnView } 
 
 // The longest question the server takes (COPILOT_QUESTION_MAX in lib/validation.ts).
 const QUESTION_MAX = 500;
-const PLACEHOLDER = "Ask about your pipeline or how Coppice works";
+// Short enough to show whole in the box at phone width.
+const PLACEHOLDER = "Ask about your pipeline";
 const UNREACHABLE = "Coppice couldn't reach the server just now. Nothing was changed. Try again.";
 
 let counter = 0;

@@ -67,7 +67,7 @@ function focusPageStart(hash = "") {
   target.focus({ preventScroll: true });
 }
 
-export function PaletteProvider({ workspaceId, askOn = false, children }: { workspaceId: string; askOn?: boolean; children: ReactNode }) {
+export function PaletteProvider({ workspaceId, askOn = false, scoutOn = false, children }: { workspaceId: string; askOn?: boolean; scoutOn?: boolean; children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const opener = useRef<HTMLElement | null>(null);
   const router = useRouter();
@@ -117,7 +117,7 @@ export function PaletteProvider({ workspaceId, askOn = false, children }: { work
   return (
     <PaletteContext.Provider value={api}>
       {children}
-      {open && <CommandPalette workspaceId={workspaceId} askOn={askOn} onClose={close} onNavigate={navigate} />}
+      {open && <CommandPalette workspaceId={workspaceId} askOn={askOn} scoutOn={scoutOn} onClose={close} onNavigate={navigate} />}
     </PaletteContext.Provider>
   );
 }
@@ -148,7 +148,7 @@ type Group = { id: "ask" | "companies" | "pages"; title: string; items: Item[] }
 // With nothing typed, only these three; the rest are found by typing.
 const SUGGESTED = ["yours", "board", "new"];
 
-function pageItems(workspaceId: string, query: string, askOn: boolean): PageItem[] {
+function pageItems(workspaceId: string, query: string, askOn: boolean, scoutOn: boolean): PageItem[] {
   const base = `/${workspaceId}`;
   const pages: PageItem[] = [
     { kind: "page", key: "yours", label: "My follow-ups", hint: "Due companies you hold", href: `${base}#yours`, words: "my mine yours follow-ups due claimed queue", icon: <QueueIcon size={18} /> },
@@ -156,7 +156,7 @@ function pageItems(workspaceId: string, query: string, askOn: boolean): PageItem
     { kind: "page", key: "new", label: "Add a company", hint: "New company", href: `${base}/companies/new`, words: "add new create company", icon: <PlusIcon size={18} /> },
     { kind: "page", key: "queue", label: "Go to Queue", hint: "Follow-ups that are due", href: base, words: "queue home due follow-ups today", icon: <QueueIcon size={18} /> },
     { kind: "page", key: "fresh", label: "Fresh leads", hint: "Never contacted", href: `${base}#fresh`, words: "fresh leads never contacted new uncontacted", icon: <SproutIcon size={18} /> },
-    ...(askOn
+    ...(askOn && scoutOn
       ? [{ kind: "page" as const, key: "prospects", label: "Find prospects", hint: "Companies named on Scout pages", href: `${base}/prospects`, words: "find prospects scout new companies sponsors leads suggestions", icon: <SproutIcon size={18} /> }]
       : []),
     { kind: "page", key: "import", label: "Go to Import", hint: "Bring in a CSV", href: `${base}/import`, words: "import csv spreadsheet upload sheet", icon: <ImportIcon size={18} /> },
@@ -180,7 +180,7 @@ function pageItems(workspaceId: string, query: string, askOn: boolean): PageItem
     found.push({
       kind: "page",
       key: "board-filter",
-      label: `Filter the board for "${text}"`,
+      label: `Filter the board for \u201c${text}\u201d`,
       hint: "Board search",
       href: `${base}/board?q=${encodeURIComponent(text)}`,
       words: "",
@@ -206,7 +206,7 @@ function askItem(workspaceId: string, query: string): PageItem {
 
 // A phone or tablet: no keyboard legend, a short placeholder and a "Cancel" button.
 const COARSE = "(pointer: coarse)";
-function useCoarsePointer(): boolean {
+export function useCoarsePointer(): boolean {
   return useSyncExternalStore(
     (onChange) => {
       const query = window.matchMedia(COARSE);
@@ -230,7 +230,7 @@ function countOpen(): number {
   }
 }
 
-function CommandPalette({ workspaceId, askOn, onClose, onNavigate }: { workspaceId: string; askOn: boolean; onClose: () => void; onNavigate: (href: string) => void }) {
+function CommandPalette({ workspaceId, askOn, scoutOn, onClose, onNavigate }: { workspaceId: string; askOn: boolean; scoutOn: boolean; onClose: () => void; onNavigate: (href: string) => void }) {
   const shortcut = useShortcutLabel();
   const coarse = useCoarsePointer();
   // Read once when the palette opens (it only ever renders in the browser).
@@ -277,7 +277,7 @@ function CommandPalette({ workspaceId, askOn, onClose, onNavigate }: { workspace
       text && found?.query === text
         ? found.companies.map((company) => ({ kind: "company", key: `c-${company.id}`, company, href: `/${workspaceId}/companies/${company.id}` }))
         : [];
-    const pages = pageItems(workspaceId, query, askOn);
+    const pages = pageItems(workspaceId, query, askOn, scoutOn);
     // On the board, "Filter the board" is the first thing offered for typed text.
     const ordered = onBoard ? [...pages.filter((p) => p.key === "board-filter"), ...pages.filter((p) => p.key !== "board-filter")] : pages;
     const out: Group[] = [];
@@ -285,7 +285,7 @@ function CommandPalette({ workspaceId, askOn, onClose, onNavigate }: { workspace
     if (companies.length > 0) out.push({ id: "companies", title: "Companies", items: companies });
     if (ordered.length > 0) out.push({ id: "pages", title: "Go to", items: ordered });
     return out;
-  }, [found, text, query, workspaceId, onBoard, askOn]);
+  }, [found, text, query, workspaceId, onBoard, askOn, scoutOn]);
 
   const flat = useMemo(() => groups.flatMap((g) => g.items), [groups]);
   const optionId = (index: number) => `${id}-opt-${index}`;

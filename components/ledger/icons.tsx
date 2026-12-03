@@ -245,6 +245,16 @@ export function ChevronRightIcon(props: IconProps) {
   );
 }
 
+// A setting you can read but only an owner can change: it sits where a chevron would.
+export function LockIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <rect x="4.5" y="9" width="11" height="8" rx="1.5" />
+      <path d="M7 9V6.5a3 3 0 0 1 6 0V9" />
+    </Icon>
+  );
+}
+
 export function ChevronDownIcon(props: IconProps) {
   return (
     <Icon {...props}>
@@ -472,6 +482,117 @@ export function EngravedFacts(props: EngravedProps) {
           <path d="M28.500 35.500l3 3 5-6" strokeWidth={1.6} />
         </>
       }
+    />
+  );
+}
+
+// Template stats: three bars on a baseline, each with the tick of its likely range above it.
+export function EngravedStats(props: EngravedProps) {
+  return (
+    <Engraved
+      {...props}
+      shape={
+        <>
+          <path d="M6 42h36" />
+          <rect x="10" y="27" width="7" height="15" />
+          <rect x="21" y="18" width="7" height="24" />
+          <rect x="32" y="11" width="7" height="31" />
+        </>
+      }
+      shade={
+        <>
+          <rect x="10" y="27" width="3.5" height="15" />
+          <rect x="21" y="18" width="3.5" height="24" />
+          <rect x="32" y="11" width="3.5" height="31" />
+        </>
+      }
+      detail={<path d="M13.5 20v4M24.5 11v4M35.5 4v4M12 20h3M23 11h3M34 4h3" />}
+    />
+  );
+}
+
+// Smart import: a sheet of cells with a small spark beside it, for the notes it reads.
+export function EngravedSheet(props: EngravedProps) {
+  return (
+    <Engraved
+      {...props}
+      shape={
+        <>
+          <rect x="6" y="11" width="30" height="30" rx="1.4" />
+          <path d="M41 4v8M37 8h8" />
+        </>
+      }
+      shade={<rect x="6" y="11" width="10" height="30" />}
+      detail={<path d="M6 21h30M6 31h30M16 11v30M26 11v30" />}
+    />
+  );
+}
+
+// Research briefs: a reading glass over two lines of a page.
+export function EngravedBrief(props: EngravedProps) {
+  return (
+    <Engraved
+      {...props}
+      shape={
+        <>
+          <circle cx="20" cy="20" r="12" />
+          <path d="M28.500 28.500 41 41" />
+        </>
+      }
+      shade={<path d="M8 20a12 12 0 0 0 12 12V8A12 12 0 0 0 8 20z" />}
+      detail={<path d="M14 17h12M14 22h8" />}
+    />
+  );
+}
+
+// Your own AI assistant: a plug on its cord, for an assistant you connect.
+export function EngravedPlug(props: EngravedProps) {
+  return (
+    <Engraved
+      {...props}
+      shape={
+        <>
+          <path d="M18 5v10M30 5v10" />
+          <path d="M12 15h24v7a12 12 0 0 1-24 0z" />
+          <path d="M24 34v9" />
+        </>
+      }
+      shade={<path d="M12 15h7v18.900A12 12 0 0 1 12 22z" />}
+      detail={<path d="M18 21h12" />}
+    />
+  );
+}
+
+// Ask Coppice: a speech balloon with a question in it.
+export function EngravedAsk(props: EngravedProps) {
+  return (
+    <Engraved
+      {...props}
+      shape={<path d="M9 8h30a3 3 0 0 1 3 3v19a3 3 0 0 1-3 3H23l-9 8v-8H9a3 3 0 0 1-3-3V11a3 3 0 0 1 3-3z" />}
+      shade={<path d="M6 8h8v25H6z" />}
+      detail={
+        <>
+          <path d="M20 16.500a4 4 0 1 1 5.600 3.700c-1 .4-1.600 1.200-1.600 2.300v1" strokeWidth={1.6} />
+          <path d="M24 27.500v.1" strokeWidth={2} />
+        </>
+      }
+    />
+  );
+}
+
+// Time Capsule: the board's seal, a ring with a sprout in the middle.
+export function EngravedSeal(props: EngravedProps) {
+  return (
+    <Engraved
+      {...props}
+      shape={
+        <>
+          <circle cx="24" cy="24" r="17" />
+          <circle cx="24" cy="24" r="11.500" />
+        </>
+      }
+      shade={<path d="M24 7a17 17 0 0 0 0 34v-5.500a11.500 11.500 0 0 1 0-23z" />}
+      detail={<path d="M24 31v-8M24 25c-3.500 0-5.500-2-6-5 3.500 0 5.500 2 6 5zM24 23c.5-3 2.500-5 6-5-.5 3-2.500 5-6 5z" />}
     />
   );
 }

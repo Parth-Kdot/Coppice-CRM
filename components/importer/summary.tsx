@@ -5,12 +5,16 @@ import { formatCount } from "@/lib/format";
 
 // The importer's summary, stuck at the top while the review scrolls: one line saying what the
 // import will do as the choices stand, and the one Import button. When nothing can be imported the
-// line says why and there is no button.
+// line says why and there is no button. Possible duplicates nobody has decided yet get their own
+// line saying what happens to them if the person imports now (skipped, the suggested choice),
+// with a link to review them, so the suggestion is never applied silently. On a phone the line
+// wraps; every count stays.
 
 export function ImportSummary({
   importing,
   skipping,
   toReview,
+  undecidedSkips,
   errored,
   zeroReason,
   onJump,
@@ -21,6 +25,8 @@ export function ImportSummary({
   importing: number;
   skipping: number;
   toReview: number;
+  // Rows in groups not decided yet that the suggested choice skips.
+  undecidedSkips: number;
   errored: number;
   // Why nothing can be imported, when importing is 0.
   zeroReason: string;
@@ -47,7 +53,20 @@ export function ImportSummary({
   }, []);
 
   const companies = importing === 1 ? "company" : "companies";
-  const parts = [`Importing ${formatCount(importing)}`, ...(skipping > 0 ? [`Skipping ${formatCount(skipping)}`] : [])];
+  const parts = [
+    `Importing ${formatCount(importing)}`,
+    ...(skipping > 0 ? [`Skipping ${formatCount(skipping)}`] : []),
+    ...(errored > 0 ? [`${formatCount(errored)} with problems`] : []),
+  ];
+  // Counted in groups, like the "Possible duplicates" heading below, so the two numbers always agree;
+  // the rows a group's suggestion skips are said after.
+  const groups = `${formatCount(toReview)} ${toReview === 1 ? "group" : "groups"} of possible duplicates`;
+  const undecided =
+    toReview === 0
+      ? null
+      : undecidedSkips > 0
+        ? `${groups} not decided yet: we'll skip ${formatCount(undecidedSkips)} ${undecidedSkips === 1 ? "row" : "rows"} in ${toReview === 1 ? "it" : "them"} unless you choose to import.`
+        : `${groups} not confirmed yet: imported as shown.`;
 
   return (
     <section className="lg-importbar" aria-label="Import summary" ref={bar}>
@@ -58,17 +77,7 @@ export function ImportSummary({
       ) : (
         <>
           <p className="lg-importbar-line" role="status">
-            <span>{parts.join(" · ")}</span>
-            {/* On a phone the bar stays one line; the problems are listed in the review. */}
-            {errored > 0 && <span className="lg-importbar-long">{` · ${formatCount(errored)} with problems`}</span>}
-            {onJump && toReview > 0 && (
-              <span className="lg-importbar-review">
-                {" · "}
-                <button type="button" className="lg-linkbtn" onClick={onJump}>
-                  {formatCount(toReview)} to review
-                </button>
-              </span>
-            )}
+            {parts.join(" · ")}
           </p>
           <button type="button" className="lg-btn lg-btn-primary lg-btn-sm" disabled={disabled} onClick={onImport} data-tour="import-submit">
             {pending ? (
@@ -80,6 +89,16 @@ export function ImportSummary({
               </span>
             )}
           </button>
+          {undecided && (
+            <p className="lg-importbar-undecided">
+              <span>{undecided}</span>{" "}
+              {onJump && (
+                <button type="button" className="lg-linkbtn" onClick={onJump}>
+                  Review {toReview === 1 ? "it" : `${formatCount(toReview)} groups`}
+                </button>
+              )}
+            </p>
+          )}
         </>
       )}
     </section>

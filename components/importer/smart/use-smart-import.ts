@@ -121,6 +121,8 @@ export function useSmartImport({
   const [note, setNote] = useState<string | null>(null);
   const [noteRetryable, setNoteRetryable] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Which call the error came from, so the one Try again repeats that call.
+  const [errorStep, setErrorStep] = useState<"suggest" | "start">("start");
   const [freeText, setFreeText] = useState<number[]>([]);
   const [cycle, setCycle] = useState(actions?.options.current ?? 0);
   // What turning Smart import on changed in the columns, and the columns before, for Undo.
@@ -165,7 +167,10 @@ export function useSmartImport({
     setBusy(true);
     const res = await actions.suggest(null, form);
     setBusy(false);
-    if (!res.ok) return setError(res.error);
+    if (!res.ok) {
+      setErrorStep("suggest");
+      return setError(res.error);
+    }
     setFreeText(res.data.freeText);
     setNote(res.data.note);
     setNoteRetryable(res.data.retryable ?? false);
@@ -219,7 +224,10 @@ export function useSmartImport({
     setBusy(true);
     const res = await actions.start(null, form);
     setBusy(false);
-    if (!res.ok) return setError(res.error);
+    if (!res.ok) {
+      setErrorStep("start");
+      return setError(res.error);
+    }
     reading.setSession({ ...res.data, mapping: JSON.stringify(mapping) });
     reading.setNames(new Map(res.data.doNotContact.map((d) => [d.row, d.name])));
     // Do-not-contact rows start skipped; the person can choose to import them anyway.
@@ -247,6 +255,7 @@ export function useSmartImport({
     note,
     noteRetryable,
     error,
+    errorStep,
     freeText,
     setFreeText,
     cycle,

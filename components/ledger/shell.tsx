@@ -5,21 +5,21 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { AiDraftIcon, BoardIcon, CapsuleIcon, ChevronDownIcon, ChevronRightIcon, CloseIcon, FactsIcon, ImportIcon, MoreIcon, PlusIcon, QueueIcon, SearchIcon, SettingsIcon, SproutIcon, StatsIcon } from "./icons";
 import { LogoMark } from "@/components/brand/logo";
+import { lastBoardUrl } from "./board-dom";
 import { PaletteProvider, SearchBar, usePalette } from "./palette";
 import { useNoteLane } from "./providers";
 import { initialsOf, UserMenu, UserMenuPanel, type Me } from "./user-menu";
 import { WorkspaceSwitcher, type WorkspaceChoice } from "./workspace-switcher";
 import "./shell.css";
 
-// The shell every signed-in workspace page sits in: a spine with five labelled tabs (Queue, Board,
-// Import, Facts, Settings) and the account button, one header (the workspace name as a switcher, and
-// the search that opens the palette), and the page. Feedback is written in a fixed lane at the
-// bottom that is empty when idle. On a phone the spine gives way to a bottom bar: Queue, Board,
-// Search, + Add (a small sheet: Add a company, Import, and Find prospects when AI is on) and More (Facts, Template stats, Ask Coppice when
-// AI is on, Time Capsule, Settings and the account). A company page lights the list tab you came from
-// (queue or board).
+// The shell every signed-in workspace page sits in: a spine with every page as a labelled tab, in
+// four groups (see navGroups), and the account button; one header (the workspace name as a
+// switcher, and the search that opens the palette); and the page. Feedback is written in a fixed
+// lane at the bottom that is empty when idle. On a phone the spine gives way to a bottom bar:
+// Queue, Board, Search, + Add (Add a company and the Add group) and More (the account, then the
+// Insights and Setup groups). A company page lights the list tab you came from (queue or board).
 
-type Screen = "queue" | "board" | "company" | "newCompany" | "import" | "prospects" | "facts" | "stats" | "ask" | "capsule" | "settings";
+type Screen = "queue" | "board" | "company" | "newCompany" | "import" | "prospects" | "facts" | "stats" | "ask" | "capsule" | "settings" | "other";
 
 function screenOf(pathname: string, workspaceId: string): Screen {
   const rest = pathname.slice(`/${workspaceId}`.length).replace(/\/+$/, "");
@@ -34,20 +34,32 @@ function screenOf(pathname: string, workspaceId: string): Screen {
   if (rest === "/ask") return "ask";
   if (rest === "/capsule") return "capsule";
   if (rest === "/settings") return "settings";
-  return "queue";
+  // Any other address (the workspace 404): no tab lights.
+  return "other";
 }
 
 // ----- The list tab a company page lights: the one you came from (sessionStorage, per tab) -----
 
 const LIST_KEY = "lg-list-tab";
 type ListTab = "queue" | "board";
-// A company page opened straight from a link (nothing stored) belongs to the queue, the home page.
+// Nothing stored (a new tab): a page loaded from the board (the referrer says so) belongs to the
+// board; one opened straight from a link belongs to the queue, the home page.
+const fromBoardReferrer = () => {
+  try {
+    const from = new URL(document.referrer);
+    return from.origin === window.location.origin && /^\/[^/]+\/board$/.test(from.pathname);
+  } catch {
+    return false;
+  }
+};
 const readListTab = (): ListTab => {
   try {
-    return window.sessionStorage.getItem(LIST_KEY) === "board" ? "board" : "queue";
+    const stored = window.sessionStorage.getItem(LIST_KEY);
+    if (stored) return stored === "board" ? "board" : "queue";
   } catch {
-    return "queue";
+    // Storage blocked: fall back to the referrer.
   }
+  return fromBoardReferrer() ? "board" : "queue";
 };
 const subscribeNothing = () => () => undefined;
 
@@ -65,36 +77,128 @@ function useListTab(screen: Screen): ListTab {
 
 // The company page's way back: to the list the spine lights (the one you came from), so the two
 // always agree.
+// Back to the board goes to the column the phone was showing (board-dom.ts lastBoardUrl).
 export function BackToList({ workspaceId, className, icon }: { workspaceId: string; className?: string; icon?: ReactNode }) {
   const tab = useSyncExternalStore(subscribeNothing, readListTab, () => "queue" as ListTab);
+  const boardHref = useSyncExternalStore(
+    subscribeNothing,
+    () => lastBoardUrl(workspaceId),
+    () => `/${workspaceId}/board`,
+  );
   return (
-    <Link href={tab === "board" ? `/${workspaceId}/board` : `/${workspaceId}`} className={className}>
+    <Link href={tab === "board" ? boardHref : `/${workspaceId}`} className={className}>
       {icon}
       {tab === "board" ? "Board" : "Queue"}
     </Link>
   );
 }
 
-type Tab = { key: string; label: string; path: string; icon: ReactNode; tour: string };
+// ----- The map: one set of groups for the spine and the phone -----
 
-const TABS: Tab[] = [
-  { key: "queue", label: "Queue", path: "", icon: <QueueIcon />, tour: "nav-queue" },
-  { key: "board", label: "Board", path: "/board", icon: <BoardIcon />, tour: "nav-board" },
-  { key: "import", label: "Import", path: "/import", icon: <ImportIcon />, tour: "nav-import" },
-  { key: "facts", label: "Facts", path: "/facts", icon: <FactsIcon />, tour: "nav-facts" },
-  { key: "settings", label: "Settings", path: "/settings", icon: <SettingsIcon />, tour: "nav-settings" },
-];
+// Work (Queue, Board), Add (Import, Find prospects), Insights (Template stats, Ask Coppice, Time
+// Capsule) and Setup (Facts, Settings). The spine shows every group. The phone keeps Queue and
+// Board in its bar, the Add group (with Add a company first) in the Add sheet, and Insights and
+// Setup in the More sheet under the same headings. Ask Coppice shows only while AI is on for the
+// workspace, and Find prospects only while AI is on and the Scout switch is on (lib/features.ts).
+// A direct visit to a hidden page still works; it just has no tab to light.
+type NavItem = {
+  key: Screen;
+  // The spine's short label, and the full name the phone's sheets and screen readers use.
+  label: string;
+  name: string;
+  path: string;
+  icon: ReactNode;
+  tour: string;
+};
+type NavGroup = { key: "work" | "add" | "insights" | "setup"; label: string; items: NavItem[] };
 
-function litTab(screen: Screen, listTab: ListTab): string | null {
-  if (screen === "company") return listTab;
-  if (screen === "queue" || screen === "board" || screen === "import" || screen === "facts" || screen === "settings") return screen;
-  return null;
+function navGroups({ askOn, scoutOn }: { askOn: boolean; scoutOn: boolean }): NavGroup[] {
+  return [
+    {
+      key: "work",
+      label: "Work",
+      items: [
+        { key: "queue", label: "Queue", name: "Queue", path: "", icon: <QueueIcon />, tour: "nav-queue" },
+        { key: "board", label: "Board", name: "Board", path: "/board", icon: <BoardIcon />, tour: "nav-board" },
+      ],
+    },
+    {
+      key: "add",
+      label: "Add",
+      items: [
+        { key: "import", label: "Import", name: "Import a spreadsheet", path: "/import", icon: <ImportIcon />, tour: "nav-import" },
+        ...(askOn && scoutOn
+          ? [{ key: "prospects" as const, label: "Prospects", name: "Find prospects", path: "/prospects", icon: <SproutIcon size={20} />, tour: "nav-prospects" }]
+          : []),
+      ],
+    },
+    {
+      key: "insights",
+      label: "Insights",
+      items: [
+        { key: "stats", label: "Stats", name: "Template stats", path: "/stats", icon: <StatsIcon />, tour: "nav-stats" },
+        ...(askOn ? [{ key: "ask" as const, label: "Ask", name: "Ask Coppice", path: "/ask", icon: <AiDraftIcon />, tour: "nav-ask" }] : []),
+        { key: "capsule", label: "Capsule", name: "Time Capsule", path: "/capsule", icon: <CapsuleIcon />, tour: "nav-capsule" },
+      ],
+    },
+    {
+      key: "setup",
+      label: "Setup",
+      items: [
+        { key: "facts", label: "Facts", name: "Facts", path: "/facts", icon: <FactsIcon />, tour: "nav-facts" },
+        { key: "settings", label: "Settings", name: "Settings", path: "/settings", icon: <SettingsIcon />, tour: "nav-settings" },
+      ],
+    },
+  ];
+}
+
+// The spine tab a screen lights. A company page and the Add a company form light the list you
+// came from (Queue or Board), since neither has a spine tab of its own.
+function litTab(screen: Screen, listTab: ListTab): Screen {
+  return screen === "company" || screen === "newCompany" ? listTab : screen;
 }
 
 // A tab dims and pulses while its page is on the way (useLinkStatus), so a slow click is never silent.
 function TabPending() {
   const { pending } = useLinkStatus();
   return <span className="lg-tab-pend" data-pending={pending || undefined} aria-hidden="true" />;
+}
+
+// The spine: every group, the first without a heading (Queue and Board need no introduction).
+function SpineTabs({ workspaceId, groups, lit }: { workspaceId: string; groups: NavGroup[]; lit: Screen }) {
+  return (
+    <div className="lg-tabs">
+      {groups.map((group) => {
+        const labelled = group.key !== "work";
+        return (
+          <div key={group.key} className="lg-tabgroup">
+            {labelled && (
+              <p className="lg-tabgroup-label" id={`lg-nav-${group.key}`}>
+                {group.label}
+              </p>
+            )}
+            <ul aria-labelledby={labelled ? `lg-nav-${group.key}` : undefined} aria-label={labelled ? undefined : group.label}>
+              {group.items.map((item) => (
+                <li key={item.key}>
+                  <Link
+                    href={`/${workspaceId}${item.path}`}
+                    className="lg-tab"
+                    aria-current={lit === item.key ? "page" : undefined}
+                    aria-label={item.name === item.label ? undefined : item.name}
+                    data-tour={item.tour}
+                  >
+                    {item.icon}
+                    <span className="lg-tab-label">{item.label}</span>
+                    <TabPending />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+        );
+      })}
+    </div>
+  );
 }
 
 // ----- After a route change, focus goes to the new page's heading -----
@@ -165,31 +269,88 @@ function Sheet({ label, onClose, children }: { label: string; onClose: () => voi
 }
 
 type SheetLink = { key: string; label: string; path: string; icon: ReactNode; screens: Screen[] };
+type SheetGroup = { key: string; label: string; links: SheetLink[] };
 
-function PhoneTabs({ workspaceId, workspaceName, screen, listTab, me, accountItems, askOn }: { workspaceId: string; workspaceName: string; screen: Screen; listTab: ListTab; me: Me; accountItems?: ReactNode; askOn?: boolean }) {
+const toSheetLink = (item: NavItem): SheetLink => ({ key: item.key, label: item.name, path: item.path, icon: item.icon, screens: [item.key] });
+
+// A link in a sheet: the sheet stays open with the row pulsing (TabPending) until the new page is
+// in, then closes as the shell moves focus to that page's heading. A tap on the page you are
+// already on just closes the sheet.
+// The tapped row says so at once ("Opening...", the other rows dimmed), so a slow page never looks
+// like an ignored tap.
+function SheetRow({ link, href, current, onSame }: { link: SheetLink; href: string; current: boolean; onSame: () => void }) {
+  const [opening, setOpening] = useState(false);
+  return (
+    <li>
+      <Link
+        href={href}
+        className="lg-more-link"
+        aria-current={current ? "page" : undefined}
+        data-opening={opening || undefined}
+        onClick={(event) => {
+          if (current) return onSame();
+          if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+          setOpening(true);
+        }}
+      >
+        {link.icon}
+        <span>{link.label}</span>
+        {opening ? (
+          <em className="lg-more-opening">Opening...</em>
+        ) : (
+          <ChevronRightIcon size={18} />
+        )}
+        <TabPending />
+      </Link>
+    </li>
+  );
+}
+
+function PhoneTabs({
+  workspaceId,
+  workspaceName,
+  screen,
+  listTab,
+  groups,
+  me,
+  accountItems,
+}: {
+  workspaceId: string;
+  workspaceName: string;
+  screen: Screen;
+  listTab: ListTab;
+  groups: NavGroup[];
+  me: Me;
+  accountItems?: ReactNode;
+}) {
+  const pathname = usePathname();
   const { open } = usePalette();
   const [sheet, setSheet] = useState<"add" | "more" | null>(null);
   const [account, setAccount] = useState(false);
+  // A new page has arrived: any open sheet closes (adjusted while rendering, so no extra pass).
+  const [shownPath, setShownPath] = useState(pathname);
+  if (shownPath !== pathname) {
+    setShownPath(pathname);
+    setSheet(null);
+    setAccount(false);
+  }
   const addButton = useRef<HTMLButtonElement>(null);
   const moreButton = useRef<HTMLButtonElement>(null);
   const href = (path: string) => `/${workspaceId}${path}`;
-  const lit = litTab(screen, listTab);
+  // The bar lights the list a company page came from; the Add a company form lights Add instead.
+  const lit = screen === "newCompany" ? screen : litTab(screen, listTab);
+  const group = (key: NavGroup["key"]) => groups.find((g) => g.key === key) as NavGroup;
+  const [queueTab, boardTab] = group("work").items;
 
+  // The Add sheet: Add a company, then the spine's Add group. The queue's own Add menu offers the same.
   const addLinks: SheetLink[] = [
     { key: "new", label: "Add a company", path: "/companies/new", icon: <PlusIcon />, screens: ["newCompany"] },
-    { key: "import", label: "Import a spreadsheet", path: "/import", icon: <ImportIcon />, screens: ["import"] },
-    // Prospect Scout's suggestions, only while AI is on (the page shows only the AI-off line otherwise).
-    ...(askOn ? [{ key: "prospects", label: "Find prospects", path: "/prospects", icon: <SproutIcon />, screens: ["prospects" as Screen] }] : []),
+    ...group("add").items.map(toSheetLink),
   ];
-  const moreLinks: SheetLink[] = [
-    { key: "facts", label: "Facts", path: "/facts", icon: <FactsIcon />, screens: ["facts"] },
-    { key: "stats", label: "Template stats", path: "/stats", icon: <StatsIcon />, screens: ["stats"] },
-    ...(askOn ? [{ key: "ask", label: "Ask Coppice", path: "/ask", icon: <AiDraftIcon />, screens: ["ask" as Screen] }] : []),
-    { key: "capsule", label: "Time Capsule", path: "/capsule", icon: <CapsuleIcon />, screens: ["capsule"] },
-    { key: "settings", label: "Settings", path: "/settings", icon: <SettingsIcon />, screens: ["settings"] },
-  ];
+  // The More sheet: the spine's Insights and Setup groups, under the same headings.
+  const moreGroups: SheetGroup[] = (["insights", "setup"] as const).map((key) => ({ key, label: group(key).label, links: group(key).items.map(toSheetLink) }));
   const addActive = addLinks.some((l) => l.screens.includes(screen));
-  const moreActive = moreLinks.some((l) => l.screens.includes(screen));
+  const moreActive = moreGroups.some((g) => g.links.some((l) => l.screens.includes(screen)));
 
   const close = () => {
     const back = sheet === "add" ? addButton.current : moreButton.current;
@@ -197,13 +358,13 @@ function PhoneTabs({ workspaceId, workspaceName, screen, listTab, me, accountIte
     setAccount(false);
     requestAnimationFrame(() => back?.focus());
   };
-  // A link was followed: the sheet goes, and focus moves with the new page (the shell's h1 focus).
+  // A link was followed from the account panel, or the page shown was tapped: the sheet goes.
   const leave = () => {
     setSheet(null);
     setAccount(false);
   };
 
-  const tabLink = (tab: Tab) => (
+  const tabLink = (tab: NavItem) => (
     <li>
       <Link href={href(tab.path)} className="lg-tabbar-item" aria-current={lit === tab.key ? "page" : undefined} data-tour={tab.tour}>
         {tab.icon}
@@ -212,16 +373,10 @@ function PhoneTabs({ workspaceId, workspaceName, screen, listTab, me, accountIte
       </Link>
     </li>
   );
-  const sheetLinks = (links: SheetLink[]) => (
-    <ul className="lg-more-links">
+  const sheetLinks = (links: SheetLink[], labelledBy?: string) => (
+    <ul className="lg-more-links" aria-labelledby={labelledBy}>
       {links.map((l) => (
-        <li key={l.key}>
-          <Link href={href(l.path)} className="lg-more-link" aria-current={l.screens.includes(screen) ? "page" : undefined} onClick={leave}>
-            {l.icon}
-            <span>{l.label}</span>
-            <ChevronRightIcon size={18} />
-          </Link>
-        </li>
+        <SheetRow key={l.key} link={l} href={href(l.path)} current={l.screens.includes(screen)} onSame={leave} />
       ))}
     </ul>
   );
@@ -230,8 +385,8 @@ function PhoneTabs({ workspaceId, workspaceName, screen, listTab, me, accountIte
     <>
       <nav className="lg-tabbar" aria-label="Workspace, phone">
         <ul>
-          {tabLink(TABS[0])}
-          {tabLink(TABS[1])}
+          {tabLink(queueTab)}
+          {tabLink(boardTab)}
           <li>
             <button type="button" className="lg-tabbar-item" onClick={open} aria-haspopup="dialog" data-tour="search-tab">
               <SearchIcon />
@@ -261,6 +416,7 @@ function PhoneTabs({ workspaceId, workspaceName, screen, listTab, me, accountIte
               aria-haspopup="dialog"
               aria-expanded={sheet === "more"}
               aria-current={moreActive ? "page" : undefined}
+              data-tour="tab-more"
               onClick={() => setSheet("more")}
             >
               <MoreIcon />
@@ -299,7 +455,14 @@ function PhoneTabs({ workspaceId, workspaceName, screen, listTab, me, accountIte
               <UserMenuPanel me={me} showName={false} onClose={leave} extraItems={accountItems} />
             </div>
           </div>
-          {sheetLinks(moreLinks)}
+          {moreGroups.map((g) => (
+            <div key={g.key} className="lg-more-group">
+              <h3 className="lg-more-group-label" id={`lg-more-${g.key}`}>
+                {g.label}
+              </h3>
+              {sheetLinks(g.links, `lg-more-${g.key}`)}
+            </div>
+          ))}
         </Sheet>
       )}
     </>
@@ -324,22 +487,25 @@ export type ShellProps = {
   overlay?: ReactNode;
   // Extra rows in the account menu and the phone's account row ("Replay the basics").
   accountItems?: ReactNode;
-  // AI is on for the workspace: the More sheet and the search link to Ask Coppice, and the Add sheet
-  // and the search to Find prospects.
+  // AI is on for the workspace: the spine, the More sheet and the search link to Ask Coppice.
   askOn?: boolean;
+  // The Scout switch (lib/features.ts, read on the server): with AI on too, the spine, the Add
+  // sheet and the search link to Find prospects.
+  scoutOn?: boolean;
   children: ReactNode;
 };
 
-export function WorkspaceShell({ workspaceId, workspaceName, workspaces, volume, me, overlay, accountItems, askOn, children }: ShellProps) {
+export function WorkspaceShell({ workspaceId, workspaceName, workspaces, volume, me, overlay, accountItems, askOn = false, scoutOn = false, children }: ShellProps) {
   const pathname = usePathname();
   const screen = screenOf(pathname, workspaceId);
   const listTab = useListTab(screen);
   const lit = litTab(screen, listTab);
+  const groups = navGroups({ askOn, scoutOn });
   const queueHref = `/${workspaceId}`;
   useFocusHeadingOnRouteChange(pathname);
 
   return (
-    <PaletteProvider workspaceId={workspaceId} askOn={askOn}>
+    <PaletteProvider workspaceId={workspaceId} askOn={askOn} scoutOn={scoutOn}>
       <div className="lg-shell">
         <a className="lg-skip" href="#main">
           Skip to the page
@@ -351,21 +517,11 @@ export function WorkspaceShell({ workspaceId, workspaceName, workspaces, volume,
               <LogoMark size={44} />
             </Link>
           </div>
-          <ul className="lg-tabs">
-            {TABS.map((tab) => (
-              <li key={tab.key}>
-                <Link href={`/${workspaceId}${tab.path}`} className="lg-tab" aria-current={lit === tab.key ? "page" : undefined} data-tour={tab.tour}>
-                  {tab.icon}
-                  <span className="lg-tab-label">{tab.label}</span>
-                  <TabPending />
-                </Link>
-              </li>
-            ))}
-          </ul>
+          <SpineTabs workspaceId={workspaceId} groups={groups} lit={lit} />
           <UserMenu me={me} placement="spine" extraItems={accountItems} />
         </nav>
 
-        <PhoneTabs workspaceId={workspaceId} workspaceName={workspaceName} screen={screen} listTab={listTab} me={me} accountItems={accountItems} askOn={askOn} />
+        <PhoneTabs workspaceId={workspaceId} workspaceName={workspaceName} screen={screen} listTab={listTab} groups={groups} me={me} accountItems={accountItems} />
 
         <div className="lg-pagecol">
           <header className="lg-head">

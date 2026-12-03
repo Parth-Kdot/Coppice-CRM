@@ -11,7 +11,7 @@ import { Disclosure } from "./disclosure";
 import { focusSoon } from "./focus";
 import { ChevronRightIcon, WarningIcon } from "./icons";
 import { LogOutreachForm } from "./log-form";
-import { completeStamp, removeAway, restore } from "./motion-kit";
+import { completeStamp, removeAway, restore, sendTo } from "./motion-kit";
 import { isLongOverdue, OverdueMark } from "./overdue";
 import { useNotify } from "./providers";
 import "./queue.css";
@@ -129,7 +129,20 @@ function RefusalNote({ id, error, onDismiss }: { id: string; error: string; onDi
   );
 }
 
-export function QueueRow({ workspaceId, row, variant, windowDays }: { workspaceId: string; row: QueueRowData; variant: RowVariant; windowDays?: number }) {
+export function QueueRow({
+  workspaceId,
+  row,
+  variant,
+  windowDays,
+  onClaimed,
+}: {
+  workspaceId: string;
+  row: QueueRowData;
+  variant: RowVariant;
+  windowDays?: number;
+  // A fresh lead's list takes the row away once it is claimed (it is under Yours then).
+  onClaimed?: (id: string, li: HTMLLIElement | null) => void;
+}) {
   const notify = useNotify();
   const router = useRouter();
   const refusals = useContext(RefusalContext);
@@ -145,9 +158,11 @@ export function QueueRow({ workspaceId, row, variant, windowDays }: { workspaceI
       refusals.settle();
       refusals.set(row.id, null);
       notify(`Claimed ${row.name}.`);
-      // The "Log outreach" link in the same slot: in the Yours group once the page refreshes, or in
-      // this row (a fresh lead stays where it is). The row that draws it takes focus (effect below).
-      refusals.wantFocus(row.id);
+      // A fresh lead leaves its list for Yours, and its list moves focus there.
+      if (onClaimed) onClaimed(row.id, rowEl.current);
+      // The "Log outreach" link in the same slot, in the Yours group once the page refreshes.
+      // The row that draws it takes focus (effect below).
+      else refusals.wantFocus(row.id);
     } else {
       refusals.set(row.id, result.error);
       // Someone else won: redraw the queue so the row carries their chip, not a dead Claim button.
@@ -224,10 +239,11 @@ export function QueueRow({ workspaceId, row, variant, windowDays }: { workspaceI
           if (open) focusSoon(`#${panelId} input[name="channel"]:checked`);
         }}
       >
-        Log outreach
+        {/* While its form is open the toggle closes it, and says so (the form has its own "Log outreach"). */}
+        {logging ? "Cancel" : "Log outreach"}
         <span className="lg-sr">
           {" "}
-          for {row.name}
+          {logging ? "logging outreach " : ""}for {row.name}
           {until && !claimedHere ? `, yours until ${until}` : ""}
         </span>
       </button>
@@ -278,6 +294,13 @@ export function QueueRow({ workspaceId, row, variant, windowDays }: { workspaceI
         <span className="lg-qn">
           <Link ref={companyLink} href={href} className="lg-qopen" title={row.name}>
             {row.name}
+            {/* Narrow screens: the latest note, one line under the name. The note column below
+                says it to screen readers, so this copy is hidden from them. */}
+            {(variant === "yours" || variant === "grabs") && row.note && (
+              <span className="lg-qnote-line lg-quote" aria-hidden="true">
+                &ldquo;{row.note}&rdquo;
+              </span>
+            )}
           </Link>
           {variant === "fresh" && row.industry && (
             <span className="lg-qind lg-trunc" title={row.industry}>
@@ -294,7 +317,20 @@ export function QueueRow({ workspaceId, row, variant, windowDays }: { workspaceI
       </div>
 
       {mine && logging && refusals.today && (
-        <div id={panelId} className="lg-qlogpanel" role="group" aria-label={`Log outreach for ${row.name}`}>
+        <div
+          id={panelId}
+          className="lg-qlogpanel"
+          role="group"
+          aria-label={`Log outreach for ${row.name}`}
+          onKeyDown={(event) => {
+            // Escape closes the panel and hands focus back to its toggle. The calendar handles its
+            // own Escape first (it stops the event), so Escape there only closes the calendar.
+            if (event.key !== "Escape" || event.defaultPrevented) return;
+            event.preventDefault();
+            setLogging(false);
+            focusSoon(() => logLink.current);
+          }}
+        >
           <LogOutreachForm workspaceId={workspaceId} companyId={row.id} action={logOutreach} today={refusals.today} compact onLogged={leave} />
           <button
             type="button"
@@ -352,6 +388,23 @@ export function FreshLeads({ workspaceId, count, defaultOpen = false, windowDays
   const button = useRef<HTMLButtonElement>(null);
   const list = useRef<HTMLUListElement>(null);
   const busy = useRef(false);
+  // Leads claimed here since the server last counted: taken off the count at once. The server's
+  // fresh count (after the claim's refresh) replaces it.
+  const [taken, setTaken] = useState<{ count: number; ids: ReadonlySet<string> }>({ count, ids: new Set() });
+  if (taken.count !== count) setTaken({ count, ids: new Set() });
+  const shownCount = Math.max(0, count - taken.ids.size);
+
+  // A lead claimed here is yours now: it flies up toward Yours (where the queue lists it, the
+  // latest claim first) and leaves this list. Focus goes to its line under Yours once the fresh
+  // queue draws it, else stays on this list's button.
+  const claimed = useCallback((id: string, li: HTMLLIElement | null) => {
+    setTaken((current) => ({ count: current.count, ids: new Set(current.ids).add(id) }));
+    const target = document.querySelector('#yours') ?? document.querySelector('#main h1');
+    void sendTo(li, target, { focus: button.current }).then(() => {
+      setRows((current) => current?.filter((r) => r.id !== id) ?? current);
+      focusSoon(() => document.querySelector<HTMLElement>(`[data-later-id="${CSS.escape(id)}"]`) ?? null);
+    });
+  }, []);
 
   const load = useCallback(
     async (offset: number, focusFirstNew: boolean) => {
@@ -431,14 +484,14 @@ export function FreshLeads({ workspaceId, count, defaultOpen = false, windowDays
       >
         <ChevronRightIcon size={16} className="lg-disc-chev" />
         <span className="lg-disc-title">Fresh leads</span>
-        <span className="lg-disc-count">{count.toLocaleString("en-US")}</span>
+        <span className="lg-disc-count">{shownCount.toLocaleString("en-US")}</span>
       </button>
       <div id={panelId} className="lg-disc-body" hidden={!open}>
-        <p className="lg-muted lg-qhint">Never contacted, and nobody else holds them.</p>
+        <p className="lg-muted lg-qhint">Never contacted, and nobody holds them yet. Claim one and it moves up to Yours.</p>
         {rows !== null && rows.length > 0 && (
           <ul ref={list} className="lg-qlist" aria-label="Fresh leads">
             {rows.map((r) => (
-              <QueueRow key={r.id} workspaceId={workspaceId} row={toRow(r)} variant="fresh" windowDays={windowDays} />
+              <QueueRow key={r.id} workspaceId={workspaceId} row={toRow(r)} variant="fresh" windowDays={windowDays} onClaimed={claimed} />
             ))}
           </ul>
         )}
@@ -461,9 +514,9 @@ export function FreshLeads({ workspaceId, count, defaultOpen = false, windowDays
             </button>
           </p>
         )}
-        {rows !== null && !more && rows.length >= 100 && count > rows.length && (
+        {rows !== null && !more && rows.length >= 100 && shownCount > rows.length && (
           <p className="lg-morelink lg-muted">
-            Showing {rows.length} of {count.toLocaleString("en-US")}.{" "}
+            Showing {rows.length} of {shownCount.toLocaleString("en-US")}.{" "}
             <Link href={`/${workspaceId}/board`} className="lg-link">
               See them all on the board
             </Link>

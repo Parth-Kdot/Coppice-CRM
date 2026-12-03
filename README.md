@@ -194,11 +194,11 @@ npm run eval         # list the AI eval suites; add a suite id and --live to run
 
 `npm test` creates and migrates its own database (`boilerpitch_test`) next to the dev one, so it never wipes the data you are clicking around in. CI (`.github/workflows/ci.yml`) runs `npm ci`, `db:setup`, typecheck, lint and tests against Postgres 17.
 
-`npm run screenshots` rebuilds the demo workspace (like `npm run db:seed`), signs in as the made-up people with the test session helper, and saves the PNGs in `docs/screenshots/` with headless Chrome. It needs the same `.env`, Chrome (set `CHROME_PATH` if it is not `google-chrome` on your path, and `CHROME_NO_SANDBOX=1` when running as root in a container) and a production server of this checkout on port 3000. Start that server with dummy Gemini and Groq keys aimed at a closed port, so the AI screens render, no AI call can leave the machine, and the "needs a Groq key" hint stays off the pictures:
+`npm run screenshots` rebuilds the demo workspace (like `npm run db:seed`), signs in as the made-up people with the test session helper, and saves the PNGs in `docs/screenshots/` with headless Chrome. It needs the same `.env`, Chrome (set `CHROME_PATH` if it is not `google-chrome` on your path, and `CHROME_NO_SANDBOX=1` when running as root in a container) and a production server of this checkout on port 3000. Start that server with dummy Gemini and Groq keys aimed at a closed port, and the two feature switches on (the prospects and research brief shots need them), so the AI screens render, no AI call can leave the machine, and the "needs a Groq key" hint stays off the pictures:
 
 ```bash
 npm run build
-GEMINI_API_KEY=capture-dummy GOOGLE_GEMINI_BASE_URL=http://127.0.0.1:9 GROQ_API_KEY=capture-dummy GROQ_BASE_URL=http://127.0.0.1:9 npm start
+COPPICE_SHOW_SCOUT=1 COPPICE_SHOW_RESEARCH_BRIEF=1 GEMINI_API_KEY=capture-dummy GOOGLE_GEMINI_BASE_URL=http://127.0.0.1:9 GROQ_API_KEY=capture-dummy GROQ_BASE_URL=http://127.0.0.1:9 npm start
 npm run screenshots  # in a second terminal
 ```
 

@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { ImportChoice } from "@/components/importer/choice";
 import { Disclosure } from "@/components/ledger/disclosure";
 import { WarningIcon } from "@/components/ledger/icons";
 import { LedgerMenu } from "@/components/ledger/ledger-menu";
@@ -176,5 +177,47 @@ export function RowWarnings({ warnings }: { warnings: ImportPreview["warnings"] 
         ))}
       </ShowMore>
     </Disclosure>
+  );
+}
+
+// Rows that look like a broken line (lib/csv.ts malformedReason): each with its reason and a Skip /
+// Import switch, Skip suggested and chosen to start with, so junk never imports silently.
+export function MalformedRows({
+  rows,
+  skips,
+  choose,
+}: {
+  rows: ImportPreview["malformed"];
+  skips: Set<number>;
+  choose: (row: number, skip: boolean) => void;
+}) {
+  if (rows.length === 0) return null;
+  return (
+    <section className="lg-malformed" aria-labelledby="imp-malformed-h">
+      <h3 id="imp-malformed-h" className="lg-h3">
+        <WarningIcon size={16} /> {rows.length === 1 ? "1 row looks malformed" : `${rows.length.toLocaleString("en-US")} rows look malformed`}
+      </h3>
+      <p className="lg-hint">Skipped unless you choose to import. Fixing the line in your sheet and choosing the file again works too.</p>
+      <ShowMore initial={10} label="rows" as="ul" listClassName="lg-malformed-list">
+        {rows.map((m) => (
+          <li key={m.row} className="lg-malformed-row">
+            <p className="lg-wrap-any">
+              <strong>Row {m.row}</strong> <span className="lg-malformed-name">{m.name}</span>
+            </p>
+            <p className="lg-hint">{m.reason}</p>
+            <ImportChoice
+              layout="list"
+              question="What should happen to this row?"
+              value={skips.has(m.row) ? "skip" : "import"}
+              onChange={(value) => choose(m.row, value === "skip")}
+              options={[
+                { value: "skip", label: "Skip", suggested: true },
+                { value: "import", label: "Import anyway" },
+              ]}
+            />
+          </li>
+        ))}
+      </ShowMore>
+    </section>
   );
 }

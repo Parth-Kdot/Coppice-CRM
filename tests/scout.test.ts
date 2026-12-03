@@ -6,7 +6,7 @@ import { archiveCompany, createCompany } from "@/lib/companies";
 import { prisma, withTenant } from "@/lib/db";
 import { LANE_LABELS } from "@/lib/limits";
 import { listProspects, markProspectAdded, prospectPrefill, scoutRunsToday, setProspectAside } from "@/lib/research/prospects";
-import { scoutPrompt, startScout } from "@/lib/research/scout";
+import { SCOUT_STARTS_PER_DAY, scoutPrompt, startScout } from "@/lib/research/scout";
 import { addSource, archiveSource } from "@/lib/research/sources";
 import { form, redirectTo } from "./helpers/form";
 import { answer, apiError, calls, fakeGemini } from "./helpers/gemini";
@@ -144,7 +144,7 @@ describe("a run", () => {
     expect(shown?.lookalikes).toEqual([{ id: saved.companyId, name: "Steel Dynamics Foundation" }]);
   });
 
-  it("ends as NO_PAGES with no AI call when no page can be read, and still counts as a run", async () => {
+  it("ends as NO_PAGES with no AI call when no page can be read, and doesn't use up one of the day's runs", async () => {
     fakeGemini();
     const result = ok(await run(OWNER, [wallId, fairId], fakeNet({})));
     expect(result.status).toBe("NO_PAGES");
@@ -153,22 +153,33 @@ describe("a run", () => {
     const latest = (await listProspects(OWNER)).latest;
     expect(latest?.status).toBe("NO_PAGES");
     expect(latest?.pages.every((p) => p.skipped)).toBe(true);
-    expect(await scoutRunsToday(OWNER)).toBe(1);
+    expect(await scoutRunsToday(OWNER)).toBe(0);
   });
 
-  it("marks the run FAILED when the AI call fails, and saves nothing", async () => {
+  it("a page whose address can't be found (DNS failure) asks no AI and uses up no run", async () => {
+    fakeGemini();
+    const dnsDown = Object.assign(new Error("getaddrinfo ENOTFOUND hackriverbend.example"), { code: "ENOTFOUND" });
+    const net = fakeNet({}, { [new URL(LOGO_WALL_URL).hostname]: dnsDown, [new URL(FAIR_URL).hostname]: dnsDown });
+    expect(ok(await run(OWNER, [wallId, fairId], net)).status).toBe("NO_PAGES");
+    expect(calls).toHaveLength(0);
+    expect(await scoutRunsToday(OWNER)).toBe(0);
+  });
+
+  it("marks the run FAILED when the AI call fails, saves nothing, and uses up no run when the AI was never reached", async () => {
     fakeGemini(apiError(500, "boom"), apiError(500, "boom"), apiError(500, "boom"), apiError(500, "boom"));
     const result = await run(OWNER, [wallId]);
     expect(result.ok).toBe(false);
     expect((await runRows()).map((r) => r.status)).toEqual(["FAILED"]);
     expect(await candidates()).toEqual([]);
     expect((await listProspects(OWNER)).latest?.status).toBe("FAILED");
+    expect(await scoutRunsToday(OWNER)).toBe(0);
   });
 
-  it("drops a reply that is not the asked shape without saving anything", async () => {
+  it("drops a reply that is not the asked shape without saving anything, and that run counts (the AI answered)", async () => {
     fakeGemini(answer("not json"), answer("not json"), answer("not json"), answer("not json"));
     expect((await run(OWNER, [wallId])).ok).toBe(false);
     expect(await candidates()).toEqual([]);
+    expect(await scoutRunsToday(OWNER)).toBe(1);
   });
 });
 
@@ -190,13 +201,25 @@ describe("who may run it, and when", () => {
     expect(await runRows()).toEqual([]);
   });
 
-  it("allows 5 runs per person in 24 hours, failed and empty ones included", async () => {
-    fakeGemini();
-    for (let i = 0; i < 5; i++) expect((await run(OWNER, [wallId], fakeNet({}))).ok).toBe(true);
+  it("allows 5 runs per person in 24 hours that reached the AI; runs that read no page don't use them up", async () => {
+    fakeGemini(...Array.from({ length: 5 }, () => recorded()));
+    // Two runs on pages that can't be read: no AI asked, no run used.
+    for (let i = 0; i < 2; i++) expect(ok(await run(OWNER, [wallId], fakeNet({}))).status).toBe("NO_PAGES");
+    for (let i = 0; i < 5; i++) expect(ok(await run(OWNER, [wallId])).status).toBe("READY");
+    expect(await scoutRunsToday(OWNER)).toBe(5);
     const net = web();
     expect(await run(OWNER, [wallId], net)).toMatchObject({ ok: false, error: expect.stringContaining("5 times in the last 24 hours") });
     expect(net.requests).toEqual([]);
-    expect(await runRows()).toHaveLength(5);
+    expect(await runRows()).toHaveLength(7);
+  });
+
+  it(`caps all starts, empty ones included, at ${SCOUT_STARTS_PER_DAY} a day, since each one fetches outside pages`, async () => {
+    fakeGemini();
+    for (let i = 0; i < SCOUT_STARTS_PER_DAY; i++) expect(ok(await run(OWNER, [wallId], fakeNet({}))).status).toBe("NO_PAGES");
+    const net = web();
+    expect(await run(OWNER, [wallId], net)).toMatchObject({ ok: false, error: expect.stringContaining(`started ${SCOUT_STARTS_PER_DAY} times`) });
+    expect(net.requests).toEqual([]);
+    expect(await scoutRunsToday(OWNER)).toBe(0);
   });
 
   it("starts one run when the same owner clicks twice at once", async () => {
