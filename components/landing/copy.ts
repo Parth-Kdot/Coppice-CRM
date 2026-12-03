@@ -322,7 +322,6 @@ export const FEATURES = {
       icon: "codemode",
       title: "Code Mode for agents with small context",
       short: "Two tools instead of fifty-four: search for the right one, then call it.",
-      tag: "Coming next",
       detail: "search_tools finds the tools for a task, with their input schemas, and call_tool runs one by name. Every call goes through the same checks as calling the tool directly: the person's permissions, the claim rules, rate limits and the yes needed before anything permanent. Agents that want the full list still get it.",
     },
     {
