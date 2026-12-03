@@ -18,8 +18,10 @@ import type { CopilotFilter } from "@/lib/validation";
 // came back full. Claim rules stay in lib/claims.ts: this only combines its filters.
 
 export const COPILOT_ROWS = 25;
-// "Due this week" means the follow-up date falls in the next 7 days, today not included: companies
-// due today have arrived and count as overdue, like the queue.
+// "Due this week" means the follow-up date falls on today or the next 7 days. Companies due today
+// count as overdue too (like the queue), and they show under both: someone asking what is due this
+// week expects today in the answer. Committed and Declined companies are never overdue or due: a
+// closed company keeps its old follow-up date (it can't be changed once closed), so it is left out.
 export const WEEK_DAYS = 7;
 
 const ROW = {
@@ -113,8 +115,9 @@ export type FilterPieces = Pick<CopilotFilter, "industry" | "due" | "claim" | "n
 export function filterClauses(filter: FilterPieces, member: Membership, now: Date, today: string): Prisma.CompanyWhereInput[] {
   const all: Prisma.CompanyWhereInput[] = [];
   if (filter.industry) all.push({ industry: { equals: filter.industry, mode: "insensitive" } });
-  if (filter.due === "overdue") all.push({ nextFollowUpAt: { lte: now } });
-  if (filter.due === "due_this_week") all.push({ nextFollowUpAt: { gt: now, lt: localMidnight(addDays(today, WEEK_DAYS + 1)) } });
+  const notClosed = { stage: { notIn: TERMINAL_STAGES } };
+  if (filter.due === "overdue") all.push({ nextFollowUpAt: { lte: now }, ...notClosed });
+  if (filter.due === "due_this_week") all.push({ nextFollowUpAt: { gte: localMidnight(today), lt: localMidnight(addDays(today, WEEK_DAYS + 1)) }, ...notClosed });
   if (filter.due === "no_date") all.push({ nextFollowUpAt: null });
   if (filter.claim === "mine") all.push(heldBy(member.userId, now));
   if (filter.claim === "free") all.push(notHeldByOthers(NOBODY, now));

@@ -98,14 +98,18 @@ describe("each filter field on its own", () => {
     expect(names((await run({ due: "overdue" })).rows)).toEqual([NAMES.bramble, NAMES.globex, NAMES.aperture]);
   });
 
-  it("due this week: the next 7 days, today not included", async () => {
-    expect(names((await run({ due: "due_this_week" })).rows)).toEqual([NAMES.initech]);
+  it("due this week: today and the next 7 days, closed companies left out", async () => {
+    // Aperture is due today, so it is overdue and due this week both.
+    expect(names((await run({ due: "due_this_week" })).rows)).toEqual([NAMES.aperture, NAMES.initech]);
     // A company due in exactly 7 days counts and one due in 8 does not.
     await withTenant(OWNER, async (tx) => {
       await tx.$executeRaw`UPDATE "Company" SET "nextFollowUpAt" = ((${addDays(p.today, 7)}::date)::timestamp AT TIME ZONE 'America/Indiana/Indianapolis') WHERE id = ${p.id.umbrella}`;
       await tx.$executeRaw`UPDATE "Company" SET "nextFollowUpAt" = ((${addDays(p.today, 8)}::date)::timestamp AT TIME ZONE 'America/Indiana/Indianapolis') WHERE id = ${p.id.acme}`;
     });
-    expect(names((await run({ due: "due_this_week" })).rows)).toEqual([NAMES.initech, NAMES.umbrella]);
+    expect(names((await run({ due: "due_this_week" })).rows)).toEqual([NAMES.aperture, NAMES.initech, NAMES.umbrella]);
+    // A closed company keeps its old date but is never due.
+    await withTenant(OWNER, (tx) => tx.$executeRaw`UPDATE "Company" SET stage = 'COMMITTED' WHERE id = ${p.id.umbrella}`);
+    expect(names((await run({ due: "due_this_week" })).rows)).toEqual([NAMES.aperture, NAMES.initech]);
   });
 
   it("due no date: companies with no follow-up date", async () => {

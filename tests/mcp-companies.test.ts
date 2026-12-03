@@ -300,7 +300,8 @@ describe("list_companies", () => {
     await patch(soon, { nextFollowUpAt: new Date(Date.now() + 3 * 86_400_000) });
     await patch(far, { nextFollowUpAt: new Date(Date.now() + 30 * 86_400_000) });
     expect(ids((await json("ownerA", "list_companies", { followUp: "overdue" })).companies)).toEqual([late]);
-    expect(ids((await json("ownerA", "list_companies", { followUp: "due_this_week" })).companies)).toEqual([soon]);
+    // Due today counts as overdue and as due this week.
+    expect(ids((await json("ownerA", "list_companies", { followUp: "due_this_week" })).companies)).toEqual([late, soon]);
     expect(ids((await json("ownerA", "list_companies", { followUp: "none" })).companies)).toEqual([undated]);
     expect(ids((await json("ownerA", "list_companies", { neverContacted: true })).companies)).toEqual([far, soon, undated]);
     expect(ids((await json("ownerA", "list_companies", { notesMention: "grand prix" })).companies)).toEqual([late]);
