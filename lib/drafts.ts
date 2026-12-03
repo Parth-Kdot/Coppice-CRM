@@ -10,7 +10,7 @@ import { day } from "@/lib/dates";
 import { withTenant, type Tenant } from "@/lib/db";
 import { verifiedFacts } from "@/lib/facts";
 import { notFound } from "@/lib/messages";
-import { fill, PLACEHOLDERS, unfill } from "@/lib/placeholders";
+import { fill, greetingName, PLACEHOLDERS, unfill } from "@/lib/placeholders";
 import { STAGE_LABELS } from "@/lib/stages";
 import type { ActionResult } from "@/lib/validation";
 
@@ -215,7 +215,8 @@ export async function draftEmail(tenant: Tenant, companyId: string, request: Dra
   const variants = usableVariants(result.data);
 
   const values = {
-    firstName: contact?.name.trim().split(/\s+/)[0] || "there",
+    // greetingName drops a first name that is only the mailbox ("mail" from mail@acme.com).
+    firstName: greetingName(contact) ?? "there",
     senderName: context.sender.name,
     orgName: context.workspace.name,
   };
@@ -246,7 +247,7 @@ export async function draftEmail(tenant: Tenant, companyId: string, request: Dra
 
   // The Claim Checker reads both drafts in one call, after they're saved, so a failed check never
   // loses a draft. It also reads this company's accepted research and history (lib/claim-check.ts).
-  const checks = await aiCheck(tenant, companyId, saved, { ...values, firstName: contact ? values.firstName : null }, { deadlineMs: DRAFT_CHECK_DEADLINE_MS, fallback: false });
+  const checks = await aiCheck(tenant, companyId, saved, { ...values, firstName: greetingName(contact) }, { deadlineMs: DRAFT_CHECK_DEADLINE_MS, fallback: false });
   await saveChecks(tenant, saved.map((d) => d.id), checks);
   return { ok: true, data: saved.map((d, i) => ({ ...d, check: checks[i] })) };
 }
