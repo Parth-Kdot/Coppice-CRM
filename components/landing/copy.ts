@@ -414,8 +414,6 @@ export const FOOTER = {
 // Coppice; edit this list to add or remove one, and the carousel picks it up.
 export const PROOF = {
   agentsTitle: "Integrates natively with your agents",
-  agentsBody:
-    "Coppice runs its own MCP server. Once an Owner turns assistants on, any assistant that supports remote MCP can work your pipeline within your permissions and under the same claim rules.",
   agents: [
     { id: "claude", name: "Claude" },
     { id: "chatgpt", name: "ChatGPT" },
