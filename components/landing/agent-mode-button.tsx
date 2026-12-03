@@ -223,7 +223,7 @@ export function AgentModeButton() {
               if (event.key === "Escape") close(true);
             }}
           >
-            <AgentView catalog={catalog} onExit={() => close(true)} />
+            <AgentView catalog={catalog} onExit={() => close(true)} parse />
           </div>,
           document.body,
         )}
