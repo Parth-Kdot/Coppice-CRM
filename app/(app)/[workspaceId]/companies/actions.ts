@@ -71,15 +71,20 @@ export async function createCompany(_prev: ActionResult<SaveResult> | null, form
     workspaceId: form.get("workspaceId"),
     separateFrom: form.get("separateFrom"),
     prospectId: form.get("prospectId"),
+    contactName: form.get("contactName"),
+    contactEmail: form.get("contactEmail"),
     ...companyFields(form),
   });
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message };
-  const { workspaceId, separateFrom, prospectId, ...fields } = parsed.data;
+  const { workspaceId, separateFrom, prospectId, contactName, contactEmail, ...fields } = parsed.data;
+  // A name, an email, or both; an email alone names the contact from its first part, like import.
+  const contactNamed = contactName ?? contactEmail?.split("@")[0] ?? null;
+  const contact = contactNamed ? { name: contactNamed, email: contactEmail, title: null } : null;
 
   let result: SaveResult;
   try {
     const { userId } = await requireMembership(workspaceId);
-    result = await companies.createCompany({ userId, workspaceId }, fields, separateFrom);
+    result = await companies.createCompany({ userId, workspaceId }, fields, separateFrom, contact);
     if (result.status === "saved" && prospectId) {
       try {
         await markProspectAdded({ userId, workspaceId }, prospectId, result.companyId);

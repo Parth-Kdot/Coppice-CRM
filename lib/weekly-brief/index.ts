@@ -3,7 +3,7 @@ import type { Membership } from "@/lib/authz";
 import { isConfigured } from "@/lib/ai/client";
 import { AI_ERROR_MESSAGES, aiGate, runAi, type AiRunError } from "@/lib/ai/run";
 import { dbNow, dbToday, heldBy } from "@/lib/claims";
-import { addDays, day, localMidnight, TIME_ZONE } from "@/lib/dates";
+import { addDays, day, formatYmd, localMidnight, TIME_ZONE } from "@/lib/dates";
 import { withTenant } from "@/lib/db";
 import { acceptNarrative, filterNarrative, resolveParagraphs, STORED_MAX_PARAGRAPHS, STORED_MAX_SEGMENTS, type NarrativeParagraph } from "@/lib/scorecard/explain";
 import type { FactTable } from "@/lib/scorecard/facts";
@@ -176,7 +176,7 @@ export async function readWeeklyBrief(member: Membership, clock?: Clock): Promis
   // stored AI text, and the browser is never asked to write one.
   if (!workspace.aiEnabled) {
     const mine = await myClaimsEnding(member, now, ranges.nextStart);
-    const lines = weeklyLines(await countsNow(member, weekStart, { now, today }));
+    const lines = weeklyLines(await countsNow(member, weekStart, { now, today }), lastWeekLabel(weekStart));
     return { weekStart, weekLabel: `Week of ${day(ranges.thisStart)}`, mine, openByDefault: isOpenByDefault(today), state: "code-only", paragraphs: [], dropped: 0, lines, writtenAt: null };
   }
 
@@ -198,7 +198,7 @@ export async function readWeeklyBrief(member: Membership, clock?: Clock): Promis
         state: "ready",
         paragraphs: resolveParagraphs(paragraphs.data, facts.data.facts),
         dropped: row.droppedSentences,
-        lines: weeklyLines(facts.data.counts),
+        lines: weeklyLines(facts.data.counts, lastWeekLabel(weekStart)),
         writtenAt: row.writtenAt ? writtenText(row.writtenAt) : null,
       };
     }
@@ -212,7 +212,7 @@ export async function readWeeklyBrief(member: Membership, clock?: Clock): Promis
   // The browser asks for a write only when one could be made.
   if (state === "missing" && !(await callable(member))) state = "code-only";
 
-  const lines = weeklyLines(await countsNow(member, weekStart, { now, today }));
+  const lines = weeklyLines(await countsNow(member, weekStart, { now, today }), lastWeekLabel(weekStart));
   return { ...base, state, paragraphs: [], dropped: 0, lines, writtenAt: null };
 }
 
@@ -323,4 +323,12 @@ async function storeRow(member: Membership, slot: { id: string; attempts: number
     tx.weeklyBrief.updateMany({ where: { id: slot.id, workspaceId: member.workspaceId, status: "WRITING", attempts: slot.attempts }, data: fields }),
   );
   return count;
+}
+
+// "Nov 23 to 29", or "Nov 30 to Dec 6" across a month: the seven days before this week.
+function lastWeekLabel(weekStart: string): string {
+  const from = addDays(weekStart, -7);
+  const to = addDays(weekStart, -1);
+  const [fromText, toText] = [formatYmd(from), formatYmd(to)];
+  return from.slice(0, 7) === to.slice(0, 7) ? `${fromText} to ${Number(to.slice(8, 10))}` : `${fromText} to ${toText}`;
 }

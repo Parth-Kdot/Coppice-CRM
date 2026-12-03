@@ -1,6 +1,7 @@
 import { dbNow } from "@/lib/claims";
 import { withTenant, type Tenant } from "@/lib/db";
-import { ANSWERED_STAGES } from "@/lib/stages";
+import type { Stage } from "@/generated/prisma/enums";
+import { ANSWERED_STAGES, STAGES } from "@/lib/stages";
 import { scorecard, type OutreachRow, type Scorecard, type Split } from "@/lib/stats-math";
 
 // Template stats (the Scorecard): reads the workspace's templates, outreach and companies in three
@@ -51,4 +52,15 @@ export async function workspaceStats(tenant: Tenant, split: Split = "none"): Pro
     split,
   );
   return { ...card, now };
+}
+
+// The pipeline at a glance, for the top of the Stats page: how many open (not archived) companies
+// sit in each stage. One GROUP BY inside withTenant.
+export async function pipelineCounts(tenant: Tenant): Promise<Record<Stage, number>> {
+  const rows = await withTenant(tenant, (tx) =>
+    tx.company.groupBy({ by: ["stage"], where: { workspaceId: tenant.workspaceId, archivedAt: null }, _count: { _all: true } }),
+  );
+  const counts = Object.fromEntries(STAGES.map((s) => [s, 0])) as Record<Stage, number>;
+  for (const r of rows) counts[r.stage] = r._count._all;
+  return counts;
 }

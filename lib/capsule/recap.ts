@@ -167,11 +167,14 @@ export function recap(data: YearData, userId: string): Recap {
     else byCompany.set(o.companyId, [o]);
   }
   let fastest: Recap["team"]["fastestReply"] = null;
+  const FASTEST_REPLY_FLOOR_MS = 60 * 60 * 1000;
   for (const change of data.changes.filter((c) => c.toStage === "REPLIED")) {
     const before = (byCompany.get(change.companyId) ?? []).filter((o) => o.sentAt <= change.changedAt);
     if (before.length === 0) continue;
     const latest = before.reduce((a, b) => (b.sentAt > a.sentAt ? b : a));
     const ms = change.changedAt.getTime() - latest.sentAt.getTime();
+    // A gap under an hour is an email logged after the fact (or a test entry), not a reply time.
+    if (ms < FASTEST_REPLY_FLOOR_MS) continue;
     if (fastest === null || ms < fastest.ms || (ms === fastest.ms && change.companyId < fastest.companyId)) {
       fastest = { companyId: change.companyId, name: nameOf(data, change.companyId), ms, outreachAt: latest.sentAt.toISOString(), repliedAt: change.changedAt.toISOString() };
     }

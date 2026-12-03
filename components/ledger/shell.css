@@ -821,6 +821,11 @@
       color: var(--paper);
       background: var(--moss);
     }
+    /* On a company page, the list it came from: outlined, not filled. */
+    .lg-tabbar-item[data-from] {
+      color: var(--moss);
+      box-shadow: inset 0 3px 0 var(--moss);
+    }
     /* One header for both layouts: on a phone it is the sticky top bar. */
     .lg-head {
       position: sticky;

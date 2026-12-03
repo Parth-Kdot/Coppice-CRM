@@ -122,6 +122,20 @@ export function BoardView(props: Props) {
     return () => timers.forEach((t) => window.clearTimeout(t));
   }, []);
 
+  // On a phone the board shows one column at a time. When Not contacted is empty it opens on the
+  // first column that has cards instead of "Nothing here." with the work peeking in from the side.
+  // Once, on the first draw; never with a stage filter or after the person has scrolled.
+  useEffect(() => {
+    const root = scroller.current;
+    if (!root || root.scrollLeft !== 0 || root.scrollWidth <= root.clientWidth || window.innerWidth > 760) return;
+    if ((columns[0]?.count ?? 0) > 0) return;
+    const first = columns.find((c) => c.count > 0);
+    const col = first && document.querySelector(`[data-stage-head="${first.stage}"]`)?.closest<HTMLElement>(".lg-bcol");
+    if (col) root.scrollTo({ left: col.offsetLeft, behavior: "auto" });
+    // Only the first draw: later changes are the person's own moves.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   // The columns as drawn. A slip moved here is pinned at the top of its new column until the next
   // full load (or a new search), with the server's fresh data once its page has it, so it never
   // jumps away from where the person watched it land. While a move is unanswered its pin wins over

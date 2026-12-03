@@ -624,7 +624,9 @@ describe("tools over the current protocol (the official MCP client)", () => {
       const client = await mcpClient(await tokenFor("ownerA"));
       const data = resultJson(await client.callTool({ name: "list_workspaces", arguments: {} }));
       expect(data.workspaces).toEqual([{ id: "a", name: { untrusted_text: "Org A" }, yourRole: "Owner" }]);
-      expect(data.note).toMatch(/1 more/);
+      // The hidden one is named, with your role there and where an owner turns it on.
+      expect(data.assistantsOff).toEqual([{ name: { untrusted_text: "Org B" }, yourRole: "Officer" }]);
+      expect(data.note).toMatch(/Settings, AI assistants/);
     } finally {
       await prisma.membership.delete({ where: { id: "m-ownerA-b" } });
     }

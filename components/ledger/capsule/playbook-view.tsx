@@ -1,5 +1,5 @@
 import type { Playbook } from "@/lib/capsule";
-import { formatCount, formatPct, formatRange, MIN_SENDS, type Rated, type TemplateLine } from "@/lib/stats-math";
+import { formatCount, formatPct, formatRange, MATURITY_DAYS, MIN_SENDS, type Rated, type TemplateLine } from "@/lib/stats-math";
 import { CompareTable } from "../stats-blocks";
 import { monthName, plural } from "./format";
 
@@ -44,6 +44,7 @@ export function PlaybookView({ playbook }: { playbook: Playbook }) {
               : "Too early to tell: the likely ranges of the templates overlap, so the numbers can't tell them apart yet."}
           </p>
         )}
+        <p className="lg-hint">A send counts once it is {MATURITY_DAYS} days old, so replies have time to arrive. Newer sends aren&apos;t in these numbers yet.</p>
         {playbook.retiredBetter && (
           <p className="lg-hint">
             A retired template did better: {playbook.retiredBetter.name} ({formatPct(playbook.retiredBetter.rate)}).

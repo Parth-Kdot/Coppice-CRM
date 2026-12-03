@@ -1,3 +1,4 @@
+import { emailDomainTypo } from "@/lib/duplicates";
 import type { z } from "zod";
 import { addContact, removeContact, updateContact } from "@/lib/companies";
 import { withTenant } from "@/lib/db";
@@ -26,7 +27,7 @@ export async function saveContactTool(principal: McpPrincipal, args: z.infer<typ
     const result = await addContact(member, args.companyId, fields.data);
     return fromResult(result, async (data) => {
       await recordActivity(principal, member, { tool: "save_contact", action: "added", companyId: args.companyId, targetId: data.contactId });
-      return ok({ saved: true, contactId: data.contactId });
+      return ok({ saved: true, contactId: data.contactId, ...typoWarning(fields.data.email, found.company.website) });
     });
   }
 
@@ -58,7 +59,7 @@ export async function saveContactTool(principal: McpPrincipal, args: z.infer<typ
   );
   return fromResult(result, async () => {
     await recordActivity(principal, member, { tool: "save_contact", action: "updated", companyId: args.companyId, targetId: args.contactId });
-    return ok({ saved: true, changed: true, contactId: args.contactId });
+    return ok({ saved: true, changed: true, contactId: args.contactId, ...typoWarning(fields.data.email, found.company.website) });
   });
 }
 
@@ -94,4 +95,10 @@ export async function deletePermanentlyTool(principal: McpPrincipal, args: z.inf
     await recordActivity(principal, member, { tool: "delete_permanently", action: args.what === "fact" ? "deleted_fact" : "deleted_fact_sheet", targetId: args.id });
     return ok({ deleted: args.what });
   });
+}
+
+// A warning, never a refusal: the email's domain is a letter or two off the company's website.
+function typoWarning(email: string | null, website: string | null): { warning?: string } {
+  const site = emailDomainTypo(email, website);
+  return site ? { warning: `The email's domain is close to the company's website, ${site}, but not the same. Check it isn't a typo.` } : {};
 }
