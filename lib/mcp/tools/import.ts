@@ -53,6 +53,12 @@ export function previewAnswer(preview: ImportPreview): ToolResult {
     headers: preview.headers.map((h) => untrusted(h)),
     mapping: preview.mapping,
     nameColumnWasGuessed: preview.nameAssumed,
+    // Columns nothing reads: they are not imported. moreNotes in the mapping keeps columns in the notes.
+    notImported: preview.notImported.map((h) => untrusted(h)),
+    // The stage column's values (lower case, as stageValues takes them), with code's mapping.
+    // Show these to the person; null means the rows stay at NOT_CONTACTED.
+    statuses: preview.statuses.map((v) => ({ value: untrusted(v.key), rows: v.count, stage: v.stage })),
+    rowsByStage: preview.stageCounts,
     rowCount: preview.rowCount,
     importableRows: preview.names.length,
     rowsWithProblems: preview.errors.length,
@@ -76,7 +82,9 @@ export function previewAnswer(preview: ImportPreview): ToolResult {
     next:
       Buffer.byteLength(JSON.stringify(preview.seen)) > MCP_IMPORT_SEEN_MAX_BYTES
         ? "This file has more look-alikes of saved companies than one import call can carry. Split it into smaller parts and preview each part."
-        : "Show the person the problems and look-alikes. After they decide which rows to skip, call run_import with the same csv, mapping, the rows to skip, seen, and confirm: true once they agree.",
+        : (preview.stageCounts.COMMITTED ?? 0) + (preview.stageCounts.DECLINED ?? 0) > 0
+          ? "Show the person the problems, the look-alikes and the statuses with their stages. Some rows would import as COMMITTED or DECLINED: set closedConfirmed: true in the mapping only after the person says those are right. Then call run_import with the same csv, mapping, the rows to skip, seen, and confirm: true once they agree."
+          : "Show the person the problems and look-alikes. After they decide which rows to skip, call run_import with the same csv, mapping, the rows to skip, seen, and confirm: true once they agree.",
   });
 }
 

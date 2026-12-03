@@ -5,6 +5,8 @@ import { fileProblem } from "@/lib/csv-file";
 import { DuplicateGroups, groupHeadingId } from "@/components/importer/duplicates";
 import { ImportDone, type Done } from "@/components/importer/result";
 import { SampleRows } from "@/components/importer/sample";
+import { ExtraColumns } from "@/components/importer/extra-columns";
+import { PasteBox } from "@/components/importer/paste-box";
 import { ColumnsGrid, ColumnsLine, Entry, MalformedRows, RowProblems, RowWarnings, swapColumn, UnusedColumns } from "@/components/importer/steps";
 import { ImportSummary } from "@/components/importer/summary";
 import { SmartColumns } from "@/components/importer/smart/columns";
@@ -342,12 +344,13 @@ export function CsvImporter({ workspaceId, preview, run, smart }: Props) {
             </button>
           )}
         </div>
+        <PasteBox disabled={busy} onUse={(text) => pick(new File([text], "pasted-from-sheets.csv", { type: "text/csv" }))} />
         <Disclosure variant="inline" summary="How to export from Sheets or Excel" className="mt-3">
           <ul className="lg-howto">
             <li>Google Sheets: File, Download, Comma-separated values (.csv).</li>
             <li>Excel: File, Save As, CSV UTF-8 (Comma delimited).</li>
             <li>Keep the header row. Up to 2,000 rows and 3 MB.</li>
-            <li>Each company is added as Not contacted, with at most one contact.</li>
+            <li>Each company gets at most one contact. A Status column can set each company&apos;s stage after you check what each value means.</li>
           </ul>
           <p className="mt-2">
             <a href="/coppice-import-template.csv" download className="lg-link">
@@ -379,6 +382,11 @@ export function CsvImporter({ workspaceId, preview, run, smart }: Props) {
         undecidedSkips={undecidedSkips}
         errored={view.errors.length}
         zeroReason={zeroReason}
+        hold={
+          (view.stageCounts.COMMITTED ?? 0) + (view.stageCounts.DECLINED ?? 0) > 0 && !view.mapping.closedConfirmed
+            ? "Some rows import as Committed or Declined. Tick that line in Columns first."
+            : null
+        }
         onJump={open.length > 0 ? () => jumpTo(open.find((g) => g.key === current)?.key ?? open[0].key) : null}
         onImport={() => importNow(file, view)}
         disabled={busy || importing <= 0}
@@ -423,6 +431,7 @@ export function CsvImporter({ workspaceId, preview, run, smart }: Props) {
           </p>
           <UnusedColumns view={view} read={smartState.on ? smartState.freeText : []} smartOffered={Boolean(smart && guardedSmart)} />
           {view.nameAssumed && gridOpen && <p className="lg-hint">No header looked like a company name, so the first free column was used. Check it.</p>}
+          <ExtraColumns view={view} disabled={busy} apply={(mapping) => !busy && review(file, mapping, true)} />
           <div id={`${id}-grid`} hidden={!gridOpen}>
             <ColumnsGrid
               view={view}

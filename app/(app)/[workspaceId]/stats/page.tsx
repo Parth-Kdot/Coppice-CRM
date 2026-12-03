@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Disclosure } from "@/components/ledger/disclosure";
 import { OverflowMenu } from "@/components/ledger/overflow-menu";
 import { Segmented } from "@/components/ledger/segmented";
+import { PipelinePanel } from "@/components/ledger/pipeline-panel";
 import { PageHead } from "@/components/ledger/shared";
 import { ExplainPanel } from "@/components/ledger/lab/explain-panel";
 import { TemplateLab } from "@/components/ledger/lab/lab-section";
@@ -13,7 +14,7 @@ import { AI_WINDOW_DAYS, aiUsage } from "@/lib/ai/run";
 import { requireMembershipOr404 } from "@/lib/authz";
 import { day } from "@/lib/dates";
 import { readNarrative } from "@/lib/scorecard/explain";
-import { workspaceStats } from "@/lib/stats";
+import { pipelineCounts, workspaceStats } from "@/lib/stats";
 import {
   authorshipChanceText,
   formatCount,
@@ -35,7 +36,7 @@ import { pageTitle } from "../page-title";
 
 export async function generateMetadata({ params }: PageProps<"/[workspaceId]/stats">): Promise<Metadata> {
   const { workspaceId } = await params;
-  return pageTitle(workspaceId, "Template stats");
+  return pageTitle(workspaceId, "Stats");
 }
 
 // Template stats, for every member (owner decision). One screen answers "which template works best,
@@ -141,7 +142,8 @@ export default async function StatsPage({ params, searchParams }: PageProps<"/[w
   const { by } = statsFiltersSchema.parse({ by: [raw.by].flat()[0] ?? null });
   const split = by ?? "none";
   const tenant = { userId, workspaceId };
-  const [stats, usage, experiment] = await Promise.all([workspaceStats(tenant, split), aiUsage(tenant), getExperimentView(tenant)]);
+  const [stats, usage, experiment, pipeline] = await Promise.all([workspaceStats(tenant, split), aiUsage(tenant), getExperimentView(tenant), pipelineCounts(tenant)]);
+  const pipelinePanel = <PipelinePanel counts={pipeline} boardHref={`/${workspaceId}/board`} />;
   // The stored explanation is read, never written, here: the AI is only ever asked by its button.
   const explained = await readNarrative(tenant, split === "none" ? stats : undefined);
   const aiOn = isConfigured() && usage.enabled;
@@ -160,9 +162,10 @@ export default async function StatsPage({ params, searchParams }: PageProps<"/[w
   if (sent === 0) {
     return (
       <div className="lg-page-stats">
-        <PageHead title="Template stats" sub="Which templates get replies, from outreach logged in Coppice.">
+        <PageHead title="Stats" sub="Where the pipeline stands, and which templates get replies.">
           {more}
         </PageHead>
+        {pipelinePanel}
         <p className="lg-stats-empty">Stats appear after about {MIN_SENDS} emails are logged with a template.</p>
         <p className="lg-hint lg-stats-empty-what">
           A template is a reusable email you start from. Pick one when you log outreach, and this page shows which ones get replies.
@@ -199,9 +202,10 @@ export default async function StatsPage({ params, searchParams }: PageProps<"/[w
 
   return (
     <div className="lg-page-stats">
-      <PageHead title="Template stats" sub="Which templates get replies, from outreach logged in Coppice.">
+      <PageHead title="Stats" sub="Where the pipeline stands, and which templates get replies.">
         {more}
       </PageHead>
+      {pipelinePanel}
       <Disclosure variant="inline" summary="How to read this" className="lg-stats-how">
         <ul className="lg-rules">
           {RULES_NOTE.map((rule) => (

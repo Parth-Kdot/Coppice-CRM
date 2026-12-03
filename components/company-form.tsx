@@ -9,7 +9,7 @@ import { Tick } from "@/components/ledger/marks";
 import { useNotify } from "@/components/ledger/providers";
 import { ErrorLine } from "@/components/ledger/shared";
 import type { SaveResult } from "@/lib/companies";
-import { COMPANY_LIMITS } from "@/lib/limits";
+import { COMPANY_LIMITS, CONTACT_LIMITS } from "@/lib/limits";
 import type { ActionResult } from "@/lib/validation";
 import "@/components/ledger/company.css";
 
@@ -59,6 +59,8 @@ export function CompanyForm(props: Props) {
   const [original, setOriginal] = useState(initial);
   const notify = useNotify();
   const id = useId();
+  // A first contact, on Add company only: most trackers keep the email in the company's row.
+  const [contact, setContact] = useState({ name: "", email: "" });
 
   const [state, formAction, pending] = useActionState<ActionResult<SaveResult> | null, FormData>(async (prev, form) => {
     const result = await props.save(prev, form);
@@ -143,6 +145,39 @@ export function CompanyForm(props: Props) {
         </div>
         <IndustryField value={values.industry} onChange={set("industry")} suggestions={props.industries} maxLength={COMPANY_LIMITS.industry} />
       </div>
+      {props.mode === "create" && (
+        <div className="lg-row2">
+          <div>
+            <label className="lg-label" htmlFor={`${id}-cname`}>
+              Contact name <span className="lg-muted">(optional)</span>
+            </label>
+            <input
+              id={`${id}-cname`}
+              name="contactName"
+              className="lg-input"
+              autoComplete="off"
+              maxLength={CONTACT_LIMITS.name}
+              value={contact.name}
+              onChange={(e) => setContact((c) => ({ ...c, name: e.target.value }))}
+            />
+          </div>
+          <div>
+            <label className="lg-label" htmlFor={`${id}-cemail`}>
+              Contact email <span className="lg-muted">(optional)</span>
+            </label>
+            <input
+              id={`${id}-cemail`}
+              name="contactEmail"
+              type="email"
+              className="lg-input"
+              autoComplete="off"
+              inputMode="email"
+              value={contact.email}
+              onChange={(e) => setContact((c) => ({ ...c, email: e.target.value }))}
+            />
+          </div>
+        </div>
+      )}
       {props.mode === "create" ? (
         <LazyDisclosure summary="Add notes" variant="inline" className="lg-notesdisc" defaultOpen={Boolean(props.initial?.notes)}>
           <NotesBox id={id} value={values.notes} onChange={set("notes")} />

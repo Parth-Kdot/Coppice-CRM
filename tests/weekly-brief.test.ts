@@ -93,7 +93,8 @@ describe("writing the brief", () => {
     expect(await ensureWeeklyBrief(WEEKLY_OWNER)).toBe("off");
     const view = await readWeeklyBrief(WEEKLY_OWNER);
     expect(view).toMatchObject({ state: "code-only", paragraphs: [], writtenAt: null });
-    expect(view?.lines[0]).toBe("Last week 2 members logged 5 outreach entries to 4 companies, 3 more than the week before.");
+    // The dates last week covers are named ("Last week (Nov 23 to 29) ...").
+    expect(view?.lines[0]).toMatch(/^Last week \([A-Z][a-z]{2} \d{1,2} to ([A-Z][a-z]{2} )?\d{1,2}\) 2 members logged 5 outreach entries to 4 companies, 3 more than the week before\.$/);
     expect(await rows()).toEqual([]);
     expect(calls).toHaveLength(0);
   });
@@ -116,7 +117,8 @@ describe("writing the brief", () => {
     expect(calls).toHaveLength(0);
     const view = await readWeeklyBrief(WEEKLY_OWNER);
     expect(view?.state).toBe("code-only");
-    expect(view?.lines[0]).toBe("Last week 2 members logged 5 outreach entries to 4 companies, 3 more than the week before.");
+    // The dates last week covers are named ("Last week (Nov 23 to 29) ...").
+    expect(view?.lines[0]).toMatch(/^Last week \([A-Z][a-z]{2} \d{1,2} to ([A-Z][a-z]{2} )?\d{1,2}\) 2 members logged 5 outreach entries to 4 companies, 3 more than the week before\.$/);
   });
 
   it("shows code lines only when 20 or fewer of the workspace's calls are left", async () => {
@@ -148,7 +150,7 @@ describe("writing the brief", () => {
     expect(await runs()).toEqual([]);
     const view = await readWeeklyBrief(WEEKLY_OWNER);
     expect(view).toMatchObject({ state: "ready", paragraphs: [] });
-    expect(view?.lines[0]).toBe("Last week nobody logged outreach.");
+    expect(view?.lines[0]).toMatch(/^Last week \([A-Z][a-z]{2} \d{1,2} to ([A-Z][a-z]{2} )?\d{1,2}\) nobody logged outreach\.$/);
   });
 });
 

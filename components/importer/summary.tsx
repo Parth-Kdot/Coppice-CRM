@@ -17,6 +17,7 @@ export function ImportSummary({
   undecidedSkips,
   errored,
   zeroReason,
+  hold = null,
   onJump,
   onImport,
   disabled,
@@ -30,6 +31,8 @@ export function ImportSummary({
   errored: number;
   // Why nothing can be imported, when importing is 0.
   zeroReason: string;
+  // Something the person must do in the review before importing (tick the Committed and Declined line).
+  hold?: string | null;
   onJump: (() => void) | null;
   onImport: () => void;
   disabled: boolean;
@@ -79,7 +82,7 @@ export function ImportSummary({
           <p className="lg-importbar-line" role="status">
             {parts.join(" · ")}
           </p>
-          <button type="button" className="lg-btn lg-btn-primary lg-btn-sm" disabled={disabled} onClick={onImport} data-tour="import-submit">
+          <button type="button" className="lg-btn lg-btn-primary lg-btn-sm" disabled={disabled || hold !== null} onClick={onImport} data-tour="import-submit">
             {pending ? (
               "Working..."
             ) : (
@@ -89,6 +92,7 @@ export function ImportSummary({
               </span>
             )}
           </button>
+          {hold && <p className="lg-importbar-undecided">{hold}</p>}
           {undecided && (
             <p className="lg-importbar-undecided">
               <span>{undecided}</span>{" "}
