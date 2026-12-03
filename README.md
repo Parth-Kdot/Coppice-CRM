@@ -88,6 +88,14 @@ Officers and Owners can connect their own AI assistant (any assistant that suppo
 
 Connecting from a coding assistant in a terminal: some ask you to approve a project's MCP servers in the terminal (for a server added at project scope, in a `.mcp.json` file) before their sign-in can start. Approve it there, then start the sign-in from the assistant's MCP menu to open Coppice's consent page. A workspace whose owner hasn't turned assistants on doesn't show in `list_workspaces`; it is named there with a note saying where to turn it on.
 
+### Code Mode
+
+An assistant with a small context does not have to load every tool definition. `search_tools` lists the tools, or finds the ones that match a few words, with their JSON input schemas, and `call_tool` runs one by name. `call_tool` validates the arguments with that tool's own schema and calls the same handler, so membership, the assistants switch, the claim rules, rate limits, the write scope and the person's yes before anything permanent all still apply. It will not call itself or `search_tools`. This follows the search-then-call shape of Cloudflare's Code Mode without running any code the model writes. The other tools stay as they are.
+
+### Agent mode
+
+The "Enable agent mode" button on the landing page, or `/agent`, shows the site the way an agent needs it: where the MCP server is, how sign-in works, and every tool with what it does and what it takes, grouped the way the server groups them. The same catalog is at `/agent.json` with each tool's JSON input schema and at `/llms.txt` as plain text. It is public because it describes capabilities only and holds no workspace data. It is built from the server's own tool list (`lib/agent/catalog.ts`), so it cannot drift from what the server offers.
+
 ## Agent skills
 
 `public/skills/` holds four SKILL.md packages that teach an AI agent to use Coppice through its MCP server and follow its rules (claim before contact, the agent proposes and a person commits, nothing sends email). They are served at `/skills/<name>/SKILL.md`, listed at `/skills/index.txt`, in `/llms.txt` and linked from `/agent`.
