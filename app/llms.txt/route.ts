@@ -5,7 +5,7 @@ export function GET() {
   return new Response(agentCatalogText(), {
     headers: {
       "Content-Type": "text/plain; charset=utf-8",
-      "Cache-Control": "public, max-age=300",
+      "Cache-Control": "public, max-age=300, s-maxage=3600",
       "Access-Control-Allow-Origin": "*",
     },
   });
