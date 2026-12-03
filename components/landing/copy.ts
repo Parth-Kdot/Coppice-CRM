@@ -228,6 +228,11 @@ export const AI = {
 
 export const FEATURES = {
   headline: "What is in the workspace today",
+  // The five shown before "See all features", in this order, by icon key. The rest follow when the
+  // list is opened, in the order below.
+  featured: ["assistants", "claim", "capsule", "import", "draft"],
+  seeAll: "See all features",
+  seeFewer: "Show fewer",
   items: [
     {
       icon: "claim",
@@ -296,8 +301,8 @@ export const FEATURES = {
     },
     {
       icon: "assistants",
-      title: "Your own AI assistant, if you connect one",
-      short: "Connect an assistant that supports remote MCP servers. It can do most of what you do in your workspace, as you.",
+      title: "Works natively with your AI agents",
+      short: "Connect Claude, ChatGPT, Cursor or any assistant that supports remote MCP. It can do most of what you do in your workspace, as you.",
       tag: "Optional, off by default",
       detail: "An owner turns assistants on for the workspace. Each member decides whether their assistant may only read, or also make changes as them. Changes cover companies, contacts, claims, outreach, follow-ups, stages and imports, and for owners also facts, templates and the handoff. Permanent deletes need the member's yes. An assistant cannot change members, roles, the claim window, the AI settings or the assistants switch. Claims, outreach, stage moves and follow-up dates it makes are marked via assistant. Every change is listed in Settings for the whole team, and lines about who is leaving show to owners only. A member can disconnect it at any time.",
     },
@@ -420,8 +425,8 @@ export const PROOF = {
     { id: "cursor", name: "Cursor" },
     { id: "copilot", name: "GitHub Copilot" },
     { id: "gemini", name: "Gemini CLI" },
-    { id: "windsurf", name: "Windsurf" },
+    { id: "devin", name: "Devin" },
   ],
-  schoolsTitle: "Used by student teams at",
+  schoolsTitle: "Trusted by teams at",
   schools: ["Purdue University", "University of Michigan", "University of Waterloo"],
 } as const;
