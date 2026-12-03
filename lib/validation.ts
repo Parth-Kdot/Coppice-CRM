@@ -229,7 +229,18 @@ const separateFrom = z
 
 // prospectId: the Prospect Scout suggestion the Add form was opened from, if any. It never decides
 // whether the company is saved; a stale one is ignored (app/(app)/[workspaceId]/companies/actions.ts).
-export const createCompanySchema = companyFieldsSchema.extend({ workspaceId: id, separateFrom, prospectId: optionalId });
+export const createCompanySchema = companyFieldsSchema.extend({
+  workspaceId: id,
+  separateFrom,
+  prospectId: optionalId,
+  // An optional first contact from the Add company form. With an email and no name, the name is the
+  // email's first part, as on import (lib/csv.ts); drafts greet such a contact "there".
+  contactName: optionalText(CONTACT_LIMITS.name, "Contact name"),
+  contactEmail: emailText
+    .nullable()
+    .transform((v) => v || null)
+    .pipe(z.email(EMAIL_MESSAGE).nullable()),
+});
 
 // What the edit form showed when it loaded, compared exactly against the database, so it isn't
 // trimmed. Only capped, since these are values we stored ourselves.

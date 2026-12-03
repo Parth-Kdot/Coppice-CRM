@@ -299,4 +299,40 @@
       padding: 10px 12px 12px;
     }
   }
+
+  /* ---------- Stats: the pipeline at a glance ---------- */
+  .lg-pipeline {
+    margin-bottom: 18px;
+  }
+  .lg-pipeline-list {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 8px;
+    margin-top: 10px;
+  }
+  .lg-pipeline-item {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 8px 10px;
+    border: 1px solid var(--edge);
+    border-radius: 2px;
+  }
+  .lg-pipeline-n {
+    font-family: var(--font-display);
+    font-size: var(--fs-5);
+    line-height: 1.1;
+  }
+  .lg-pipeline-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: var(--fs-1);
+    color: var(--ink-2);
+  }
+  @media (max-width: 760px) {
+    .lg-pipeline-list {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
 }

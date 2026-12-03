@@ -65,7 +65,14 @@ function placeLane(lane: HTMLElement, avoid: (Element | null | undefined)[]) {
   if (inTheWay.length === 0) return;
   lane.removeAttribute("data-at");
   const lane0 = lane.getBoundingClientRect();
-  const top = Math.min(...inTheWay.map((b) => b.top));
+  // Lifted above the whole card the control sits in, heading included: above the form alone, the
+  // note landed on the card's heading (the "Claimed" note over "Log outreach" on a phone).
+  const cardTops = keep.flatMap((el) => {
+    const heading = el.closest("section")?.querySelector(":scope > h2, :scope > h3");
+    const box = heading?.getBoundingClientRect();
+    return box && box.height > 0 && box.top > 0 ? [box.top] : [];
+  });
+  const top = Math.min(...inTheWay.map((b) => b.top), ...cardTops);
   const ceiling = Math.max(
     0,
     ...[...document.querySelectorAll(TOP_CONTROLS)].map((el) => el.getBoundingClientRect()).filter((b) => b.height > 0 && b.bottom < window.innerHeight / 2).map((b) => b.bottom),

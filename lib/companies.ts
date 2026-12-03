@@ -115,7 +115,8 @@ async function resolveMatches(tx: Tx, workspaceId: string, keys: Keys, separateF
   return { unresolved, unresolvedTotal: 0, confirmedSeparate };
 }
 
-export function createCompany(tenant: Tenant, fields: CompanyFields, separateFrom: string[] = []): Promise<SaveResult> {
+// `contact`: an optional first contact from the Add company form, written in the same transaction.
+export function createCompany(tenant: Tenant, fields: CompanyFields, separateFrom: string[] = [], contact: ContactFields | null = null): Promise<SaveResult> {
   return withTenant(tenant, async (tx) => {
     const keys = keysFor(fields);
     const { unresolved, unresolvedTotal, confirmedSeparate } = await resolveMatches(tx, tenant.workspaceId, keys, separateFrom);
@@ -125,6 +126,7 @@ export function createCompany(tenant: Tenant, fields: CompanyFields, separateFro
       select: { id: true },
     });
     await recordSeparate(tx, tenant, company.id, confirmedSeparate);
+    if (contact) await tx.contact.create({ data: { workspaceId: tenant.workspaceId, companyId: company.id, ...contact } });
     return { status: "saved", companyId: company.id };
   });
 }

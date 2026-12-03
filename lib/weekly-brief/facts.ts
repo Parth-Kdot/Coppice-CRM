@@ -140,12 +140,15 @@ export function isQuiet(c: WeeklyCounts): boolean {
 
 // The numbers as plain sentences, by code alone: what the card shows before (or instead of) the
 // model's words, and under "The numbers" after.
-export function weeklyLines(c: WeeklyCounts): string[] {
+// `lastWeek` names the dates "last week" covers ("Nov 23 to 29"), so a brief read on a Thursday
+// doesn't look like it missed this week's work.
+export function weeklyLines(c: WeeklyCounts, lastWeek?: string): string[] {
   const lines: string[] = [];
-  if (c.last.outreach === 0) lines.push("Last week nobody logged outreach.");
+  const last = lastWeek ? `Last week (${lastWeek})` : "Last week";
+  if (c.last.outreach === 0) lines.push(`${last} nobody logged outreach.`);
   else {
     lines.push(
-      `Last week ${plural(c.last.members, "member", "members")} logged ${plural(c.last.outreach, "outreach entry", "outreach entries")} to ${plural(c.last.companies, "company", "companies")}, ${trendText(c.last.outreach, c.prev.outreach)}.`,
+      `${last} ${plural(c.last.members, "member", "members")} logged ${plural(c.last.outreach, "outreach entry", "outreach entries")} to ${plural(c.last.companies, "company", "companies")}, ${trendText(c.last.outreach, c.prev.outreach)}.`,
     );
   }
   lines.push(

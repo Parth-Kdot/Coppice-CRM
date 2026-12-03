@@ -366,7 +366,15 @@ function PhoneTabs({
 
   const tabLink = (tab: NavItem) => (
     <li>
-      <Link href={href(tab.path)} className="lg-tabbar-item" aria-current={lit === tab.key ? "page" : undefined} data-tour={tab.tour}>
+      <Link
+        href={href(tab.path)}
+        className="lg-tabbar-item"
+        // A company page is not the Queue or the Board: the list it came from is only outlined
+        // (data-from), so the bar never says you are on the queue while you are on a company.
+        aria-current={lit === tab.key && screen !== "company" ? "page" : undefined}
+        data-from={lit === tab.key && screen === "company" ? "" : undefined}
+        data-tour={tab.tour}
+      >
         {tab.icon}
         <span className="lg-tab-label">{tab.label}</span>
         <TabPending />
