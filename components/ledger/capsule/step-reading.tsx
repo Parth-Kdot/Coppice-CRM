@@ -215,7 +215,9 @@ export function StepReading({ workspaceId, year, view, locked }: { workspaceId: 
           <Meter value={finished ? total : doneChunks} max={total} />
         </div>
       ) : (
-        finished && (
+        // After "make the rest from facts" the line below says the same thing; one is enough.
+        finished &&
+        skipped === null && (
           <p className="lg-usage-line" role="status">
             {plural(view.counts.cards, "card", "cards")} made{aiCards > 0 ? `, ${aiCards} read by AI, ${view.counts.cards - aiCards} facts only.` : " from facts."}
           </p>

@@ -695,8 +695,59 @@
     margin-top: 16px;
   }
 
+  /* ---------- Step 2: extra notes columns and stages from a status column ---------- */
+  .lg-impextra {
+    display: grid;
+    gap: 16px;
+    margin-top: 14px;
+  }
+  .lg-impextra-set {
+    min-width: 0;
+    border: 0;
+    padding: 0;
+    margin: 0;
+  }
+  .lg-impextra-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 18px;
+    margin-top: 6px;
+  }
+  .lg-impcheck {
+    display: inline-flex;
+    align-items: flex-start;
+    gap: 8px;
+    min-height: 32px;
+    min-width: 0;
+    font-size: var(--fs-2);
+  }
+  .lg-impcheck .lg-check {
+    flex: none;
+    margin-top: 2px;
+  }
+  .lg-impstages {
+    display: grid;
+    gap: 6px;
+    margin-top: 8px;
+    max-width: 560px;
+  }
+  .lg-impstage {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 220px);
+    align-items: center;
+    gap: 12px;
+  }
+  .lg-impconfirm {
+    margin-top: 10px;
+    max-width: 560px;
+  }
+
   /* ---------- Phones ---------- */
   @media (max-width: 760px) {
+    .lg-impstage {
+      grid-template-columns: 1fr;
+      gap: 4px;
+    }
     .lg-mapgrid {
       grid-template-columns: 1fr;
     }

@@ -2,6 +2,7 @@ import { z } from "zod";
 import { isRetryableAiError, runAi } from "@/lib/ai/run";
 import { maskContactDetails, promptSafe } from "@/lib/ai/text";
 import { guessMapping, parseCsv } from "@/lib/csv";
+import type { ImportField } from "@/lib/limits";
 import type { Tenant } from "@/lib/db";
 import { domainKey } from "@/lib/duplicates";
 import { IMPORT_FIELDS, importMappingSchema, type ActionResult, type ImportMapping } from "@/lib/validation";
@@ -194,7 +195,7 @@ export const notFreeText = (mapping: ImportMapping) => new Set([mapping.name, ma
 // it, and if the AI clears the field or names a column it can't have, the plain column is used.
 const EMAIL_CELL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const isWebCell = (cell: string) => !/\s/.test(cell) && !cell.includes("@") && domainKey(cell) !== null;
-const PLAIN_HEADERS: Partial<Record<keyof ImportMapping, Set<string>>> = {
+const PLAIN_HEADERS: Partial<Record<ImportField, Set<string>>> = {
   contactEmail: new Set(["email", "e mail", "emails", "contact email", "email address", "e mail address"]),
   website: new Set(["website", "web site", "url", "site", "domain", "web address", "homepage"]),
   name: new Set(["company", "company name", "companies", "sponsor", "sponsor name", "sponsors", "organization", "organisation", "organization name", "business", "employer"]),
@@ -204,15 +205,15 @@ const PLAIN_HEADERS: Partial<Record<keyof ImportMapping, Set<string>>> = {
   contactName: new Set(["contact", "contact name", "contact person", "contacts"]),
 };
 // The fields whose plain column the AI's pick replaces only when it gives a usable column.
-const SOFT_PLAIN: (keyof ImportMapping)[] = ["name", "industry", "notes", "contactName"];
+const SOFT_PLAIN: (ImportField)[] = ["name", "industry", "notes", "contactName"];
 // The fields that, with no sample cells to judge, keep to the code's guess.
-const STRICT_CELLS: (keyof ImportMapping)[] = ["contactEmail", "website"];
+const STRICT_CELLS: (ImportField)[] = ["contactEmail", "website"];
 // What a cell of each field looks like. Loose on purpose (a company can be "3M", a note can be one
 // word), but enough to refuse a column that plainly holds something else: emails, web addresses,
 // phone numbers or bare numbers and dates are nobody's company name, industry, notes or contact name.
 const hasLetter = (cell: string) => /\p{L}/u.test(cell);
 const isBare = (cell: string) => EMAIL_CELL.test(cell) || isWebCell(cell) || ["[email]", "[phone]"].includes(maskContactDetails(cell));
-const CELL_TESTS: Record<keyof ImportMapping, (cell: string) => boolean> = {
+const CELL_TESTS: Record<ImportField, (cell: string) => boolean> = {
   contactEmail: (cell) => EMAIL_CELL.test(cell),
   website: isWebCell,
   name: (cell) => hasLetter(cell) && !isBare(cell),
@@ -230,12 +231,12 @@ export function cleanSuggestion(headers: string[], suggested: z.output<typeof Su
   // it (the AI once moved Notes to an empty "misc" column, and the notes were lost). With no
   // sample rows at all there is nothing to judge, so only the email and website keep to the
   // code's guess.
-  const fits = (field: keyof ImportMapping, c: number) => {
+  const fits = (field: ImportField, c: number) => {
     const cells = sample.map((r) => (r.cells[c] ?? "").trim()).filter(Boolean);
     if (cells.length === 0) return sample.length === 0 && !STRICT_CELLS.includes(field) ? true : guessed[field] === c;
     return cells.filter(CELL_TESTS[field]).length / cells.length >= 0.6;
   };
-  const plainPick = (field: keyof ImportMapping) => {
+  const plainPick = (field: ImportField) => {
     const c = guessed[field];
     return c !== null && c >= 0 && PLAIN_HEADERS[field]?.has(normalized(headers[c] ?? "")) ? c : null;
   };
@@ -250,7 +251,7 @@ export function cleanSuggestion(headers: string[], suggested: z.output<typeof Su
     }
   }
   // Plainly headed columns, kept for their own field.
-  const reserved = new Map<number, keyof ImportMapping>();
+  const reserved = new Map<number, ImportField>();
   for (const field of SOFT_PLAIN) {
     const c = plainPick(field);
     if (c !== null && !used.has(c)) reserved.set(c, field);

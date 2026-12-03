@@ -222,3 +222,24 @@ export function lookalikePairs<T extends LookalikeItem>(items: T[], suggested: {
   }
   return [...pairs.values()];
 }
+
+// Whether an email's domain looks like a typo of the company's website ("flosonicsedical.com" for
+// flosonicsmedical.com): different, but within two letters of it. Only a warning for a person to
+// check; the address is saved as typed. Free-mail addresses (gmail.com) and short domains never match.
+export function emailDomainTypo(email: string | null | undefined, website: string | null | undefined): string | null {
+  const domain = email?.trim().toLowerCase().split("@")[1]?.replace(/\.$/, "");
+  const site = domainKey(website);
+  if (!domain || !site || site.includes("/") || domain === site || domain.endsWith(`.${site}`) || site.length < 7) return null;
+  return editDistance(domain, site) <= 2 ? site : null;
+}
+
+function editDistance(a: string, b: string): number {
+  if (Math.abs(a.length - b.length) > 2) return 3;
+  let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const row = [i];
+    for (let j = 1; j <= b.length; j++) row[j] = Math.min(prev[j] + 1, row[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    prev = row;
+  }
+  return prev[b.length];
+}

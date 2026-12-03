@@ -150,6 +150,7 @@ describe("the facts and the lines", () => {
       expect(isQuiet({ ...quiet, ...change })).toBe(false);
     }
     expect(weeklyLines(quiet)[0]).toBe("Last week nobody logged outreach.");
+    expect(weeklyLines(quiet, "Nov 23 to 29")[0]).toBe("Last week (Nov 23 to 29) nobody logged outreach.");
   });
 
   it("builds the lines without reading the stats page", async () => {

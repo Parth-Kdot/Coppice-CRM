@@ -318,6 +318,19 @@ describe("recap(): the rules, on rows made by hand", () => {
     expect(r.team.fastestReply).toMatchObject({ companyId: "c1", ms: 4 * 3_600_000 });
   });
 
+  it("ignores a reply logged under an hour after the send (a test entry or an email logged late)", () => {
+    const r = recap(
+      data([row("1", "c1", "2025-09-01T10:00:00Z"), row("2", "c2", "2025-09-02T10:00:00Z")], {
+        changes: [
+          { companyId: "c1", changedById: "me", toStage: "REPLIED", changedAt: at("2025-09-01T10:00:20Z") },
+          { companyId: "c2", changedById: "me", toStage: "REPLIED", changedAt: at("2025-09-02T15:00:00Z") },
+        ],
+      }),
+      "me",
+    );
+    expect(r.team.fastestReply).toMatchObject({ companyId: "c2", ms: 5 * 3_600_000 });
+  });
+
   it("has no fastest reply, and no best template, when there is nothing to base them on", () => {
     const r = recap(data([row("1", "c1", "2025-09-01T17:00:00Z")]), "me");
     expect(r.team.fastestReply).toBeNull();

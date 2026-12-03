@@ -36,6 +36,9 @@ export function Handoff({
   initialStep: number;
 }) {
   const [step, setStep] = useState(initialStep);
+  // The steps opened in this visit. Calendar counts as done only once it has been opened: its dates
+  // are filled in from the companies, so before that "done" said nothing the owner had done.
+  const [visited, setVisited] = useState<ReadonlySet<number>>(() => new Set([initialStep]));
   const locked = view?.report.status === "PUBLISHED";
   const leavingWithClaims = members.some((m) => m.departingAt && m.claims > 0);
 
@@ -44,7 +47,7 @@ export function Handoff({
     cards: !!view && view.chunks.next === null,
     review: !!view && view.counts.pending === 0 && view.counts.approved > 0,
     playbook: false,
-    calendar: calendar.length > 0 && unappliedDates(calendar) === 0 && calendar.some((r) => r.followUp),
+    calendar: visited.has(STEPS.findIndex((s) => s.key === "calendar")) && calendar.length > 0 && unappliedDates(calendar) === 0 && calendar.some((r) => r.followUp),
     publish: !!locked,
   };
   // Whether the step's own work is finished, so Next is the main button.
@@ -57,7 +60,11 @@ export function Handoff({
     publish: true,
   };
   const current = STEPS[step];
-  const go = (to: number) => setStep(Math.min(STEPS.length - 1, Math.max(0, to)));
+  const go = (to: number) => {
+    const next = Math.min(STEPS.length - 1, Math.max(0, to));
+    setStep(next);
+    setVisited((v) => (v.has(next) ? v : new Set(v).add(next)));
+  };
 
   return (
     <div className="lg-cap-handoff" data-tour="capsule-handoff">
@@ -67,9 +74,10 @@ export function Handoff({
             <li key={s.key} data-state={i === step ? "now" : done[s.key] ? "done" : undefined}>
               <button type="button" className="lg-cap-stepbtn" aria-current={i === step ? "step" : undefined} onClick={() => go(i)}>
                 <span className="lg-cap-stepnum lg-num" aria-hidden="true">
-                  {done[s.key] && i !== step ? <Tick size={14} auto={false} className="lg-tick-draw" /> : i + 1}
+                  {i + 1}
                 </span>
                 <span className="lg-cap-steplabel">{s.label}</span>
+                {done[s.key] && i !== step && <Tick size={14} auto={false} className="lg-tick-draw" />}
                 {done[s.key] && <span className="lg-sr">, done</span>}
               </button>
             </li>

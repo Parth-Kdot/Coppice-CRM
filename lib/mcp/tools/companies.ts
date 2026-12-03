@@ -533,7 +533,13 @@ export async function markReplyTool(principal: McpPrincipal, args: z.infer<typeo
   const before = await withTenant(member, (tx) =>
     tx.outreach.findFirst({ where: { id: args.outreachId, companyId: args.companyId, workspaceId: member.workspaceId }, select: { gotReply: true } }),
   );
-  const result = await markReply(member, args.companyId, args.outreachId);
+  const marked = await markReply(member, args.companyId, args.outreachId);
+  // The web app moves the stage and marks the reply in one click; an assistant does it in two calls,
+  // so the refusal says which call comes first.
+  const result =
+    !marked.ok && marked.error.endsWith("so no outreach can be marked as the reply.")
+      ? { ok: false as const, error: `${marked.error} Move it to Replied (or In conversation, Committed or Declined) with change_stage first, then call mark_reply.` }
+      : marked;
   return fromResult(result, async () => {
     if (!before?.gotReply) await recordActivity(principal, member, { tool: "mark_reply", action: "replied", companyId: args.companyId });
     return ok({ marked: true });

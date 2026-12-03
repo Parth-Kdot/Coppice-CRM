@@ -14,7 +14,7 @@ import { BAD_CURSOR, decodeCursor, fail, iso, limited, moreFields, ok, openWorks
 // claim window, the AI switch and its limit and the assistants switch can be looked at, never
 // changed, from an assistant.
 
-const offNote = (n: number) => (n === 1 ? "1 more of your workspaces has assistants turned off." : `${n} more of your workspaces have assistants turned off.`);
+const OFF_HOW = "An owner turns assistants on in Coppice under Settings, AI assistants (MCP). Until then those workspaces can't be reached from here.";
 
 // Only workspaces the person belongs to and whose owner turned MCP on.
 export async function listWorkspaces(principal: McpPrincipal): Promise<ToolResult> {
@@ -24,7 +24,13 @@ export async function listWorkspaces(principal: McpPrincipal): Promise<ToolResul
   const open = rows.filter((r) => r.workspace.mcpEnabled);
   return ok({
     workspaces: open.map((r) => ({ id: r.workspace.id, name: untrusted(r.workspace.name), yourRole: roleLabel(toRole(r.role)) })),
-    ...(rows.length > open.length ? { note: offNote(rows.length - open.length) } : {}),
+    // Named, with your role, so the person knows which ones and whether they can turn it on.
+    ...(rows.length > open.length
+      ? {
+          assistantsOff: rows.filter((r) => !r.workspace.mcpEnabled).map((r) => ({ name: untrusted(r.workspace.name), yourRole: roleLabel(toRole(r.role)) })),
+          note: OFF_HOW,
+        }
+      : {}),
   });
 }
 
