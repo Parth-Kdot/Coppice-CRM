@@ -229,7 +229,7 @@ export function lookalikePairs<T extends LookalikeItem>(items: T[], suggested: {
 export function emailDomainTypo(email: string | null | undefined, website: string | null | undefined): string | null {
   const domain = email?.trim().toLowerCase().split("@")[1]?.replace(/\.$/, "");
   const site = domainKey(website);
-  if (!domain || !site || site.includes("/") || domain === site || domain.endsWith(`.${site}`) || site.length < 6) return null;
+  if (!domain || !site || site.includes("/") || domain === site || domain.endsWith(`.${site}`) || site.length < 7) return null;
   return editDistance(domain, site) <= 2 ? site : null;
 }
 

@@ -237,8 +237,9 @@ const EMAILS = /[^\s@,;:<>()&"'/]+@[^\s@,;:<>()&"'/]+\.[^\s@,;:<>()&"'/]*[a-z0-9
 export function splitEmailCell(cell: string): { email: string; rest: string | null } {
   const text = cell.trim();
   const [first, ...others] = text.match(EMAILS) ?? [];
-  // No address at all (an application portal link, "see website"): kept in the notes, no contact.
-  if (first === undefined) return text && !text.includes("@") ? { email: "", rest: text } : { email: text, rest: null };
+  // No address at all, only an application portal link: kept in the notes, no contact.
+  // A link only goes to the notes; any other text is checked as an email as before (and reported).
+  if (first === undefined) return /^(https?:\/\/|www\.)\S+$/i.test(text) ? { email: "", rest: text } : { email: text, rest: null };
   if (others.length === 0 && first === text) return { email: text, rest: null };
   return { email: first, rest: text };
 }
