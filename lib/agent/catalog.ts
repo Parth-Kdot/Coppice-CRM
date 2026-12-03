@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { MCP_SCOPES, READ_SCOPE, SCOPE_LABELS, WRITE_SCOPE, appUrl, mcpResourceUrl } from "@/lib/mcp/config";
 import { MCP_LIMITS } from "@/lib/mcp/rate-limit";
-import { MCP_INSTRUCTIONS, TOOL_GROUPS, type ToolRegistry } from "@/lib/mcp/server";
+import { ALL_TOOL_GROUPS, MCP_INSTRUCTIONS, type ToolRegistry } from "@/lib/mcp/server";
 
 // Agent mode: a plain description of what Coppice can do, for AI agents. It lists the MCP tools
 // (read from the same register functions the live server uses, so it can't drift), how to connect
@@ -50,7 +50,7 @@ type ToolConfig = {
 
 // The register functions never use the principal until a tool runs, and nothing runs here. (Its
 // type comes from the register functions, so nothing outside lib/mcp imports the tools module.)
-const NOBODY: Parameters<(typeof TOOL_GROUPS)[number]["register"]>[1] = { userId: "", clientId: "", scopes: new Set() };
+const NOBODY: Parameters<(typeof ALL_TOOL_GROUPS)[number]["register"]>[1] = { userId: "", clientId: "", scopes: new Set() };
 
 function inputSchemaOf(schema: z.ZodType | undefined): unknown {
   if (!schema) return { type: "object", properties: {} };
@@ -62,7 +62,7 @@ function inputSchemaOf(schema: z.ZodType | undefined): unknown {
 }
 
 function collectGroups(): AgentGroup[] {
-  return TOOL_GROUPS.map((group) => {
+  return ALL_TOOL_GROUPS.map((group) => {
     const found: AgentTool[] = [];
     const recorder = {
       registerTool(name: string, config: ToolConfig) {
@@ -83,6 +83,15 @@ function collectGroups(): AgentGroup[] {
     return { key: group.key, title: group.title, tools: found };
   });
 }
+
+// The agent skills in public/skills/. tests/agent-skills.test.ts checks this list against the
+// folders and checks that every tool a skill names is a real tool.
+export const AGENT_SKILLS = [
+  { name: "connect-to-coppice", summary: "How to connect, the first calls, and the rules every agent follows." },
+  { name: "weekly-outreach-run", summary: "Clear the follow-up queue: claim, draft from the best template, the person sends, then log." },
+  { name: "import-a-tracker", summary: "Import an old sponsor sheet with a preview, a person deciding every duplicate." },
+  { name: "board-handover", summary: "Year-end handoff for owners: departing members, handoff cards, next year's calendar, Time Capsule." },
+] as const;
 
 let cached: AgentCatalog | null = null;
 
@@ -141,6 +150,12 @@ export function agentCatalogText(): string {
     "## Rules",
     "",
     c.mcp.rules,
+    "",
+    "## Agent skills",
+    "",
+    "SKILL.md packages that teach an agent to use these tools the Coppice way. Download them into your agent's skills folder.",
+    "",
+    ...AGENT_SKILLS.map((s) => `- ${s.name}: ${new URL(`/skills/${s.name}/SKILL.md`, c.site).toString()} ${s.summary}`),
   ];
   for (const group of c.groups) {
     lines.push("", `## ${group.title}`, "");

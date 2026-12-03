@@ -21,6 +21,7 @@ export function AgentView({ catalog: c, onExit, parse = false }: { catalog: Agen
         <nav className="ag-nav" aria-label="Agent mode">
           <a href="/agent.json">agent.json</a>
           <a href="/llms.txt">llms.txt</a>
+          <a href="/skills/index.txt">skills</a>
           {onExit ? (
             <button type="button" className="ag-exit" onClick={onExit}>
               Exit agent mode
