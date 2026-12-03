@@ -211,6 +211,35 @@ export default async function QueuePage({ params, searchParams }: PageProps<"/[w
               {group(home.grabs, "grabs", "Up for grabs")}
             </section>
           )}
+          {home.needsOwner > 0 && (
+            <section id="needs-owner" className="lg-qgroup" aria-labelledby="needs-owner-title">
+              <h2 id="needs-owner-title" className="lg-qgroup-title">
+                Needs an owner <span className="lg-qgroup-n">{home.needsOwner.toLocaleString("en-US")}</span>
+              </h2>
+              <p className="lg-muted lg-qhint">They answered, and nobody holds them now. Claim one to keep the conversation going.</p>
+              <ul className="lg-qlater-list" aria-labelledby="needs-owner-title">
+                {home.needsOwnerRows.map((row) => (
+                  <li key={row.id}>
+                    <Link href={`${base}/companies/${row.id}`} className="lg-qlater-row" data-needs-owner-id={row.id}>
+                      <span className="lg-qlater-name">{row.name}</span>
+                      <span className="lg-qlater-stage">
+                        <StageGlyph stage={row.stage} size={14} aria-hidden="true" />
+                        {STAGE_LABELS[row.stage]}
+                      </span>
+                      <span className="lg-qlater-due">{row.nextFollowUpAt ? `Due ${day(row.nextFollowUpAt)}` : "No follow-up yet"}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+              {home.needsOwner > home.needsOwnerRows.length && (
+                <p className="lg-muted lg-qhint">
+                  <Link href={`${base}/board`} className="lg-link">
+                    See all {home.needsOwner.toLocaleString("en-US")} on the board
+                  </Link>
+                </p>
+              )}
+            </section>
+          )}
         </div>
 
         {home.heldByOthers.count > 0 && (
