@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef } from "react";
+import { type ReactNode, useEffect, useRef } from "react";
 import { SHOOTS_THREE, Stool } from "../brand/stool";
 import { AgentModeButton } from "./agent-mode-button";
 import { HERO } from "./copy";
@@ -13,8 +13,9 @@ import { MOTION_OK, setupGsap } from "./motion";
 // stool beside them draws itself once in about two seconds (the stump strokes in, three shoots
 // grow, leaves open along the stems) and then stays. On the right, the product in its finished
 // state: a queue made of made-up rows (the window's own title says it is an example), cropped to
-// its first few rows and fading into the paper.
-export function Hero({ signedIn, miniRows }: { signedIn: boolean; miniRows: MiniRow[] }) {
+// its first few rows and fading into the paper. Under it sits whatever the page passes in (the
+// agents and schools strip), so the whole first screen fits without scrolling.
+export function Hero({ signedIn, miniRows, children }: { signedIn: boolean; miniRows: MiniRow[]; children?: ReactNode }) {
   const root = useRef<HTMLElement>(null);
   const stool = useRef<SVGSVGElement>(null);
 
@@ -78,11 +79,14 @@ export function Hero({ signedIn, miniRows }: { signedIn: boolean; miniRows: Mini
           <AgentModeButton />
           {!signedIn && <p className="ld-micro">{HERO.micro}</p>}
         </div>
-        <figure className="ld-hero-window" aria-label={HERO.exampleLabel}>
-          <div className="ldm-wrap">
-            <MiniQueue rows={miniRows} />
-          </div>
-        </figure>
+        <div className="ld-hero-side">
+          <figure className="ld-hero-window" aria-label={HERO.exampleLabel}>
+            <div className="ldm-wrap">
+              <MiniQueue rows={miniRows} />
+            </div>
+          </figure>
+          {children}
+        </div>
       </div>
     </section>
   );
