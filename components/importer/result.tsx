@@ -47,10 +47,12 @@ async function failedRowsCsv(file: File, rows: number[]): Promise<string> {
   const { default: Papa } = await import("papaparse");
   const { text } = decodeCsvBytes(new Uint8Array(await file.arrayBuffer()));
   const parsed = Papa.parse<string[]>(text.replace(/^﻿/, ""), { skipEmptyLines: false });
-  const [header = [], ...records] = parsed.data;
+  // Blank rows above the header are skipped, like lib/csv.ts parseCsv; row numbers still count them.
+  const headerIndex = Math.max(0, parsed.data.findIndex((cells) => cells.some((c) => c.trim() !== "")));
+  const header = parsed.data[headerIndex] ?? [];
+  const records = parsed.data.slice(headerIndex + 1);
   const wanted = new Set(rows);
-  // Row numbers count the header as row 1, like the sheet (lib/csv.ts parseCsv).
-  const picked = records.filter((_, i) => wanted.has(i + 2));
+  const picked = records.filter((_, i) => wanted.has(headerIndex + i + 2));
   return `﻿${Papa.unparse([header, ...picked])}`;
 }
 

@@ -25,7 +25,7 @@ type Tx = Prisma.TransactionClient;
 export type Table = { headers: string[]; rows: { row: number; cells: string[] }[] };
 
 // Parses CSV text into headers and rows. `row` is the spreadsheet row number (the header is row
-// 1), so messages match what people see in Google Sheets or Excel. Handles a byte-order mark,
+// 1, or a later row when blank rows come first), so messages match what people see in Google Sheets or Excel. Handles a byte-order mark,
 // Windows line endings, quoted commas and line breaks, and blank lines; refuses broken quoting.
 // A quote mark opened and never closed: everything after it reads as one cell, so the file can't
 // be split into rows past that point.
@@ -44,8 +44,14 @@ export function parseCsv(text: string): ActionResult<Table> {
     return { ok: false, error: unclosedQuote((quoteError.row as number) + 1) };
   }
 
-  const [headerCells = [], ...records] = parsed.data;
-  if (headerCells.every((h) => h.trim() === "")) return { ok: false, error: "The file needs a header row with column names." };
+  // Google Sheets exports often start with blank rows (a sheet whose headers sit on row 2 or 3).
+  // Those rows are skipped, and the first row with anything in it is the header. Row numbers still
+  // count the skipped rows, so they match the spreadsheet.
+  const blank = (cells: string[]) => cells.every((c) => c.trim() === "");
+  const headerIndex = parsed.data.findIndex((cells) => !blank(cells));
+  if (headerIndex < 0) return { ok: false, error: "The file needs a header row with column names." };
+  const headerCells = parsed.data[headerIndex];
+  const records = parsed.data.slice(headerIndex + 1);
   if (headerCells.length > IMPORT_MAX_COLUMNS) return { ok: false, error: `The file has more than ${IMPORT_MAX_COLUMNS} columns.` };
 
   // Blank headers get a name, and repeated ones a number, so every column can be told apart.
@@ -58,7 +64,7 @@ export function parseCsv(text: string): ActionResult<Table> {
   });
 
   const rows = records
-    .map((cells, i) => ({ row: i + 2, cells }))
+    .map((cells, i) => ({ row: headerIndex + i + 2, cells }))
     .filter((r) => r.cells.some((c) => c.trim() !== ""));
   if (rows.length === 0) return { ok: false, error: "The file has no rows under its header." };
   if (rows.length > IMPORT_MAX_ROWS) {
@@ -85,9 +91,26 @@ function nameHeaderFound(headers: string[], mapping: ImportMapping): boolean {
   return Boolean(pattern?.test(header));
 }
 
+// An email address alone in a cell.
+const EMAIL_CELL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const SAMPLE_ROWS = 25;
+
+// The column whose filled cells are mostly email addresses (the first such column), or null. Used
+// when no header says "email": a tracker's "Contact info" column usually holds addresses, and
+// without this they became contact names ("info@acme.com"), so drafts greeted "Hi info,".
+function emailColumn(headerCount: number, rows: { cells: string[] }[]): number | null {
+  const sample = rows.slice(0, SAMPLE_ROWS);
+  for (let c = 0; c < headerCount; c++) {
+    const cells = sample.map((r) => (r.cells[c] ?? "").trim()).filter(Boolean);
+    if (cells.length > 0 && cells.filter((cell) => EMAIL_CELL.test(cell)).length / cells.length >= 0.6) return c;
+  }
+  return null;
+}
+
 // A first guess at which column fills which field, from the headers. Each column is used once;
-// if no header looks like a company name, the first column is assumed to be it.
-export function guessMapping(headers: string[]): ImportMapping {
+// if no header looks like a company name, the first column is assumed to be it. With the file's
+// rows, a column of email addresses becomes the contact's email when no header named one.
+export function guessMapping(headers: string[], rows: { cells: string[] }[] = []): ImportMapping {
   const mapping: ImportMapping = { name: -1, industry: null, website: null, notes: null, contactName: null, contactEmail: null };
   const used = new Set<number>();
   const normalized = headers.map((h) => h.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim());
@@ -96,6 +119,17 @@ export function guessMapping(headers: string[]): ImportMapping {
     if (index >= 0) {
       mapping[field] = index;
       used.add(index);
+    }
+  }
+  if (mapping.contactEmail === null) {
+    const c = emailColumn(headers.length, rows);
+    if (c !== null) {
+      // Whatever field the header gave this column (usually the contact's name) lets it go.
+      for (const field of IMPORT_FIELDS) if (field !== "name" && mapping[field] === c) mapping[field] = null;
+      if (mapping.name !== c) {
+        mapping.contactEmail = c;
+        used.add(c);
+      }
     }
   }
   if (mapping.name === -1) {
@@ -301,7 +335,7 @@ export async function previewImport(
 ): Promise<ActionResult<ImportPreview>> {
   const table = parseCsv(text);
   if (!table.ok) return table;
-  const chosen = mapping ?? guessMapping(table.data.headers);
+  const chosen = mapping ?? guessMapping(table.data.headers, table.data.rows);
   const checked = checkRows(table.data, chosen);
   if (!checked.ok) return checked;
 
