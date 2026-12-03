@@ -31,7 +31,7 @@ export async function generateMetadata({ params }: PageProps<"/[workspaceId]/cap
 }
 
 // The Time Capsule, for every member. It leads with "Your year in Coppice" (code only, a run of
-// full-height pages one press away). Below it, an owner builds the handoff to next year's board as
+// story cards one press away). Below it, an owner builds the handoff to next year's board as
 // six steps, and everyone reads what was published for a board year (read-only, with a year
 // switcher) and can ask the archive a question when AI is on. Each part is read by the function
 // that decides who may see it (lib/capsule/view.ts), so the page only draws what it is given.
@@ -118,8 +118,24 @@ export default async function CapsulePage({ params, searchParams }: PageProps<"/
           <p className="lg-muted">
             {recap.empty
               ? "Nothing is logged yet this year, so there is nothing to look back on. Log outreach and this fills in."
-              : `${plural(team.outreachLogged, "outreach entry", "outreach entries")} to ${plural(team.companiesContacted, "company", "companies")} this year. A few pages, one number each.`}
+              : `${plural(team.outreachLogged, "outreach entry", "outreach entries")} to ${plural(team.companiesContacted, "company", "companies")} this year. A dozen story cards: the busiest month, the replies, the sponsors who said yes and what the next board picks up.`}
           </p>
+          {!recap.empty && (
+            <dl className="lg-cap-teaser">
+              <div>
+                <dt>companies</dt>
+                <dd className="lg-num">{team.companiesContacted.toLocaleString("en-US")}</dd>
+              </div>
+              <div>
+                <dt>reply rate</dt>
+                <dd className="lg-num">{recap.story.replyRate === null ? "0%" : `${Math.round(recap.story.replyRate * 100)}%`}</dd>
+              </div>
+              <div>
+                <dt>committed</dt>
+                <dd className="lg-num">{team.companiesCommitted.toLocaleString("en-US")}</dd>
+              </div>
+            </dl>
+          )}
           <div className="lg-cap-heroact">
             {recap.empty ? (
               <Link href={`/${workspaceId}`} className={`lg-btn ${owner ? "" : "lg-btn-primary"}`}>
