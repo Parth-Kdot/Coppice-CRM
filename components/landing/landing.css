@@ -244,6 +244,16 @@ html.lenis body {
   padding: 88px 0 24px;
   overflow: hidden;
 }
+/* On a desktop screen the hero fills the first screen on its own, so the next section's title
+   never peeks in under it. The content sits a little above the middle. */
+@media (min-width: 901px) {
+  .ld-hero {
+    display: grid;
+    align-content: center;
+    min-height: 100svh;
+    padding: 80px 0 48px;
+  }
+}
 .ld-hero-grid {
   align-items: center;
 }
@@ -985,6 +995,58 @@ html.lenis body {
 .ld-entry-long {
   color: var(--ink-2);
 }
+/* "See all features": a quiet text control at the right edge, under the ruled list. */
+.ld-more {
+  margin-top: 16px;
+}
+.ld-more-toggle {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  min-height: 44px;
+  margin-left: auto;
+  color: var(--moss);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  cursor: pointer;
+  list-style: none;
+}
+.ld-more-toggle::-webkit-details-marker {
+  display: none;
+}
+.ld-more-toggle:hover {
+  color: var(--ink);
+}
+.ld-more-toggle:focus-visible {
+  outline: 2px solid var(--moss);
+  outline-offset: 3px;
+}
+.ld-more-chevron {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: transform var(--dur-base) var(--ease-out);
+}
+.ld-more[open] .ld-more-chevron {
+  transform: rotate(180deg);
+}
+.ld-more-open,
+.ld-more[open] .ld-more-closed {
+  display: none;
+}
+.ld-more[open] .ld-more-open {
+  display: inline;
+}
+.ld-more[open] .ld-more-toggle {
+  margin-bottom: 12px;
+}
 @media (max-width: 900px) {
   .ld-entry {
     grid-template-columns: 56px minmax(0, 1fr);
@@ -1475,9 +1537,29 @@ html.lenis body {
   height: 20px;
   fill: currentColor;
 }
-.ld-proof-agent:hover .ld-proof-circle {
-  transform: translateY(-2px);
-  border-color: var(--moss);
+.ld-proof-circle {
+  transform-origin: 50% 100%;
+}
+.ld-proof-initial {
+  font-family: var(--font-display);
+  font-size: 1.375rem;
+  line-height: 1;
+}
+/* The dock: the hovered mark grows and its neighbors lift a little, like a Mac's Dock. */
+@media (prefers-reduced-motion: no-preference) {
+  .ld-proof-agent:hover .ld-proof-circle {
+    transform: scale(1.22);
+    border-color: var(--moss);
+  }
+  .ld-proof-agent:hover + .ld-proof-agent .ld-proof-circle,
+  .ld-proof-agent:has(+ .ld-proof-agent:hover) .ld-proof-circle {
+    transform: scale(1.1);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ld-proof-agent:hover .ld-proof-circle {
+    border-color: var(--moss);
+  }
 }
 .ld-proof-name {
   color: var(--ink-2);

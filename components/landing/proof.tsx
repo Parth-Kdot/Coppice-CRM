@@ -19,9 +19,15 @@ export function Proof() {
           {PROOF.agents.map((agent) => (
             <li key={agent.id} className="ld-proof-agent">
               <span className="ld-proof-circle">
-                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                  <path d={AGENT_ICON_PATHS[agent.id]} />
-                </svg>
+                {AGENT_ICON_PATHS[agent.id] ? (
+                  <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                    <path d={AGENT_ICON_PATHS[agent.id]} />
+                  </svg>
+                ) : (
+                  <span className="ld-proof-initial" aria-hidden="true">
+                    {agent.name.charAt(0)}
+                  </span>
+                )}
               </span>
               <span className="ld-proof-name">{agent.name}</span>
             </li>
