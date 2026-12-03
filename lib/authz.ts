@@ -3,6 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { cache } from "react";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/db";
+import { REQUEST_PATH_HEADER } from "@/lib/request-path";
 import { toRole, type Role } from "@/lib/roles";
 import { safeNextPath } from "@/lib/validation";
 
@@ -14,9 +15,8 @@ export type Membership = { userId: string; workspaceId: string; role: Role };
 // return { ok: false, error } instead of showing an error page.
 export class AuthzError extends Error {}
 
-// The request header that carries the page's own path and query (set by proxy.ts), so a signed-out
-// visitor can be sent back to it after signing in. Only ever used through safeNextPath.
-export const REQUEST_PATH_HEADER = "x-coppice-path";
+// The page's own path, set by proxy.ts. Only ever used through safeNextPath.
+export { REQUEST_PATH_HEADER };
 
 // The signed-in user, or a redirect to /signin. For pages and actions that need a session.
 // A page that was asked for while signed out is passed along as ?next= (a path on this site only),

@@ -5,7 +5,10 @@ import { LogoMark } from "@/components/brand/logo";
 
 // The page a person sees if something unexpected breaks while a screen is drawn. Our own markup
 // with utility classes only, so it carries no inline style for the Content-Security-Policy to block.
-export default function ErrorPage({ retry }: { error: Error & { digest?: string }; retry: () => void }) {
+// The digest is the id Next.js logs next to the real error on the server, so a person who reports
+// the problem can quote it and the log line can be found.
+export default function ErrorPage({ error, retry }: { error: Error & { digest?: string }; retry: () => void }) {
+  const digest = error instanceof Error ? error.digest : undefined;
   return (
     <main className="mx-auto grid min-h-dvh max-w-[640px] content-center justify-items-start gap-3.5 px-5 py-12 sm:px-12">
       <Link href="/" className="inline-flex items-center gap-2 text-moss" aria-label="Coppice home">
@@ -16,6 +19,7 @@ export default function ErrorPage({ retry }: { error: Error & { digest?: string 
         Something went wrong
       </h1>
       <p className="max-w-[46ch] text-[1.0625rem] text-ink-2">Go back to your workspaces, or try this page again.</p>
+      {digest && <p className="text-[0.875rem] text-ink-2">If it keeps happening, send the owner this code: {digest}</p>}
       <p className="mt-2.5 flex flex-wrap items-center gap-x-5 gap-y-3">
         <Link
           href="/workspaces"

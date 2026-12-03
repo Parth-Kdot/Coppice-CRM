@@ -22,6 +22,11 @@ function sentSecret(header: string | null, secret: string): boolean {
 
 export async function GET(request: Request) {
   const secret = process.env.CRON_SECRET;
+  if (!secret && process.env.VERCEL_ENV === "production") {
+    // Still runs, so the daily clean-up keeps working until the owner adds the secret on Vercel,
+    // but leaves a line in the logs saying the route is open.
+    console.warn("CRON_SECRET is not set, so the purge route accepts calls from anyone. Add it in the Vercel project settings.");
+  }
   if (secret && !sentSecret(request.headers.get("authorization"), secret)) {
     return new Response(null, { status: 401, headers: { "Cache-Control": "no-store" } });
   }
