@@ -2,7 +2,6 @@ import { z } from "zod";
 import { MCP_SCOPES, READ_SCOPE, SCOPE_LABELS, WRITE_SCOPE, appUrl, mcpResourceUrl } from "@/lib/mcp/config";
 import { MCP_LIMITS } from "@/lib/mcp/rate-limit";
 import { MCP_INSTRUCTIONS, TOOL_GROUPS, type ToolRegistry } from "@/lib/mcp/server";
-import type { McpPrincipal } from "@/lib/mcp/tools";
 
 // Agent mode: a plain description of what Coppice can do, for AI agents. It lists the MCP tools
 // (read from the same register functions the live server uses, so it can't drift), how to connect
@@ -49,8 +48,9 @@ type ToolConfig = {
   annotations?: { readOnlyHint?: boolean; destructiveHint?: boolean; idempotentHint?: boolean };
 };
 
-// The register functions never use the principal until a tool runs, and nothing runs here.
-const NOBODY: McpPrincipal = { userId: "", clientId: "", scopes: new Set() };
+// The register functions never use the principal until a tool runs, and nothing runs here. (Its
+// type comes from the register functions, so nothing outside lib/mcp imports the tools module.)
+const NOBODY: Parameters<(typeof TOOL_GROUPS)[number]["register"]>[1] = { userId: "", clientId: "", scopes: new Set() };
 
 function inputSchemaOf(schema: z.ZodType | undefined): unknown {
   if (!schema) return { type: "object", properties: {} };
