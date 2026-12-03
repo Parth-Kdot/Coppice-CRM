@@ -1,0 +1,55 @@
+/* The "Enable agent mode" button under the hero's main button, and the blackout canvas it plays
+   (components/landing/agent-mode-button.tsx). */
+.ld-agent-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  width: fit-content;
+  align-self: flex-start;
+  min-height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--ink, #1c1b17);
+  border-radius: 999px;
+  background: #0b0b0b;
+  color: #b6ff9c;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 13px;
+  letter-spacing: 0.02em;
+  text-decoration: none;
+  transition: background 0.12s ease, color 0.12s ease;
+}
+.ld-agent-btn:hover {
+  background: #000;
+  color: #e4ffd9;
+}
+.ld-agent-btn:focus-visible {
+  outline: 2px solid var(--moss, #3d5a2a);
+  outline-offset: 3px;
+}
+.ld-agent-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #6cff4a;
+  box-shadow: 0 0 6px #6cff4a;
+  animation: ld-agent-pulse 1.6s ease-in-out infinite;
+}
+@keyframes ld-agent-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+.ld-blackout {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: 1000;
+  pointer-events: all;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ld-agent-dot {
+    animation: none;
+  }
+}
