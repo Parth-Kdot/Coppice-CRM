@@ -408,3 +408,22 @@ export const FOOTER = {
   disclaimer: "Coppice is an independent student project and is not an official Purdue University product.",
   copyright: "© 2026 Coppice",
 };
+
+// The strip under the hero. AGENTS are assistants that can connect to Coppice's remote MCP server
+// (OAuth, any client that supports remote MCP). SCHOOLS are schools whose student teams use
+// Coppice; edit this list to add or remove one, and the carousel picks it up.
+export const PROOF = {
+  agentsTitle: "Integrates natively with your agents",
+  agentsBody:
+    "Coppice runs its own MCP server. Once an Owner turns assistants on, any assistant that supports remote MCP can work your pipeline within your permissions and under the same claim rules.",
+  agents: [
+    { id: "claude", name: "Claude" },
+    { id: "chatgpt", name: "ChatGPT" },
+    { id: "cursor", name: "Cursor" },
+    { id: "copilot", name: "GitHub Copilot" },
+    { id: "gemini", name: "Gemini CLI" },
+    { id: "windsurf", name: "Windsurf" },
+  ],
+  schoolsTitle: "Used by student teams at",
+  schools: ["Purdue University", "University of Michigan", "University of Waterloo"],
+} as const;

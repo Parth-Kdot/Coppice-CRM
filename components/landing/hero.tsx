@@ -11,7 +11,8 @@ import { MOTION_OK, setupGsap } from "./motion";
 // The hero: the headline and the main button are on the page from the first paint. The engraved
 // stool beside them draws itself once in about two seconds (the stump strokes in, three shoots
 // grow, leaves open along the stems) and then stays. On the right, the product in its finished
-// state: a queue made of made-up rows, labeled as an example, running past the edge of the window.
+// state: a queue made of made-up rows (the window's own title says it is an example), cropped to
+// its first few rows and fading into the paper.
 export function Hero({ signedIn, miniRows }: { signedIn: boolean; miniRows: MiniRow[] }) {
   const root = useRef<HTMLElement>(null);
   const stool = useRef<SVGSVGElement>(null);
@@ -75,8 +76,7 @@ export function Hero({ signedIn, miniRows }: { signedIn: boolean; miniRows: Mini
           </div>
           {!signedIn && <p className="ld-micro">{HERO.micro}</p>}
         </div>
-        <figure className="ld-hero-window">
-          <figcaption>{HERO.exampleLabel}</figcaption>
+        <figure className="ld-hero-window" aria-label={HERO.exampleLabel}>
           <div className="ldm-wrap">
             <MiniQueue rows={miniRows} />
           </div>
