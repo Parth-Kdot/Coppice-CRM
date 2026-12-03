@@ -2,6 +2,7 @@ import { z } from "zod";
 import { Channel, DraftKind, ProspectLane, Stage } from "@/generated/prisma/enums";
 import { clamped, keptItems } from "@/lib/ai/schema";
 import { domainKey } from "@/lib/duplicates";
+import { STATUS_VALUE_MAX, STATUS_VALUES_MAX } from "@/lib/import-stage";
 import { placeholderProblem } from "@/lib/placeholders";
 import { parseSourceUrl, SKIP_MESSAGES, SOURCE_URL_MAX } from "@/lib/research/urls";
 import { MCP_SCOPES } from "@/lib/mcp/config";
@@ -422,10 +423,16 @@ export const freshLeadsSchema = z.object({
 // column can only fill one field.
 const column = z.number().int().min(0).max(IMPORT_MAX_COLUMNS - 1);
 // Each column fills at most one field. Shared with the MCP import tools, whose schema describes each field.
-const eachColumnOnce = (m: Record<string, number | null>) => {
-  const used = Object.values(m).filter((c) => c !== null);
+// The extra notes columns and the stage column count too: no column fills two things.
+const eachColumnOnce = (m: Record<string, unknown>) => {
+  const used = Object.entries(m).flatMap(([key, c]) => (key === "stageValues" ? [] : Array.isArray(c) ? c : typeof c === "number" ? [c] : []));
   return new Set(used).size === used.length;
 };
+// What each status value in the stage column means: its statusKey (lib/import-stage.ts) to a stage.
+// A value left out keeps the row at Not contacted.
+const stageValues = z
+  .record(z.string().max(STATUS_VALUE_MAX), z.enum(Stage))
+  .refine((v) => Object.keys(v).length <= STATUS_VALUES_MAX, `A status column can have at most ${STATUS_VALUES_MAX} different values.`);
 const EACH_COLUMN_ONCE = "Each column can only fill one field.";
 export const importMappingSchema = z
   .object({
@@ -435,6 +442,13 @@ export const importMappingSchema = z
     notes: column.nullable(),
     contactName: column.nullable(),
     contactEmail: column.nullable(),
+    // Columns kept in the notes as "Header: value" lines, after the Notes column.
+    moreNotes: z.array(column).max(IMPORT_MAX_COLUMNS).optional(),
+    // A Status column read as stages, with what each value means.
+    stage: column.nullable().optional(),
+    stageValues: stageValues.optional(),
+    // Ticked by the person when any value maps to Committed or Declined.
+    closedConfirmed: z.boolean().optional(),
   })
   .refine(eachColumnOnce, EACH_COLUMN_ONCE);
 export type ImportMapping = z.infer<typeof importMappingSchema>;
@@ -1284,6 +1298,19 @@ export const mcpImportMappingSchema = z
     notes: mcpImportOptionalColumn("the notes"),
     contactName: mcpImportOptionalColumn("the contact's name"),
     contactEmail: mcpImportOptionalColumn("the contact's email"),
+    moreNotes: z
+      .array(column)
+      .max(IMPORT_MAX_COLUMNS)
+      .optional()
+      .describe("More columns to keep in the notes, each as a \"Header: value\" line. preview_import's guess keeps every column no field uses."),
+    stage: column.nullable().optional().describe("The column holding each company's status, read as a stage with stageValues, or null for none."),
+    stageValues: stageValues
+      .optional()
+      .describe("What each status value means: the value in lower case (as preview_import lists it) to a stage. A value left out imports as NOT_CONTACTED."),
+    closedConfirmed: z
+      .boolean()
+      .optional()
+      .describe("Must be true when any status value maps to COMMITTED or DECLINED, after the person has said those rows really are closed."),
   })
   .refine(eachColumnOnce, EACH_COLUMN_ONCE)
   .describe("Which column fills which field. Each column can fill one field.");

@@ -69,7 +69,7 @@ export function ColumnsLine({ view }: { view: ImportPreview }) {
 // The columns no field uses: they are not imported, and saying so beats dropping them silently (a
 // "Stage" or "Last contacted" column, say). `read`: columns Smart import is reading anyway.
 export function UnusedColumns({ view, read = [], smartOffered }: { view: ImportPreview; read?: number[]; smartOffered: boolean }) {
-  const used = new Set(IMPORT_FIELDS.map((f) => view.mapping[f]).filter((c) => c !== null));
+  const used = new Set([...IMPORT_FIELDS.map((f) => view.mapping[f]), ...(view.mapping.moreNotes ?? []), view.mapping.stage ?? null].filter((c) => c !== null));
   const unused = view.headers.map((_, i) => i).filter((i) => !used.has(i) && !read.includes(i));
   if (unused.length === 0) return null;
   const names = unused.map((i) => `"${columnName(view.headers, i)}"`).join(", ");
@@ -78,7 +78,7 @@ export function UnusedColumns({ view, read = [], smartOffered }: { view: ImportP
       Not imported: {names}.{" "}
       {smartOffered
         ? "Smart import below can read stages, dates and notes out of columns like these."
-        : "Choose one of them as Notes under Change to keep what it says."}
+        : "Choose one of them as Notes under Change, or keep them in the notes below."}
     </p>
   );
 }
@@ -136,7 +136,14 @@ export function swapColumn(mapping: ImportMapping, headers: string[], field: Imp
       note = `${named} now fills ${FIELD_LABELS[field]}. ${FIELD_LABELS[holder]} is set to Not in this file.`;
     }
   }
-  return { mapping: next as ImportMapping, note };
+  // A column taken for a field leaves the extra notes and the stage column.
+  const taken = (c: number) => column !== null && c === column;
+  const cleaned = { ...(next as ImportMapping), moreNotes: mapping.moreNotes?.filter((c) => !taken(c)) };
+  if (mapping.stage !== undefined && mapping.stage !== null && taken(mapping.stage)) {
+    cleaned.stage = null;
+    note = `${note ? `${note} ` : ""}The stages are no longer read from it.`;
+  }
+  return { mapping: cleaned, note };
 }
 
 // Step 3: every row that can't be imported, and why. Folded, unless no row can be imported.

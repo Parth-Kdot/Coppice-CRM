@@ -5,7 +5,8 @@ import { previewImport as previewAction, runImport as runAction } from "@/app/(a
 import { createCompany } from "@/lib/companies";
 import { checkRows, guessMapping, malformedReason, parseCsv, previewImport, runImport, type ImportPreview } from "@/lib/csv";
 import { prisma, withTenant, type Tenant } from "@/lib/db";
-import type { ImportMapping } from "@/lib/validation";
+import { guessStage } from "@/lib/import-stage";
+import { importMappingSchema, type ImportMapping } from "@/lib/validation";
 import { redirectTo } from "./helpers/form";
 import { asUser, signedOut } from "./helpers/next-request";
 import { resetAndSeed } from "./helpers/seed";
@@ -607,5 +608,81 @@ describe("Electrathon tracker shapes", () => {
     expect(guessMapping(["Organization", "Contact info"], rows)).toEqual({ name: 0, industry: null, website: null, notes: null, contactName: null, contactEmail: 1 });
     // Without rows, the header alone decides, as before.
     expect(guessMapping(["Organization", "Contact info"])).toMatchObject({ contactName: 1, contactEmail: null });
+  });
+});
+
+describe("Status column, extra notes columns and mixed contact cells", () => {
+  const TRACKER = [
+    "Organization,Type of request,Contact info,Liaison,Status,Comments",
+    "Aturapower,Money,info@atura.example,Sam,Successful,Gave $500",
+    "Amazon,Money,ir@amazon.example & marketing@amazon.example,Ana,Ghosted,",
+    "Hatch,,https://hatch.example/apply,Lee,To do,",
+    "Multimatic,,x@multi.example,Lee,Unsuccessful,no budget",
+  ].join("\n");
+
+  it("guesses stages from the status words, keeps the other columns in the notes, and splits mixed contact cells", () => {
+    const table = ok(parseCsv(TRACKER));
+    const mapping = guessMapping(table.headers, table.rows);
+    expect(mapping).toMatchObject({ name: 0, contactEmail: 2, notes: 5, stage: 4, moreNotes: [1, 3] });
+    expect(mapping.stageValues).toEqual({ successful: "COMMITTED", ghosted: "CONTACTED", "to do": "NOT_CONTACTED", unsuccessful: "DECLINED" });
+    const rows = ok(checkRows(table, mapping));
+    expect(rows.map((r) => r.stage)).toEqual(["COMMITTED", "CONTACTED", "NOT_CONTACTED", "DECLINED"]);
+    expect(rows[0].company.notes).toBe("Gave $500\nType of request: Money\nLiaison: Sam\nStatus: Successful");
+    // Two addresses: the first is the contact's, and the cell is kept.
+    expect(rows[1].contact?.email).toBe("ir@amazon.example");
+    expect(rows[1].company.notes).toContain("Contact info: ir@amazon.example & marketing@amazon.example");
+    // A portal link only: no contact, the link is kept.
+    expect(rows[2].contact).toBeNull();
+    expect(rows[2].company.notes).toContain("Contact info: https://hatch.example/apply");
+  });
+
+  it("refuses Committed or Declined rows until the person confirms, then imports them at that stage", async () => {
+    const table = ok(parseCsv(TRACKER));
+    const mapping = guessMapping(table.headers, table.rows);
+    const preview = ok(await previewImport(OWNER, TRACKER, mapping));
+    expect(preview.stageCounts).toEqual({ COMMITTED: 1, CONTACTED: 1, NOT_CONTACTED: 1, DECLINED: 1 });
+    expect(preview.notImported).toEqual([]);
+    expect(await runImport(OWNER, TRACKER, mapping, [], preview.seen)).toEqual({
+      ok: false,
+      error: "Some rows would import as Committed or Declined. Tick that those are right, then import.",
+    });
+    expect(ok(await runImport(OWNER, TRACKER, { ...mapping, closedConfirmed: true }, [], preview.seen))).toMatchObject({ imported: 4 });
+    const saved = await withTenant(OWNER, (tx) => tx.company.findMany({ where: { workspaceId: "a", name: { in: ["Aturapower", "Multimatic"] } }, select: { name: true, stage: true, claimedById: true }, orderBy: { name: "asc" } }));
+    expect(saved).toEqual([
+      { name: "Aturapower", stage: "COMMITTED", claimedById: null },
+      { name: "Multimatic", stage: "DECLINED", claimedById: null },
+    ]);
+  });
+
+  it("a value left out of stageValues stays at Not contacted, and unread columns are listed", async () => {
+    const preview = ok(await previewImport(OWNER, TRACKER, { name: 0, industry: null, website: null, notes: null, contactName: null, contactEmail: 2, stage: 4, stageValues: { ghosted: "CONTACTED" } }));
+    expect(preview.stageCounts).toEqual({ CONTACTED: 1 });
+    expect(preview.notImported).toEqual(["Type of request", "Liaison", "Comments"]);
+  });
+
+  it("refuses a mapping that uses one column twice, extra notes and stage included", () => {
+    const bad = { name: 0, industry: null, website: null, notes: 5, contactName: null, contactEmail: null, moreNotes: [5] };
+    expect(importMappingSchema.safeParse(bad).success).toBe(false);
+    expect(importMappingSchema.safeParse({ ...bad, moreNotes: [1], stage: 1 }).success).toBe(false);
+    expect(importMappingSchema.safeParse({ ...bad, moreNotes: [1], stage: 4 }).success).toBe(true);
+  });
+});
+
+describe("guessStage", () => {
+  test.for([
+    ["Sent", "CONTACTED"],
+    ["Follow up", "CONTACTED"],
+    ["Ghosted", "CONTACTED"],
+    ["No reply", "CONTACTED"],
+    ["Successful", "COMMITTED"],
+    ["Unsuccessful", "DECLINED"],
+    ["Not interested", "DECLINED"],
+    ["Replied", "REPLIED"],
+    ["In talks", "IN_CONVERSATION"],
+    ["To do", "NOT_CONTACTED"],
+    ["no", "DECLINED"],
+    ["Blue", null],
+  ] as const)("%s", ([cell, stage]) => {
+    expect(guessStage(cell)).toBe(stage);
   });
 });

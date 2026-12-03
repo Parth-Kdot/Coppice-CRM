@@ -4,6 +4,8 @@ import type { Prisma, Stage } from "@/generated/prisma/client";
 import type { ContactFields, CompanyFields } from "@/lib/companies";
 import { advisoryXactLock, withTenant, type Tenant } from "@/lib/db";
 import { findContained, loadSavedNames, type NameLookalike } from "@/lib/csv-contained";
+import { STATUS_HEADER, statusKey, statusValues } from "@/lib/import-stage";
+import { COMPANY_LIMITS, type ImportField } from "@/lib/limits";
 import { domainKey, groupLookAlikes, nameKey, orderedPair, type MatchReason } from "@/lib/duplicates";
 import {
   companyFieldsSchema,
@@ -75,7 +77,7 @@ export function parseCsv(text: string): ActionResult<Table> {
 
 // Header words that suggest each field, checked in this order so "Contact Email" becomes the
 // contact's email rather than their name, and "Company Name" the company rather than a contact.
-const GUESSES: [keyof ImportMapping, RegExp][] = [
+const GUESSES: [ImportField, RegExp][] = [
   ["contactEmail", /\be ?mail\b/],
   ["website", /\b(website|web site|url|domain|site|link)\b/],
   ["contactName", /\b(contact|recruiter|poc|point of contact|person|rep)\b/],
@@ -102,7 +104,10 @@ function emailColumn(headerCount: number, rows: { cells: string[] }[]): number |
   const sample = rows.slice(0, SAMPLE_ROWS);
   for (let c = 0; c < headerCount; c++) {
     const cells = sample.map((r) => (r.cells[c] ?? "").trim()).filter(Boolean);
-    if (cells.length > 0 && cells.filter((cell) => EMAIL_CELL.test(cell)).length / cells.length >= 0.6) return c;
+    // Half the filled cells holding an address is enough: trackers mix in portal links and
+    // cells with two addresses (splitEmailCell takes the first).
+    const withEmail = cells.filter((cell) => EMAIL_CELL.test(cell) || (cell.match(EMAILS)?.length ?? 0) > 0).length;
+    if (cells.length > 0 && withEmail / cells.length >= 0.5) return c;
   }
   return null;
 }
@@ -114,6 +119,14 @@ export function guessMapping(headers: string[], rows: { cells: string[] }[] = []
   const mapping: ImportMapping = { name: -1, industry: null, website: null, notes: null, contactName: null, contactEmail: null };
   const used = new Set<number>();
   const normalized = headers.map((h) => h.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim());
+  // With the file's rows, a Status column is read as stages when code recognises at least one of
+  // its values. Each guess is shown for the person to change before anything is imported.
+  const stage = rows.length > 0 ? stageColumn(normalized, rows) : null;
+  if (stage) {
+    mapping.stage = stage.column;
+    mapping.stageValues = stage.values;
+    used.add(stage.column);
+  }
   for (const [field, pattern] of GUESSES) {
     const index = normalized.findIndex((h, i) => !used.has(i) && pattern.test(h));
     if (index >= 0) {
@@ -140,15 +153,37 @@ export function guessMapping(headers: string[], rows: { cells: string[] }[] = []
       // Every column was guessed as something else (a one-column file headed "Email", say):
       // the first column becomes the name, and whatever field had it is cleared.
       for (const field of IMPORT_FIELDS) if (field !== "name" && mapping[field] === 0) mapping[field] = null;
+      if (mapping.stage === 0) mapping.stage = null;
       mapping.name = 0;
     }
   }
+  // With the file's rows, every other column that has something in it is kept in the notes as
+  // "Header: value" lines, so a tracker's Liaison, Type of request and Comments aren't dropped.
+  if (rows.length > 0) {
+    const taken = new Set([...IMPORT_FIELDS.map((f) => mapping[f]), mapping.stage ?? null].filter((c) => c !== null));
+    const more = headers.map((_, i) => i).filter((i) => !taken.has(i) && rows.some((r) => (r.cells[i] ?? "").trim() !== ""));
+    if (more.length > 0) mapping.moreNotes = more;
+  }
   return mapping;
+}
+
+// The first column headed like a status whose values code can read as stages (lib/import-stage.ts).
+function stageColumn(normalized: string[], rows: { cells: string[] }[]): { column: number; values: Record<string, Stage> } | null {
+  for (const [column, header] of normalized.entries()) {
+    if (!STATUS_HEADER.test(header)) continue;
+    const values = statusValues(column, rows);
+    if (!values) continue;
+    const guessed = values.flatMap((v) => (v.guess ? [[v.key, v.guess] as const] : []));
+    if (guessed.length > 0) return { column, values: Object.fromEntries(guessed) };
+  }
+  return null;
 }
 
 export type CheckedRow = {
   row: number;
   company: CompanyFields;
+  // The stage the row's status value maps to, when a stage column is chosen and the value is mapped.
+  stage?: Stage;
   contact: ContactFields | null;
   errors: string[];
   // Never block the row: what was left out of it, and why ("contact left out: no valid email").
@@ -187,28 +222,76 @@ function checkContact(nameCell: string, emailCell: string): { contact: ContactFi
   return { contact: parsed.data, warnings };
 }
 
+// The extra notes lines of a row: each extra notes column, then the status cell when stages are
+// read from it (so "Ghosted" isn't lost when it maps to Contacted), as "Header: value".
+function extraLines(headers: string[], mapping: ImportMapping, at: (c: number) => string): string[] {
+  const columns = [...(mapping.moreNotes ?? []), ...(mapping.stage === null || mapping.stage === undefined ? [] : [mapping.stage])];
+  return columns.flatMap((c) => {
+    const value = at(c).trim();
+    return value ? [`${headers[c] ?? `Column ${c + 1}`}: ${value}`] : [];
+  });
+}
+
+// Every email address in a cell, wherever it sits ("a@x.com & b@x.com", "apply at x.com/jobs or a@x.com").
+const EMAILS = /[^\s@,;:<>()&"'/]+@[^\s@,;:<>()&"'/]+\.[^\s@,;:<>()&"'/]*[a-z0-9]/gi;
+export function splitEmailCell(cell: string): { email: string; rest: string | null } {
+  const text = cell.trim();
+  const [first, ...others] = text.match(EMAILS) ?? [];
+  // No address at all (an application portal link, "see website"): kept in the notes, no contact.
+  if (first === undefined) return text && !text.includes("@") ? { email: "", rest: text } : { email: text, rest: null };
+  if (others.length === 0 && first === text) return { email: text, rest: null };
+  return { email: first, rest: text };
+}
+
+const NOTES_CUT = `Some columns were left out of the notes: together they'd go over ${COMPANY_LIMITS.notes.toLocaleString("en-US")} characters.`;
+// The Notes cell, then the extra lines, keeping whole lines while they fit the notes limit.
+function combinedNotes(notesCell: string, lines: string[]): { notes: string; cut: boolean } {
+  let notes = notesCell.trim();
+  let cut = false;
+  for (const line of lines) {
+    const next = notes ? `${notes}\n${line}` : line;
+    if (next.length > COMPANY_LIMITS.notes) {
+      cut = true;
+      continue;
+    }
+    notes = next;
+  }
+  return { notes, cut };
+}
+
 // Checks every row with the same rules as the Add company form. The contact is checked like the
 // Add contact form, but only ever leaves the row with a warning.
 export function checkRows(table: Table, mapping: ImportMapping): ActionResult<CheckedRow[]> {
-  const outOfRange = Object.values(mapping).some((c) => c !== null && c >= table.headers.length);
+  const columns = [...IMPORT_FIELDS.map((f) => mapping[f]), ...(mapping.moreNotes ?? []), mapping.stage ?? null];
+  const outOfRange = columns.some((c) => c !== null && c >= table.headers.length);
   if (outOfRange) return { ok: false, error: "The column choices don't match this file. Choose them again." };
 
   return {
     ok: true,
     data: table.rows.map(({ row, cells }) => {
-      const cell = (field: keyof ImportMapping) => {
+      const cell = (field: ImportField) => {
         const index = mapping[field];
         return index === null ? "" : (cells[index] ?? "");
       };
       const errors: string[] = [];
 
-      const companyInput = { name: cell("name"), industry: cell("industry"), website: cell("website"), notes: cell("notes") };
+      const at = (c: number) => cells[c] ?? "";
+      // A contact cell holding two emails, a portal link and an email, or only a link: the first email
+      // (if any) is the contact's, and the whole cell is kept in the notes.
+      const emailCell = splitEmailCell(cell("contactEmail"));
+      const emailLine = emailCell.rest && mapping.contactEmail !== null ? [`${table.headers[mapping.contactEmail] ?? "Email"}: ${emailCell.rest}`] : [];
+      const { notes, cut } = combinedNotes(cell("notes"), [...extraLines(table.headers, mapping, at), ...emailLine]);
+      const companyInput = { name: cell("name"), industry: cell("industry"), website: cell("website"), notes };
       const unreadable = [...Object.values(companyInput), cell("contactName"), cell("contactEmail")].some((v) => v.includes(UNREADABLE));
       const company = companyFieldsSchema.safeParse(companyInput);
       if (unreadable) errors.push(UNREADABLE_ROW);
       else if (!company.success) errors.push(...company.error.issues.map((i) => i.message));
 
-      const { contact, warnings } = errors.length ? { contact: null, warnings: [] } : checkContact(cell("contactName"), cell("contactEmail"));
+      const checkedContact = errors.length ? { contact: null, warnings: [] } : checkContact(cell("contactName"), emailCell.email);
+      const { contact } = checkedContact;
+      const warnings = cut && errors.length === 0 ? [...checkedContact.warnings, NOTES_CUT] : checkedContact.warnings;
+      const stageCell = mapping.stage === null || mapping.stage === undefined ? "" : at(mapping.stage);
+      const stage = stageCell ? mapping.stageValues?.[statusKey(stageCell)] : undefined;
 
       // Rows with errors show what was typed (trimmed); good rows show the checked values.
       const typed = (value: string) => value.trim() || null;
@@ -216,7 +299,7 @@ export function checkRows(table: Table, mapping: ImportMapping): ActionResult<Ch
         company.success && !unreadable
           ? company.data
           : { name: companyInput.name.trim(), industry: typed(companyInput.industry), website: typed(companyInput.website), notes: typed(companyInput.notes) };
-      return { row, company: shown, contact, errors, warnings };
+      return { row, company: shown, contact, errors, warnings, ...(stage && { stage }) };
     }),
   };
 }
@@ -323,6 +406,12 @@ export type ImportPreview = {
   seen: string[];
   // The name of every row that can be imported, so the result can say which went in.
   names: { row: number; name: string }[];
+  // The stage column's values with how many rows have each and what it maps to (null: Not
+  // contacted), and how many importable rows land in each stage. Empty with no stage column.
+  statuses: { key: string; label: string; count: number; stage: Stage | null }[];
+  stageCounts: Partial<Record<Stage, number>>;
+  // The columns nothing reads: not imported (also returned by the MCP preview).
+  notImported: string[];
 };
 
 const PREVIEW_ROWS = 10;
@@ -366,9 +455,31 @@ export async function previewImport(
       defaultSkips: [...new Set([...defaultSkips(groups), ...malformed.map((m) => m.row)])].sort((a, b) => a - b),
       seen: groups.flatMap((g) => g.existing.map((c) => c.id)),
       names: valid.map((r) => ({ row: r.row, name: r.company.name })),
+      statuses: statusSummary(table.data, chosen),
+      stageCounts: valid.reduce<Partial<Record<Stage, number>>>((counts, r) => {
+        if (r.stage) counts[r.stage] = (counts[r.stage] ?? 0) + 1;
+        return counts;
+      }, {}),
+      notImported: unusedColumns(table.data.headers, chosen),
     },
   };
 }
+
+function statusSummary(table: Table, mapping: ImportMapping): ImportPreview["statuses"] {
+  if (mapping.stage === null || mapping.stage === undefined) return [];
+  return (statusValues(mapping.stage, table.rows) ?? []).map((v) => ({ key: v.key, label: v.label, count: v.count, stage: mapping.stageValues?.[v.key] ?? null }));
+}
+
+// The headers of the columns no field, extra notes or stage reads.
+export function unusedColumns(headers: string[], mapping: ImportMapping): string[] {
+  const used = new Set([...IMPORT_FIELDS.map((f) => mapping[f]), ...(mapping.moreNotes ?? []), mapping.stage ?? null].filter((c) => c !== null));
+  return headers.flatMap((h, i) => (used.has(i) ? [] : [h]));
+}
+
+// Whether the rows bring Committed or Declined companies the person hasn't confirmed.
+const CLOSED_UNCONFIRMED = "Some rows would import as Committed or Declined. Tick that those are right, then import.";
+export const closedUnconfirmed = (rows: CheckedRow[], mapping: ImportMapping) =>
+  !mapping.closedConfirmed && rows.some((r) => r.stage === "COMMITTED" || r.stage === "DECLINED");
 
 export type ImportResult = { imported: number; skipped: number; errored: number };
 
@@ -417,6 +528,7 @@ export async function runImport(
     }
 
     const toImport = valid.filter((r) => !skipped.has(r.row));
+    if (closedUnconfirmed(toImport, mapping)) return { ok: false, error: CLOSED_UNCONFIRMED };
     const idOf = new Map(toImport.map((r) => [r.row, randomUUID()]));
     const extras = smart ? await smart(tx, toImport) : null;
     if (extras && !extras.ok) return extras;
@@ -450,6 +562,8 @@ export async function runImport(
           lastContactedAt: extra(r.row)?.lastContactedAt,
           nextFollowUpAt: extra(r.row)?.nextFollowUpAt,
         }),
+        // A stage the person mapped from the status column wins over Smart import's reading.
+        ...(r.stage && { stage: r.stage }),
         nameKey: nameKey(r.company.name),
         domainKey: domainKey(r.company.website),
       })),
