@@ -264,3 +264,29 @@
     display: none;
   }
 }
+
+/* The exit control when the landing page shows agent mode in place (a button, not a link). */
+.ag-exit {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ag-hi);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.ag-exit:focus-visible {
+  outline: 2px solid var(--ag-hi);
+  outline-offset: 2px;
+}
+
+/* Agent mode shown in place over the landing page, after the blackout. It scrolls on its own. */
+.ag-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1001;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: #050505;
+}

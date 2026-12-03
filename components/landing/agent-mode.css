@@ -1,44 +1,48 @@
-/* The "Enable agent mode" button under the hero's main button, and the blackout canvas it plays
-   (components/landing/agent-mode-button.tsx). */
+/* The "Enable agent mode" control under the hero's main button, and the blackout canvas it plays
+   (components/landing/agent-mode-button.tsx). It is meant to look a little foreign on this page:
+   a square-cornered terminal command in monospace among the serif and the rounded buttons. On hover
+   it inverts to black and green, a hint of what it does. */
 .ld-agent-btn {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  margin-top: 12px;
-  width: fit-content;
-  align-self: flex-start;
-  min-height: 32px;
-  padding: 0 12px;
+  gap: 10px;
+  margin-top: 14px;
+  min-height: 34px;
+  padding: 0 12px 0 10px;
   border: 1px solid var(--ink, #1c1b17);
-  border-radius: 999px;
-  background: #0b0b0b;
-  color: #b6ff9c;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 13px;
-  letter-spacing: 0.02em;
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink, #1c1b17);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
   text-decoration: none;
-  transition: background 0.12s ease, color 0.12s ease;
+  transition:
+    background 0.12s ease,
+    color 0.12s ease,
+    border-color 0.12s ease;
 }
-.ld-agent-btn:hover {
-  background: #000;
-  color: #e4ffd9;
+.ld-agent-prompt {
+  color: var(--moss, #3d5a2a);
+  font-weight: 700;
+  letter-spacing: 0;
+  transition: color 0.12s ease;
+}
+.ld-agent-btn:hover,
+.ld-agent-btn:focus-visible {
+  background: #050505;
+  border-color: #050505;
+  color: #cfe9c6;
+}
+.ld-agent-btn:hover .ld-agent-prompt,
+.ld-agent-btn:focus-visible .ld-agent-prompt {
+  color: #6cff4a;
 }
 .ld-agent-btn:focus-visible {
   outline: 2px solid var(--moss, #3d5a2a);
   outline-offset: 3px;
-}
-.ld-agent-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: #6cff4a;
-  box-shadow: 0 0 6px #6cff4a;
-  animation: ld-agent-pulse 1.6s ease-in-out infinite;
-}
-@keyframes ld-agent-pulse {
-  50% {
-    opacity: 0.35;
-  }
 }
 .ld-blackout {
   position: fixed;
@@ -47,9 +51,4 @@
   height: 100vh;
   z-index: 1000;
   pointer-events: all;
-}
-@media (prefers-reduced-motion: reduce) {
-  .ld-agent-dot {
-    animation: none;
-  }
 }
