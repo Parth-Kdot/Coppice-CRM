@@ -10,7 +10,7 @@ import { dbToday } from "@/lib/claims";
 import { withTenant, type Tenant } from "@/lib/db";
 import { verifiedFacts } from "@/lib/facts";
 import { notFound } from "@/lib/messages";
-import { fill, unfill, type Names } from "@/lib/placeholders";
+import { fill, greetingName, unfill, type Names } from "@/lib/placeholders";
 import { templateProblem } from "@/lib/template-lab/check";
 import { restore, TEMPLATE_GONE } from "@/lib/template-lab/propose";
 import type { ActionResult } from "@/lib/validation";
@@ -156,12 +156,13 @@ export async function checkDraft(tenant: Tenant, draftId: string, text: Text): P
   const draft = await withTenant(tenant, (tx) =>
     tx.aiDraft.findFirst({
       where: { id: draftId, workspaceId: tenant.workspaceId, createdById: tenant.userId },
-      select: { companyId: true, contact: { select: { name: true } }, createdBy: { select: { name: true } }, workspace: { select: { name: true } } },
+      select: { companyId: true, contact: { select: { name: true, email: true } }, createdBy: { select: { name: true } }, workspace: { select: { name: true } } },
     }),
   );
   if (!draft) return notFound("Draft");
   const names = {
-    firstName: draft.contact?.name.trim().split(/\s+/)[0] ?? null,
+    // The same first name draftEmail greeted with: none for a stand-in named from the email.
+    firstName: greetingName(draft.contact),
     senderName: draft.createdBy.name,
     orgName: draft.workspace.name,
   };

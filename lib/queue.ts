@@ -86,6 +86,18 @@ const yoursNotDueWhere = (tenant: Tenant, now: Date): Prisma.CompanyWhereInput =
   OR: [{ nextFollowUpAt: null }, { nextFollowUpAt: { gt: now } }],
 });
 
+// Replied or In conversation, nobody holds it, and its follow-up isn't due yet (or has no date).
+// A company in a live conversation whose claim was released or ran out would otherwise vanish from
+// the queue until its date came round, so the home screen lists it under "Needs an owner".
+const NEEDS_OWNER_STAGES: Stage[] = ["REPLIED", "IN_CONVERSATION"];
+const needsOwnerWhere = (tenant: Tenant, now: Date): Prisma.CompanyWhereInput => ({
+  AND: [
+    { ...open(tenant.workspaceId), stage: { in: NEEDS_OWNER_STAGES } },
+    unclaimed(now),
+    { OR: [{ nextFollowUpAt: null }, { nextFollowUpAt: { gt: now } }] },
+  ],
+});
+
 export type QueueGroup = { rows: QueueRow[]; count: number };
 // A company you hold that is not due yet, for the short list under Yours.
 export type NotDueRow = { id: string; name: string; stage: Stage; nextFollowUpAt: Date | null };
@@ -102,6 +114,9 @@ export type QueueHome = {
   yoursNotDue: number;
   // The first of them, most recently claimed first, so a new claim is easy to find.
   yoursNotDueRows: NotDueRow[];
+  // Replied or In conversation companies nobody holds, not due yet (needsOwnerWhere), and the first of them.
+  needsOwner: number;
+  needsOwnerRows: NotDueRow[];
 };
 
 export const clampUpto = (upto: number | null | undefined): number =>
@@ -139,6 +154,16 @@ export async function getQueueHome(tenant: Tenant, options: { upto?: number | nu
             take: NOT_DUE_SHOWN,
           })
         : [];
+    const needsOwner = await tx.company.count({ where: needsOwnerWhere(tenant, now) });
+    const needsOwnerRows =
+      needsOwner > 0
+        ? await tx.company.findMany({
+            where: needsOwnerWhere(tenant, now),
+            select: { id: true, name: true, stage: true, nextFollowUpAt: true },
+            orderBy: [{ nextFollowUpAt: { sort: "asc", nulls: "last" } }, { name: "asc" }, { id: "asc" }],
+            take: NOT_DUE_SHOWN,
+          })
+        : [];
 
     return {
       now,
@@ -148,6 +173,8 @@ export async function getQueueHome(tenant: Tenant, options: { upto?: number | nu
       freshCount,
       yoursNotDue,
       yoursNotDueRows,
+      needsOwner,
+      needsOwnerRows,
     };
   });
 }

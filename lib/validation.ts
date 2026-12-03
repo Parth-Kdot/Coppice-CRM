@@ -681,7 +681,7 @@ export const mcpListCompaniesSchema = z.object({
   stages: z.array(z.enum(Stage)).max(Object.keys(Stage).length).optional().describe("Only companies at any of these stages. Combined with stage when both are given."),
   status: z.enum(MCP_COMPANY_STATUS).optional().describe("active (the default), archived or all."),
   claim: z.enum(MCP_COMPANY_CLAIMS).optional().describe("mine: you hold it. free: nobody holds it. others: someone else holds it."),
-  followUp: z.enum(MCP_COMPANY_FOLLOW_UPS).optional().describe("overdue (due today or earlier), due_this_week (the next 7 days) or none (no follow-up date)."),
+  followUp: z.enum(MCP_COMPANY_FOLLOW_UPS).optional().describe("overdue (due today or earlier), due_this_week (today and the next 7 days) or none (no follow-up date). Committed and Declined companies are never overdue or due."),
   neverContacted: z.boolean().optional().describe("Only companies nobody has logged outreach for."),
   notesMention: mcpText(100, "Only companies whose notes or outreach notes mention this text.").optional(),
   industry: mcpText(80, "Only companies in this industry (exact match, any case).").optional(),

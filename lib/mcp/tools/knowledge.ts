@@ -6,7 +6,7 @@ import { claimState, dbNow, dbToday } from "@/lib/claims";
 import { prisma, withTenant, type Tenant } from "@/lib/db";
 import { addFact, getFactSheet, hasMaskToken, isStale, setFactVerified, updateFact, verifiedFacts } from "@/lib/facts";
 import { notFoundMessage } from "@/lib/messages";
-import { fill, placeholderProblem, type Names } from "@/lib/placeholders";
+import { fill, greetingName, placeholderProblem, type Names } from "@/lib/placeholders";
 import { acceptBriefItem } from "@/lib/research/accept";
 import { loadBrief } from "@/lib/research/brief";
 import { acceptProspect, listProspects, setProspectAside } from "@/lib/research/prospects";
@@ -261,12 +261,16 @@ export async function prepareEmailTool(principal: McpPrincipal, args: z.infer<ty
     if (problem) return fail(problem);
   }
   const contact = args.contactId
-    ? await withTenant(member, (tx) => tx.contact.findFirst({ where: { id: args.contactId, companyId: args.companyId, workspaceId: member.workspaceId }, select: { name: true } }))
+    ? await withTenant(member, (tx) => tx.contact.findFirst({ where: { id: args.contactId, companyId: args.companyId, workspaceId: member.workspaceId }, select: { name: true, email: true } }))
     : null;
   if (args.contactId && !contact) return fail(notFoundMessage("Contact"));
   const sender = await prisma.user.findUnique({ where: { id: member.userId }, select: { name: true } });
   const workspace = await workspaceRow(member.workspaceId);
-  const names: Names = { firstName: contact?.name.trim().split(/\s+/)[0] || "there", senderName: sender?.name ?? "", orgName: workspace.name };
+  // A first name that is only the mailbox ("mail" from mail@acme.com) greets "there" instead, and
+  // the result says so, so the assistant asks for the real name.
+  const greeting = greetingName(contact);
+  const mailboxName = Boolean(contact) && greeting === null;
+  const names: Names = { firstName: greeting ?? "there", senderName: sender?.name ?? "", orgName: workspace.name };
   const text = fill(body, names);
   const facts = await verifiedFacts(member);
   const support = ruleSupport(await claimSupport(member, args.companyId, await dbToday()));
@@ -280,6 +284,10 @@ export async function prepareEmailTool(principal: McpPrincipal, args: z.infer<ty
       quote: untrusted(f.quote),
       reason: f.kind === "history" && f.reason !== HISTORY_REASON ? f.reason : FINDING_REASONS[f.kind],
     })),
+    ...(mailboxName && {
+      contactWarning:
+        "The contact's name looks like the start of their email address, not a real name, so the greeting says \"there\". Ask the person for the real name and fix it with save_contact.",
+    }),
     note: "Coppice sends nothing. The person sends this themselves, then logs it with log_outreach.",
   });
 }

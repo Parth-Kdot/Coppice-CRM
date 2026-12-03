@@ -61,7 +61,9 @@ describe("parseCsv", () => {
 
   test.for([
     ["", "The file needs a header row with column names."],
-    [" , ,\nAcme,x", "The file needs a header row with column names."],
+    // Blank rows above the header are skipped, so "Acme,x" is the header and nothing is under it.
+    [" , ,\nAcme,x", "The file has no rows under its header."],
+    [" , ,\n,,\n", "The file needs a header row with column names."],
     ["Name,Website\n\n , \n", "The file has no rows under its header."],
     [
       'Name,Notes\nAcme,"never closed\nGlobex,ok',
@@ -590,5 +592,20 @@ describe("two imports of the same file at once", () => {
     } finally {
       await holder.end();
     }
+  });
+});
+
+describe("Electrathon tracker shapes", () => {
+  it("skips blank rows above the header and keeps the sheet's row numbers", () => {
+    const table = ok(parseCsv(",,,\n,,,\nOrganization,Contact info,Status\nHiggins,info@higgins.ca,Sent\n"));
+    expect(table.headers).toEqual(["Organization", "Contact info", "Status"]);
+    expect(table.rows).toEqual([{ row: 4, cells: ["Higgins", "info@higgins.ca", "Sent"] }]);
+  });
+
+  it("guesses a column of email addresses as the contact's email, not their name", () => {
+    const rows = [{ cells: ["Higgins", "info@higgins.ca"] }, { cells: ["Composites", "mail@composites.ca"] }, { cells: ["Portal Co", "apply at portal"] }];
+    expect(guessMapping(["Organization", "Contact info"], rows)).toEqual({ name: 0, industry: null, website: null, notes: null, contactName: null, contactEmail: 1 });
+    // Without rows, the header alone decides, as before.
+    expect(guessMapping(["Organization", "Contact info"])).toMatchObject({ contactName: 1, contactEmail: null });
   });
 });

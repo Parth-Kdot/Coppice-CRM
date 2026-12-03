@@ -4,6 +4,7 @@ import { claimCompany, dbToday } from "@/lib/claims";
 import { addDays } from "@/lib/dates";
 import { prisma, withTenant } from "@/lib/db";
 import { approveCard, approveRest, buildCodeCards, releaseDepartingClaims, saveRecontactDates, setDeparting, setHidden, startReport } from "@/lib/capsule";
+import { currentBoardYear } from "@/lib/capsule/year";
 import { activityRows, clearActivity, defineToolTables, tokenCache, type ToolRow } from "./helpers/mcp-tools";
 import { lastYear, NOTES, OFFICER, OWNER, seedHandoff } from "./helpers/capsule";
 import { deleteOAuthClients, mcpClient, resultJson, resultText, restoreFetch, routeAppFetches } from "./helpers/oauth";
@@ -580,6 +581,9 @@ describe("start_handoff and build_handoff_cards", () => {
       const result = await callAs("ownerA", "start_handoff", { boardYearStart });
       expect(result.isError, String(boardYearStart)).toBe(true);
     }
+    // The current year also covers closed companies with no outreach (Atlas and Fjord in the
+    // fixture), so they are reopened here to leave it with nothing.
+    await withTenant(OWNER, (tx) => tx.company.updateMany({ where: { workspaceId: "a", stage: { in: ["COMMITTED", "DECLINED"] } }, data: { stage: "REPLIED" } }));
     const current = await callAs("ownerA", "start_handoff");
     expect(said(current)).toMatch(/nothing to hand off|Choose this board year/);
     expect(await withTenant(OWNER, (tx) => tx.handoffReport.count())).toBe(0);
@@ -925,3 +929,34 @@ describe("the steps keep their order, and stay inside the workspace", () => {
     expect(result.refused).toEqual([{ companyId: "co-hotel", reason: "That company has no approved card in this handoff." }]);
   });
 });
+
+describe("which companies a handoff covers", () => {
+  it("this year's handoff covers Committed and Declined companies with no outreach logged (an imported tracker)", async () => {
+    const current = await currentBoardYear();
+    await withTenant(OWNER, (tx) =>
+      tx.company.createMany({
+        data: [
+          { id: "imp-won", workspaceId: "a", name: "Imported Sponsor", nameKey: "imported sponsor", stage: "COMMITTED" },
+          { id: "imp-lost", workspaceId: "a", name: "Imported No", nameKey: "imported no", stage: "DECLINED" },
+          { id: "imp-new", workspaceId: "a", name: "Imported Lead", nameKey: "imported lead", stage: "NOT_CONTACTED" },
+          { id: "imp-gone", workspaceId: "a", name: "Archived Sponsor", nameKey: "archived sponsor", stage: "COMMITTED", archivedAt: new Date() },
+        ],
+      }),
+    );
+    const started = must(await startReport(OWNER, current));
+    const ids = (await report(started.reportId)).companyIds as string[];
+    expect(ids).toEqual(expect.arrayContaining(["imp-won", "imp-lost"]));
+    expect(ids).not.toContain("imp-new");
+    expect(ids).not.toContain("imp-gone");
+    // Plain cards build for them like any other company.
+    must(await buildCodeCards(OWNER, started.reportId));
+    expect((await cardOf(started.reportId, "imp-won")).companyId).toBe("imp-won");
+  });
+
+  it("a past year's handoff stays outreach only", async () => {
+    const started = must(await startReport(OWNER, year));
+    await withTenant(OWNER, (tx) => tx.company.create({ data: { id: "imp-late", workspaceId: "a", name: "Late Sponsor", nameKey: "late sponsor", stage: "COMMITTED" } }));
+    expect((await report(started.reportId)).companyIds as string[]).not.toContain("imp-late");
+  });
+});
+

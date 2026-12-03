@@ -328,7 +328,7 @@ describe("home groups: yours, up for grabs, held by others, fresh leads", () => 
     expect(row.lastNote?.endsWith("…")).toBe(true);
   });
 
-  it("runs a fixed number of queries, one at a time: 6 for a small queue", async () => {
+  it("runs a fixed number of queries, one at a time: 7 for a small queue", async () => {
     await seed(OWNER, [
       { name: "Mine", followUpDays: -1, holder: "ownerA" },
       { name: "Free", followUpDays: -1 },
@@ -338,21 +338,22 @@ describe("home groups: yours, up for grabs, held by others, fresh leads", () => 
     const small = countQueries();
     try {
       await getQueueHome(OWNER, { now });
-      // set_config, then rows for yours, grabs and held by others, the fresh count, the not-due count.
-      expect(small.count()).toBe(6);
+      // set_config, then rows for yours, grabs and held by others, the fresh count, the not-due count
+      // and the needs-an-owner count.
+      expect(small.count()).toBe(7);
     } finally {
       small.restore();
     }
   });
 
-  it("asks for a group's count only when its page came back full: 9 queries at most", async () => {
+  it("asks for a group's count only when its page came back full: 10 queries at most", async () => {
     await seed(OWNER, Array.from({ length: 180 }, (_, i) => ({ name: `Bulk ${i}`, followUpDays: -2, holder: i % 3 === 0 ? "ownerA" : i % 3 === 1 ? "officerA" : undefined })));
     const now = await dbNow();
     const full = countQueries();
     try {
       const queue = await getQueueHome(OWNER, { now });
       // Each full page also asks for its count.
-      expect(full.count()).toBe(9);
+      expect(full.count()).toBe(10);
       expect([queue.yours.count, queue.grabs.count, queue.heldByOthers.count]).toEqual([60, 60, 60]);
     } finally {
       full.restore();
@@ -430,5 +431,25 @@ describe("Paging the flat queue (for the assistant tool)", () => {
     expect((await load(OWNER)).yoursNotDue).toBe(2);
     expect((await load(OWNER)).yoursNotDue).toBe((await getQueueHome(OWNER)).yoursNotDue);
     expect((await load(OFFICER)).yoursNotDue).toBe(1);
+  });
+});
+
+describe("Needs an owner", () => {
+  it("lists Replied and In conversation companies nobody holds whose follow-up isn't due yet", async () => {
+    await seed(OWNER, [
+      { name: "Released reply", stage: "REPLIED", followUpDays: 3 },
+      { name: "Talking, no date", stage: "IN_CONVERSATION", followUpDays: null, holder: "officerA", claimDays: -1 },
+      { name: "Held reply", stage: "REPLIED", followUpDays: 3, holder: "officerA" },
+      { name: "Due reply", stage: "REPLIED", followUpDays: -1 },
+      { name: "Contacted", stage: "CONTACTED", followUpDays: 3 },
+      { name: "Committed", stage: "COMMITTED", followUpDays: 3 },
+      { name: "Archived reply", stage: "REPLIED", followUpDays: 3, archived: true },
+    ]);
+    const queue = await home(OWNER);
+    expect(queue.needsOwner).toBe(2);
+    // Dated first, then the ones with no date.
+    expect(names(queue.needsOwnerRows)).toEqual(["Released reply", "Talking, no date"]);
+    // The due one is under Up for grabs, not here too.
+    expect(names(queue.grabs.rows)).toEqual(["Due reply"]);
   });
 });
