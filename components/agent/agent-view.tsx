@@ -1,17 +1,19 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import type { AgentCatalog } from "@/lib/agent/catalog";
+import { AgentParse } from "./agent-parse";
 import "./agent.css";
 
 // What agent mode shows: where to connect, the rules and every MCP tool. Pure markup, so the /agent
 // page renders it on the server and the landing page's button renders it in place, from
 // /agent.json, the moment its blackout finishes (no page load in between). onExit is set in that
-// second case, where leaving means closing the view rather than following a link.
+// second case, where leaving means closing the view rather than following a link. parse is set there
+// too: the view then starts hidden and AgentParse prints it line by line (see agent-parse.tsx).
 
-export function AgentView({ catalog: c, onExit }: { catalog: AgentCatalog; onExit?: () => void }) {
+export function AgentView({ catalog: c, onExit, parse = false }: { catalog: AgentCatalog; onExit?: () => void; parse?: boolean }) {
   return (
-    <div className="ag">
-      <div className="ag-scan" aria-hidden="true" />
+    <div className={parse ? "ag ag-parse" : "ag"}>
+      {parse && <AgentParse />}
       <header className="ag-head">
         <p className="ag-brand">
           COPPICE <span className="ag-dim">{"//"}</span> AGENT MODE<span className="ag-cursor" aria-hidden="true" />
@@ -30,11 +32,13 @@ export function AgentView({ catalog: c, onExit }: { catalog: AgentCatalog; onExi
       </header>
 
       <main className="ag-main">
-        <h1 className="ag-h1">Interface removed. {c.toolCount} capabilities remain.</h1>
-        <p className="ag-lede">{c.summary}</p>
+        <h1 className="ag-h1 ag-line">
+          Interface removed. <span className="ag-count">{c.toolCount}</span> capabilities remain.
+        </h1>
+        <p className="ag-lede ag-line">{c.summary}</p>
 
         <section className="ag-block" aria-labelledby="ag-connect">
-          <h2 id="ag-connect" className="ag-h2">
+          <h2 id="ag-connect" className="ag-h2 ag-line">
             <span className="ag-dim">01</span> Connect
           </h2>
           <dl className="ag-dl">
@@ -61,21 +65,21 @@ export function AgentView({ catalog: c, onExit }: { catalog: AgentCatalog; onExi
         </section>
 
         <section className="ag-block" aria-labelledby="ag-rules">
-          <h2 id="ag-rules" className="ag-h2">
+          <h2 id="ag-rules" className="ag-h2 ag-line">
             <span className="ag-dim">02</span> Rules
           </h2>
-          <p className="ag-rules">{c.mcp.rules}</p>
+          <p className="ag-rules ag-line">{c.mcp.rules}</p>
         </section>
 
         {c.groups.map((group, i) => (
           <section key={group.key} className="ag-block ag-group" aria-labelledby={`ag-${group.key}`}>
-            <h2 id={`ag-${group.key}`} className="ag-h2">
+            <h2 id={`ag-${group.key}`} className="ag-h2 ag-line">
               <span className="ag-dim">{String(i + 3).padStart(2, "0")}</span> {group.title}{" "}
               <span className="ag-dim">[{group.tools.length}]</span>
             </h2>
             <ul className="ag-tools">
               {group.tools.map((tool) => (
-                <li key={tool.name} className="ag-tool">
+                <li key={tool.name} className="ag-tool ag-line">
                   <details>
                     <summary>
                       <span className="ag-name">{tool.name}</span>
@@ -91,7 +95,7 @@ export function AgentView({ catalog: c, onExit }: { catalog: AgentCatalog; onExi
           </section>
         ))}
 
-        <p className="ag-foot">
+        <p className="ag-foot ag-line">
           <span className="ag-dim">EOF</span> No data is shown here. Everything an agent reads or changes goes through the endpoint above, as
           the person who connected it, and every change is listed in that workspace&apos;s Settings.
         </p>
@@ -102,7 +106,7 @@ export function AgentView({ catalog: c, onExit }: { catalog: AgentCatalog; onExi
 
 function Row({ term, children }: { term: string; children: ReactNode }) {
   return (
-    <div className="ag-dl-row">
+    <div className="ag-dl-row ag-line">
       <dt>{term}</dt>
       <dd>{children}</dd>
     </div>
