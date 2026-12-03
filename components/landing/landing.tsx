@@ -10,6 +10,7 @@ import { Hero } from "./hero";
 import { miniRows } from "./mini-data";
 import { LandingNav } from "./nav";
 import { Problem } from "./problem";
+import { Proof } from "./proof";
 import { Seasons } from "./seasons";
 import { SmoothScroll } from "./smooth";
 import { GetStarted } from "./start";
@@ -26,6 +27,7 @@ export function Landing({ signedIn }: { signedIn: boolean }) {
       <LandingNav signedIn={signedIn} />
       <main>
         <Hero signedIn={signedIn} miniRows={rows} />
+        <Proof />
         <Problem />
         <Seasons miniRows={rows} />
         <Example />
