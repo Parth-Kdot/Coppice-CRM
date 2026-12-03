@@ -596,3 +596,64 @@ export function EngravedSeal(props: EngravedProps) {
     />
   );
 }
+
+// Agent mode: a dark screen with a prompt on it.
+export function EngravedPrompt(props: EngravedProps) {
+  return (
+    <Engraved
+      {...props}
+      shape={
+        <>
+          <path d="M8 9h32a2 2 0 0 1 2 2v22a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V11a2 2 0 0 1 2-2z" />
+          <path d="M18 41h12M24 35v6" />
+        </>
+      }
+      shade={<path d="M6 9h9v26H6z" />}
+      detail={
+        <>
+          <path d="M18 18l5 4-5 4" strokeWidth={1.6} />
+          <path d="M26 27h7" strokeWidth={1.6} />
+        </>
+      }
+    />
+  );
+}
+
+// Agent skills: a page with a folded corner and lines of instructions.
+export function EngravedSkill(props: EngravedProps) {
+  return (
+    <Engraved
+      {...props}
+      shape={
+        <>
+          <path d="M12 5h17l9 9v27a2 2 0 0 1-2 2H12a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z" />
+          <path d="M29 5v9h9" />
+        </>
+      }
+      shade={<path d="M10 5h8v38h-8z" />}
+      detail={<path d="M16 21h16M16 26h16M16 31h11M16 36h13" />}
+    />
+  );
+}
+
+// Code Mode: a lens over a pair of braces, finding the one tool to call.
+export function EngravedFind(props: EngravedProps) {
+  return (
+    <Engraved
+      {...props}
+      shape={
+        <>
+          <circle cx="21" cy="21" r="13" />
+          <path d="M30.500 30.500L42 42" />
+        </>
+      }
+      shade={<path d="M21 8a13 13 0 0 0 0 26z" />}
+      detail={
+        <>
+          <path d="M18 15c-2 0-2.500 1-2.500 2.500v1.500c0 1-.5 2-2 2 1.500 0 2 1 2 2v1.500c0 1.500.5 2.500 2.500 2.500" strokeWidth={1.4} />
+          <path d="M24 15c2 0 2.500 1 2.500 2.500v1.500c0 1 .5 2 2 2-1.500 0-2 1-2 2v1.500c0 1.500-.5 2.500-2.500 2.500" strokeWidth={1.4} />
+        </>
+      }
+    />
+  );
+}

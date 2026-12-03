@@ -5,12 +5,15 @@ import {
   EngravedClaim,
   EngravedDraft,
   EngravedFacts,
+  EngravedFind,
   EngravedImport,
   EngravedLog,
   EngravedPlug,
+  EngravedPrompt,
   EngravedQueue,
   EngravedSeal,
   EngravedSheet,
+  EngravedSkill,
   EngravedStats,
 } from "../ledger/icons";
 import { FEATURES } from "./copy";
@@ -30,6 +33,9 @@ const ICONS = {
   assistants: EngravedPlug,
   ask: EngravedAsk,
   capsule: EngravedSeal,
+  agentmode: EngravedPrompt,
+  skills: EngravedSkill,
+  codemode: EngravedFind,
 } as const;
 
 type FeatureItem = (typeof FEATURES.items)[number];

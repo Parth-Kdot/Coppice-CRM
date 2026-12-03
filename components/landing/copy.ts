@@ -228,9 +228,9 @@ export const AI = {
 
 export const FEATURES = {
   headline: "What is in the workspace today",
-  // The five shown before "See all features", in this order, by icon key. The rest follow when the
+  // The ones shown before "See all features", in this order, by icon key. The rest follow when the
   // list is opened, in the order below.
-  featured: ["assistants", "claim", "capsule", "import", "draft"],
+  featured: ["assistants", "agentmode", "skills", "codemode", "ask", "draft"],
   seeAll: "See all features",
   seeFewer: "Show fewer",
   items: [
@@ -305,6 +305,25 @@ export const FEATURES = {
       short: "Connect any assistant that supports remote MCP servers. It can do most of what you do in your workspace, as you.",
       tag: "Optional, off by default",
       detail: "An owner turns assistants on for the workspace. Each member decides whether their assistant may only read, or also make changes as them. Changes cover companies, contacts, claims, outreach, follow-ups, stages and imports, and for owners also facts, templates and the handoff. Permanent deletes need the member's yes. An assistant cannot change members, roles, the claim window, the AI settings or the assistants switch. Claims, outreach, stage moves and follow-up dates it makes are marked via assistant. Every change is listed in Settings for the whole team, and lines about who is leaving show to owners only. A member can disconnect it at any time.",
+    },
+    {
+      icon: "agentmode",
+      title: "Agent mode",
+      short: "One switch strips the site down to what an agent needs: where to connect, how to sign in, and every tool with what it does.",
+      detail: "Press Enable agent mode on this page, or open /agent. The same list is at /agent.json with each tool's input schema and at /llms.txt as plain text, so an agent can learn Coppice without clicking through a single screen.",
+    },
+    {
+      icon: "skills",
+      title: "Agent skills you can download",
+      short: "Four SKILL.md packages that teach an agent to work in Coppice and keep to its rules.",
+      detail: "Connect to Coppice, work the weekly follow-up queue, import an old sponsor tracker, and hand the year over to the next board. Each one tells the agent to claim before it contacts anyone, to propose rather than decide, and never to send email. They are listed at /skills/index.txt, and a test fails if a skill names a tool the server does not have.",
+    },
+    {
+      icon: "codemode",
+      title: "Code Mode for agents with small context",
+      short: "Two tools instead of fifty-four: search for the right one, then call it.",
+      tag: "Coming next",
+      detail: "search_tools finds the tools for a task, with their input schemas, and call_tool runs one by name. Every call goes through the same checks as calling the tool directly: the person's permissions, the claim rules, rate limits and the yes needed before anything permanent. Agents that want the full list still get it.",
     },
     {
       icon: "ask",
