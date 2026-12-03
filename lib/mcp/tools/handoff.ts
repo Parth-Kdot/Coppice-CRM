@@ -1,3 +1,4 @@
+import { CARD_AI_COMPANIES } from "@/lib/capsule/limits";
 import type { z } from "zod";
 import { aiUsage } from "@/lib/ai/run";
 import {
@@ -307,7 +308,10 @@ export async function startHandoffTool(principal: McpPrincipal, args: z.infer<ty
       status: data.status === "PUBLISHED" ? "published" : "draft",
       companies: data.companies,
       alreadyStarted: data.resumed,
-      next: "Companies past the first 60 already have plain cards. Call build_handoff_cards for the rest, then review the cards with get_handoff.",
+      next:
+        data.companies > CARD_AI_COMPANIES
+          ? `Companies past the first ${CARD_AI_COMPANIES} already have plain cards. Call build_handoff_cards for the rest, then review the cards with get_handoff.`
+          : "Call build_handoff_cards to make the cards, then review them with get_handoff.",
     });
   });
 }

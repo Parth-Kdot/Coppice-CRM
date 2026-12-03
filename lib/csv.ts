@@ -6,7 +6,7 @@ import { advisoryXactLock, withTenant, type Tenant } from "@/lib/db";
 import { findContained, loadSavedNames, type NameLookalike } from "@/lib/csv-contained";
 import { STATUS_HEADER, statusKey, statusValues } from "@/lib/import-stage";
 import { COMPANY_LIMITS, type ImportField } from "@/lib/limits";
-import { domainKey, groupLookAlikes, nameKey, orderedPair, type MatchReason } from "@/lib/duplicates";
+import { domainKey, emailDomainTypo, groupLookAlikes, nameKey, orderedPair, type MatchReason } from "@/lib/duplicates";
 import {
   companyFieldsSchema,
   contactFieldsSchema,
@@ -289,7 +289,12 @@ export function checkRows(table: Table, mapping: ImportMapping): ActionResult<Ch
 
       const checkedContact = errors.length ? { contact: null, warnings: [] } : checkContact(cell("contactName"), emailCell.email);
       const { contact } = checkedContact;
-      const warnings = cut && errors.length === 0 ? [...checkedContact.warnings, NOTES_CUT] : checkedContact.warnings;
+      const typoOf = contact?.email && company.success ? emailDomainTypo(contact.email, company.data.website) : null;
+      const warnings = [
+        ...checkedContact.warnings,
+        ...(cut && errors.length === 0 ? [NOTES_CUT] : []),
+        ...(typoOf ? [`Contact email's domain is close to the website, ${typoOf}, but not the same. Check it isn't a typo.`] : []),
+      ];
       const stageCell = mapping.stage === null || mapping.stage === undefined ? "" : at(mapping.stage);
       const stage = stageCell ? mapping.stageValues?.[statusKey(stageCell)] : undefined;
 
