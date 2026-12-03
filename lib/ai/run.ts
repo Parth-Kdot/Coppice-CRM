@@ -10,6 +10,8 @@ import { AI_OFF_MESSAGE } from "@/lib/ai/messages";
 import { SCOUT_RUNS_PER_DAY } from "@/lib/limits";
 import type { ActionResult } from "@/lib/validation";
 import { workspaceRow } from "@/lib/workspaces";
+import { isDemoWorkspace } from "@/lib/demo/create";
+import { DEMO_AI_MESSAGE, SCRIPTED_MODEL, scriptedReply } from "@/lib/demo/scripted-ai";
 
 // Every AI call in the app goes through runAi(). In order, it:
 // 1. refuses if the server has no API key for the feature's provider, or the workspace has AI
@@ -194,6 +196,11 @@ async function gateIn(tx: Prisma.TransactionClient, tenant: Tenant, feature: AiF
 // The check alone, for a feature that wants to refuse early, before work that makes no AI call
 // (Smart import's session, a brief's page fetches). It reserves nothing: runAi checks again.
 export async function aiGate(tenant: Tenant, feature: AiFeature): Promise<ActionResult> {
+  // The try-it workspace never reaches a model: features without a script stop here, before any
+  // page fetch or upload work they would do first.
+  if (await isDemoWorkspace(tenant.workspaceId)) {
+    return scriptedReply(feature) === undefined ? { ok: false, error: DEMO_AI_MESSAGE } : { ok: true, data: undefined };
+  }
   const config = configProblem(feature);
   if (config) return { ok: false, error: config };
   const now = await dbNow();
@@ -209,7 +216,9 @@ export type AiReservation = { id: string; feature: AiFeature };
 // a side effect before its AI call (the drafter claims the company) reserves first, then passes
 // the reservation to runAi, and releases it if the side effect is refused.
 export async function reserveAi(tenant: Tenant, feature: AiFeature): Promise<ActionResult<AiReservation>> {
-  const config = configProblem(feature);
+  const demo = await isDemoWorkspace(tenant.workspaceId);
+  if (demo && scriptedReply(feature) === undefined) return { ok: false, error: DEMO_AI_MESSAGE };
+  const config = demo ? null : configProblem(feature);
   if (config) return { ok: false, error: config };
   const now = await dbNow();
   return withTenant(tenant, async (tx): Promise<ActionResult<AiReservation>> => {
@@ -274,6 +283,7 @@ export async function runAiReached<S extends z.ZodType>(
   request: GenerateRequest<S>,
   options: RunOptions<z.output<S>> = {},
 ): Promise<{ result: AiResult<z.output<S>>; reachedModel: string | null }> {
+  if (await isDemoWorkspace(tenant.workspaceId)) return { result: await runScripted(tenant, request, options), reachedModel: null };
   let reservation = options.reservation;
   if (!reservation) {
     const reserved = await reserveAi(tenant, request.feature);
@@ -298,6 +308,17 @@ export async function runAiReached<S extends z.ZodType>(
   if (error === null && result.ok) return { result: { ok: true, data: result.data, model: result.model }, reachedModel: reached };
   const code = error ?? "invalid_output";
   return { result: { ok: false, error: options.messages?.[code] ?? (code === "broke_rules" ? BROKE_RULES : AI_ERROR_MESSAGES[code]) }, reachedModel: reached };
+}
+
+// The try-it workspace (lib/demo): no model is called and nothing leaves the server. The feature's
+// scripted reply goes through the request's schema and the caller's own checks, like a real one.
+// A reservation the caller already made is closed so it never stays RUNNING.
+async function runScripted<S extends z.ZodType>(tenant: Tenant, request: GenerateRequest<S>, options: RunOptions<z.output<S>>): Promise<AiResult<z.output<S>>> {
+  const parsed = request.schema.safeParse(scriptedReply(request.feature));
+  const error: AiRunError | null = parsed.success ? (options.accept?.(parsed.data) ?? null) : "invalid_output";
+  if (options.reservation) await finish(tenant, options.reservation.id, { model: SCRIPTED_MODEL, error, usage: null, latencyMs: 0 });
+  if (parsed.success && error === null) return { ok: true, data: parsed.data, model: SCRIPTED_MODEL };
+  return { ok: false, error: DEMO_AI_MESSAGE };
 }
 
 type Finished = {

@@ -72,9 +72,17 @@ export function Hero({ signedIn, miniRows, children }: { signedIn: boolean; mini
                 Open your workspaces
               </Link>
             ) : (
-              <Link href="/signin" className="lg-btn lg-btn-primary ld-btn-lg">
-                Sign in with Google
-              </Link>
+              <>
+                <Link href="/signin" className="lg-btn lg-btn-primary ld-btn-lg">
+                  Sign in with Google
+                </Link>
+                {/* A private copy of a made-up workspace, no sign-up (app/try/route.ts). */}
+                <form action="/try" method="post">
+                  <button type="submit" className="lg-btn ld-btn-lg">
+                    {HERO.tryDemo}
+                  </button>
+                </form>
+              </>
             )}
             <DemoVideo />
           </div>

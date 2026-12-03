@@ -17,6 +17,7 @@ export const HERO = {
   subhead:
     "Coppice is a shared outreach pipeline for teams that turn over every year. One officer claims each company, a queue brings it back on the date you chose, and the history stays in the workspace after the board graduates.",
   micro: "Free for student teams, with unlimited officers.",
+  tryDemo: "Try the demo workspace",
   exampleLabel: "Example workspace, made-up companies",
 };
 
