@@ -330,9 +330,24 @@
     font-size: var(--fs-1);
     color: var(--ink-2);
   }
+  /* The glyph keeps its size when a long label ("In conversation") wraps beside it. */
+  .lg-pipeline-label svg {
+    flex: none;
+  }
+  /* The panel has no padding of its own, so the line and the tiles bring theirs. */
+  .lg-pipeline > .lg-hint {
+    padding: 10px 20px 0;
+  }
+  .lg-pipeline-list {
+    padding: 0 20px 16px;
+  }
   @media (max-width: 760px) {
     .lg-pipeline-list {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      padding: 0 12px 12px;
+    }
+    .lg-pipeline > .lg-hint {
+      padding: 8px 12px 0;
     }
   }
 }
