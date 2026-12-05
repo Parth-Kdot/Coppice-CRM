@@ -30,7 +30,7 @@ export default async function SignInPage({ searchParams }: PageProps<"/signin">)
       </div>
       <main id="main" tabIndex={-1} className="lg-auth-main lg-page-enter">
         <h1 className="lg-auth-title">Coppice</h1>
-        <p className="lg-auth-sub">Your club&apos;s shared outreach book. Sign in with Google to open it.</p>
+        <p className="lg-auth-sub">Your team&apos;s shared sponsorship outreach pipeline. Sign in with Google to open it.</p>
         <GoogleSignInButton next={next} />
         <p className="lg-auth-who">Joining your club? Use the Google email your workspace owner invited.</p>
         <p className="lg-auth-who">

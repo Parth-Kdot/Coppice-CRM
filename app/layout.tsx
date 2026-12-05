@@ -20,9 +20,9 @@ const publicSans = Public_Sans({
   display: "swap",
 });
 
-const TITLE = "Coppice | A shared outreach pipeline for teams that turn over every year";
+const TITLE = "Coppice | A shared sponsorship outreach pipeline for teams that turn over every year";
 const DESCRIPTION =
-  "A shared outreach pipeline for student orgs and nonprofits. One officer claims each company, and the history stays when the board changes.";
+  "A shared sponsorship outreach pipeline for teams that turn over every year. One officer claims each company, and the history stays when the board changes.";
 
 export const metadata: Metadata = {
   metadataBase: siteUrl(),
