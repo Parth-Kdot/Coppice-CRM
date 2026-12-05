@@ -272,10 +272,10 @@ export const FEATURES = {
     },
     {
       icon: "draft",
-      title: "Drafts with a claim check",
+      title: "Drafts with the Claim Checker",
       short: "Two drafts from verified facts, checked before you send.",
       tag: "AI, optional",
-      detail: "The draft opens in your own Gmail or Outlook, or you can copy it. Under each draft the claim check marks numbers, links and history lines that no fact supports. It also accepts research brief items your team added to the company's notes and the company's own logged history, such as a move to Committed last year.",
+      detail: "The draft opens in your own Gmail or Outlook, or you can copy it. Under each draft the Claim Checker marks numbers, links and history lines that no fact supports. It also accepts research brief items your team added to the company's notes and the company's own logged history, such as a move to Committed last year.",
     },
     {
       icon: "brief",

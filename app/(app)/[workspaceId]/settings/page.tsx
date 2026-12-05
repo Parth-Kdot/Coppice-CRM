@@ -61,6 +61,7 @@ export async function generateMetadata({ params }: PageProps<"/[workspaceId]/set
 const AI_LEAD = "AI helps draft emails, read sheets and summarize your year. Nothing is sent while it's off.";
 function aiFeatureList(flags: { SHOW_RESEARCH_BRIEF: boolean; SHOW_PROSPECT_SCOUT: boolean }): string[] {
   return [
+    "Reading your sponsorship packet into a fact sheet",
     "Pitch drafts and the Claim Checker",
     ...(flags.SHOW_RESEARCH_BRIEF ? ["Who to contact research briefs"] : []),
     ...(flags.SHOW_PROSPECT_SCOUT ? ["Prospect Scout"] : []),
@@ -309,7 +310,7 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
                 <>
                   <p>{AI_LEAD}</p>
                   <AiFeatures items={aiFeatureList(flags)} />
-                  <p className="lg-hint">Saved as soon as you switch it, for everyone here. AI assistants (MCP) have their own switch, below.</p>
+                  <p className="lg-hint">Saved as soon as you switch it, for everyone here. AI assistants have their own switch, below.</p>
                 </>
               }
             />
@@ -463,23 +464,35 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
           </Disclosure>
         )}
 
-        <Disclosure summary="AI assistants (MCP)" count={workspace.mcpEnabled ? "On" : "Off"} data-tour="mcp" id="mcp">
+        <Disclosure summary="AI assistants" count={workspace.mcpEnabled ? "On" : "Off"} data-tour="mcp" id="mcp">
           <div className="lg-set-mcp">
             <p className="max-w-[66ch]">
+              Members can connect their own AI assistant to read this workspace and, if they allow it, make changes as them. It follows the same
+              rules as the member, and every change it makes is listed below.
+            </p>
+            <Disclosure variant="inline" summary="What an assistant can and cannot do">
+              <p className="max-w-[66ch]">
               Members can connect their own AI assistant (any that supports remote MCP servers) to read this workspace and, if they allow it,
               make changes as them: companies, contacts, claims, outreach, follow-ups, stages, imports and, for owners, facts, templates, research
               pages, template experiments and the year-end handoff. It follows the same rules as the member. Permanent deletes need the member&apos;s
               agreement, and an assistant cannot change members, roles, invitations, the claim window, the AI settings or this switch. Claims,
               outreach, stage moves and follow-up dates are marked &quot;via assistant&quot; in a company&apos;s history, and every change is listed below. Lines about who is leaving show to owners only.
-            </p>
+              </p>
+            </Disclosure>
             <p className="lg-mcp-privacy max-w-[66ch]">
               <WarningIcon size={16} />
               <span>
+                Everything an assistant reads here goes to the AI company behind it, under that company&apos;s terms. Coppice&apos;s own masking
+                does not apply.
+              </span>
+            </p>
+            <Disclosure variant="inline" summary="What an assistant can read">
+              <p className="max-w-[66ch]">
                 Everything an assistant reads here goes to the AI company behind it, under that company&apos;s terms: company names and
                 notes, contact names, emails and titles, the values a change replaced in the last hour, outreach notes, members&apos; names, facts, templates, stats and handoff cards. Owners&apos;
                 assistants also get members&apos; emails and unverified facts. Coppice&apos;s own masking does not apply.
-              </span>
-            </p>
+              </p>
+            </Disclosure>
             {/* The address and steps only help once assistants are allowed: folded away while it is off. */}
             {workspace.mcpEnabled ? (
               <>
