@@ -592,8 +592,8 @@ export function Tour(props: TourProps) {
             )}
           </span>
           <p className="lg-tour-count">
-            {tourName} · {coachNumber} of {coachTotal}
-            {!phone && <span className="lg-tour-keys"> · Alt+T returns here</span>}
+            {/* A tour of one card has nothing to count. */}
+            {coachTotal > 1 ? `${tourName} · ${coachNumber} of ${coachTotal}` : tourName}
           </p>
         </>
       )}
