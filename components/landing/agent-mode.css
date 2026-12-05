@@ -6,7 +6,6 @@
   display: inline-flex;
   align-items: center;
   gap: 10px;
-  margin-top: 14px;
   min-height: 34px;
   padding: 0 12px 0 10px;
   border: 1px solid var(--ink, #1c1b17);

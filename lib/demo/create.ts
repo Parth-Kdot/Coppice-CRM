@@ -24,7 +24,6 @@ export const DEMO_TTL_MS = 3 * 60 * 60 * 1000;
 // this many started in the last minute, across everyone.
 export const DEMO_MAX_LIVE = 300;
 export const DEMO_MAX_PER_MINUTE = 20;
-export const DEMO_BUSY_MESSAGE = "The demo is busy right now. Try again in a minute.";
 
 const DEMO_NAME = "Electrathon Racing (demo)";
 // The dates in the sponsor list were written as if today were this day; they are moved so the

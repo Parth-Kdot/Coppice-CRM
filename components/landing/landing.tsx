@@ -18,7 +18,7 @@ import { Trust, WhoAndName } from "./story";
 
 // The Coppice landing page at "/". Each section is its own client component with its own scroll
 // choreography, cleaned up with gsap.context. Smooth scrolling (Lenis) runs on this page only.
-export function Landing({ signedIn }: { signedIn: boolean }) {
+export function Landing({ signedIn, demoBusy = false }: { signedIn: boolean; demoBusy?: boolean }) {
   // The example queue's dates, counted from today here on the server (see mini-data.ts).
   const rows = miniRows(dayString(new Date()));
   return (
@@ -26,7 +26,7 @@ export function Landing({ signedIn }: { signedIn: boolean }) {
       <SmoothScroll />
       <LandingNav signedIn={signedIn} />
       <main>
-        <Hero signedIn={signedIn} miniRows={rows}>
+        <Hero signedIn={signedIn} demoBusy={demoBusy} miniRows={rows}>
           <Proof />
         </Hero>
         <Problem />

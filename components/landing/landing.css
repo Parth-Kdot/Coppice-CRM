@@ -1675,10 +1675,49 @@ html.lenis body {
 }
 
 /* ---------- Watch the demo ---------- */
+.ld-cta-more {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 22px;
+  margin-top: 16px;
+}
+.ld-demo-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--fs-2);
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: var(--edge);
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+.ld-demo-btn:hover {
+  text-decoration-color: currentColor;
+}
+.ld-demo-btn:focus-visible {
+  outline: 2px solid var(--moss);
+  outline-offset: 3px;
+}
 .ld-demo-btn svg {
   width: 14px;
   height: 14px;
   fill: currentColor;
+}
+.ld-busy {
+  margin-top: 14px;
+  padding: 10px 14px;
+  border: 1px solid var(--edge);
+  border-left: 3px solid var(--moss);
+  background: var(--sheet);
+  font-size: var(--fs-2);
 }
 .ld-demo {
   width: min(1120px, calc(100vw - 32px));
