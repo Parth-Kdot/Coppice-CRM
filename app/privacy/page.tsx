@@ -22,8 +22,7 @@ export default function PrivacyPage() {
       title="Privacy"
       intro={
         <p>
-          Coppice is a free student project in a pilot with a few clubs. This page says in plain words what it keeps, who else sees it,
-          and how to have it deleted.
+          Coppice is free for student teams. This page says in plain words what it keeps, who else sees it, and how to have it deleted.
         </p>
       }
     >

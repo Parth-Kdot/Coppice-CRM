@@ -168,7 +168,7 @@ export default async function WorkspacesPage() {
               <li className="lg-wspath">
                 <h2 className="lg-h3">Starting a new club?</h2>
                 <p>
-                  During the pilot, new workspaces are opened by request. Send a short note with your club&apos;s name and school. Once
+                  New workspaces are opened by request. Send a short note with your club&apos;s name and school. Once
                   you&apos;re approved, this page lets you create the workspace, and you become its owner who invites your officers.
                 </p>
                 <div className="lg-wspath-acts">
