@@ -37,8 +37,8 @@ export type { CopilotView } from "@/lib/copilot/answer";
 export { STARTERS, type Starter, type StarterId } from "@/lib/copilot/starters";
 export { COPILOT_ROWS } from "@/lib/copilot/query";
 
-export const COPILOT_NOT_CONFIGURED = "Ask Coppice isn't set up on this server yet. It needs a Groq key. The starter chips still work.";
-export const COPILOT_RATE_LIMITED = "Groq's free tier has reached its limit for the minute. Wait a minute, then try again.";
+export const COPILOT_NOT_CONFIGURED = "Ask Coppice isn't available right now. The starter chips still work.";
+export const COPILOT_RATE_LIMITED = "The AI service is busy this minute. Wait a minute, then try again.";
 const THREAD_NOT_FOUND = "Conversation not found.";
 const TURN_UNANSWERED = "That question didn't get an answer. Ask it again.";
 

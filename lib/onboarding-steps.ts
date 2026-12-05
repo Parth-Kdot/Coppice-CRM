@@ -299,7 +299,7 @@ export function aiSteps({ role, aiConfigured, aiOn, mcpOn, empty = false, resear
       kind: "coach",
       title: "AI is not set up yet",
       body: owner
-        ? "AI is not set up on this server yet, so drafting, checking and research are off. Everything else works."
+        ? "AI is not available right now, so drafting, checking and research are off. Everything else works."
         : "AI is not available here yet. Everything else works.",
       route: null,
       anchors: [],

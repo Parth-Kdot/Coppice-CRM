@@ -187,7 +187,7 @@ export function StepReading({ workspaceId, year, view, locked }: { workspaceId: 
   const aiCards = view.cards.filter((c) => c.source === "AI").length;
   const finished = !remaining;
   // Only owners see the handoff, so the reason says where to turn AI on.
-  const noAiReason = !ai?.on ? "off" : !ai.configured ? "AI isn't set up on this server yet." : null;
+  const noAiReason = !ai?.on ? "off" : !ai.configured ? "AI isn't available right now." : null;
 
   // When a call failed, the one Continue under the message is the way on, so the page does not show a second one.
   const retryHere = Boolean(readError && (readError.retryable || readError.rateLimited) && !busy);

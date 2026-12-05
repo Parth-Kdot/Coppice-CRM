@@ -290,7 +290,7 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
             (isOwner ? (
               <p className="lg-error !mt-0 mb-3">
                 <WarningIcon size={16} />
-                <span>AI isn&apos;t set up on this server yet: it needs a GEMINI_API_KEY. The switch is saved and takes effect once it is.</span>
+                <span>AI isn&apos;t available on Coppice right now. The switch is saved and takes effect once it is.</span>
               </p>
             ) : (
               <p className="mb-3">AI isn&apos;t available yet. Everything else works.</p>

@@ -251,7 +251,7 @@ export default async function CompanyPage({ params, searchParams }: PageProps<"/
       {canDraft &&
         (!configured ? (
           <p id="draft-email" className="lg-hint">
-            AI drafting isn&apos;t set up on this server. Everything else here works without it.
+            AI drafting isn&apos;t available right now. Everything else here works without it.
           </p>
         ) : !ai?.enabled ? null : (
           <DraftPanel
