@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Libre_Caslon_Text, Public_Sans } from "next/font/google";
 import { connection } from "next/server";
 import "./globals.css";
+import { siteUrl } from "@/lib/site-url";
 
 // Display: Libre Caslon Text, a printer's Caslon that suits a book of record. UI and data: Public
 // Sans, a plain grotesque with tabular figures. Both are self-hosted by next/font at build time.
@@ -22,21 +23,6 @@ const publicSans = Public_Sans({
 const TITLE = "Coppice | A shared outreach pipeline for teams that turn over every year";
 const DESCRIPTION =
   "A shared outreach pipeline for student orgs and nonprofits. One officer claims each company, and the history stays when the board changes.";
-
-// The site's public address, so share cards and canonical links are absolute. BETTER_AUTH_URL is set
-// wherever Google sign-in works; Vercel's production domain is the fallback, then localhost.
-function siteUrl(): URL {
-  const production = process.env.VERCEL_PROJECT_PRODUCTION_URL;
-  for (const candidate of [process.env.BETTER_AUTH_URL, production ? `https://${production}` : undefined]) {
-    if (!candidate) continue;
-    try {
-      return new URL(candidate);
-    } catch {
-      // A malformed value is skipped rather than breaking every page.
-    }
-  }
-  return new URL("http://localhost:3000");
-}
 
 export const metadata: Metadata = {
   metadataBase: siteUrl(),
