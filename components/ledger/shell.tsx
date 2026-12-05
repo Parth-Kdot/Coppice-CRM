@@ -542,7 +542,7 @@ export function WorkspaceShell({ workspaceId, workspaceName, workspaces, volume,
             <div className="lg-head-line">
               <div className="lg-book">
                 <WorkspaceSwitcher current={workspaceId} name={workspaceName} workspaces={workspaces} />
-                {volume && <span className="lg-book-volume">Volume {volume}</span>}
+                {volume && <span className="lg-book-volume">Board year {volume}</span>}
               </div>
               <SearchBar />
             </div>
