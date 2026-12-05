@@ -3,6 +3,7 @@ import { checkOwner } from "@/lib/authz";
 import { day } from "@/lib/dates";
 import { prisma } from "@/lib/db";
 import { WORKSPACES_SHOWN } from "@/lib/limits";
+import { enableAiWithinAllowance } from "@/lib/workspace-rules";
 
 // The workspace's own settings row, read once per request (React cache): the layout, the tab
 // titles, the page and the AI checks all ask for the same few columns, and a render now reads them
@@ -59,8 +60,11 @@ export async function setClaimWindow(userId: string, workspaceId: string, days: 
 }
 
 // The workspace's AI switch and its limit on AI calls per 30 days (lib/ai/run.ts). Owner only.
+// Switching it on is approved at once by a rule (lib/workspace-rules.ts): it is refused, with the
+// reason, when one of the workspace's owners already owns another workspace with AI on.
 export async function setAiSettings(userId: string, workspaceId: string, settings: { enabled: boolean; limit: number }): Promise<void> {
   await checkOwner(userId, workspaceId);
+  if (settings.enabled) return enableAiWithinAllowance(userId, workspaceId, settings.limit);
   await prisma.workspace.update({ where: { id: workspaceId }, data: { aiEnabled: settings.enabled, aiMonthlyLimit: settings.limit } });
 }
 

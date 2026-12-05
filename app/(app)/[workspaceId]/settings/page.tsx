@@ -310,7 +310,10 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
                 <>
                   <p>{AI_LEAD}</p>
                   <AiFeatures items={aiFeatureList(flags)} />
-                  <p className="lg-hint">Saved as soon as you switch it, for everyone here. AI assistants have their own switch, below.</p>
+                  <p className="lg-hint">
+                    Saved as soon as you switch it, for everyone here. Each person can own one workspace with AI on. AI assistants have their own
+                    switch, below.
+                  </p>
                 </>
               }
             />
