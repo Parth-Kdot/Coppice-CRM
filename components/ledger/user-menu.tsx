@@ -119,7 +119,7 @@ export function UserMenuPanel({
           </div>
         )}
         {showSwitch && (
-          <Link href="/workspaces" className="lg-menu-item" onClick={onClose}>
+          <Link href="/workspaces?list=1" className="lg-menu-item" onClick={onClose}>
             Switch workspace
           </Link>
         )}
