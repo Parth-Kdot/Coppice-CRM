@@ -149,9 +149,9 @@ describe("MoreLink labels", () => {
 describe("shortDue", () => {
   test.each([
     [0, "Due today"],
-    [1, "1d late"],
-    [9, "9d late"],
-    [111, "111d late"],
+    [1, "1d overdue"],
+    [9, "9d overdue"],
+    [111, "111d overdue"],
     [-1, "In 1d"],
     [-3, "In 3d"],
     [-30, "In 30d"],
@@ -161,7 +161,7 @@ describe("shortDue", () => {
 
   test("keeps the same sign as overdueText", () => {
     expect(overdueText(9)).toBe("9 days overdue");
-    expect(shortDue(9)).toBe("9d late");
+    expect(shortDue(9)).toBe("9d overdue");
     expect(overdueText(-3)).toBe("Due in 3 days");
     expect(shortDue(-3)).toBe("In 3d");
   });

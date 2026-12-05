@@ -10,7 +10,7 @@ export function Drawing({ kind }: { kind: Illustration }) {
         [0, 1, 2].map((i) => (
           <span key={i} className="lg-tour-art-row">
             <span className="lg-tour-art-bar" />
-            <span className="lg-tour-art-chip">{i === 0 ? "3d late" : "Due today"}</span>
+            <span className="lg-tour-art-chip">{i === 0 ? "3d overdue" : "Due today"}</span>
           </span>
         ))}
       {kind === "claim" && (
