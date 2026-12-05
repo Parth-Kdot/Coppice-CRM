@@ -1313,16 +1313,6 @@ html.lenis body {
   color: var(--ink-2);
   font-size: var(--fs-2);
 }
-/* Step 2's way in for a president: a mailto link, padded to a 44 px tap target. */
-.ld-start-steps .ld-start-request {
-  margin: 0 0 -12px;
-}
-.ld-start-request .lg-link {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  font-weight: 500;
-}
 .ld-faq {
   grid-column: 7 / -1;
 }

@@ -5,7 +5,6 @@ import { redirect } from "next/navigation";
 import { GoogleSignInButton } from "@/components/auth-buttons";
 import { SHOOTS_THREE, Stool } from "@/components/brand/stool";
 import { auth } from "@/lib/auth";
-import { workspaceRequestHref } from "@/lib/contact";
 import { safeNextPath } from "@/lib/validation";
 import "@/components/ledger/ledger.css";
 import "@/components/ledger/auth.css";
@@ -33,12 +32,7 @@ export default async function SignInPage({ searchParams }: PageProps<"/signin">)
         <p className="lg-auth-sub">Your team&apos;s shared sponsorship outreach pipeline. Sign in with Google to open it.</p>
         <GoogleSignInButton next={next} />
         <p className="lg-auth-who">Joining your club? Use the Google email your workspace owner invited.</p>
-        <p className="lg-auth-who">
-          Starting a new club?{" "}
-          <a href={workspaceRequestHref()} className="lg-link lg-auth-tap">
-            Request a workspace
-          </a>
-        </p>
+        <p className="lg-auth-who">Starting a new club? Sign in, then create your workspace.</p>
         <p className="lg-auth-who">
           By signing in you agree to the{" "}
           <Link href="/terms" className="lg-link lg-auth-tap">

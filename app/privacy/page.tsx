@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { TRUST } from "@/components/landing/copy";
 import { LegalPage, LegalSection } from "@/components/landing/legal-page";
-import { WORKSPACE_REQUEST_EMAIL, deletionRequestHref } from "@/lib/contact";
+import { CONTACT_EMAIL, deletionRequestHref } from "@/lib/contact";
 
 export const metadata: Metadata = {
   title: "Privacy",
@@ -112,7 +112,7 @@ export default function PrivacyPage() {
       <LegalSection title="Deleting your data and questions">
         <p>
           To have your account deleted, or a whole workspace you own, email{" "}
-          <a href={deletionRequestHref()}>{WORKSPACE_REQUEST_EMAIL}</a> from the Google email you sign in with. Your data is removed from
+          <a href={deletionRequestHref()}>{CONTACT_EMAIL}</a> from the Google email you sign in with. Your data is removed from
           the live database; backups age out on their own schedule. A workspace owner can also remove a member at any time in Settings.
         </p>
         <p>Questions about this page go to the same address.</p>
