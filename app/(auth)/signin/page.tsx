@@ -39,15 +39,20 @@ export default async function SignInPage({ searchParams }: PageProps<"/signin">)
             Request a workspace
           </a>
         </p>
+        <p className="lg-auth-who">
+          By signing in you agree to the{" "}
+          <Link href="/terms" className="lg-link lg-auth-tap">
+            Terms
+          </Link>
+          . The{" "}
+          <Link href="/privacy" className="lg-link lg-auth-tap">
+            Privacy page
+          </Link>{" "}
+          says what Coppice keeps.
+        </p>
         <nav aria-label="More" className="lg-auth-foot">
           <Link href="/" className="lg-link lg-auth-tap">
             Back to the home page
-          </Link>
-          <Link href="/privacy" className="lg-link lg-auth-tap">
-            Privacy
-          </Link>
-          <Link href="/terms" className="lg-link lg-auth-tap">
-            Terms
           </Link>
         </nav>
       </main>
