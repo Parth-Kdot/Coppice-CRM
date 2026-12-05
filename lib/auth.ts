@@ -13,16 +13,7 @@ import { cimdFetch } from "@/lib/mcp/cimd-fetch";
 import { guardClientLookup } from "@/lib/mcp/cimd-gate";
 import { endGrantsWithoutConsent } from "@/lib/mcp/connections";
 import { SCOPE_CHECKED_PATHS, registrationProblem, scopeProblem } from "@/lib/mcp/oauth-limits";
-
-// Only emails listed in WORKSPACE_CREATOR_EMAILS can create workspaces. Everyone else joins through
-// an invitation.
-export function canCreateWorkspace(email: string): boolean {
-  const allowed = (process.env.WORKSPACE_CREATOR_EMAILS ?? "")
-    .split(",")
-    .map((e) => e.trim().toLowerCase())
-    .filter(Boolean);
-  return allowed.includes(email.toLowerCase());
-}
+import { canCreateWorkspace } from "@/lib/workspace-rules";
 
 // Fail fast: a missing setting stops the server at startup with a clear message,
 // instead of breaking halfway through someone's sign-in.
@@ -36,8 +27,9 @@ function requireEnv(name: string): string {
 requireEnv("BETTER_AUTH_SECRET");
 
 const workspaces = organization({
+  // Anyone may create a workspace, up to the number one person may own (lib/workspace-rules.ts).
   // Enforced on the server, so hiding the create form is not the only guard.
-  allowUserToCreateOrganization: (user) => canCreateWorkspace(user.email),
+  allowUserToCreateOrganization: (user) => canCreateWorkspace({ id: user.id, email: user.email }),
   // Invitations are accepted from inside the app (the app never sends email).
   sendInvitationEmail: async () => {},
   invitationExpiresIn: 60 * 60 * 24 * 7,

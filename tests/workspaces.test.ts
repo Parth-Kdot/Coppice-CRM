@@ -1,6 +1,8 @@
 import { afterAll, afterEach, beforeEach, describe, expect, it, test, vi } from "vitest";
 import { acceptInvitation, createWorkspace } from "@/app/(app)/workspaces/actions";
 import { prisma } from "@/lib/db";
+import { DEMO_EMAIL_DOMAIN } from "@/lib/demo/create";
+import { DEMO_CANNOT_CREATE, OWNED_LIMIT_MESSAGE } from "@/lib/workspace-rules";
 import { form, redirectTo } from "./helpers/form";
 import { asUser, signedOut } from "./helpers/next-request";
 import { invite, resetAndSeed, roleOf } from "./helpers/seed";
@@ -27,7 +29,7 @@ afterAll(async () => {
   await prisma.$disconnect();
 });
 
-describe("createWorkspace (only listed emails can create)", () => {
+describe("createWorkspace (anyone may own up to two workspaces)", () => {
   const create = (name: string) => createWorkspace(null, form({ name }));
 
   it("says how long a name may be, in plain words, when it is too long", async () => {
@@ -48,15 +50,45 @@ describe("createWorkspace (only listed emails can create)", () => {
     expect(membership).toMatchObject({ userId: "ownerA", role: "owner" });
   });
 
-  it("refuses someone who isn't on the list, in workspace wording", async () => {
-    const result = await asUser("officerA", () => create("Sneaky Org"));
-    expect(result).toEqual({ ok: false, error: expect.stringContaining("workspace") });
-    expect(await prisma.workspace.count({ where: { name: "Sneaky Org" } })).toBe(0);
+  it("lets someone who is on no list create a workspace and own it", async () => {
+    const error = await asUser("officerA", () => create("Chess Club")).catch((e) => e);
+    const workspace = await prisma.workspace.findFirstOrThrow({ where: { name: "Chess Club" } });
+    expect(error).toEqual(redirectTo(`/${workspace.id}`));
+    const membership = await prisma.membership.findFirstOrThrow({ where: { workspaceId: workspace.id } });
+    expect(membership).toMatchObject({ userId: "officerA", role: "owner" });
+    // AI stays off until an owner switches it on.
+    expect(workspace.aiEnabled).toBe(false);
   });
 
-  it("refuses everyone when the list is empty", async () => {
+  it("refuses a third workspace for someone who already owns two, and says what to do", async () => {
+    await asUser("ownerB", () => create("Second Org")).catch((e) => e);
+    expect(await prisma.membership.count({ where: { userId: "ownerB", role: "owner" } })).toBe(2);
+    expect(await asUser("ownerB", () => create("Third Org"))).toEqual({ ok: false, error: OWNED_LIMIT_MESSAGE });
+    expect(await prisma.workspace.count({ where: { name: "Third Org" } })).toBe(0);
+  });
+
+  it("counts workspaces owned, so an officer in two workspaces can still create", async () => {
+    await prisma.membership.create({ data: { id: "m-officerA-b", workspaceId: "b", userId: "officerA", role: "member", createdAt: new Date() } });
+    await asUser("officerA", () => create("Chess Club")).catch((e) => e);
+    expect(await prisma.workspace.count({ where: { name: "Chess Club" } })).toBe(1);
+  });
+
+  it("lets a listed address go past two", async () => {
+    await asUser("ownerA", () => create("Second Org")).catch((e) => e);
+    await asUser("ownerA", () => create("Third Org")).catch((e) => e);
+    expect(await prisma.membership.count({ where: { userId: "ownerA", role: "owner" } })).toBe(3);
+  });
+
+  it("refuses a try-it demo visitor", async () => {
+    await prisma.user.create({ data: { id: "visitor", name: "Taylor", email: `visitor-x${DEMO_EMAIL_DOMAIN}`, emailVerified: true } });
+    expect(await asUser("visitor", () => create("From The Demo"))).toEqual({ ok: false, error: DEMO_CANNOT_CREATE });
+    expect(await prisma.workspace.count({ where: { name: "From The Demo" } })).toBe(0);
+  });
+
+  it("holds a formerly listed address to two once the list is empty", async () => {
     process.env.WORKSPACE_CREATOR_EMAILS = "";
-    expect(await asUser("ownerA", () => create("Robotics Club"))).toEqual(NOT_OK);
+    await asUser("ownerA", () => create("Second Org")).catch((e) => e);
+    expect(await asUser("ownerA", () => create("Third Org"))).toEqual({ ok: false, error: OWNED_LIMIT_MESSAGE });
   });
 
   test.for([
