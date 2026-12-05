@@ -5,11 +5,11 @@ import { WORKSPACE_REQUEST_EMAIL } from "@/lib/contact";
 
 export const metadata: Metadata = {
   title: "Terms",
-  description: "The short, plain terms for using Coppice during its free student pilot.",
+  description: "The short, plain terms for using Coppice.",
   alternates: { canonical: "/terms" },
 };
 
-// Short, plain terms for the pilot. No legalese on purpose: the people reading this are club officers.
+// Short, plain terms. No legalese on purpose: the people reading this are club officers.
 export default function TermsPage() {
   return (
     <LegalPage
@@ -17,19 +17,17 @@ export default function TermsPage() {
       title="Terms"
       intro={
         <p>
-          Coppice is a free student project, run as a pilot with a few clubs. By signing in you agree to these short terms. They are
-          written to be read, so please do.
+          By signing in you agree to these terms. They are short and written to be read.
         </p>
       }
     >
-      <LegalSection title="A pilot, offered as is">
+      <LegalSection title="Offered as is">
         <p>
-          Coppice is built and run by one student. It is offered as is, with no guarantee that it will always be available, bug free or
-          right for your needs. Features can change, and the pilot can end. If it ends, workspace owners will hear about it first whenever
-          possible.
+          Coppice is free, and it is offered as is, with no guarantee that it will always be available, bug free or right for your
+          needs. Features can change. If the service ever closes, workspace owners will hear about it first whenever possible.
         </p>
         <p>
-          Coppice is an independent student project and is not an official Purdue University product.
+          Coppice is independent and is not affiliated with or endorsed by any university.
         </p>
       </LegalSection>
 
@@ -63,7 +61,7 @@ export default function TermsPage() {
 
       <LegalSection title="Who can remove access">
         <p>
-          Each workspace owner decides who is in their workspace and can remove a member at any time. The person running Coppice can also
+          Each workspace owner decides who is in their workspace and can remove a member at any time. Coppice can also
           remove access to an account or a workspace that breaks these terms or puts other teams at risk.
         </p>
       </LegalSection>

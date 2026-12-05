@@ -14,7 +14,7 @@ import { useNotify } from "./providers";
 // A board slip, 64 px tall, and the whole of it is the link to the company (a stretched link; the
 // two buttons sit above it). First line: the name and the stage glyph button, which opens the slip's
 // menu (Move to, Claim, Release). With a mouse the button shows a "Move" label while hovered; on a
-// touch screen it is 44 px and says "Move" under the glyph. Second line: the compact due mark ("9d late", the full words in
+// touch screen it is 44 px and says "Move" under the glyph. Second line: the compact due mark ("9d overdue", the full words in
 // the title and for screen readers), or the industry in italics when no follow-up is set, and who
 // holds it ("You" or initials). A free slip shows Claim
 // only while hovered or focused; on a touch screen Claim lives in the menu. A refusal, from a claim

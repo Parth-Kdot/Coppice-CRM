@@ -26,8 +26,10 @@ export async function generateMetadata({ params }: PageProps<"/[workspaceId]">):
   return pageTitle(workspaceId, "Queue");
 }
 
-// Rows each group shows before "Show all".
+// Rows each group shows before "Show all". A group only one or two rows longer than that is shown
+// whole, so nobody presses "Show all 11" to see one more row.
 const FIRST = 10;
+const FIRST_SLACK = 2;
 
 // Workspace home: the follow-up queue. Due companies in groups, so a newcomer sees at once what is
 // theirs to do: Yours (due, held by you), Up for grabs (due, nobody holds them), then two collapsed
@@ -97,13 +99,14 @@ export default async function QueuePage({ params, searchParams }: PageProps<"/[w
 
   const moreHref = `${base}${queueQuery({ mine: false, never: false, all: null, upto: Math.min(upto + QUEUE_STEP, 200) })}`;
   const group = (g: QueueGroup, variant: RowVariant, label: string) => {
-    const hidden = g.rows.length - FIRST;
+    const first = g.rows.length <= FIRST + FIRST_SLACK ? g.rows.length : FIRST;
+    const hidden = g.rows.length - first;
     return (
       <ShowMore
         as="ul"
         listClassName="lg-qlist"
         listLabel={label}
-        initial={FIRST}
+        initial={first}
         label="follow-ups"
         moreText={g.count > g.rows.length ? `Show ${hidden} more` : undefined}
         after={<MoreLink href={moreHref} shown={g.rows.length} total={g.count} step={QUEUE_STEP} cap={200} />}
@@ -148,7 +151,7 @@ export default async function QueuePage({ params, searchParams }: PageProps<"/[w
   return (
     <QueueProvider today={today}>
       <div className="lg-queue">
-        <PageHead title="Follow-ups due" count={total > 0 ? total : undefined}>
+        <PageHead title="Queue" count={total > 0 ? total : undefined}>
           {/* The same choices as the phone tab bar's Add sheet (components/ledger/shell.tsx). */}
           <OverflowMenu
             label="Add companies"

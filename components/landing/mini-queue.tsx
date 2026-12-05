@@ -27,7 +27,7 @@ export function MiniQueue({ rows, name = "Example workspace" }: { rows: MiniRow[
       <div className="ldm-page">
         <header className="ldm-head">
           <p className="ldm-title">
-            {name}, <span className="ldm-vol">Volume 2026-27</span>
+            {name}, <span className="ldm-vol">2026-27</span>
           </p>
           <span className="ldm-search">
             <SearchIcon size={16} />

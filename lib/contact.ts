@@ -1,4 +1,4 @@
-// Where people write to Coppice: to ask for a new workspace during the pilot, and to ask for their
+// Where people write to Coppice: to ask for a new workspace, and to ask for their
 // data to be deleted. The owner can change this address here and every page picks it up.
 // Coppice never sends email itself; these are plain mailto links that open the visitor's own mail app.
 export const WORKSPACE_REQUEST_EMAIL = "parth6a1@gmail.com";
@@ -34,4 +34,9 @@ export function deletionRequestHref(): string {
     "Workspace name, if any: ",
   ].join("\n");
   return mailto("Coppice data deletion request", body);
+}
+
+// A plain "write to us" link, for the footer.
+export function contactHref(): string {
+  return `mailto:${WORKSPACE_REQUEST_EMAIL}?subject=${encodeURIComponent("A question about Coppice")}`;
 }

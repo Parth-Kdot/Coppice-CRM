@@ -208,7 +208,7 @@ export default async function CapsulePage({ params, searchParams }: PageProps<"/
             {archiveOn ? (
               <ArchiveAsk workspaceId={workspaceId} perDay={DAILY_ARCHIVE_QUESTIONS_PER_PERSON} />
             ) : (
-              <p className="lg-hint">Ask the Archive isn&apos;t set up on this server yet. Everything else on this page works.</p>
+              <p className="lg-hint">Ask the Archive isn&apos;t available right now. Everything else on this page works.</p>
             )}
           </div>
         </section>

@@ -95,6 +95,9 @@ export function InviteForm({ workspaceId, action }: { workspaceId: string; works
         action={formAction}
         className="lg-inviteform"
         data-tour="invite"
+        // The tour can outline this form (it adds data-tour-focus) before this part of the page has
+        // hydrated, when the Invite card is the one it resumes on. That attribute is expected.
+        suppressHydrationWarning
         onSubmit={(e) => {
           // A second press while the first is on its way does nothing (the button stays focusable).
           if (pending) e.preventDefault();

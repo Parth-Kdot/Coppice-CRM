@@ -1,7 +1,7 @@
 import { makeSignature } from "better-auth/crypto";
 import { headers } from "next/headers";
 import { auth } from "@/lib/auth";
-import { createDemoWorkspace, DEMO_BUSY_MESSAGE, isDemoEmail } from "@/lib/demo/create";
+import { createDemoWorkspace, isDemoEmail } from "@/lib/demo/create";
 
 // POST /try: the landing page's "Try the demo workspace" button. Makes the visitor their own
 // private copy of the demo workspace (lib/demo/create.ts), signs them in as that copy's throwaway
@@ -23,7 +23,8 @@ export async function POST(request: Request) {
 
   const copy = await createDemoWorkspace();
   if (!copy) {
-    return new Response(DEMO_BUSY_MESSAGE, { status: 503, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store", "Retry-After": "60" } });
+    // Back to the landing page, which shows the busy notice beside the button (components/landing/hero.tsx).
+    return redirectTo(request, "/?demo=busy#top-of-page");
   }
 
   // A real Better Auth session row for the throwaway user, with the same signed cookie Better Auth

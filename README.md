@@ -1,6 +1,6 @@
 # Coppice
 
-Coppice is a shared sponsor outreach workspace for student clubs whose officers change every year. Each company has one officer holding it, a queue brings it back on its follow-up date, and the history stays with the workspace when the board turns over. The name comes from coppicing, the old forestry practice of cutting a tree back to its stump so new stems grow from the same roots.
+Coppice is a shared sponsorship outreach pipeline for teams that turn over every year. Each company has one officer holding it, a queue brings it back on its follow-up date, and the history stays with the workspace when the board turns over. The name comes from coppicing, the old forestry practice of cutting a tree back to its stump so new stems grow from the same roots.
 
 ## Screenshots
 

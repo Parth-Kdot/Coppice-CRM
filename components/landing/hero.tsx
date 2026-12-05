@@ -16,7 +16,7 @@ import { MOTION_OK, setupGsap } from "./motion";
 // state: a queue made of made-up rows (the window's own title says it is an example), cropped to
 // its first few rows and fading into the paper. Under it sits whatever the page passes in (the
 // agents and schools strip), so the whole first screen fits without scrolling.
-export function Hero({ signedIn, miniRows, children }: { signedIn: boolean; miniRows: MiniRow[]; children?: ReactNode }) {
+export function Hero({ signedIn, demoBusy = false, miniRows, children }: { signedIn: boolean; demoBusy?: boolean; miniRows: MiniRow[]; children?: ReactNode }) {
   const root = useRef<HTMLElement>(null);
   const stool = useRef<SVGSVGElement>(null);
 
@@ -84,9 +84,17 @@ export function Hero({ signedIn, miniRows, children }: { signedIn: boolean; mini
                 </form>
               </>
             )}
-            <DemoVideo />
           </div>
-          <AgentModeButton />
+          {demoBusy && !signedIn && (
+            <p className="ld-busy" role="status">
+              {HERO.demoBusy}
+            </p>
+          )}
+          {/* The two quieter ways in sit on their own line, so the row above stays at two buttons. */}
+          <div className="ld-cta-more">
+            <DemoVideo />
+            <AgentModeButton />
+          </div>
           {!signedIn && <p className="ld-micro">{HERO.micro}</p>}
         </div>
         <div className="ld-hero-side">

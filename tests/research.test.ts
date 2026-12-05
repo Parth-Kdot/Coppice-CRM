@@ -387,7 +387,7 @@ describe("requestBrief", () => {
 
   it("returns the AI's failure, keeps the brief as FAILED so it still counts, and never shows it", async () => {
     fakeGemini(apiError(400, "bad request"), apiError(400, "bad request"));
-    expect(await ask(OWNER, [careersId])).toEqual({ ok: false, error: "The AI service refused this request. Tell the app admin." });
+    expect(await ask(OWNER, [careersId])).toEqual({ ok: false, error: "The AI service refused this request. If it keeps happening, let us know." });
     expect(await withTenant(OWNER, (tx) => tx.companyBrief.findMany({ select: { status: true, createdById: true } }))).toEqual([{ status: "FAILED", createdById: "ownerA" }]);
     expect(await latestBrief(OWNER, companyId)).toBeNull();
   });
@@ -402,7 +402,7 @@ describe("requestBrief", () => {
 
   it("is refused without an AI key", async () => {
     delete process.env.GEMINI_API_KEY;
-    expect(await ask(OWNER, [careersId])).toEqual({ ok: false, error: "AI isn't set up on this server yet." });
+    expect(await ask(OWNER, [careersId])).toEqual({ ok: false, error: "AI isn't available right now." });
   });
 
   it("needs two AI calls left in the workspace's limit", async () => {
@@ -780,7 +780,7 @@ describe("requestBrief: names and masked contacts are dropped in code", () => {
 
   it("the writing call failing after a good reading: both calls logged, the brief FAILED and not shown", async () => {
     fakeGemini(GOOD_RUN()[0], apiError(400, "Invalid argument", "INVALID_ARGUMENT"));
-    expect(await ask(OWNER, [careersId, givingId])).toEqual({ ok: false, error: "The AI service refused this request. Tell the app admin." });
+    expect(await ask(OWNER, [careersId, givingId])).toEqual({ ok: false, error: "The AI service refused this request. If it keeps happening, let us know." });
     const logged = await withTenant(OWNER, (tx) => tx.aiRun.findMany({ select: { feature: true, status: true, error: true }, orderBy: { createdAt: "asc" } }));
     expect(logged).toEqual([
       { feature: "RESEARCH_READ", status: "SUCCEEDED", error: null },

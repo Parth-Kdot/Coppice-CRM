@@ -22,7 +22,7 @@ export default function WorkspaceError({ error, retry }: { error: Error & { dige
         Something went wrong
       </h1>
       <p className="lg-sub mt-2">This page didn&apos;t load. Nothing you saved is lost. Try it again, or go back to the queue.</p>
-      {digest && <p className="lg-sub mt-2">If it keeps happening, send the owner this code: {digest}</p>}
+      {digest && <p className="lg-sub mt-2">If it keeps happening, send us this code: {digest}</p>}
       <p className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-3">
         <button type="button" onClick={() => retry()} className="lg-btn lg-btn-primary">
           Try again

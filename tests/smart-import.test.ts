@@ -1326,7 +1326,7 @@ describe("plain messages, and Continue only when it can help", () => {
   });
 
   it("without a Groq key, says plainly that Smart import isn't set up", () => {
-    expect(GROQ_NOT_CONFIGURED).toBe("Smart import isn't set up on this server yet. Ask the app admin. The normal import below still works.");
+    expect(GROQ_NOT_CONFIGURED).toBe("Smart import isn't available right now. The normal import below still works.");
     expect(GROQ_NOT_CONFIGURED).not.toMatch(/GROQ_API_KEY/);
   });
 });

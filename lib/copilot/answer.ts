@@ -48,7 +48,7 @@ export type BuiltView = {
 };
 
 const MANY_REPLY = "Several companies match that name.";
-const NOT_FOUND_REPLY = "I couldn't find a company with that name here.";
+const NOT_FOUND_REPLY = "We couldn't find a company with that name here.";
 
 export async function buildView(member: Membership, input: StoredIntent, notes: string[], now: Date): Promise<BuiltView> {
   let intent = input;
