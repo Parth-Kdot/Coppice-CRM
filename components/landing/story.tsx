@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useId, useState, type ReactNode } from "react";
 import { SHOOTS_FIVE, Stool } from "../brand/stool";
 import { AUDIENCE, NAME, TRUST } from "./copy";
@@ -76,8 +77,8 @@ function Accordion({ title, note, children }: { title: string; note?: string; ch
   );
 }
 
-// Trust, in my own voice where it is a choice I made. The note under it opens on request so the
-// section stays short.
+// Trust: four choices the team made. The privacy notes under it open on request so the section
+// stays short. A body may hold blank lines, which become separate paragraphs.
 export function Trust() {
   return (
     <section id="trust" className="ld-sec ld-trust" aria-labelledby="trust-title">
@@ -87,13 +88,14 @@ export function Trust() {
             <h2 id="trust-title" className="ld-h2">
               {TRUST.headline}
             </h2>
-            <p className="ld-sub">{TRUST.alsoOut}</p>
           </header>
           <ul className="ld-trust-list">
             {TRUST.items.map((item) => (
               <li key={item.title}>
                 <h3 className="ld-h3">{item.title}</h3>
-                <p>{item.body}</p>
+                {item.body.split("\n\n").map((para) => (
+                  <p key={para}>{para}</p>
+                ))}
               </li>
             ))}
           </ul>
@@ -102,13 +104,16 @@ export function Trust() {
         <div className="ld-priv-wrap">
           <Accordion title={TRUST.privacyTitle}>
             <ul className="ld-priv-list">
-              {TRUST.privacy.map((item) => (
+              {TRUST.privacyShort.map((item) => (
                 <li key={item.title}>
                   <h4>{item.title}</h4>
                   <p>{item.body}</p>
                 </li>
               ))}
             </ul>
+            <p className="ld-priv-more">
+              <Link href="/privacy#every-detail-by-feature">{TRUST.privacyMore}</Link>
+            </p>
           </Accordion>
 
           {TRUST.coming.length > 0 && (

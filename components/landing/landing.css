@@ -1223,6 +1223,19 @@ html.lenis body {
   color: var(--ink-2);
   font-size: var(--fs-2);
 }
+.ld-priv-more {
+  padding: 4px 4px 20px;
+  font-size: var(--fs-2);
+}
+.ld-priv-more a {
+  color: var(--moss);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+}
+.ld-priv-more a:hover {
+  text-decoration-thickness: 2px;
+}
 .ld-coming {
   list-style: none;
   padding: 4px 4px 20px;

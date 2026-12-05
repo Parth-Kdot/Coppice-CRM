@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { TRUST } from "@/components/landing/copy";
 import { LegalPage, LegalSection } from "@/components/landing/legal-page";
 import { WORKSPACE_REQUEST_EMAIL, deletionRequestHref } from "@/lib/contact";
 
@@ -7,6 +8,10 @@ export const metadata: Metadata = {
   description: "What Coppice stores, where it lives, what its optional AI sends to Google and Groq, and how to have your data deleted.",
   alternates: { canonical: "/privacy" },
 };
+
+// One full note is a long paragraph. Printed a sentence to a line it can be read and checked.
+// A sentence ends at a full stop that is followed by a space and a capital letter or an opening quote.
+const sentences = (body: string): string[] => body.split(/(?<=[.?!])\s+(?=[A-Z\u201C"])/);
 
 // Plain-language privacy page. Kept in step with the landing page's privacy notes
 // (components/landing/copy.ts) and the "What is sent to Google and Groq" panel in Settings.
@@ -78,8 +83,9 @@ export default function PrivacyPage() {
         </ul>
         <p>
           Masking can&apos;t catch a name you type yourself. A name written into a packet, a note on a draft request, a template or a draft
-          you edit and check again can reach Gemini, so leave names out of those. The full, detailed list is in Settings under AI, in
-          &ldquo;What is sent to Google and Groq&rdquo;.
+          you edit and check again can reach Gemini, so leave names out of those. The full, detailed list is at the end of this page, under{" "}
+          <a href="#every-detail-by-feature">Every detail, by feature</a>. Owners also find it in Settings under AI, in &ldquo;What is sent to
+          Google and Groq&rdquo;.
         </p>
         <p>
           An AI assistant a member connects to Coppice is separate, with its own switch in Settings that is also off by default. Whatever
@@ -111,6 +117,23 @@ export default function PrivacyPage() {
           the live database; backups age out on their own schedule. A workspace owner can also remove a member at any time in Settings.
         </p>
         <p>Questions about this page go to the same address.</p>
+      </LegalSection>
+
+      <LegalSection title="Every detail, by feature">
+        <p>
+          The sections above are the summary. These are the full notes, one subject at a time, for anyone who wants to check exactly what
+          is kept or sent.
+        </p>
+        {TRUST.privacy.map((item) => (
+          <div key={item.title}>
+            <h3 className="font-semibold text-ink">{item.title}</h3>
+            <ul>
+              {sentences(item.body).map((sentence) => (
+                <li key={sentence}>{sentence}</li>
+              ))}
+            </ul>
+          </div>
+        ))}
       </LegalSection>
 
       <LegalSection title="Changes">
