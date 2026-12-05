@@ -6,8 +6,7 @@ import { WEEKLY_BRIEF_PRIVACY } from "@/lib/weekly-brief/privacy";
 
 export const NAV_LINKS = [
   { href: "#how", label: "How it works" },
-  { href: "#example", label: "Live example" },
-  { href: "#ai", label: "Facts and drafts" },
+  { href: "#ai", label: "AI drafting" },
   { href: "#features", label: "Features" },
   { href: "#faq", label: "FAQ" },
 ];
@@ -15,8 +14,8 @@ export const NAV_LINKS = [
 export const HERO = {
   headline: "New board, same roots.",
   subhead:
-    "Coppice is a shared outreach pipeline for teams that turn over every year. One officer claims each company, a queue brings it back on the date you chose, and the history stays in the workspace after the board graduates.",
-  micro: "Free for student teams, with unlimited officers.",
+    "Coppice is a shared sponsorship outreach pipeline for teams that turn over every year. One officer claims each company, a queue brings it back on the date you chose, and the history stays in the workspace when the board changes.",
+  micro: "Free, with unlimited officers.",
   tryDemo: "Try the demo workspace",
   // Shown under the buttons when /try could not make a demo copy.
   demoBusy: "The demo is busy right now. Try again in a minute.",
@@ -54,8 +53,8 @@ export const PROBLEM = {
       title: "Duplicate rows",
       body: "\"Midland Tool and Die\" is in row 12 and \"midland tool & die\" is in row 140.",
       fix: "Look-alike names and websites are flagged and shown together, so you see both before anything is imported.",
-      note: "same company, four times",
-      sheet: { row: 140, cells: ["midland tool & die", "midlandtool.com", "www.midlandtool.com", "Sofia"] },
+      note: "same company, twice",
+      sheet: { row: 140, cells: ["midland tool & die", "midlandtool.com", "see row 12?", "Sofia"] },
     },
     {
       title: "History leaves with the board",
@@ -93,7 +92,7 @@ export const SEASONS = {
       title: "Send from your inbox, then log it",
       who: "Officer",
       body: "Record the channel, a note and a follow-up date, which starts at 7 days out. Saving the entry renews your claim. On the follow-up date the company is back in your queue.",
-      beats: ["Fill in the entry", "Save it to the ledger", "Follow up when it is due"],
+      beats: ["Fill in the entry", "Save it to the log", "Follow up when it is due"],
     },
     {
       season: "Summer",
@@ -180,27 +179,10 @@ export const SEASONS = {
   freeChip: "Claim",
 };
 
-export const EXAMPLE = {
-  headline: "Maya and Dev, same company, same second",
-  setting: "The Westfield Rocketry Club is a made-up student org with a 14-day claim window. Dunmore Engineering has never been contacted.",
-  when: "Wed, Oct 28, 9:02 AM",
-  company: "Dunmore Engineering",
-  until: "Nov 11",
-  refusal: "Held by Maya until Nov 11",
-  mayaNote: "Yours until Nov 11. Logging outreach renews it for another 14 days.",
-  devNote: "Held by Maya until Nov 11",
-  devNext: "Dev moves on to Calloway Foods, the next company down.",
-  after: [
-    { when: "Oct 28", title: "Maya sends and logs", body: "She writes from her own Gmail, logs the email and picks a follow-up on Nov 4, the 7 day default. The company moves to Contacted and her claim renews." },
-    { when: "Nov 4", title: "The queue brings it back", body: "It shows as due today on Maya's queue with her note under the name. On Dev's it reads Held by Maya, with no Claim button." },
-    { when: "Nov 6", title: "A reply, and a record", body: "Maya logs Priya's reply and moves the company to Replied. Next September the new chair reads the whole page, top to bottom." },
-  ],
-};
-
 // The AI section: what an owner and an officer do with a packet, and what the claim check marks.
 export const AI = {
   headline: "Facts you checked, drafts that stay inside them",
-  body: "An owner uploads the sponsorship packet as a PDF. Coppice lists the facts in it, each with the sentence and page it came from. Only facts an owner has verified can be used in a draft, and every draft is checked against them before it leaves your inbox.",
+  body: "An owner uploads the sponsorship packet as a PDF. Coppice lists the facts in it, each with the sentence and page it came from. Only facts an owner has verified can be used in a draft, and every draft is checked against them before you send it.",
   steps: [
     { title: "Read the packet", body: "A text PDF up to 3.5 MB and 40 pages. Each fact shows the quote it was read from, and whether that quote was found on the page." },
     { title: "Verify each fact", body: "An owner verifies, edits or deletes every fact. Edits count as verified, and a fact older than a year is marked stale." },
@@ -230,17 +212,17 @@ export const AI = {
 };
 
 export const FEATURES = {
-  headline: "What is in the workspace today",
+  headline: "What your team gets",
   // The ones shown before "See all features", in this order, by icon key. The rest follow when the
   // list is opened, in the order below.
-  featured: ["assistants", "agentmode", "skills", "codemode", "ask", "draft"],
+  featured: ["claim", "queue", "log", "import", "draft", "assistants"],
   seeAll: "See all features",
   seeFewer: "Show fewer",
   items: [
     {
       icon: "claim",
       title: "Claim before you contact",
-      short: "One officer holds a company at a time, and the database enforces it.",
+      short: "One officer holds a company at a time, so nobody gets pitched twice.",
       detail: "While a claim is live, nobody else can log outreach, change the stage or archive that company. Two clicks in the same second still produce one holder, and owners can release a claim from an officer who went quiet.",
     },
     {
@@ -266,7 +248,7 @@ export const FEATURES = {
       title: "Template stats, and one-change experiments",
       short: "Which pitch gets replies, read out in plain words, and a way to test a small change.",
       tag: "AI, optional",
-      detail: "The stats page shows each template's reply rate with its likely range, and says too few yet until a sample is big enough. Explain these numbers puts words around figures the page already shows. An owner can try a one-change variant of a template: code checks that it changes one thing, then it runs against the original while the log form suggests whichever has the fewest sends.",
+      detail: "The stats page shows each template's reply rate with its likely range, and says too few yet until a sample is big enough. Explain these numbers puts words around figures the page already shows. An owner can try a one-change variant of a template: Coppice checks that it changes one thing, then it runs against the original while the log form suggests whichever has the fewest sends.",
     },
     {
       icon: "import",
@@ -303,6 +285,20 @@ export const FEATURES = {
       detail: "An owner lists the pages Coppice may read, such as a company's careers or giving page, in Settings. A brief on a company's page lists its official ways in, and every line quotes the page it came from.",
     },
     {
+      icon: "scout",
+      title: "Prospect Scout",
+      short: "New companies to approach, each quoted from a page an owner approved.",
+      tag: "AI, optional",
+      detail: "An owner marks pages for Scout in Settings, such as another club's sponsor page. Find prospects lists the companies those pages name, each with the line that names it, and leaves out the ones you already have. Nothing becomes a company until a member adds it.",
+    },
+    {
+      icon: "monday",
+      title: "The Monday brief",
+      short: "Last week and the week ahead, at the top of the queue.",
+      tag: "AI, optional",
+      detail: "Once a week the queue opens with a short card: what went out, what came back, what is overdue, what is due by Sunday and which claims are about to end. Coppice counts every number itself, and the AI only writes the sentence around them.",
+    },
+    {
       icon: "assistants",
       title: "Works natively with your AI agents",
       short: "Connect any assistant that supports remote MCP servers. It can do most of what you do in your workspace, as you.",
@@ -313,19 +309,19 @@ export const FEATURES = {
       icon: "agentmode",
       title: "Agent mode",
       short: "One switch strips the site down to what an agent needs: where to connect, how to sign in, and every tool with what it does.",
-      detail: "Press Enable agent mode on this page, or open /agent. The same list is at /agent.json with each tool's input schema and at /llms.txt as plain text, so an agent can learn Coppice without clicking through a single screen.",
+      detail: "Press Enable agent mode on this page, or open /agent. The same list is at /agent.json and, as plain text, at /llms.txt, so an agent can learn Coppice without clicking through a single screen.",
     },
     {
       icon: "skills",
       title: "Agent skills you can download",
       short: "Four SKILL.md packages that teach an agent to work in Coppice and keep to its rules.",
-      detail: "Connect to Coppice, work the weekly follow-up queue, import an old sponsor tracker, and hand the year over to the next board. Each one tells the agent to claim before it contacts anyone, to propose rather than decide, and never to send email. They are listed at /skills/index.txt, and a test fails if a skill names a tool the server does not have.",
+      detail: "Connect to Coppice, work the weekly follow-up queue, import an old sponsor tracker, and hand the year over to the next board. Each one tells the agent to claim before it contacts anyone, to propose rather than decide, and never to send email. They are listed at /skills/index.txt.",
     },
     {
       icon: "codemode",
       title: "Code Mode for agents with small context",
-      short: "Two tools instead of fifty-four: search for the right one, then call it.",
-      detail: "search_tools finds the tools for a task, with their input schemas, and call_tool runs one by name. Every call goes through the same checks as calling the tool directly: the person's permissions, the claim rules, rate limits and the yes needed before anything permanent. Agents that want the full list still get it.",
+      short: "For agents that can only hold a few tools: one finds the right action, a second runs it.",
+      detail: "search_tools finds the tools for a task and call_tool runs one by name. Every call goes through the same checks as calling the tool directly: the person's permissions, the claim rules, rate limits and the yes needed before anything permanent. Agents that want the full list still get it.",
     },
     {
       icon: "ask",
@@ -338,7 +334,7 @@ export const FEATURES = {
       title: "A Time Capsule for the next board",
       short: "Your year as a keepsake, and a handoff the incoming board can read.",
       tag: "AI, optional",
-      detail: "Every member can page through a recap of the year: numbers counted by code from your outreach. At turnover an owner builds a handoff of relationship cards, a playbook and a re-contact calendar, approves each card, and publishes it. Optional AI reads the notes into the cards, and code keeps a line only if its quote is in the note. Anyone can then ask the archive a question and get an answer with the quotes behind it.",
+      detail: "Every member can page through a recap of the year, with every number counted from your own outreach log. At turnover an owner builds a handoff of relationship cards, a playbook and a re-contact calendar, approves each card, and publishes it. Optional AI reads the notes into the cards, and a line is kept only if its quote is in the note. Anyone can then ask the archive a question and get an answer with the quotes behind it.",
     },
   ],
 };
@@ -407,13 +403,21 @@ export const START = {
   steps: [
     { title: "Sign in with Google", body: "One click, with no new password to remember." },
     { title: "Join your chair's workspace", body: "New workspaces are opened by request. Once yours exists, officers sign in with the invited email address and press Join.", request: "Starting a new club? Request a workspace" },
-    { title: "Invite your officers and set your claim window", body: "Owners invite officers by email address and set the claim window, 1 to 60 days, 14 by default. Coppice does not send the invite, so tell them to sign in." },
+    { title: "Invite your officers and set your claim window", body: "Owners invite officers by email address and set the claim window, 1 to 60 days, 14 by default. Coppice never sends email, so Settings gives you an invite message to copy and send yourself." },
     { title: "Import your sheet and start claiming", body: "Upload last year's CSV, review any duplicate groups, then press Claim on the first company you plan to contact." },
   ],
 };
 
 export const FAQ = [
-  { q: "Is Coppice free?", a: "Yes for student teams, with no limit on how many officers you add." },
+  { q: "Is Coppice free?", a: "Yes. There is no paid plan, for student teams or anyone else, and no limit on how many officers you add." },
+  {
+    q: "How do we get a workspace?",
+    a: "New workspaces are opened by request. Use the Request a workspace link in the steps beside this, and once yours exists, officers sign in with the email address you invited and press Join.",
+  },
+  {
+    q: "Who can see our data?",
+    a: "Only the members of your workspace. Every workspace is separated inside the database, so another team's accounts cannot read your companies, notes or members. Officers do not see other members' email addresses, and your contacts never get a login.",
+  },
   { q: "Does Coppice send email?", a: "No. Drafts open in your own Gmail or Outlook, and you send them from your own address. Coppice only records that you reached out, when you tell it." },
   {
     q: "What happens when a claim expires?",
@@ -427,23 +431,31 @@ export const FAQ = [
     q: "What happens at board turnover?",
     a: "The workspace and everything in it stays. The outgoing chair makes the incoming chair an Owner in Settings, then steps down to Officer or leaves, and the new board can open any company to read its outreach entries, notes and stage changes. Claims held by someone who leaves the workspace are released. The Time Capsule gathers the year into a handoff the owners approve and publish, so the new board starts from what the old one learned.",
   },
+  {
+    q: "What are the AI limits?",
+    a: "AI is off until an owner turns it on. A workspace then gets 300 AI calls in every 30 days unless the owner changes that number, and each person has a daily limit on drafts, research briefs and questions. Everything else in Coppice works with AI off.",
+  },
+  {
+    q: "Can we leave, and what happens to our data?",
+    a: "An owner can delete the workspace and everything in it from Settings at any time, and anyone can ask for their account to be deleted through the Privacy page. There is no export button yet.",
+  },
 ];
 
 export const FINAL = {
-  headline: "Put your sheet in, claim a company, and leave the next board something to read.",
+  headline: "Leave the next board something to read.",
   subhead: "Setting up takes a Google sign-in and a CSV.",
 };
 
 export const FOOTER = {
-  tagline: "Coppice. Capisce?",
+  tagline: "New board, same roots.",
   pronunciation: "KOP-iss",
+  // The nav above already lists the page's sections, so the footer carries what it lacks.
   links: [
-    { href: "#how", label: "How it works" },
-    { href: "#example", label: "Live example" },
-    { href: "#ai", label: "Facts and drafts" },
     { href: "#features", label: "Features" },
     { href: "#faq", label: "FAQ" },
   ],
+  contact: "Contact",
+  agentMode: "Agent mode",
   builder: "We built Coppice after running sponsorship outreach out of a shared sheet.",
   disclaimer: "Coppice is independent and is not affiliated with or endorsed by any university.",
   copyright: "© 2026 Coppice",
@@ -460,7 +472,6 @@ export const PROOF = {
     { id: "cursor", name: "Cursor" },
     { id: "copilot", name: "GitHub Copilot" },
     { id: "gemini", name: "Gemini CLI" },
-    { id: "devin", name: "Devin" },
   ],
   schoolsTitle: "Trusted by teams at",
   schools: ["Purdue University", "University of Michigan", "University of Waterloo", "Vanderbilt University", "Carnegie Mellon University", "New York University", "University of Toronto"],

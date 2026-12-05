@@ -11,10 +11,12 @@ import {
   EngravedPlug,
   EngravedPrompt,
   EngravedQueue,
+  EngravedScout,
   EngravedSeal,
   EngravedSheet,
   EngravedSkill,
   EngravedStats,
+  EngravedWeek,
 } from "../ledger/icons";
 import { FEATURES } from "./copy";
 
@@ -36,6 +38,8 @@ const ICONS = {
   agentmode: EngravedPrompt,
   skills: EngravedSkill,
   codemode: EngravedFind,
+  scout: EngravedScout,
+  monday: EngravedWeek,
 } as const;
 
 type FeatureItem = (typeof FEATURES.items)[number];
@@ -56,7 +60,7 @@ function Entry({ item }: { item: FeatureItem }) {
 }
 
 // Features: one ruled column. The engraved icon sits in the margin, the title and its one line in
-// the middle, and the detail on the right. The five features that set Coppice apart show first;
+// the middle, and the detail on the right. The six features a team uses most show first;
 // the rest wait behind "See all features", a plain details element, so it needs no script.
 export function Features() {
   const featured: readonly string[] = FEATURES.featured;

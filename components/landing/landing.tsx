@@ -3,7 +3,6 @@ import "../ledger/ledger.css";
 import "./landing.css";
 import "./mini.css";
 import { AiSection } from "./ai";
-import { Example } from "./example";
 import { Features } from "./features";
 import { Final } from "./final";
 import { Hero } from "./hero";
@@ -31,7 +30,6 @@ export function Landing({ signedIn, demoBusy = false }: { signedIn: boolean; dem
         </Hero>
         <Problem />
         <Seasons miniRows={rows} />
-        <Example />
         <AiSection />
         <Features />
         <WhoAndName />

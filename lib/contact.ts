@@ -35,3 +35,8 @@ export function deletionRequestHref(): string {
   ].join("\n");
   return mailto("Coppice data deletion request", body);
 }
+
+// A plain "write to us" link, for the footer.
+export function contactHref(): string {
+  return `mailto:${WORKSPACE_REQUEST_EMAIL}?subject=${encodeURIComponent("A question about Coppice")}`;
+}
