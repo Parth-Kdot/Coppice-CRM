@@ -61,4 +61,4 @@ Kind is one of Bug, Confusion, Request or Praise. Blocked work is Yes when the p
 
 - Check the week against the done-when list: every officer signed in, last year's sheet imported, outreach logged by more than one officer, and follow-ups coming back on their dates.
 - Rank the open issues by how often they blocked work, then by how many people hit them.
-- Workspace creation is open (decided Dec 4, 2026): any signed-in person can own up to 2 workspaces, and one of them can have AI on. Addresses in `WORKSPACE_CREATOR_EMAILS` skip both limits.
+- The workspace creation question was answered by the owner on Dec 4, 2026. Option B, where only the addresses in `WORKSPACE_CREATOR_EMAILS` could create a workspace, is retired. Option A is live: any signed-in person can own up to 2 workspaces, and one of them can have AI on. Listed addresses skip both limits.
