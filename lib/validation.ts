@@ -161,6 +161,9 @@ export const aiSettingsSchema = z.object({
     .max(AI_LIMIT_MAX, `Use 0 to ${AI_LIMIT_MAX}.`),
 });
 
+// An owner's answer to "Need more?" (lib/ai/need-more.ts): would the club pay for more AI calls.
+export const needMoreSchema = z.object({ workspaceId: id, answer: z.enum(["YES", "MAYBE", "NO"]) });
+
 // The switch for outside AI assistants (MCP), owner only: a checkbox, "on" when ticked.
 export const mcpSettingsSchema = z.object({
   workspaceId: id,
