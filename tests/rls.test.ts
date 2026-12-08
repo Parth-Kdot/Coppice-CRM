@@ -35,6 +35,7 @@ const TENANT_TABLES = [
   "ProspectRun",
   "ProspectRunPage",
   "ProspectCandidate",
+  "AiLimitEvent",
 ] as const;
 
 async function seedTenantRows(tenant: Tenant, suffix: string) {
