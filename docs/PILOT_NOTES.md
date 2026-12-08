@@ -11,7 +11,7 @@ Pilot dates: start ____________, end ____________.
 Before the first day:
 
 1. Pick the chair. Add the chair and every officer taking part as test users on the Google sign-in consent screen. It is in Testing mode, so anyone not on that list cannot sign in.
-2. Sign in with an address listed in `WORKSPACE_CREATOR_EMAILS`, create the club's workspace, and invite the chair as an Owner in Settings. Coppice sends no email, so tell the chair yourself.
+2. Sign in, create the club's workspace, and invite the chair as an Owner in Settings. Coppice sends no email, so tell the chair yourself. The chair can also create it themselves.
 3. The chair signs in with Google, opens Your workspaces and presses Join. A workspace can have several Owners, so whoever created it can stay one.
 4. The chair invites the officers the same way, and each one signs in and presses Join.
 5. Leave AI and assistants off for the week. The core loop is what is being tested.
@@ -61,4 +61,4 @@ Kind is one of Bug, Confusion, Request or Praise. Blocked work is Yes when the p
 
 - Check the week against the done-when list: every officer signed in, last year's sheet imported, outreach logged by more than one officer, and follow-ups coming back on their dates.
 - Rank the open issues by how often they blocked work, then by how many people hit them.
-- One question for the owner, answered only by him: keep Option B, where only the addresses in `WORKSPACE_CREATOR_EMAILS` can create a workspace, or switch to Option A, where any signed-in user can create up to 2? Nothing changes until he says yes.
+- The workspace creation question was answered by the owner on Dec 4, 2026. Option B, where only the addresses in `WORKSPACE_CREATOR_EMAILS` could create a workspace, is retired. Option A is live: any signed-in person can own up to 2 workspaces, and one of them can have AI on. Listed addresses skip both limits.

@@ -402,7 +402,7 @@ export const START = {
   note: "You need a Google account and last year's sheet, if you have one.",
   steps: [
     { title: "Sign in with Google", body: "One click, with no new password to remember." },
-    { title: "Join your chair's workspace", body: "New workspaces are opened by request. Once yours exists, officers sign in with the invited email address and press Join.", request: "Starting a new club? Request a workspace" },
+    { title: "Create your workspace, or join your chair's", body: "A chair names the workspace and becomes its Owner. Officers sign in with the email address they were invited by and press Join." },
     { title: "Invite your officers and set your claim window", body: "Owners invite officers by email address and set the claim window, 1 to 60 days, 14 by default. Coppice never sends email, so Settings gives you an invite message to copy and send yourself." },
     { title: "Import your sheet and start claiming", body: "Upload last year's CSV, review any duplicate groups, then press Claim on the first company you plan to contact." },
   ],
@@ -412,7 +412,7 @@ export const FAQ = [
   { q: "Is Coppice free?", a: "Yes. There is no paid plan, for student teams or anyone else, and no limit on how many officers you add." },
   {
     q: "How do we get a workspace?",
-    a: "New workspaces are opened by request. Use the Request a workspace link in the steps beside this, and once yours exists, officers sign in with the email address you invited and press Join.",
+    a: "Sign in with Google and create one. You become its Owner and invite your officers by email address. One person can own up to two workspaces.",
   },
   {
     q: "Who can see our data?",
@@ -433,7 +433,7 @@ export const FAQ = [
   },
   {
     q: "What are the AI limits?",
-    a: "AI is off until an owner turns it on. A workspace then gets 300 AI calls in every 30 days unless the owner changes that number, and each person has a daily limit on drafts, research briefs and questions. Everything else in Coppice works with AI off.",
+    a: "AI is off until an owner turns it on. It works at once, and each person can own one workspace with AI on. A workspace then gets 300 AI calls in every 30 days unless the owner changes that number, and each person has a daily limit on drafts, research briefs and questions. Everything else in Coppice works with AI off.",
   },
   {
     q: "Can we leave, and what happens to our data?",

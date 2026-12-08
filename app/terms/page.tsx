@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { LegalPage, LegalSection } from "@/components/landing/legal-page";
-import { WORKSPACE_REQUEST_EMAIL } from "@/lib/contact";
+import { CONTACT_EMAIL } from "@/lib/contact";
 
 export const metadata: Metadata = {
   title: "Terms",
@@ -68,7 +68,7 @@ export default function TermsPage() {
 
       <LegalSection title="Questions">
         <p>
-          Write to <a href={`mailto:${WORKSPACE_REQUEST_EMAIL}`}>{WORKSPACE_REQUEST_EMAIL}</a>. If these terms change, the date at the top
+          Write to <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>. If these terms change, the date at the top
           changes with them.
         </p>
       </LegalSection>

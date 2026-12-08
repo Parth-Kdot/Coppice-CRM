@@ -167,7 +167,7 @@ function pageItems(workspaceId: string, query: string, askOn: boolean, scoutOn: 
       : []),
     { kind: "page", key: "capsule", label: "Go to Time Capsule", hint: "Your year, and the handoff", href: `${base}/capsule`, words: "time capsule year recap wrapped handoff turnover archive playbook", icon: <CapsuleIcon size={18} /> },
     { kind: "page", key: "settings", label: "Go to Settings", hint: "Members and claim window", href: `${base}/settings`, words: "settings members invite claim window ai owner", icon: <SettingsIcon size={18} /> },
-    { kind: "page", key: "workspaces", label: "Switch workspace", hint: "Your workspaces", href: "/workspaces", words: "switch workspace workspaces club team", icon: <UserIcon size={18} /> },
+    { kind: "page", key: "workspaces", label: "Switch workspace", hint: "Your workspaces", href: "/workspaces?list=1", words: "switch workspace workspaces club team", icon: <UserIcon size={18} /> },
   ];
   const tokens = query.toLowerCase().split(/\s+/).filter(Boolean);
   const found =

@@ -54,7 +54,7 @@ The queue at phone width (375 px).
 
 ### The core pipeline
 
-- **Workspaces and roles.** Each club gets its own workspace with Owners and Officers. Sign-in is Google. Coppice never sends email, so an Owner invites an officer by Google address in Settings, and the officer accepts under Your workspaces. Only the addresses listed in `WORKSPACE_CREATOR_EMAILS` can create a workspace.
+- **Workspaces and roles.** Each club gets its own workspace with Owners and Officers. Sign-in is Google. Coppice never sends email, so an Owner invites an officer by Google address in Settings, and the officer accepts under Your workspaces. Any signed-in person can create a workspace and own up to two. An Owner can switch AI on at once, unless one of the workspace's owners already owns another workspace with AI on; addresses listed in `WORKSPACE_CREATOR_EMAILS` skip both limits.
 - **Companies.** Add one by hand (Coppice shows look-alikes, archived ones included, before saving), keep contacts and notes, move a company through its stages (Not contacted, Contacted, Replied, In conversation, Committed, Declined), archive it. Search opens with `/` or Ctrl K from any screen. When someone changes a company's name, industry, website or notes, or a contact's name, email or title, the company page keeps the value it replaced for one hour, with a Restore button for anyone who can edit it. Only the latest previous value of each field is kept. After the hour it is never shown again, and it is deleted, usually within minutes and otherwise by a daily cleanup.
 - **CSV import.** Bring in last year's spreadsheet. Coppice guesses the columns, lets you fix the mapping, rejects rows it cannot use with a reason, and shows look-alike companies (same name or same website, in the file or already in Coppice) so a person decides what counts as a duplicate.
 - **Claims.** Before you reach out to a company, you claim it. Everyone can see who holds it and until when. The claim lapses if nothing is logged within the workspace's claim window (14 days unless an Owner changes it). Two officers pressing Claim at the same moment cannot both win. If your claim lapses and nobody has claimed it since, you can still log outreach on it, and logging claims it for you again. Once someone else claims it, your log is refused and nothing is saved.
@@ -187,7 +187,7 @@ The command prints a line that starts with `better-auth.session_token=`. In your
 SEED_OWNER_EMAIL=you@gmail.com npm run db:seed
 ```
 
-Add the same address to `WORKSPACE_CREATOR_EMAILS` if you also want to create your own workspace.
+Any signed-in person can create a workspace. Add an address to `WORKSPACE_CREATOR_EMAILS` to let it go past the limits on workspaces and AI described below.
 
 ### The demo data
 
@@ -275,7 +275,7 @@ Set these in Vercel (names only):
 - `DATABASE_POOL_MAX` (optional): connections one server instance may hold, 1 to 50, default 5.
 - `BETTER_AUTH_SECRET` and `BETTER_AUTH_URL`: the secret, and the public site address. Assistant tokens are bound to `<BETTER_AUTH_URL>/api/mcp`.
 - `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
-- `WORKSPACE_CREATOR_EMAILS`: comma-separated addresses that may create workspaces.
+- `WORKSPACE_CREATOR_EMAILS`: comma-separated addresses that skip the limits of two owned workspaces and one workspace with AI on.
 - `GEMINI_API_KEY` and `GROQ_API_KEY` (both optional).
 - `CRON_SECRET` (optional): if set, only Vercel Cron, which sends it, may run the daily cleanup described below.
 

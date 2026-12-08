@@ -74,7 +74,7 @@ export function WorkspaceSwitcher({ current, name, workspaces, variant = "head" 
                 );
               })}
               <li>
-                <Link href="/workspaces" className="lg-omenu-item lg-wscard-all" onClick={() => setOpen(false)}>
+                <Link href="/workspaces?list=1" className="lg-omenu-item lg-wscard-all" onClick={() => setOpen(false)}>
                   <span className="lg-omenu-label">All workspaces</span>
                 </Link>
               </li>

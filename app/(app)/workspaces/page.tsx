@@ -6,12 +6,11 @@ import { SignOutButton } from "@/components/auth-buttons";
 import { Disclosure } from "@/components/ledger/disclosure";
 import { LogoMark } from "@/components/brand/logo";
 import { Empty } from "@/components/ledger/shared";
-import { canCreateWorkspace } from "@/lib/auth";
 import { requireUser, roleLabel, type Role } from "@/lib/authz";
-import { WORKSPACE_REQUEST_EMAIL, workspaceRequestHref } from "@/lib/contact";
 import { prisma } from "@/lib/db";
 import { WORKSPACE_NAME_MAX, WORKSPACES_SHOWN } from "@/lib/limits";
 import { toRole } from "@/lib/roles";
+import { createRefusal } from "@/lib/workspace-rules";
 import { listMyWorkspaces } from "@/lib/workspaces";
 import { acceptInvitation, createWorkspace } from "./actions";
 import "@/components/ledger/ledger.css";
@@ -34,7 +33,9 @@ function initials(name: string): string {
   return letters.toUpperCase();
 }
 
-export default async function WorkspacesPage() {
+// "?list=1" is how the links inside the app ask for this list, so someone with one workspace can
+// still reach the New workspace form. Without it, one workspace and nothing to decide opens it.
+export default async function WorkspacesPage({ searchParams }: { searchParams: Promise<{ list?: string | string[] }> }) {
   const user = await requireUser();
 
   // Oldest membership first, up to WORKSPACES_SHOWN, the same cap as the header's switcher.
@@ -50,10 +51,11 @@ export default async function WorkspacesPage() {
       })
     : [];
 
-  const canCreate = canCreateWorkspace(user.email);
-  // One workspace and nothing to decide: open it. (Someone who may create workspaces stays, so the
-  // "New workspace" form is reachable.)
-  if (memberships.length === 1 && invitations.length === 0 && !canCreate) redirect(`/${memberships[0].workspace.id}`);
+  // One workspace and nothing to decide: open it.
+  if (memberships.length === 1 && invitations.length === 0 && !(await searchParams).list) redirect(`/${memberships[0].workspace.id}`);
+  // Anyone may create a workspace until they own as many as one person may (lib/workspace-rules.ts).
+  const createBlocked = await createRefusal(user);
+  const canCreate = createBlocked === null;
   const nothingHere = memberships.length === 0 && invitations.length === 0;
 
   const createForm = (
@@ -87,7 +89,7 @@ export default async function WorkspacesPage() {
       <div className="lg-double-rule" />
 
       <main id="main" tabIndex={-1} className="lg-wsmain lg-page-enter">
-        <h1 className="lg-h1">{nothingHere ? (canCreate ? "Create your workspace" : "Welcome to Coppice") : "Your workspaces"}</h1>
+        <h1 className="lg-h1">{nothingHere ? "Welcome to Coppice" : "Your workspaces"}</h1>
 
         {memberships.length > 0 && (
           <>
@@ -140,10 +142,10 @@ export default async function WorkspacesPage() {
           </section>
         )}
 
-        {nothingHere && !canCreate && (
+        {nothingHere && (
           <div className="lg-wsnone">
             <Empty kind="no-workspace">
-              <p className="lg-empty-title">You&apos;re signed in. Next, get linked to your club&apos;s workspace.</p>
+              <p className="lg-empty-title">You&apos;re signed in. Next, join your club&apos;s workspace or start one.</p>
               <p className="lg-sub mt-1">
                 Coppice is a shared sponsorship outreach pipeline for teams that turn over every year: one officer claims each company, and
                 the history stays when the board changes.
@@ -167,37 +169,33 @@ export default async function WorkspacesPage() {
               </li>
               <li className="lg-wspath">
                 <h2 className="lg-h3">Starting a new club?</h2>
-                <p>
-                  New workspaces are opened by request. Send a short note with your club&apos;s name and school. Once
-                  you&apos;re approved, this page lets you create the workspace, and you become its owner who invites your officers.
-                </p>
-                <div className="lg-wspath-acts">
-                  <a href={workspaceRequestHref(user.email)} className="lg-btn lg-btn-primary">
-                    Request a workspace
-                  </a>
-                </div>
-                <p className="lg-hint">
-                  Opens your mail app with a note to {WORKSPACE_REQUEST_EMAIL}, ready to fill in.
-                </p>
+                {canCreate ? (
+                  <>
+                    <p>Name your workspace. You become its Owner. Next: import your spreadsheet and invite officers.</p>
+                    {createForm}
+                  </>
+                ) : (
+                  <p>{createBlocked}</p>
+                )}
               </li>
             </ul>
           </div>
         )}
 
-        {canCreate &&
-          (nothingHere ? (
-            <section className="lg-wssect lg-wsfirst" aria-label="Create a workspace">
-              <p className="lg-sub">You become its Owner. Next: import your spreadsheet and invite officers.</p>
-              {createForm}
-            </section>
-          ) : (
-            <div className="lg-wssect">
-              <Disclosure variant="inline" summary="New workspace">
-                <p className="lg-sub">You become its Owner. Next: import your spreadsheet and invite officers.</p>
-                {createForm}
-              </Disclosure>
-            </div>
-          ))}
+        {!nothingHere && (
+          <div className="lg-wssect">
+            <Disclosure variant="inline" summary="New workspace">
+              {canCreate ? (
+                <>
+                  <p className="lg-sub">You become its Owner. Next: import your spreadsheet and invite officers.</p>
+                  {createForm}
+                </>
+              ) : (
+                <p className="lg-sub">{createBlocked}</p>
+              )}
+            </Disclosure>
+          </div>
+        )}
       </main>
     </div>
   );
