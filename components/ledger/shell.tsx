@@ -490,6 +490,8 @@ export type ShellProps = {
   workspaces: WorkspaceChoice[];
   // "2026-27": the board year the book is for, printed after the workspace name like a volume.
   volume?: string;
+  // One of the try-it copies (lib/demo/create.ts): a small "Demo" mark sits after the name.
+  demo?: boolean;
   me: Me;
   // Drawn after the shell, inside the palette's provider (the onboarding tour).
   overlay?: ReactNode;
@@ -503,7 +505,7 @@ export type ShellProps = {
   children: ReactNode;
 };
 
-export function WorkspaceShell({ workspaceId, workspaceName, workspaces, volume, me, overlay, accountItems, askOn = false, scoutOn = false, children }: ShellProps) {
+export function WorkspaceShell({ workspaceId, workspaceName, workspaces, volume, demo = false, me, overlay, accountItems, askOn = false, scoutOn = false, children }: ShellProps) {
   const pathname = usePathname();
   const screen = screenOf(pathname, workspaceId);
   const listTab = useListTab(screen);
@@ -542,7 +544,8 @@ export function WorkspaceShell({ workspaceId, workspaceName, workspaces, volume,
             <div className="lg-head-line">
               <div className="lg-book">
                 <WorkspaceSwitcher current={workspaceId} name={workspaceName} workspaces={workspaces} />
-                {volume && <span className="lg-book-volume">Volume {volume}</span>}
+                {volume && <span className="lg-book-volume">Board year {volume}</span>}
+                {demo && <span className="lg-book-demo">Demo</span>}
               </div>
               <SearchBar />
             </div>

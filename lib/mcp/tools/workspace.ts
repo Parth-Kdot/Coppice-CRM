@@ -14,7 +14,7 @@ import { BAD_CURSOR, decodeCursor, fail, iso, limited, moreFields, ok, openWorks
 // claim window, the AI switch and its limit and the assistants switch can be looked at, never
 // changed, from an assistant.
 
-const OFF_HOW = "An owner turns assistants on in Coppice under Settings, AI assistants (MCP). Until then those workspaces can't be reached from here.";
+const OFF_HOW = "An owner turns assistants on in Coppice under Settings, AI assistants. Until then those workspaces can't be reached from here.";
 
 // Only workspaces the person belongs to and whose owner turned MCP on.
 export async function listWorkspaces(principal: McpPrincipal): Promise<ToolResult> {

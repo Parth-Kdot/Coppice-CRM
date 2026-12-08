@@ -156,7 +156,7 @@ export type ChunkResult = { ok: true; data: ChunkRead } | { ok: false; error: st
 
 const failed = (error: string, rateLimited = false, retryable = false) => ({ ok: false as const, error, rateLimited, ...(retryable || rateLimited ? { retryable: true as const } : {}) });
 
-export const RATE_LIMITED_MESSAGE = "Groq's free tier has reached its limit for the minute. Wait a minute, then press Continue: cards already made are kept.";
+export const RATE_LIMITED_MESSAGE = "The AI service is busy this minute. Wait a minute, then press Continue: cards already made are kept.";
 
 export async function readCardChunk(actor: Membership, reportId: string, index: number): Promise<ChunkResult> {
   if (!isOwner(actor)) return failed(OWNER_ONLY);

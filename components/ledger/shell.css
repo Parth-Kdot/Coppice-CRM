@@ -275,6 +275,19 @@
     white-space: nowrap;
   }
 
+  .lg-book-demo {
+    flex: none;
+    align-self: center;
+    padding: 1px 8px;
+    border: 1px solid var(--edge);
+    border-radius: 999px;
+    color: var(--ink-2);
+    font-size: var(--fs-1);
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+
   /* ---------- The workspace switcher (workspace-switcher.tsx) ---------- */
   .lg-wswrap {
     min-width: 0;

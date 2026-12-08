@@ -53,8 +53,8 @@ export type AiRunError = AiErrorCode | "broke_rules";
 
 // What people see when a call fails. Never the model's raw error.
 export const AI_ERROR_MESSAGES: Record<AiErrorCode, string> = {
-  not_configured: "AI isn't set up on this server yet.",
-  bad_key: "The AI service rejected this server's key. Tell the app admin.",
+  not_configured: "AI isn't available right now.",
+  bad_key: "The AI service turned Coppice away. If it keeps happening, let us know.",
   rate_limited: "The AI is busy right now. Try again in a minute.",
   quota_exhausted: "Today's free AI quota is used up. It resets tomorrow; everything else still works.",
   timeout: "The AI took too long to answer. Try again.",
@@ -62,7 +62,7 @@ export const AI_ERROR_MESSAGES: Record<AiErrorCode, string> = {
   blocked: "The AI declined to answer this request. Try again later.",
   truncated: "The AI's answer was cut off. Try again.",
   invalid_output: "The AI sent back something unusable. Try again.",
-  rejected: "The AI service refused this request. Tell the app admin.",
+  rejected: "The AI service refused this request. If it keeps happening, let us know.",
   unavailable: "The AI service isn't responding. Try again in a few minutes.",
 };
 const BROKE_RULES = "The AI's answer didn't pass Coppice's checks. Try again.";
@@ -130,9 +130,9 @@ export async function aiUsageDetail(tenant: Tenant): Promise<AiUsage & { breakdo
 }
 
 // Groq is only used by Smart import, which says what still works without it.
-export const GROQ_NOT_CONFIGURED = "Smart import isn't set up on this server yet. Ask the app admin. The normal import below still works.";
+export const GROQ_NOT_CONFIGURED = "Smart import isn't available right now. The normal import below still works.";
 // The same for the Time Capsule's two features, which also use Groq.
-export const CAPSULE_NOT_CONFIGURED = "The Time Capsule's AI isn't set up on this server yet. Ask the app admin. Cards without AI, the recap and the playbook still work.";
+export const CAPSULE_NOT_CONFIGURED = "The Time Capsule's AI isn't available right now. Cards without AI, the recap and the playbook still work.";
 export { AI_OFF_MESSAGE };
 
 function configProblem(feature: AiFeature): string | null {

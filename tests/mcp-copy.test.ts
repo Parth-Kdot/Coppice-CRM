@@ -30,7 +30,7 @@ const words = (path: string, from: string, to: string) => {
     .replace(/\s+/g, " ");
 };
 // Settings: the AI assistants section, and the privacy paragraph above it that mentions assistants.
-const settingsSource = words("app/(app)/[workspaceId]/settings/page.tsx", 'summary="AI assistants (MCP)"', "{isOwner && (\n          <Disclosure summary=\"Workspace\"");
+const settingsSource = words("app/(app)/[workspaceId]/settings/page.tsx", 'summary="AI assistants"', "{isOwner && (\n          <Disclosure summary=\"Workspace\"");
 const consentSource = words("app/(auth)/oauth/consent/page.tsx", 'className="lg-consent-note"', "<ConsentButtons");
 const assistantsGuide = GUIDE.find((t) => t.id === "assistants")!.body.join(" ");
 const assistantsReadme = readme.slice(readme.indexOf("### Assistants"), readme.indexOf("###", readme.indexOf("### Assistants") + 5));

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef } from "react";
 import { LogoMark } from "../brand/logo";
 import { SHOOTS_MANY, Stool } from "../brand/stool";
+import { contactHref } from "@/lib/contact";
 import { FINAL, FOOTER } from "./copy";
 import { MOTION_OK, setupGsap } from "./motion";
 
@@ -87,6 +88,14 @@ export function Final({ signedIn }: { signedIn: boolean }) {
               </li>
               <li>
                 <Link href="/terms">Terms</Link>
+              </li>
+              <li>
+                <Link href="/agent" prefetch={false}>
+                  {FOOTER.agentMode}
+                </Link>
+              </li>
+              <li>
+                <a href={contactHref()}>{FOOTER.contact}</a>
               </li>
               {!signedIn && (
                 <li>

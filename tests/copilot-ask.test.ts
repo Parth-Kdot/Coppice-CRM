@@ -327,7 +327,7 @@ describe("the model's answer is checked by code", () => {
   it("a name that matches nothing says so in plain words", async () => {
     fakeGemini(groqAnswer(intent({ view: "company", company: { id: null, name: "Zzyzx" } })));
     const result = ok(await askCopilot(OFFICER, { threadId: null, question: "tell me about Zzyzx" }));
-    expect(result).toMatchObject({ view: "none", reply: "I couldn't find a company with that name here.", showStarters: true });
+    expect(result).toMatchObject({ view: "none", reply: "We couldn't find a company with that name here.", showStarters: true });
   });
 
   it("a company id from another workspace is never looked up", async () => {

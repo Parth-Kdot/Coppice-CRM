@@ -145,8 +145,8 @@ export default async function WorkspacesPage() {
             <Empty kind="no-workspace">
               <p className="lg-empty-title">You&apos;re signed in. Next, get linked to your club&apos;s workspace.</p>
               <p className="lg-sub mt-1">
-                Coppice is a shared outreach book for student clubs: one officer claims each company, and the history stays when the board
-                changes.
+                Coppice is a shared sponsorship outreach pipeline for teams that turn over every year: one officer claims each company, and
+                the history stays when the board changes.
               </p>
             </Empty>
             <ul className="lg-wspaths" aria-label="Ways in">
@@ -168,7 +168,7 @@ export default async function WorkspacesPage() {
               <li className="lg-wspath">
                 <h2 className="lg-h3">Starting a new club?</h2>
                 <p>
-                  During the pilot, new workspaces are opened by request. Send a short note with your club&apos;s name and school. Once
+                  New workspaces are opened by request. Send a short note with your club&apos;s name and school. Once
                   you&apos;re approved, this page lets you create the workspace, and you become its owner who invites your officers.
                 </p>
                 <div className="lg-wspath-acts">

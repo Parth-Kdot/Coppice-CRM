@@ -24,12 +24,14 @@ export const DEMO_TTL_MS = 3 * 60 * 60 * 1000;
 // this many started in the last minute, across everyone.
 export const DEMO_MAX_LIVE = 300;
 export const DEMO_MAX_PER_MINUTE = 20;
-export const DEMO_BUSY_MESSAGE = "The demo is busy right now. Try again in a minute.";
 
-const DEMO_NAME = "Electrathon Racing (demo)";
-// The dates in the sponsor list were written as if today were this day; they are moved so the
-// queue always has something due today and this week.
-const ANCHOR_DAY = Date.UTC(2026, 11, 3);
+// The header marks a try-it copy with a small "Demo" badge, so the name stays a plain club name.
+const DEMO_NAME = "Electrathon Racing";
+// The dates in the sponsor list are moved so that this day lands on today. It sits three days
+// after the list's first follow-up, so a visitor's first screen always has overdue follow-ups, one
+// due today and more this week, whatever their time zone (dates show in the workspace's zone,
+// which can be a day behind UTC in the evening).
+const ANCHOR_DAY = Date.UTC(2026, 11, 6);
 
 const id = () => randomBytes(12).toString("base64url");
 

@@ -7,6 +7,7 @@ import { TourGate } from "@/components/ledger/tour-gate";
 import { TourMenuItems } from "@/components/ledger/user-menu";
 import { isConfigured } from "@/lib/ai/client";
 import { roleLabel } from "@/lib/authz";
+import { isDemoWorkspace } from "@/lib/demo/create";
 import { features } from "@/lib/features";
 import { basicsDoneElsewhere, complete, getProgress } from "@/lib/onboarding";
 import { basicsPending } from "@/lib/onboarding-steps";
@@ -46,12 +47,15 @@ export default async function WorkspaceLayout({ children, params }: LayoutProps<
   const basicsRole = progress?.basicsDoneAt ? progress.basicsRole : (elsewhere ?? progress?.basicsRole ?? null);
   // The owner's feature switches (lib/features.ts), read here on the server for the client shell.
   const flags = features();
+  // One of the try-it copies: the header shows a "Demo" mark beside the name.
+  const demo = await isDemoWorkspace(workspaceId);
   return (
     <WorkspaceShell
       workspaceId={workspaceId}
       workspaceName={workspace.name}
       workspaces={workspaces}
       volume={boardYear(now).long}
+      demo={demo}
       askOn={workspace.aiEnabled}
       scoutOn={flags.SHOW_PROSPECT_SCOUT}
       me={{ name: user.name, email: user.email, roleLabel: roleLabel(membership.role), claimWindowDays: workspace.claimWindowDays }}

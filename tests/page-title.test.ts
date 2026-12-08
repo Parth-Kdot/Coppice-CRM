@@ -19,8 +19,8 @@ afterAll(async () => {
 
 describe("tab titles", () => {
   it("name the page and the workspace", async () => {
-    expect(await asUser("officerA", () => pageTitle("a", "Board"))).toEqual({ title: { absolute: "Board, Org A" } });
-    expect(await asUser("ownerB", () => pageTitle("b", "Settings"))).toEqual({ title: { absolute: "Settings, Org B" } });
+    expect(await asUser("officerA", () => pageTitle("a", "Board"))).toEqual({ title: { absolute: "Board, Org A | Coppice" } });
+    expect(await asUser("ownerB", () => pageTitle("b", "Settings"))).toEqual({ title: { absolute: "Settings, Org B | Coppice" } });
   });
 
   it("read only the workspace's name", async () => {

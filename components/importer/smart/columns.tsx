@@ -121,7 +121,7 @@ export function SmartColumns({ smart, actions, view, pending }: { smart: SmartSt
       {smart.on && !options.groq && (
         <p className="lg-error" role="status">
           <WarningIcon size={16} />
-          <span>Smart import isn&apos;t set up on this server yet. Ask the app admin. The normal import below still works.</span>
+          <span>Smart import isn&apos;t available right now. The normal import below still works.</span>
         </p>
       )}
       {smart.on && options.groq && (
