@@ -9,6 +9,7 @@ import { requireMembership, requireOwner } from "@/lib/authz";
 import { releaseClaimsOf } from "@/lib/claims";
 import { prisma } from "@/lib/db";
 import { notFound } from "@/lib/messages";
+import { recordNeedMore } from "@/lib/ai/need-more";
 import {
   DELETE_NAME_MISMATCH,
   ONLY_OWNER_MESSAGE,
@@ -29,6 +30,7 @@ import {
   inviteMemberSchema,
   mcpSettingsSchema,
   memberSchema,
+  needMoreSchema,
   renameWorkspaceSchema,
   workspaceIdSchema,
   type ActionResult,
@@ -190,6 +192,23 @@ export async function updateAiSettings(_prev: ActionResult | null, form: FormDat
     await setAiSettings(userId, workspaceId, { enabled, limit });
   } catch (e) {
     return failure(e, "updateAiSettings");
+  }
+  revalidatePath(settingsPath(workspaceId));
+  return { ok: true, data: undefined };
+}
+
+// "Need more?": an owner says whether the club would pay for more AI calls. It records the answer
+// and does nothing else.
+export async function answerNeedMore(_prev: ActionResult | null, form: FormData): Promise<ActionResult> {
+  const parsed = needMoreSchema.safeParse({ workspaceId: form.get("workspaceId"), answer: form.get("answer") });
+  if (!parsed.success) return notFound("Workspace");
+  const { workspaceId, answer } = parsed.data;
+
+  try {
+    const owner = await requireOwner(workspaceId);
+    await recordNeedMore({ userId: owner.userId, workspaceId }, answer);
+  } catch (e) {
+    return failure(e, "answerNeedMore");
   }
   revalidatePath(settingsPath(workspaceId));
   return { ok: true, data: undefined };

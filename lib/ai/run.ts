@@ -1,5 +1,5 @@
 import type { z } from "zod";
-import type { AiFeature } from "@/generated/prisma/enums";
+import type { AiFeature, AiLimitEventKind } from "@/generated/prisma/enums";
 import type { Prisma } from "@/generated/prisma/client";
 import { generate, isConfigured, providerOf, ROUTES, type AiErrorCode, type FailedTry, type GenerateRequest } from "@/lib/ai/client";
 import { dbNow } from "@/lib/claims";
@@ -146,20 +146,46 @@ function configProblem(feature: AiFeature): string | null {
 // Whether this person may make an AI call for this feature right now (steps 1 and 2 above), as
 // the reason it may not, or null. Runs inside a transaction: reserveAi's, under the workspace lock.
 async function gateIn(tx: Prisma.TransactionClient, tenant: Tenant, feature: AiFeature, now: Date): Promise<string | null> {
+  const refusal = await refusalIn(tx, tenant, feature, now);
+  if (!refusal) return null;
+  if (refusal.hit) await noteLimitHit(tx, tenant, refusal.hit, feature, now);
+  return refusal.message;
+}
+
+// At most one row an hour for the same person, limit and feature, so someone pressing a refused
+// button again and again (or a script doing it) can't fill the log.
+export const LIMIT_HIT_QUIET_MS = 60 * 60 * 1000;
+
+// Writes a limit hit to the log (AiLimitEvent). Which limit, which feature, who and when: never the
+// prompt or anything typed.
+async function noteLimitHit(tx: Prisma.TransactionClient, tenant: Tenant, kind: AiLimitEventKind, feature: AiFeature, now: Date): Promise<void> {
+  const mine = { workspaceId: tenant.workspaceId, userId: tenant.userId, kind, feature };
+  const recent = await tx.aiLimitEvent.findFirst({ where: { ...mine, createdAt: { gte: new Date(now.getTime() - LIMIT_HIT_QUIET_MS) } }, select: { id: true } });
+  if (!recent) await tx.aiLimitEvent.create({ data: { ...mine, createdAt: now } });
+}
+
+type Refusal = { message: string; hit: AiLimitEventKind | null };
+
+// The reason, and which limit it was when it was one. AI being off is no limit, and the Monday
+// brief holding back is nobody's request, so neither is logged.
+async function refusalIn(tx: Prisma.TransactionClient, tenant: Tenant, feature: AiFeature, now: Date): Promise<Refusal | null> {
+  const daily = (message: string): Refusal => ({ message, hit: "PERSON_DAILY" });
   const workspace = await tx.workspace.findUniqueOrThrow({ where: { id: tenant.workspaceId }, select: { aiEnabled: true, aiMonthlyLimit: true } });
-  if (!workspace.aiEnabled) return AI_OFF_MESSAGE;
+  if (!workspace.aiEnabled) return { message: AI_OFF_MESSAGE, hit: null };
   const used = await tx.aiRun.count({ where: countedSince(tenant.workspaceId, new Date(now.getTime() - AI_WINDOW_DAYS * DAY_MS)) });
   if (used >= workspace.aiMonthlyLimit) {
-    return `This workspace has used its ${workspace.aiMonthlyLimit} AI calls for the last ${AI_WINDOW_DAYS} days. An owner can raise the limit in Settings.`;
+    const message = `This workspace has used its ${workspace.aiMonthlyLimit} AI calls for the last ${AI_WINDOW_DAYS} days. An owner can raise the limit in Settings.`;
+    // The Monday brief writes itself, so its refusal is not a person running out.
+    return { message, hit: feature === "WEEKLY_BRIEF" ? null : "WORKSPACE_LIMIT" };
   }
   if (feature === "WEEKLY_BRIEF" && used >= workspace.aiMonthlyLimit - WEEKLY_BRIEF_MIN_LEFT) {
-    return `The Monday brief waits until more than ${WEEKLY_BRIEF_MIN_LEFT} of this workspace's AI calls are left.`;
+    return { message: `The Monday brief waits until more than ${WEEKLY_BRIEF_MIN_LEFT} of this workspace's AI calls are left.`, hit: null };
   }
   const since = new Date(now.getTime() - DAY_MS);
   const mine = { workspaceId: tenant.workspaceId, userId: tenant.userId, createdAt: { gte: since } };
   if (feature === "DRAFT") {
     if ((await tx.aiRun.count({ where: { ...mine, feature: "DRAFT", ...reachedModel } })) >= DAILY_DRAFTS_PER_PERSON) {
-      return `You've made ${DAILY_DRAFTS_PER_PERSON} drafts in the last 24 hours. Try again tomorrow.`;
+      return daily(`You've made ${DAILY_DRAFTS_PER_PERSON} drafts in the last 24 hours. Try again tomorrow.`);
     }
   }
   // A brief starts with its RESEARCH_READ call, so those count briefs. requestBrief
@@ -167,19 +193,19 @@ async function gateIn(tx: Prisma.TransactionClient, tenant: Tenant, feature: AiF
   // fetched, which includes ones that made no call or failed.
   if (feature === "RESEARCH_READ") {
     if ((await tx.aiRun.count({ where: { ...mine, feature: "RESEARCH_READ", ...reachedModel } })) >= DAILY_BRIEFS_PER_PERSON) {
-      return `You've asked for ${DAILY_BRIEFS_PER_PERSON} research briefs in the last 24 hours. Try again tomorrow.`;
+      return daily(`You've asked for ${DAILY_BRIEFS_PER_PERSON} research briefs in the last 24 hours. Try again tomorrow.`);
     }
   }
   // Counted like drafts: a call that never reached the model (a rate limit, a timeout) doesn't count.
   if (feature === "COPILOT") {
     if ((await tx.aiRun.count({ where: { ...mine, feature: "COPILOT", ...reachedModel } })) >= DAILY_COPILOT_PER_PERSON) {
-      return `You've asked Coppice ${DAILY_COPILOT_PER_PERSON} questions in the last 24 hours. Try again tomorrow.`;
+      return daily(`You've asked Coppice ${DAILY_COPILOT_PER_PERSON} questions in the last 24 hours. Try again tomorrow.`);
     }
   }
   // Questions to the archive, per person. A call that never reached the model doesn't count.
   if (feature === "ARCHIVE_ASK") {
     if ((await tx.aiRun.count({ where: { ...mine, feature: "ARCHIVE_ASK", ...reachedModel } })) >= DAILY_ARCHIVE_QUESTIONS_PER_PERSON) {
-      return `You've asked ${DAILY_ARCHIVE_QUESTIONS_PER_PERSON} questions in the last 24 hours. Try again tomorrow.`;
+      return daily(`You've asked ${DAILY_ARCHIVE_QUESTIONS_PER_PERSON} questions in the last 24 hours. Try again tomorrow.`);
     }
   }
   // A run makes one SCOUT_READ call, so the ones that reached the model count runs. startScout
@@ -187,7 +213,7 @@ async function gateIn(tx: Prisma.TransactionClient, tenant: Tenant, feature: AiF
   // call never reached the model, doesn't use up one of the day's runs.
   if (feature === "SCOUT_READ") {
     if ((await tx.aiRun.count({ where: { ...mine, feature: "SCOUT_READ", ...reachedModel } })) >= DAILY_SCOUT_RUNS_PER_PERSON) {
-      return `You've run Prospect Scout ${DAILY_SCOUT_RUNS_PER_PERSON} times in the last 24 hours. Try again tomorrow.`;
+      return daily(`You've run Prospect Scout ${DAILY_SCOUT_RUNS_PER_PERSON} times in the last 24 hours. Try again tomorrow.`);
     }
   }
   return null;
@@ -303,6 +329,11 @@ export async function runAiReached<S extends z.ZodType>(
   const latencyMs = Math.round(performance.now() - started);
   const error: AiRunError | null = result.ok ? (options.accept?.(result.data) ?? null) : result.error;
   await finish(tenant, reservation.id, { model: result.model, error, usage: result.usage, latencyMs, fellBack: result.fellBack });
+  // The shared free quota ran out on every model tried, so this person was turned away by a limit.
+  if (error === "quota_exhausted") {
+    const now = await dbNow();
+    await withTenant(tenant, (tx) => noteLimitHit(tx, tenant, "PROVIDER_QUOTA", request.feature, now));
+  }
 
   const reached = didReachModel(error) ? result.model : null;
   if (error === null && result.ok) return { result: { ok: true, data: result.data, model: result.model }, reachedModel: reached };

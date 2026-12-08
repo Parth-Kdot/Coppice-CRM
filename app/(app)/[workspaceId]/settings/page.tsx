@@ -17,6 +17,7 @@ import { isConfigured } from "@/lib/ai/client";
 import { factNumbers } from "@/lib/claim-rules";
 import { features } from "@/lib/features";
 import { AI_WINDOW_DAYS, aiUsageDetail } from "@/lib/ai/run";
+import { NEED_MORE_ANSWERS, needMoreState, type NeedMoreAnswer } from "@/lib/ai/need-more";
 import { describeAiFailures, describeAiUsage, NOT_COUNTED_NOTE } from "@/lib/ai/usage";
 import { requireMembershipOr404, roleLabel } from "@/lib/authz";
 import { day } from "@/lib/dates";
@@ -40,6 +41,7 @@ import {
   leaveWorkspace,
   removeMember,
   renameWorkspace,
+  answerNeedMore,
   updateAiSettings,
   updateClaimWindow,
   updateMcpSettings,
@@ -100,6 +102,8 @@ function aiState(enabled: boolean): AiState {
 // Settings: Members open at the top (the one thing people come here for), then every other section
 // collapsed to one line, most used first. Officers see the members, the claim window, AI's state and
 // the read-only sections; everything an officer can't change is either a sentence or left out.
+const NEED_MORE_LABEL: Record<NeedMoreAnswer, string> = { YES: "Yes", MAYBE: "Maybe", NO: "No" };
+
 export default async function SettingsPage({ params }: PageProps<"/[workspaceId]/settings">) {
   const { workspaceId } = await params;
   const me = await requireMembershipOr404(workspaceId);
@@ -136,8 +140,9 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
   ]);
   // The running experiment's templates are locked in the list below (their text, and archiving them).
   // The verified facts' numbers feed the template rule warnings. Two connections at most.
-  // The person's tour progress (one more connection, three at most), for the AI tour offered once AI is on.
-  const [experiment, facts, progress] = await Promise.all([getExperimentView(me), verifiedFacts(me), getProgress(me)]);
+  // The person's tour progress (one more connection), for the AI tour offered once AI is on. Owners
+  // also get whether the workspace ran into an AI limit lately, for "Need more?" (four at most).
+  const [experiment, facts, progress, needMore] = await Promise.all([getExperimentView(me), verifiedFacts(me), getProgress(me), isOwner ? needMoreState(me) : null]);
   const state = aiState(ai.enabled);
   const aiOn = state === "on";
   // The owner's feature switches (lib/features.ts). Research pages only feed the brief and Scout,
@@ -343,6 +348,38 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
               )}
             </div>
           )}
+          {needMore && state !== "unavailable" && ((atLimit && ai.limit > 0) || needMore.hitRecently) && (
+            <div className="lg-set-note mt-3" data-need-more>
+              <p>
+                <strong>Need more?</strong> Coppice&apos;s AI runs on free quotas that every club shares, which is why there are limits.
+              </p>
+              {needMore.answer ? (
+                <p className="mt-1">
+                  You answered {NEED_MORE_LABEL[needMore.answer].toLowerCase()} to paying for more AI calls. Thanks, that helps decide what to build.
+                </p>
+              ) : (
+                <>
+                  <p className="mt-1">Would your club pay a few dollars a month for more AI calls?</p>
+                  <div className="mt-2 flex flex-wrap items-center gap-2">
+                    {NEED_MORE_ANSWERS.map((answer) => (
+                      <ActionForm
+                        key={answer}
+                        action={answerNeedMore}
+                        submitLabel={NEED_MORE_LABEL[answer]}
+                        submitAriaLabel={`${NEED_MORE_LABEL[answer]}, about paying for more AI calls`}
+                        successMessage="Thanks. Your answer is saved."
+                        small
+                      >
+                        {ids}
+                        <input type="hidden" name="answer" value={answer} />
+                      </ActionForm>
+                    ))}
+                  </div>
+                  <p className="lg-hint">This only records your answer. Nothing is charged, and no one will email you.</p>
+                </>
+              )}
+            </div>
+          )}
           {isOwner && (
             <ActionForm
               action={updateAiSettings}
@@ -369,6 +406,11 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
               <li>
                 Each AI feature sends only what it needs. Most go to Google&apos;s free Gemini tier, which may use it to improve Google&apos;s products;
                 Smart import&apos;s free text, Ask Coppice, the Monday brief and the Time Capsule go to Groq.
+              </li>
+              <li>
+                When Google&apos;s free daily quota runs out, a draft, a claim check, Smart import&apos;s column and look-alike steps, the writing
+                step of a research brief, Explain these numbers and the Template Lab are sent to Groq instead, with the same text. Packets,
+                research pages and Scout pages never move to Groq.
               </li>
               <li>Email addresses and phone numbers are masked first. A name in a note, a packet or a template can still reach them, so keep names out.</li>
               <li>Nothing is sent while AI is off. AI assistants a member connects are separate and see more: read AI assistants below.</li>
