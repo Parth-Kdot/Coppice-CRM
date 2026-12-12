@@ -1452,6 +1452,17 @@ html.lenis body {
   font-size: var(--fs-2);
   color: var(--ink-2);
 }
+/* On Privacy and Terms the footer stands on its own band. */
+.ld-legal-foot {
+  border-top: 1px solid var(--edge);
+  background: var(--paper-2);
+  font-size: var(--fs-3);
+  line-height: 1.55;
+}
+.ld-legal-foot .ld-footer {
+  margin-top: 0;
+  border-top: 0;
+}
 .ld-footer-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;

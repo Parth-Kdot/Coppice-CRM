@@ -2,10 +2,9 @@
 
 import Link from "next/link";
 import { useEffect, useRef } from "react";
-import { LogoMark } from "../brand/logo";
 import { SHOOTS_MANY, Stool } from "../brand/stool";
-import { contactHref } from "@/lib/contact";
-import { FINAL, FOOTER, HERO } from "./copy";
+import { FINAL, HERO } from "./copy";
+import { SiteFooter } from "./footer";
 import type { Visitor } from "./landing";
 import { MOTION_OK, setupGsap } from "./motion";
 
@@ -82,50 +81,7 @@ export function Final({ visitor }: { visitor: Visitor }) {
         </div>
       </div>
 
-      <footer className="ld-footer">
-        <div className="ld-wrap ld-footer-grid">
-          <div>
-            <p className="ld-foot-mark">
-              <LogoMark size={36} className="text-moss" />
-              <span className="font-display text-[length:var(--fs-4)] font-normal tracking-[0.01em]">Coppice</span>
-            </p>
-          </div>
-          <nav aria-label="Footer">
-            <ul className="ld-foot-links">
-              {FOOTER.links.map((l) => (
-                <li key={l.href}>
-                  <a href={l.href}>{l.label}</a>
-                </li>
-              ))}
-              <li>
-                <Link href="/privacy">Privacy</Link>
-              </li>
-              <li>
-                <Link href="/terms">Terms</Link>
-              </li>
-              <li>
-                <Link href="/agent" prefetch={false}>
-                  {FOOTER.agentMode}
-                </Link>
-              </li>
-              <li>
-                <a href={contactHref()}>{FOOTER.contact}</a>
-              </li>
-              {visitor !== "member" && (
-                <li>
-                  <Link href="/signin">Sign in</Link>
-                </li>
-              )}
-            </ul>
-          </nav>
-          <div className="ld-foot-small">
-            <p>{FOOTER.builder}</p>
-            <p>{FOOTER.disclaimer}</p>
-            <p>{FOOTER.copyright}</p>
-            <p className="ld-foot-tag">{FOOTER.tagline}</p>
-          </div>
-        </div>
-      </footer>
+      <SiteFooter onLanding showSignIn={visitor !== "member"} />
     </section>
   );
 }

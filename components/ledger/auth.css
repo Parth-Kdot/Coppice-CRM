@@ -11,6 +11,18 @@
   .lg-google:hover:not(:disabled) {
     background: var(--sheet);
   }
+  /* On the sign-in page the Google button is the one way in: full width of the text column, inked
+     edge and the house offset, still Google's white. */
+  .lg-auth-google {
+    width: 100%;
+    max-width: 26rem;
+  }
+  .lg-auth-google .lg-google {
+    width: 100%;
+    justify-content: center;
+    border: 1px solid var(--ink);
+    box-shadow: 2px 2px 0 var(--edge);
+  }
 
   /* ---------- Sign-in: the stool on the left, the way in on the right ---------- */
   .lg-auth {
@@ -76,7 +88,8 @@
     align-items: center;
     min-height: 44px;
   }
-  .lg-auth-who .lg-auth-tap {
+  .lg-auth-who .lg-auth-tap,
+  .lg-auth-legal .lg-auth-tap {
     min-height: 0;
     padding-block: 12px;
     margin-block: -12px;
@@ -90,8 +103,13 @@
     font-size: var(--fs-2);
   }
   .lg-auth-who {
-    max-width: 44ch;
+    max-width: 26rem;
     font-size: var(--fs-2);
+    color: var(--ink-2);
+  }
+  .lg-auth-legal {
+    max-width: 26rem;
+    font-size: var(--fs-1);
     color: var(--ink-2);
   }
   /* "Try the demo workspace first": a form button that reads as a link. */
@@ -150,12 +168,25 @@
     gap: 12px;
     padding: 14px 0 10px;
   }
+  /* The same mark and word as the landing nav (Logo in components/brand/logo.tsx): a 34 px mark
+     and the word in bold at 1.35rem. The word's size and weight override the utility classes on
+     it, which sit in a later layer, hence !important. */
   .lg-wslogo {
     display: inline-flex;
     align-items: center;
     gap: 8px;
+    min-height: 44px;
     color: var(--moss);
     text-decoration: none;
+  }
+  .lg-wslogo > svg {
+    width: 34px;
+    height: 34px;
+  }
+  .lg-wslogo > span {
+    font-size: 1.35rem !important;
+    font-weight: 700 !important;
+    line-height: 1;
   }
   .lg-wsme {
     display: flex;
