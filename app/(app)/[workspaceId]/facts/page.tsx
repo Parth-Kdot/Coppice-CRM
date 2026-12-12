@@ -5,6 +5,7 @@ import { Disclosure, LazyDisclosure } from "@/components/ledger/disclosure";
 import { PacketUpload } from "@/components/ledger/packet-upload";
 import { PageHead } from "@/components/ledger/shared";
 import { isConfigured } from "@/lib/ai/client";
+import { isDemoWorkspace } from "@/lib/demo/create";
 import { aiUsage } from "@/lib/ai/run";
 import { requireMembershipOr404 } from "@/lib/authz";
 import { dbNow } from "@/lib/claims";
@@ -93,9 +94,13 @@ export default async function FactSheetPage({ params }: PageProps<"/[workspaceId
     </ActionForm>
   );
 
+  // A try-it copy says plainly that AI is off there, so it never reads as a broken product.
+  const demo = !aiReady && !isConfigured() && (await isDemoWorkspace(workspaceId));
   const upload = !aiReady ? (
     <p>
-      {isConfigured() ? (
+      {demo ? (
+        "AI drafting is switched off in the demo."
+      ) : isConfigured() ? (
         <>
           Turn AI on in{" "}
           <Link href={`/${workspaceId}/settings`} className="lg-link">
