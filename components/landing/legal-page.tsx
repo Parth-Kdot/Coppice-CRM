@@ -1,14 +1,12 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Logo } from "../brand/logo";
-import { FOOTER } from "./copy";
+import { SiteFooter } from "./footer";
+import "./landing.css";
 
 // The frame for the two plain pages anyone can read signed out: Privacy and Terms. A header bar
-// like the landing page's, one readable column, and the same small print as the landing footer.
+// like the landing page's, one readable column, and the landing page's own footer.
 export const LEGAL_UPDATED = "December 12, 2026";
-
-const link = "text-moss underline decoration-1 underline-offset-4 hover:decoration-2";
-const footLink = `${link} inline-flex min-h-11 items-center`;
 
 export function LegalPage({ title, intro, current, children }: { title: string; intro: ReactNode; current: "privacy" | "terms"; children: ReactNode }) {
   return (
@@ -44,38 +42,9 @@ export function LegalPage({ title, intro, current, children }: { title: string; 
         </div>
       </main>
 
-      <footer className="border-t border-[var(--rule)] bg-[var(--paper-2)]">
-        <div className="mx-auto flex w-full max-w-[1100px] flex-col gap-4 px-4 py-8 sm:flex-row sm:items-start sm:justify-between sm:px-8">
-          <nav aria-label="Footer">
-            <ul className="flex flex-wrap items-center gap-x-6 text-[length:var(--fs-2)]">
-              <li>
-                <Link href="/" className={footLink}>
-                  Home
-                </Link>
-              </li>
-              <li>
-                <Link href="/privacy" className={footLink} aria-current={current === "privacy" ? "page" : undefined}>
-                  Privacy
-                </Link>
-              </li>
-              <li>
-                <Link href="/terms" className={footLink} aria-current={current === "terms" ? "page" : undefined}>
-                  Terms
-                </Link>
-              </li>
-              <li>
-                <Link href="/signin" className={footLink}>
-                  Sign in
-                </Link>
-              </li>
-            </ul>
-          </nav>
-          <div className="grid max-w-[52ch] gap-1 text-[length:var(--fs-1)] text-ink-2">
-            <p>{FOOTER.disclaimer}</p>
-            <p>{FOOTER.copyright}</p>
-          </div>
-        </div>
-      </footer>
+      <div className="ld-legal-foot">
+        <SiteFooter current={current} />
+      </div>
     </div>
   );
 }

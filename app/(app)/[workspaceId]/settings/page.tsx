@@ -15,6 +15,7 @@ import { ShowMore } from "@/components/ledger/show-more";
 import { Stepper } from "@/components/ledger/stepper";
 import { TemplatesSection } from "@/components/ledger/templates-section";
 import { isConfigured } from "@/lib/ai/client";
+import { isDemoWorkspace } from "@/lib/demo/create";
 import { factNumbers } from "@/lib/claim-rules";
 import { features } from "@/lib/features";
 import { AI_WINDOW_DAYS, aiUsageDetail } from "@/lib/ai/run";
@@ -145,6 +146,8 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
   // also get whether the workspace ran into an AI limit lately, for "Need more?" (four at most).
   const [experiment, facts, progress, needMore] = await Promise.all([getExperimentView(me), verifiedFacts(me), getProgress(me), isOwner ? needMoreState(me) : null]);
   const state = aiState(ai.enabled);
+  // A try-it copy says plainly that AI is off there, so it never reads as a broken product.
+  const demo = state === "unavailable" && (await isDemoWorkspace(workspaceId));
   const aiOn = state === "on";
   // The owner's feature switches (lib/features.ts). Research pages only feed the brief and Scout,
   // so with both off their section is not shown (saved pages stay saved).
@@ -179,7 +182,7 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
   );
   const atLimit = ai.used >= ai.limit;
   const claimLine = `Claims last ${workspace.claimWindowDays} ${workspace.claimWindowDays === 1 ? "day" : "days"}`;
-  const aiSummary = state === "unavailable" ? AI_STATE_LABEL[state] : `${AI_STATE_LABEL[state]} · ${ai.used} of ${ai.limit} requests`;
+  const aiSummary = demo ? "Off in the demo" : state === "unavailable" ? AI_STATE_LABEL[state] : `${AI_STATE_LABEL[state]} · ${ai.used} of ${ai.limit} requests`;
 
   return (
     <div className="lg-page-settings lg-settings">
@@ -191,7 +194,7 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
           Members
           <span className="lg-set-h2-count">
             {" "}
-            · {rows.length}
+            {rows.length}
             {invitations.length > 0 && <> · {invitations.length} invited</>}
           </span>
         </h2>
@@ -293,7 +296,10 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
         )}
 
         <Disclosure summary="AI" count={aiSummary} data-tour="ai-usage" id="ai">
-          {state === "unavailable" &&
+          {demo ? (
+            <p className="mb-3">AI drafting is switched off in the demo.</p>
+          ) : (
+            state === "unavailable" &&
             (isOwner ? (
               <p className="lg-error !mt-0 mb-3">
                 <WarningIcon size={16} />
@@ -301,7 +307,8 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
               </p>
             ) : (
               <p className="mb-3">AI isn&apos;t working on Coppice right now. Everything else works as usual.</p>
-            ))}
+            ))
+          )}
           {isOwner ? (
             <SettingSwitch
               title="AI for this workspace"

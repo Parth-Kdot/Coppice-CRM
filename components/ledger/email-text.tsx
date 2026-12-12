@@ -5,11 +5,15 @@
 export function EmailText({ email }: { email: string }) {
   const at = email.lastIndexOf("@");
   if (at <= 0) return <>{email}</>;
+  const local = email.slice(0, at + 1);
+  const domain = email.slice(at + 1);
+  // A part short enough for any line also never breaks at its own hyphens ("fresh-" then "user").
+  const part = (text: string) => (text.length <= 24 ? <span className="whitespace-nowrap">{text}</span> : text);
   return (
     <>
-      {email.slice(0, at + 1)}
+      {part(local)}
       <wbr />
-      {email.slice(at + 1)}
+      {part(domain)}
     </>
   );
 }

@@ -32,6 +32,8 @@ export function LandingNav({ signedIn }: { signedIn: boolean }) {
       <a className="lg-skip" href="#top-of-page">
         Skip to content
       </a>
+      {/* The dimmed page under the open menu; tapping it closes the menu. Escape does the same. */}
+      <div className="ld-nav-scrim" aria-hidden="true" onClick={() => setOpen(false)} />
       <div className="ld-nav-in">
         <Link href="/" className="ld-nav-logo" aria-label="Coppice, home">
           <Logo size={34} />

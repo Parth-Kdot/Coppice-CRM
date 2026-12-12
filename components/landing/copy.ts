@@ -16,9 +16,8 @@ export const HERO = {
   headline: "Sponsorship outreach your club keeps when the board graduates.",
   subhead:
     "A free shared tracker for student clubs that ask companies for sponsorship. Claim a company before you email it, get the follow-up back on its date, and leave next year's board everything that was said.",
-  micro: "Free. Sign in with Google, no credit card.",
+  micro: "Free, no credit card. The demo needs no sign-up.",
   tryDemo: "Try the demo workspace",
-  tryDemoNote: "No sign-up. A private copy with made-up companies.",
   // For a visitor who already opened a demo copy: their copy is still there.
   backToDemo: "Back to the demo",
   // Shown under the buttons when /try could not make a demo copy.
@@ -80,7 +79,7 @@ export const SEASONS = {
       title: "Import last year's sheet",
       who: "Owner or Officer",
       body: "Export your spreadsheet as a CSV and upload it, up to 2,000 rows. Point each column at the right field, then choose, group by group, whether to skip or import look-alike companies.",
-      beats: ["Read 42 rows", "Map the columns", "Decide on look-alikes"],
+      beats: ["Read 42 rows", "Map the columns", "Decide on look\u2011alikes"],
     },
     {
       season: "Winter",
@@ -222,6 +221,9 @@ export const FEATURES = {
   featured: ["claim", "queue", "log", "import", "draft", "board"],
   seeAll: "See all features",
   seeFewer: "Show fewer",
+  // On a phone each feature's long paragraph opens on request.
+  moreDetail: "More about this",
+  lessDetail: "Less",
   items: [
     {
       icon: "claim",
@@ -256,7 +258,8 @@ export const FEATURES = {
     },
     {
       icon: "import",
-      title: "Import, with look-alikes shown together",
+      // A non-breaking hyphen keeps "look-alikes" whole when the title wraps.
+      title: "Import, with look\u2011alikes shown together",
       short: "Bring in last year's CSV and decide group by group.",
       detail: "Upload up to 2,000 rows and point each column at a field. Names are compared without capitals, punctuation or endings like Inc and LLC, and websites without www, so near-duplicates appear side by side.",
     },
@@ -327,7 +330,6 @@ export const FEATURES = {
 };
 
 export const AUDIENCE = {
-  headline: "Teams that change hands every year",
   body: "Built for student clubs. Hackathon teams and volunteer boards use it the same way.",
 };
 
@@ -444,6 +446,14 @@ export const FOOTER = {
 // The strip under the hero: schools whose student teams use Coppice. Edit this list to add or
 // remove one, and the carousel picks it up.
 export const PROOF = {
+  agentsTitle: "Works with the AI assistants you already use",
+  agents: [
+    { id: "claude", name: "Claude" },
+    { id: "chatgpt", name: "ChatGPT" },
+    { id: "cursor", name: "Cursor" },
+    { id: "copilot", name: "Copilot" },
+    { id: "gemini", name: "Gemini" },
+  ],
   schoolsTitle: "Trusted by teams at",
   schools: ["Purdue University", "University of Michigan", "University of Waterloo", "Vanderbilt University", "Carnegie Mellon University", "New York University", "University of Toronto"],
 } as const;

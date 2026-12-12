@@ -557,6 +557,7 @@ export function WorkspaceShell({ workspaceId, workspaceName, workspaces, volume,
                 <WorkspaceSwitcher current={workspaceId} name={workspaceName} workspaces={workspaces} />
                 {volume && <span className="lg-book-volume">Board year {volume}</span>}
                 {demo && <span className="lg-book-demo">Demo</span>}
+                <span id="lg-tour-slot" className="lg-tour-slot" />
               </div>
               <SearchBar />
             </div>
