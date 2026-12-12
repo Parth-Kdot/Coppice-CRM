@@ -143,7 +143,7 @@ export function SearchBar({ className = "" }: { className?: string }) {
 type PageItem = { kind: "page"; key: string; label: string; hint: string; href: string; words: string; icon: ReactNode };
 type CompanyItem = { kind: "company"; key: string; company: FoundCompany; href: string };
 type Item = PageItem | CompanyItem;
-type Group = { id: "ask" | "companies" | "pages"; title: string; items: Item[] };
+type Group = { id: "ask" | "companies" | "pages" | "filter"; title: string; items: Item[] };
 
 // With nothing typed, only these three; the rest are found by typing.
 const SUGGESTED = ["yours", "board", "new"];
