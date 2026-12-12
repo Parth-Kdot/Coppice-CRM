@@ -39,6 +39,23 @@ export async function createRefusal(user: { id: string; email: string }): Promis
   return (await ownedWorkspaceCount(user.id)) < MAX_OWNED_WORKSPACES ? null : OWNED_LIMIT_MESSAGE;
 }
 
+// The check above and Better Auth's create don't share a transaction, so two creates sent at the
+// same moment can both pass it. Run after a create: when the person now owns more than
+// MAX_OWNED_WORKSPACES, the newest ones over the limit are deleted again (they are still empty),
+// and this says whether `workspaceId` was one of them. The oldest ones always stay, so of two
+// racing creates exactly the extra one is undone.
+export async function undoCreateOverLimit(user: { id: string; email: string }, workspaceId: string): Promise<boolean> {
+  if (isListedCreator(user.email)) return false;
+  const owned = await prisma.membership.findMany({
+    where: { userId: user.id, role: "owner" },
+    select: { workspaceId: true },
+    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+  });
+  if (owned.slice(0, MAX_OWNED_WORKSPACES).some((m) => m.workspaceId === workspaceId)) return false;
+  await prisma.workspace.deleteMany({ where: { id: workspaceId } });
+  return true;
+}
+
 export const canCreateWorkspace = async (user: { id: string; email: string }) => (await createRefusal(user)) === null;
 
 // Turns the workspace's AI on, or refuses with an AuthzError that says why. The caller has checked

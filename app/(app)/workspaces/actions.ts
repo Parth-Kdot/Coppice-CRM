@@ -8,7 +8,7 @@ import { failure } from "@/lib/action-failure";
 import { requireUser } from "@/lib/authz";
 import { notFound } from "@/lib/messages";
 import { createWorkspaceSchema, invitationIdSchema, type ActionResult } from "@/lib/validation";
-import { createRefusal } from "@/lib/workspace-rules";
+import { OWNED_LIMIT_MESSAGE, createRefusal, undoCreateOverLimit } from "@/lib/workspace-rules";
 import { workspaceAlreadyJoined } from "@/lib/workspaces";
 
 export async function createWorkspace(_prev: ActionResult | null, form: FormData): Promise<ActionResult> {
@@ -28,6 +28,8 @@ export async function createWorkspace(_prev: ActionResult | null, form: FormData
       headers: await headers(),
     });
     workspaceId = workspace.id;
+    // Two creates at the same moment can both pass the check above; the extra one is undone.
+    if (await undoCreateOverLimit(user, workspaceId)) return { ok: false, error: OWNED_LIMIT_MESSAGE };
   } catch (e) {
     return failure(e);
   }
