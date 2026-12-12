@@ -1,5 +1,6 @@
 import type { z } from "zod";
 import { previewImport, runImport, type CheckedRow, type ImportPreview } from "@/lib/csv";
+import { DEMO_REFUSAL, isDemoWorkspace } from "@/lib/demo/create";
 import { MCP_IMPORT_SEEN_MAX_BYTES, type mcpPreviewImportSchema, type mcpRunImportSchema } from "@/lib/validation";
 import { confirmNeeded, fromResult, ok, openWorkspace, recordActivity, refusedBy, untrusted, type McpPrincipal, type ToolResult } from "./shared";
 
@@ -92,6 +93,8 @@ export async function previewImportTool(principal: McpPrincipal, args: z.infer<t
   const gate = await openWorkspace(principal, args.workspaceId, "read");
   if (gate.refused) return gate.refused;
   const { member } = gate;
+  // A demo copy can't get an assistant (the consent page treats its visitor as signed out); this is the backstop.
+  if (await isDemoWorkspace(member.workspaceId)) return refusedBy(DEMO_REFUSAL);
   const result = await previewImport(member, args.csv, args.mapping ?? null);
   return fromResult(result, previewAnswer);
 }
@@ -107,6 +110,7 @@ export async function runImportTool(principal: McpPrincipal, args: z.infer<typeo
   const gate = await openWorkspace(principal, args.workspaceId, "action");
   if (gate.refused) return gate.refused;
   const { member } = gate;
+  if (await isDemoWorkspace(member.workspaceId)) return refusedBy(DEMO_REFUSAL);
   const result = await runImport(member, args.csv, args.mapping, args.skip, args.seen);
   if (!result.ok) return refusedBy(result.error);
   // The activity list says that an import ran: no company or target is named, and an import that

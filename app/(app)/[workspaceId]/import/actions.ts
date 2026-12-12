@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { failure } from "@/lib/action-failure";
 import { requireMembership } from "@/lib/authz";
+import { refuseInDemo } from "@/lib/demo/create";
 import * as csv from "@/lib/csv";
 import { readCsvFile, readFile } from "@/lib/csv-file";
 import { previewImportSchema, runImportSchema, type ActionResult } from "@/lib/validation";
@@ -17,6 +18,7 @@ export async function previewImport(_prev: ActionResult<csv.ImportPreview> | nul
 
   try {
     const { userId } = await requireMembership(workspaceId);
+    await refuseInDemo(workspaceId);
     const read = await readCsvFile(form);
     if (!read.ok) return read;
     return await csv.previewImport({ userId, workspaceId }, read.data.text, mapping, read.data.encoding === "windows-1252" ? "windows-1252" : undefined);
@@ -37,6 +39,7 @@ export async function runImport(_prev: ActionResult<csv.ImportResult> | null, fo
 
   try {
     const { userId } = await requireMembership(workspaceId);
+    await refuseInDemo(workspaceId);
     const text = await readFile(form);
     if (!text.ok) return text;
     const result = await csv.runImport({ userId, workspaceId }, text.data, mapping, skip, seen);
