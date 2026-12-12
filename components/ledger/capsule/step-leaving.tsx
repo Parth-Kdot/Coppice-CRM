@@ -46,7 +46,7 @@ export function StepLeaving({ workspaceId, members }: { workspaceId: string; mem
   return (
     <div>
       <h3 className="lg-cap-steph">Who is leaving</h3>
-      <p className="lg-muted lg-cap-stepsub">Tick the people who will not be on next year&apos;s board. Ticking changes nothing else.</p>
+      <p className="lg-muted lg-cap-stepsub">Tick who is leaving. This only marks them here; nobody is removed.</p>
       <ul className="lg-cap-people">
         {shown.map((m) => (
           <li key={m.userId}>
@@ -58,7 +58,7 @@ export function StepLeaving({ workspaceId, members }: { workspaceId: string; mem
               </span>
             </label>
             <span id={`claims-${m.userId}`} className="lg-hint lg-cap-pclaims">
-              {m.claims > 0 ? `Holds ${plural(m.claims, "company", "companies")}` : "Holds nothing"}
+              {m.claims > 0 ? `${plural(m.claims, "company", "companies")} claimed` : "No claims"}
             </span>
           </li>
         ))}
@@ -73,9 +73,9 @@ export function StepLeaving({ workspaceId, members }: { workspaceId: string; mem
           {leaving.length === 0
             ? "Tick someone first."
             : holding === 0
-              ? "Nobody who is leaving holds a company."
-              : `${plural(holding, "company is", "companies are")} held by people who are leaving.`}{" "}
-          Removing a member stays in{" "}
+              ? "Nobody who is leaving has a claim."
+              : `People who are leaving have ${plural(holding, "company", "companies")} claimed.`}{" "}
+          To remove someone from the workspace, use{" "}
           <Link href={`/${workspaceId}/settings#members`} className="lg-link">
             Settings
           </Link>

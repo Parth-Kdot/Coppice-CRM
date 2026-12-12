@@ -480,7 +480,7 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
               <h4 className="lg-privacy-h">Ask Coppice</h4>
               <p className="max-w-[66ch]">
                 Ask Coppice sends Groq your question, your last few questions in that conversation, the names of companies it just showed you, and the industry names your workspace uses,
-                and Groq keeps them as described above. Notes, contacts and outreach history are not sent; answers are read from your workspace by code.
+                and Groq keeps them as described above. Notes, contacts and outreach history are not sent. Coppice looks up the answers in your workspace itself.
               </p>
               <h4 className="lg-privacy-h">Monday brief</h4>
               <p className="max-w-[66ch]">{WEEKLY_BRIEF_PRIVACY}</p>

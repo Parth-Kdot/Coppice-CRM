@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { buildCodeCards, readHandoffChunk, startHandoff } from "@/app/(app)/[workspaceId]/capsule/actions";
 import type { ChunkRead, OwnerView, ReportStart } from "@/lib/capsule";
-import { CARD_AI_COMPANIES, CARD_COMPANIES_PER_CALL } from "@/lib/capsule/limits";
+import { CARD_AI_COMPANIES } from "@/lib/capsule/limits";
 import { focusSoon } from "../focus";
 import { Meter } from "../meter";
 import { ErrorLine } from "../shared";
@@ -171,8 +171,8 @@ export function StepReading({ workspaceId, year, view, locked }: { workspaceId: 
       <div>
         <h3 className="lg-cap-steph">Relationship cards</h3>
         <p className="lg-muted lg-cap-stepsub">
-          Coppice picks every company that has outreach in {year.label}, Committed first, then In conversation, Replied, Contacted and Declined. A card holds facts that code reads from your records: stage, outreach, replies, who logged it and the
-          contacts. {canRead ? `The first ${CARD_AI_COMPANIES} companies also get notes read by AI, ${CARD_COMPANIES_PER_CALL} at a time.` : "Cards are made from those facts alone."}
+          Coppice picks every company that has outreach in {year.label}, Committed first, then In conversation, Replied, Contacted and Declined. Each card starts with facts from your records: stage, outreach,
+          replies, who logged it and the contacts. {canRead ? `AI reads the notes for up to ${CARD_AI_COMPANIES} companies.` : "Cards are made from those facts alone."}
         </p>
         <div className="lg-cap-actionrow">
           <button type="button" className="lg-btn lg-btn-primary" disabled={start.pending} onClick={onStart}>
@@ -198,8 +198,8 @@ export function StepReading({ workspaceId, year, view, locked }: { workspaceId: 
       <p className="lg-muted lg-cap-stepsub">
         {plural(view.report.companies, "company", "companies")} with outreach in {view.report.label} {view.report.companies === 1 ? "is" : "are"} in this handoff.
         {outsideLine(view.outside)}
-        {canRead ? ` Up to ${CARD_AI_COMPANIES} are read with AI, ${CARD_COMPANIES_PER_CALL} to a call. The rest, and any company with no notes, get facts only.` : " Every card is made from facts only."}
-        {started && started.callsLeft !== null && started.callsLeft < total && ` The workspace has ${started.callsLeft} AI calls left in its 30 days, fewer than the ${total} this takes.`}
+        {canRead ? ` AI reads the notes for up to ${CARD_AI_COMPANIES} companies. The rest, and any company with no notes, get facts only.` : " Every card is made from facts only."}
+        {started && started.callsLeft !== null && started.callsLeft < total && ` The workspace has ${started.callsLeft} AI requests left in its 30 days, fewer than the ${total} this takes.`}
       </p>
 
       {/* Progress only means something while AI can read: with AI off there is nothing to count. */}
@@ -226,7 +226,7 @@ export function StepReading({ workspaceId, year, view, locked }: { workspaceId: 
 
       {(tally.kept > 0 || tally.dropped > 0 || tally.planted > 0) && (
         <p className="lg-hint lg-cap-tally">
-          Checked by code: {plural(tally.kept, "bullet", "bullets")} kept
+          Checked against your notes: {plural(tally.kept, "bullet", "bullets")} kept
           {tally.dropped > 0 && `, ${plural(tally.dropped, "bullet", "bullets")} left out because the note didn't support it`}
           {tally.planted > 0 && `, ${plural(tally.planted, "note", "notes")} left out for reading like instructions to the AI`}.
         </p>
