@@ -548,7 +548,7 @@
   display: grid;
   gap: 2px;
   margin-top: 14px;
-  text-align: center;
+  text-align: left;
 }
 .ld-frame-title {
   font-family: var(--font-display);
@@ -603,17 +603,16 @@
 }
 .ld-seasons[data-motion="on"] .ld-book {
   height: 100%;
-  grid-template-columns: minmax(0, 0.78fr) minmax(0, 1.3fr) minmax(0, 1.1fr);
+  grid-template-columns: minmax(0, 0.72fr) minmax(0, 1.1fr) minmax(0, 1.18fr);
   grid-template-rows: minmax(0, 1fr);
   grid-template-areas: "captions scene ledger";
-  align-items: stretch;
+  align-items: start;
   transform-origin: 50% 50%;
 }
-/* The right page needs room for the sheet and the ticket, so on wide screens the book is a little wider than the text column. */
-@media (min-width: 1280px) {
-  .ld-seasons[data-motion="on"] .ld-stage {
-    margin-inline: calc(-1 * clamp(0px, (100vw - 1240px) * 0.6, 64px));
-  }
+/* The drawing fills the middle column's height; the two pages beside it are as tall as their
+   content and sit level with the middle of the drawing. */
+.ld-seasons[data-motion="on"] .ld-scene-wrap {
+  align-self: stretch;
 }
 .ld-seasons[data-motion="on"] .ld-scene {
   height: 100%;
@@ -623,9 +622,11 @@
 .ld-seasons[data-motion="on"] .ld-page-left {
   display: flex;
 }
+/* The captions take turns in one grid cell, so the page is as tall as the longest one. */
 .ld-seasons[data-motion="on"] .ld-captions {
   position: relative;
-  display: block;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   flex: 1;
 }
 .ld-seasons[data-motion="on"] .ld-caption + .ld-caption {
@@ -634,8 +635,7 @@
   border: 0;
 }
 .ld-seasons[data-motion="on"] .ld-caption {
-  position: absolute;
-  inset: 0;
+  grid-area: 1 / 1;
   opacity: 0;
   transform: translateY(6px);
   pointer-events: none;
@@ -652,7 +652,8 @@
   transform: none;
 }
 .ld-seasons[data-motion="on"] .ld-page {
-  align-self: stretch;
+  align-self: center;
+  max-height: 100%;
   overflow: hidden;
 }
 /* The right page is one place where the panes take turns: the old sheet, the claim ticket, the ledger. */
@@ -662,6 +663,7 @@
 }
 .ld-seasons[data-motion="on"] .ld-pane {
   grid-area: 1 / 1;
+  align-self: center;
   margin: 0;
   padding: 0;
   border: 0;
@@ -702,7 +704,9 @@
   margin: 0 auto;
 }
 .ld-seasons[data-motion="on"] .ld-frame figcaption {
-  margin-top: 10px;
+  width: 100%;
+  max-width: 980px;
+  margin: 10px auto 0;
 }
 
 @media (max-height: 820px) and (min-width: 901px) {
@@ -803,21 +807,19 @@
       "captions";
     gap: 8px;
   }
-  .ld-seasons[data-motion="on"] .ld-captions {
-    min-height: 270px;
-  }
   .ld-seasons[data-motion="on"] .ld-page {
-    padding: 12px 16px;
+    padding: 16px 18px;
   }
   .ld-seasons[data-motion="on"] .ld-page-right {
     display: none;
   }
   .ld-seasons[data-motion="on"] .ld-caption .ld-h3 {
-    font-size: var(--fs-3);
+    font-size: var(--fs-4);
     margin-bottom: 4px;
   }
   .ld-seasons[data-motion="on"] .ld-caption p {
-    line-height: 1.4;
+    font-size: var(--fs-2);
+    line-height: 1.45;
   }
 }
 /* On a phone the page is compact: the captions and the framed queue, without the finished panes. */

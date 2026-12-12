@@ -20,6 +20,7 @@ import { LogOutreachForm } from "@/components/ledger/log-form";
 import { isLongOverdue, OverdueMark } from "@/components/ledger/overdue";
 import { RouteMap } from "@/components/ledger/route-map";
 import { BackToList } from "@/components/ledger/shell";
+import { isDemoWorkspace } from "@/lib/demo/create";
 import { isConfigured } from "@/lib/ai/client";
 import { aiUsage, DAILY_DRAFTS_PER_PERSON, draftsToday } from "@/lib/ai/run";
 import { requireMembershipOr404 } from "@/lib/authz";
@@ -249,7 +250,9 @@ export default async function CompanyPage({ params, searchParams }: PageProps<"/
   // is nothing to open: an owner gets one line with the way to turn it on, an officer (who can't)
   // sees no AI section at all.
   const aiOff = showAi && configured && !(ai?.enabled ?? (await workspaceRow(workspaceId)).aiEnabled);
-  const aiTools = !(showAi && (canDraft || researchOn)) ? null : !configured ? (
+  // A try-it copy shows no AI section when AI can't run, rather than a line that reads as broken.
+  const demoAiOff = !configured && (await isDemoWorkspace(workspaceId));
+  const aiTools = !(showAi && (canDraft || researchOn)) || demoAiOff ? null : !configured ? (
     <AiOffNotice isOwner={isOwner} workspaceId={workspaceId} className="lg-hint lg-aitools-off" id="draft-email" />
   ) : aiOff ? (
     isOwner ? (

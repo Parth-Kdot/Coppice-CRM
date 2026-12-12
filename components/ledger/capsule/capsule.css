@@ -924,8 +924,9 @@
     display: block;
     font-weight: 400;
   }
+  /* Under the name when it wraps: the checkbox's width plus its gap, so it starts on the name's edge. */
   .lg-cap-pclaims {
-    padding-left: 30px;
+    padding-left: 28px;
   }
 
   /* Reading */

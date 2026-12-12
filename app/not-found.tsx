@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import Link from "next/link";
-import { LogoMark } from "@/components/brand/logo";
+import { Logo } from "@/components/brand/logo";
 import { auth } from "@/lib/auth";
 
 // The tab title for an unknown address. The <title> element below covers a layout calling notFound()
@@ -24,9 +24,8 @@ export default async function NotFound() {
   return (
     <main className="mx-auto grid min-h-dvh max-w-[640px] content-center justify-items-start gap-3.5 px-5 py-12 sm:px-12">
       <title>Page not found | Coppice</title>
-      <Link href="/" className="inline-flex items-center gap-2 text-moss" aria-label="Coppice home">
-        <LogoMark size={32} />
-        <span className="font-display text-[1.375rem] text-ink">Coppice</span>
+      <Link href="/" className="inline-flex min-h-11 items-center" aria-label="Coppice home">
+        <Logo size={34} />
       </Link>
       <h1 className="mt-7 font-display text-[1.875rem] leading-[1.1] tracking-[-0.015em] text-balance sm:text-[2.625rem]">
         Page not found

@@ -186,12 +186,13 @@ export function LogOutreachForm({ workspaceId, companyId, action, today, aiDraft
         <input type="hidden" name="followUpOn" value={followUpOn} />
         {clientKey && <input type="hidden" name="clientKey" value={clientKey} />}
         {aiDraftId && <input type="hidden" name="aiDraftId" value={aiDraftId} />}
-        {aiDraftId ? <input type="hidden" name="channel" value="EMAIL" /> : <ChipGroup legend="Channel" name="channel" value={channel} options={channelOptions} onChange={setChannel} />}
+        {aiDraftId ? <input type="hidden" name="channel" value="EMAIL" /> : <ChipGroup legend="Channel" name="channel" className="lg-chipset-even" value={channel} options={channelOptions} onChange={setChannel} />}
 
         <div className="lg-logrow" data-tour="log-followup">
           <ChipGroup
             legend="Follow up in"
             name={`${id}-follow`}
+            className="lg-chipset-even lg-chipset-four"
             value={followMode}
             options={followOptions}
             onChange={(v) => {

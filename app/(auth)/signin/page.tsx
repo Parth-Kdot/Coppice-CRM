@@ -36,10 +36,9 @@ export default async function SignInPage({ searchParams }: PageProps<"/signin">)
         <h1 className="lg-auth-title">Coppice</h1>
         <p className="lg-auth-sub">Sponsorship outreach tracking for student clubs. Sign in with Google to open your club&apos;s workspace or start one.</p>
         <ErrorLine>{search.error ? "Sign-in didn't finish. Please try again." : null}</ErrorLine>
-        <GoogleSignInButton next={next} />
-        <p className="lg-auth-who">Coppice only gets your name, email address and profile picture from Google.</p>
+        <GoogleSignInButton next={next} className="lg-auth-google" />
         <p className="lg-auth-who">
-          Joining a club? Use the Google address your owner invited. Starting one? Sign in and name your workspace.
+          Coppice gets your name, email and profile picture from Google. Joining a club? Use the address your owner invited.
         </p>
         {/* A private copy of a made-up workspace, no sign-up (app/try/route.ts). */}
         <form action="/try" method="post" className="lg-auth-who">
@@ -48,16 +47,16 @@ export default async function SignInPage({ searchParams }: PageProps<"/signin">)
             Try the demo workspace first
           </button>
         </form>
-        <p className="lg-auth-who">
+        <p className="lg-auth-legal">
           By signing in you agree to the{" "}
           <Link href="/terms" className="lg-link lg-auth-tap">
             Terms
-          </Link>
-          . The{" "}
-          <Link href="/privacy" className="lg-link lg-auth-tap">
-            Privacy page
           </Link>{" "}
-          says what Coppice keeps.
+          and{" "}
+          <Link href="/privacy" className="lg-link lg-auth-tap">
+            Privacy
+          </Link>
+          .
         </p>
         <nav aria-label="More" className="lg-auth-foot">
           <Link href="/" className="lg-link lg-auth-tap">

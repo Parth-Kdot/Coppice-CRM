@@ -50,9 +50,6 @@
     flex-direction: column;
     min-height: 0;
   }
-  .lg-board .lg-h1 {
-    font-size: 2rem;
-  }
 
   /* ---------- The title and the toolbar: one line that never reflows ---------- */
   .lg-btop {
@@ -337,9 +334,10 @@
     padding: 8px;
     list-style: none;
   }
-  /* The two halves of the Committed and Declined column are short, so their slips sit a little closer to the header. */
+  /* The two halves of the Committed and Declined column end a little tighter; their first slip
+     starts at the same height as every other column's. */
   .lg-bcol[data-split] .lg-slips {
-    padding-block: 4px;
+    padding-bottom: 4px;
   }
   .lg-colempty {
     padding: 8px 14px 14px;
@@ -1069,7 +1067,6 @@
       order: 0;
       flex: 1 0 auto;
       margin-right: 0;
-      font-size: 1.6rem;
     }
     .lg-btools-end {
       display: contents;
