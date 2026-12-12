@@ -144,8 +144,21 @@
     align-items: center;
     margin-top: 14px;
   }
+  /* The welcome: the tour button and, beside it on the same line, the quiet way out as a link. */
   .lg-tour-welcome .lg-tour-actions {
+    flex-wrap: nowrap;
+    gap: 8px 20px;
     margin-top: 20px;
+  }
+  .lg-tour-welcome .lg-tour-quiet {
+    margin-left: 0;
+    padding-inline: 0;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .lg-tour-welcome .lg-tour-quiet:hover {
+    background: transparent;
+    color: var(--ink);
   }
   /* Hide / Later / End tour: quiet words at the end of the row, never the filled default. */
   .lg-tour-quiet {
@@ -175,6 +188,16 @@
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+  /* Wide screens: the pill sits in the header line beside the board year (shell.tsx's slot). */
+  .lg-tour-slot .lg-tour-pill {
+    position: static;
+    flex: none;
+    align-self: center;
+    min-height: 28px;
+    max-width: 260px;
+    padding: 0 12px;
+    box-shadow: none;
   }
   .lg-tour-pill:hover {
     background: var(--moss-wash);
@@ -281,11 +304,26 @@
     .lg-tour-welcome .lg-btn {
       min-height: 44px;
     }
+    /* Room after the page's end, so the floating pill never sits on its last lines. */
+    :root:has(.lg-tour-pill) #main:not(:has(.lg-board)) {
+      padding-bottom: calc(140px + env(safe-area-inset-bottom));
+    }
     .lg-tour-pill {
       left: 16px;
       bottom: calc(72px + env(safe-area-inset-bottom));
       min-height: 44px;
       max-width: calc(100vw - 32px);
+    }
+  }
+
+  @media (max-width: 520px) {
+    .lg-tour-welcome .lg-tour-actions {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 8px;
+    }
+    .lg-tour-welcome .lg-tour-quiet {
+      align-self: center;
     }
   }
 

@@ -275,6 +275,11 @@
     white-space: nowrap;
   }
 
+  /* Where the tour's Resume pill sits on a wide screen (tour.tsx); empty otherwise. */
+  .lg-tour-slot {
+    display: contents;
+  }
+
   .lg-book-demo {
     flex: none;
     align-self: center;
