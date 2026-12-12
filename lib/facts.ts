@@ -1,11 +1,12 @@
 import { z } from "zod";
 import type { Membership } from "@/lib/authz";
 import { readPdfPages } from "@/lib/ai/pdf";
-import { runAi } from "@/lib/ai/run";
+import { aiGate, runAi } from "@/lib/ai/run";
 import { clamped, droppedItems, keptItems } from "@/lib/ai/schema";
 import { promptSafe, quoteFound } from "@/lib/ai/text";
 import { DAY_MS } from "@/lib/dates";
 import { withTenant, type Tenant } from "@/lib/db";
+import { DEMO_REFUSAL, isDemoWorkspace } from "@/lib/demo/create";
 import { notFound, OWNERS_ONLY } from "@/lib/messages";
 import { FACT_MAX, type ActionResult } from "@/lib/validation";
 
@@ -53,6 +54,11 @@ export type UploadResult = { factSheetId: string; facts: number; quotesFound: nu
 // (unverified) facts in one transaction. The AI call happens before the transaction, not inside it.
 export async function uploadFactSheet(owner: Membership, fileName: string, bytes: Uint8Array): Promise<ActionResult<UploadResult>> {
   if (owner.role !== "owner") return OWNERS_ONLY;
+  // A demo copy takes in no files, and a workspace with AI off (or out of calls) never has its PDF
+  // parsed: both are refused before the file is read.
+  if (await isDemoWorkspace(owner.workspaceId)) return { ok: false, error: DEMO_REFUSAL };
+  const gate = await aiGate(owner, "FACT_EXTRACTION");
+  if (!gate.ok) return gate;
   const read = await readPdfPages(bytes);
   if (!read.ok) return read;
   // What the AI is shown is also what's stored to check its quotes against.
