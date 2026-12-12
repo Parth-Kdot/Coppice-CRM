@@ -1,44 +1,39 @@
 import type { SVGProps } from "react";
 
-// The Coppice mark: a low, wide cut stump seen from slightly above, two growth rings on its face,
-// three slender shoots from the rim with one or two leaves each. Moss ink, drawn line by line on its
-// own 48 px grid so it holds up small (the spine uses it at 40 px). The big engraved version is the
-// Stool in stool.tsx.
+// The Coppice mark: the coppice stool drawn solid so it holds up at favicon size. A low cut stump
+// with one drying crack across its face and three pointed shoots rising from the back rim. The face
+// is cut out of the stump, so whatever sits behind the mark (paper, a moss tile) shows through, and
+// the whole mark takes the current text colour. The same drawing is the favicon and app icon (app/
+// icon.svg). The big engraved version is the Stool in stool.tsx.
 
 type MarkProps = Omit<SVGProps<SVGSVGElement>, "children"> & { size?: number; title?: string };
+
+const SHOOTS = [
+  "M202 292 L195 282 L189 271 L184 260 L178 250 L173 239 L169 229 L165 218 L161 208 L158 198 L154 188 L151 179 L149 169 L128 140 L119 175 L120 184 L121 195 L122 206 L124 217 L126 229 L129 241 L132 253 L135 266 L139 279 L144 292 L149 305 L154 317 Z",
+  "M281 301 L282 281 L283 260 L283 239 L283 219 L283 198 L282 178 L281 159 L280 140 L278 121 L277 103 L275 86 L273 69 L256 37 L243 71 L243 87 L242 104 L241 122 L240 140 L239 159 L238 178 L236 197 L234 216 L232 236 L230 256 L227 275 L223 295 Z",
+  "M352 318 L358 307 L363 296 L368 285 L372 274 L375 263 L378 252 L381 242 L383 232 L385 222 L387 212 L388 204 L389 195 L381 160 L359 189 L357 197 L354 204 L351 212 L348 221 L344 229 L340 238 L336 247 L331 256 L326 264 L320 273 L314 281 L308 290 Z",
+];
+const STUMP = "M92 330 C92 299 165 274 256 274 C347 274 420 299 420 330 C422 362 436 378 436 388 C436 419 355 444 256 444 C157 444 76 419 76 388 C76 378 90 362 92 330 Z M390 336 L387 343 L380 349 L367 355 L351 360 L330 364 L307 367 L282 369 L256 370 L230 369 L205 367 L182 364 L161 360 L145 355 L132 349 L125 343 L122 336 L125 329 L132 323 L145 317 L161 312 L182 308 L205 305 L230 303 L256 302 L282 303 L307 305 L330 308 L351 312 L367 317 L380 323 L387 329 Z";
+const CRACK = "M282 332 L307 385 L333 363 Z";
 
 export function LogoMark({ size = 40, title, ...rest }: MarkProps) {
   return (
     <svg
       width={size}
       height={size}
-      viewBox="0 0 48 48"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={1.6}
-      strokeLinecap="round"
-      strokeLinejoin="round"
+      viewBox="40 30 432 432"
+      fill="currentColor"
       role={title ? "img" : undefined}
       aria-label={title}
       aria-hidden={title ? undefined : true}
       focusable="false"
       {...rest}
     >
-      {/* the stump: wall, face, two rings */}
-      <path d="M10.800 33.400v4.600c0 2.600 5.800 4.600 13.200 4.600s13.200-2 13.200-4.600v-4.600" />
-      <ellipse cx="24" cy="33.400" rx="13.200" ry="4.200" />
-      <ellipse cx="24.800" cy="33.200" rx="7.400" ry="2.100" strokeWidth={1.1} />
-      {/* shoots */}
-      <path d="M16.200 31.600C15.400 26.400 12.800 22.200 11.200 15.600" />
-      <path d="M24 29.800C24.600 23.400 23.200 16.200 25.200 7.400" />
-      <path d="M32 31.600C33 27.400 36 23.400 38 17.200" />
-      {/* leaves */}
-      <path d="M13.800 21.600c-3.600 0-5.600-1.800-6.200-4.800 3.600 0 5.600 1.800 6.200 4.800z" strokeWidth={1.2} />
-      <path d="M11.300 15.800c.2-3 2.200-4.800 5-5-.2 3-2.200 4.800-5 5z" strokeWidth={1.2} />
-      <path d="M24.200 19.800c3.200-.2 5.400-2 6-4.800-3.200.2-5.400 2-6 4.800z" strokeWidth={1.2} />
-      <path d="M25.200 7.600c-2.400-.4-3.800-2-4-4.200 2.400.3 3.800 2 4 4.200z" strokeWidth={1.2} />
-      <path d="M35.200 22.600c3.200.4 5.400-.8 6.400-3.600-3.200-.4-5.400.8-6.400 3.600z" strokeWidth={1.2} />
-      <path d="M38.100 17.400c-.4-3-2.400-4.600-5.200-4.600.4 3 2.400 4.600 5.200 4.600z" strokeWidth={1.2} />
+      {SHOOTS.map((d) => (
+        <path key={d} d={d} />
+      ))}
+      <path d={STUMP} fillRule="evenodd" />
+      <path d={CRACK} />
     </svg>
   );
 }
