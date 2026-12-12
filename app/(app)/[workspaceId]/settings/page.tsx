@@ -1,6 +1,7 @@
 import { CAPSULE_PRIVACY } from "@/lib/capsule/limits";
 import { WEEKLY_BRIEF_PRIVACY } from "@/lib/weekly-brief/privacy";
 import type { Metadata } from "next";
+import Link from "next/link";
 import { ActionForm } from "@/components/action-form";
 import { AssistantActivityList } from "@/components/ledger/assistant-activity";
 import { Disclosure } from "@/components/ledger/disclosure";
@@ -414,9 +415,9 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
             </ul>
             <p className="lg-hint mt-2">
               The same details are on the{" "}
-              <a href="/privacy#every-detail-by-feature" className="lg-link">
+              <Link href="/privacy#every-detail-by-feature" className="lg-link">
                 privacy page
-              </a>
+              </Link>
               .
             </p>
             <Disclosure variant="inline" summary="Every detail, by feature" className="lg-privacy-full">
