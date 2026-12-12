@@ -5,7 +5,7 @@ import { canonicalHostRedirects } from "@/lib/canonical-host";
 import { config as proxyConfig, proxy } from "@/proxy";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/db";
-import { contentSecurityPolicy, createNonce, securityHeaders } from "@/lib/security-headers";
+import { apiContentSecurityPolicy, contentSecurityPolicy, createNonce, securityHeaders } from "@/lib/security-headers";
 import { notFound, redirect } from "next/navigation";
 import { Prisma } from "@/generated/prisma/client";
 import { APIError } from "better-auth";
@@ -99,6 +99,10 @@ describe("proxy.ts", () => {
     expect(pattern.test("/_next/static/chunks/app.js")).toBe(false);
   });
 
+  it("skips only the router's own prefetches, so a browser prefetch still gets the policy", () => {
+    expect(proxyConfig.matcher[0].missing).toEqual([{ type: "header", key: "next-router-prefetch" }]);
+  });
+
   it("only skips /api/ itself, so a page whose path merely starts with api still gets the policy", () => {
     const pattern = new RegExp(`^${proxyConfig.matcher[0].source}$`);
     expect(pattern.test("/apixyz")).toBe(true);
@@ -120,7 +124,10 @@ describe("proxy.ts", () => {
 describe("headers on every response (next.config.ts)", () => {
   it("applies all security headers to every path and hides X-Powered-By", async () => {
     const rules = await nextConfig.headers!();
-    expect(rules).toEqual([{ source: "/:path*", headers: securityHeaders }]);
+    expect(rules).toEqual([
+      { source: "/:path*", headers: securityHeaders },
+      { source: "/api/:path*", headers: [{ key: "Content-Security-Policy", value: apiContentSecurityPolicy }] },
+    ]);
     expect(nextConfig.poweredByHeader).toBe(false);
   });
 
@@ -129,8 +136,17 @@ describe("headers on every response (next.config.ts)", () => {
     ["X-Content-Type-Options", "nosniff"],
     ["Referrer-Policy", "strict-origin-when-cross-origin"],
     ["Strict-Transport-Security", "max-age=63072000; includeSubDomains"],
+    ["Cross-Origin-Opener-Policy", "same-origin"],
   ])("includes %s: %s", (key, value) => {
     expect(securityHeaders).toContainEqual({ key, value });
+  });
+
+  it("gives API responses a policy that loads and runs nothing", () => {
+    const d = directives(apiContentSecurityPolicy);
+    expect(d["default-src"]).toBe("default-src 'none'");
+    expect(d["frame-ancestors"]).toBe("frame-ancestors 'none'");
+    expect(d["base-uri"]).toBe("base-uri 'none'");
+    expect(d["script-src"]).toBeUndefined();
   });
 
   it("switches off camera, microphone and location", () => {

@@ -1,6 +1,6 @@
 import type { NextConfig } from "next";
 import { canonicalHostRedirects } from "./lib/canonical-host";
-import { securityHeaders } from "./lib/security-headers";
+import { apiContentSecurityPolicy, securityHeaders } from "./lib/security-headers";
 
 const nextConfig: NextConfig = {
   // Don't advertise the framework in an X-Powered-By header.
@@ -16,8 +16,11 @@ const nextConfig: NextConfig = {
     return canonicalHostRedirects(process.env.CANONICAL_HOST);
   },
   async headers() {
-    // The Content-Security-Policy is set per request in proxy.ts (it needs a fresh nonce).
-    return [{ source: "/:path*", headers: securityHeaders }];
+    // A page's Content-Security-Policy is set per request in proxy.ts (it needs a fresh nonce).
+    return [
+      { source: "/:path*", headers: securityHeaders },
+      { source: "/api/:path*", headers: [{ key: "Content-Security-Policy", value: apiContentSecurityPolicy }] },
+    ];
   },
   turbopack: {
     rules: {
