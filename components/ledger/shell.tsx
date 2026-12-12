@@ -112,7 +112,7 @@ type NavItem = {
 };
 type NavGroup = { key: "work" | "add" | "insights" | "setup"; label: string; items: NavItem[] };
 
-function navGroups({ askOn, scoutOn }: { askOn: boolean; scoutOn: boolean }): NavGroup[] {
+function navGroups({ askOn, scoutOn, owner }: { askOn: boolean; scoutOn: boolean; owner: boolean }): NavGroup[] {
   return [
     {
       key: "work",
@@ -136,16 +136,17 @@ function navGroups({ askOn, scoutOn }: { askOn: boolean; scoutOn: boolean }): Na
       key: "insights",
       label: "Insights",
       items: [
-        { key: "stats", label: "Stats", name: "Template stats", path: "/stats", icon: <StatsIcon />, tour: "nav-stats" },
+        { key: "stats", label: "Stats", name: "Stats", path: "/stats", icon: <StatsIcon />, tour: "nav-stats" },
         ...(askOn ? [{ key: "ask" as const, label: "Ask", name: "Ask Coppice", path: "/ask", icon: <AiDraftIcon />, tour: "nav-ask" }] : []),
         { key: "capsule", label: "Capsule", name: "Time Capsule", path: "/capsule", icon: <CapsuleIcon />, tour: "nav-capsule" },
       ],
     },
     {
       key: "setup",
-      label: "Setup",
+      // Officers can't set anything up, so for them it is just the workspace's pages.
+      label: owner ? "Setup" : "Workspace",
       items: [
-        { key: "facts", label: "Facts", name: "Facts", path: "/facts", icon: <FactsIcon />, tour: "nav-facts" },
+        { key: "facts", label: "Fact sheet", name: "Fact sheet", path: "/facts", icon: <FactsIcon />, tour: "nav-facts" },
         { key: "settings", label: "Settings", name: "Settings", path: "/settings", icon: <SettingsIcon />, tour: "nav-settings" },
       ],
     },
@@ -510,7 +511,7 @@ export function WorkspaceShell({ workspaceId, workspaceName, workspaces, volume,
   const screen = screenOf(pathname, workspaceId);
   const listTab = useListTab(screen);
   const lit = litTab(screen, listTab);
-  const groups = navGroups({ askOn, scoutOn });
+  const groups = navGroups({ askOn, scoutOn, owner: me.roleLabel === "Owner" });
   const queueHref = `/${workspaceId}`;
   useFocusHeadingOnRouteChange(pathname);
 
@@ -518,7 +519,7 @@ export function WorkspaceShell({ workspaceId, workspaceName, workspaces, volume,
     <PaletteProvider workspaceId={workspaceId} askOn={askOn} scoutOn={scoutOn}>
       <div className="lg-shell">
         <a className="lg-skip" href="#main">
-          Skip to the page
+          Skip to content
         </a>
 
         <nav className="lg-spine" aria-label="Workspace">
