@@ -28,7 +28,7 @@ export const HERO = {
 
 export const PROBLEM = {
   headline: "Where the shared sponsor sheet breaks",
-  subhead: "A sheet with an owner column holds up for the first few weeks. Once a third officer starts adding rows, these five things begin to happen.",
+  subhead: "A sheet with an owner column works for the first few weeks. Once a third officer starts adding rows, this is what goes wrong.",
   closing: "You can import last year's sheet as it is, columns and all, and sort out the rest as you go.",
   fileName: "Sponsors 2025-26 (FINAL v3).xlsx",
   items: [
@@ -72,7 +72,7 @@ export const PROBLEM = {
 
 export const SEASONS = {
   headline: "A year in Coppice, from import to handover",
-  subhead: "A board's year has four seasons. Importing happens once, claiming and logging become part of an officer's week, and turnover comes around every summer.",
+  subhead: "You import last year's sheet once. After that, officers claim and log outreach each week, and in the summer the workspace passes to the next board.",
   steps: [
     {
       season: "Autumn",
@@ -334,7 +334,7 @@ export const AUDIENCE = {
 export const NAME = {
   headline: "Why it's called Coppice",
   pronunciation: "KOP-iss",
-  paragraph: "Coppicing is an old woodland practice. A woodcutter fells a tree down to its stump, and the stump answers by sending up new stems from the same roots.",
+  paragraph: "Coppicing is an old woodland practice. A woodcutter cuts a tree down to its stump, and new stems grow from the same roots. A club board works the same way: it graduates every year, and the next one grows from what the last one kept.",
 };
 
 export const TRUST = {
