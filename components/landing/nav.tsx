@@ -6,7 +6,8 @@ import { Logo } from "../brand/logo";
 import { NAV_LINKS } from "./copy";
 
 // The landing nav: the mark and word, the section links and the main button. The bar is
-// solid paper. Below 860 px the section links sit in a menu that opens under the bar.
+// solid paper. Below 860 px the section links sit in a menu that opens under the bar, and on a
+// phone the main button stays beside Menu with a shorter label.
 export function LandingNav({ signedIn }: { signedIn: boolean }) {
   const [open, setOpen] = useState(false);
   const menuButton = useRef<HTMLButtonElement>(null);
@@ -23,7 +24,9 @@ export function LandingNav({ signedIn }: { signedIn: boolean }) {
     return () => window.removeEventListener("keydown", onKey);
   }, [open]);
 
-  const main = signedIn ? { href: "/workspaces", label: "Open your workspaces" } : { href: "/signin", label: "Sign in with Google" };
+  const main = signedIn
+    ? { href: "/workspaces", label: "Open your workspaces", short: "Workspaces" }
+    : { href: "/signin", label: "Sign in with Google", short: "Sign in" };
   return (
     <header className="ld-nav" data-open={open}>
       <a className="lg-skip" href="#top-of-page">
@@ -42,19 +45,17 @@ export function LandingNav({ signedIn }: { signedIn: boolean }) {
                 </a>
               </li>
             ))}
-            {!signedIn && (
-              <li className="ld-nav-menu-only">
-                <Link href="/signin">Sign in</Link>
-              </li>
-            )}
           </ul>
         </nav>
         <button ref={menuButton} type="button" className="lg-btn ld-nav-menu-btn" aria-expanded={open} aria-controls="ld-sections" onClick={() => setOpen((v) => !v)}>
           {open ? "Close" : "Menu"}
         </button>
         <div className="ld-nav-cta">
-          <Link href={main.href} className="lg-btn lg-btn-primary">
-            {main.label}
+          <Link href={main.href} className="lg-btn lg-btn-primary" aria-label={main.label}>
+            <span className="ld-nav-cta-long">{main.label}</span>
+            <span className="ld-nav-cta-short" aria-hidden="true">
+              {main.short}
+            </span>
           </Link>
         </div>
       </div>

@@ -107,7 +107,18 @@ html.lenis body {
 .ld-cta-row {
   display: flex;
   flex-wrap: wrap;
+  align-items: flex-start;
   gap: 12px;
+}
+/* On a phone the two main buttons stack at the same width. */
+@media (max-width: 520px) {
+  .ld-cta-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .ld-cta-row .ld-btn-lg {
+    width: 100%;
+  }
 }
 .ld-micro {
   color: var(--ink-2);
@@ -140,6 +151,8 @@ html.lenis body {
 }
 .ld-nav-logo {
   display: inline-flex;
+  align-items: center;
+  min-height: 44px;
   border-radius: 3px;
   text-decoration: none;
 }
@@ -151,9 +164,6 @@ html.lenis body {
   gap: 22px;
   margin: 0;
   list-style: none;
-}
-.ld-nav-menu-only {
-  display: none;
 }
 .ld-nav-links a {
   display: inline-flex;
@@ -174,6 +184,9 @@ html.lenis body {
   align-items: center;
   gap: 18px;
 }
+.ld-nav-cta-short {
+  display: none;
+}
 .ld-nav .lg-btn {
   min-height: 44px;
 }
@@ -193,9 +206,6 @@ html.lenis body {
   .ld-nav-menu-btn {
     display: inline-flex;
     margin-left: auto;
-  }
-  .ld-nav-menu-only {
-    display: list-item;
   }
   .ld-nav-links {
     display: none;
@@ -223,8 +233,14 @@ html.lenis body {
   }
 }
 @media (max-width: 520px) {
-  .ld-nav-cta {
+  .ld-nav-cta-long {
     display: none;
+  }
+  .ld-nav-cta-short {
+    display: inline;
+  }
+  .ld-nav .lg-btn {
+    padding: 0 14px;
   }
   .ld-nav-in {
     padding: 0 14px;
@@ -258,12 +274,36 @@ html.lenis body {
   align-items: center;
 }
 .ld-hero-copy {
-  grid-column: 1 / span 5;
+  grid-column: 1 / span 6;
   min-width: 0;
   padding-bottom: 32px;
 }
+/* The headline is a full sentence, so it runs smaller than the display size the short slogan had. */
 .ld-hero-copy .ld-h1 {
-  margin-top: 4px;
+  margin-top: 10px;
+  font-size: clamp(2.125rem, 1.3rem + 2.6vw, 3.5rem);
+  line-height: 1.04;
+  letter-spacing: -0.018em;
+}
+.ld-hero-eyebrow {
+  color: var(--moss);
+}
+/* The demo button carries its own small note under it. */
+.ld-cta-demo {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+@media (max-width: 520px) {
+  .ld-cta-demo {
+    align-items: stretch;
+  }
+}
+.ld-cta-note {
+  color: var(--ink-2);
+  font-size: var(--fs-1);
+  line-height: 1.4;
 }
 .ld-hero-copy .ld-lede {
   margin-top: 20px;
@@ -272,7 +312,7 @@ html.lenis body {
   margin-top: 28px;
 }
 .ld-hero-copy .ld-micro {
-  margin-top: 14px;
+  margin-top: 4px;
 }
 .ld-stool {
   display: block;
@@ -281,9 +321,9 @@ html.lenis body {
   color: var(--moss);
 }
 .ld-hero-stool {
-  width: 112px;
+  width: 84px;
   max-width: 100%;
-  margin: 0 0 16px -6px;
+  margin: 0 0 12px -6px;
 }
 .ld-stool .lg-stem,
 .ld-stool .lg-stem-thin,
@@ -323,7 +363,7 @@ html.lenis body {
 /* The window sits on the right, inside the grid, and shows only the top of the queue: its height is
    capped at about half the copy beside it, with a short fade into the paper where rows continue. */
 .ld-hero-side {
-  grid-column: 6 / -1;
+  grid-column: 7 / -1;
   align-self: center;
   min-width: 0;
 }
@@ -353,12 +393,6 @@ html.lenis body {
   /* The fixed nav is 64px tall; this keeps the top of the drawing clear of it. */
   .ld-hero {
     padding-top: 88px;
-  }
-  .ld-hero-copy {
-    grid-column: 1 / span 6;
-  }
-  .ld-hero-side {
-    grid-column: 7 / -1;
   }
 }
 @media (max-width: 900px) {
@@ -995,6 +1029,17 @@ html.lenis body {
 .ld-entry-long {
   color: var(--ink-2);
 }
+.ld-entry-link {
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: var(--edge);
+  text-underline-offset: 4px;
+  white-space: nowrap;
+}
+.ld-entry-link:hover {
+  text-decoration-color: currentColor;
+}
 /* "See all features": a quiet text control at the right edge, under the ruled list. */
 .ld-more {
   margin-top: 16px;
@@ -1093,6 +1138,11 @@ html.lenis body {
 }
 .ld-aud p:last-child {
   color: var(--ink-2);
+}
+.ld-aud-line {
+  max-width: none;
+  padding: 16px 0 18px;
+  border-top: 1px solid var(--edge);
 }
 .ld-name-grid {
   align-items: center;
@@ -1492,8 +1542,8 @@ html.lenis body {
   padding: 0 14px;
 }
 
-/* ---------- Proof: under the hero's example window, the agents Coppice connects to and the schools
-   whose teams use it. Part of the first screen, so it stays compact. ---------- */
+/* ---------- Proof: under the hero's example window, the schools whose teams use Coppice. Part of
+   the first screen, so it stays compact. ---------- */
 .ld-proof {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -1511,65 +1561,6 @@ html.lenis body {
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
-.ld-proof-icons {
-  display: flex;
-  justify-content: space-between;
-  gap: 8px;
-}
-.ld-proof-agent {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-  text-align: center;
-}
-.ld-proof-circle {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  border: 1px solid var(--edge);
-  border-radius: 999px;
-  background: var(--sheet);
-  color: var(--ink);
-  transition: transform var(--dur-base) var(--ease-out), border-color var(--dur-base) var(--ease-out);
-}
-.ld-proof-circle svg {
-  width: 20px;
-  height: 20px;
-  fill: currentColor;
-}
-.ld-proof-initial {
-  font-family: var(--font-display);
-  font-size: 1.375rem;
-  line-height: 1;
-}
-/* The dock: agent-dock.tsx sets --dock on each mark from the pointer's distance,
-   so the magnification follows the cursor across the gaps like a Mac's Dock. */
-.ld-proof-circle {
-  transform-origin: 50% 100%;
-}
-@media (prefers-reduced-motion: no-preference) and (hover: hover) {
-  .ld-proof-icons {
-    padding-top: 18px;
-  }
-  .ld-proof-circle {
-    transform: scale(var(--dock, 1));
-    transition: transform 120ms var(--ease-out), border-color var(--dur-base) var(--ease-out);
-    will-change: transform;
-  }
-}
-.ld-proof-agent:hover .ld-proof-circle {
-  border-color: var(--moss);
-}
-.ld-proof-name {
-  color: var(--ink-2);
-  font-size: var(--fs-1);
-  line-height: 1.2;
-  white-space: nowrap;
-}
-
 .ld-marquee {
   overflow: hidden;
   mask-image: linear-gradient(to right, transparent, #000 10%, #000 90%, transparent);
@@ -1641,19 +1632,9 @@ html.lenis body {
     display: none;
   }
 }
-@media (max-width: 1100px) {
-  .ld-proof-name {
-    font-size: 0.75rem;
-  }
-}
 @media (max-width: 900px) {
   .ld-proof {
     margin-top: 4px;
-  }
-  .ld-proof-icons {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 14px 12px;
   }
   .ld-marquee-item {
     padding: 0 18px;
@@ -1670,13 +1651,13 @@ html.lenis body {
   flex-wrap: wrap;
   align-items: center;
   gap: 10px 22px;
-  margin-top: 16px;
+  margin-top: 8px;
 }
 .ld-demo-btn {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  min-height: 34px;
+  min-height: 44px;
   padding: 0;
   border: 0;
   background: none;

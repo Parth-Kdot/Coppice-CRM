@@ -59,7 +59,7 @@ export function GetStarted() {
           </ol>
         </div>
         <div id="faq" className="ld-faq">
-          <h2 className="ld-h3">Questions, answered</h2>
+          <h2 className="ld-h3">Questions</h2>
           <ul>
             {FAQ.map((item, i) => (
               <FaqItem key={item.q} q={item.q} a={item.a} open={open.has(i)} onToggle={() => toggle(i)} />

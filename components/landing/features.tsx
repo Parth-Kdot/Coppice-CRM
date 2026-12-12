@@ -5,19 +5,17 @@ import {
   EngravedClaim,
   EngravedDraft,
   EngravedFacts,
-  EngravedFind,
   EngravedImport,
   EngravedLog,
   EngravedPlug,
-  EngravedPrompt,
   EngravedQueue,
   EngravedScout,
   EngravedSeal,
   EngravedSheet,
-  EngravedSkill,
   EngravedStats,
   EngravedWeek,
 } from "../ledger/icons";
+import Link from "next/link";
 import { FEATURES } from "./copy";
 
 // One icon per row and none repeated, so each feature reads as its own thing at a glance.
@@ -35,9 +33,6 @@ const ICONS = {
   assistants: EngravedPlug,
   ask: EngravedAsk,
   capsule: EngravedSeal,
-  agentmode: EngravedPrompt,
-  skills: EngravedSkill,
-  codemode: EngravedFind,
   scout: EngravedScout,
   monday: EngravedWeek,
 } as const;
@@ -54,7 +49,17 @@ function Entry({ item }: { item: FeatureItem }) {
         <p className="ld-entry-short">{item.short}</p>
         {"tag" in item && item.tag ? <span className="ld-entry-tag">{item.tag}</span> : null}
       </div>
-      <p className="ld-entry-long">{item.detail}</p>
+      <p className="ld-entry-long">
+        {item.detail}
+        {"href" in item && item.href ? (
+          <>
+            {" "}
+            <Link href={item.href} prefetch={false} className="ld-entry-link">
+              {item.linkLabel}
+            </Link>
+          </>
+        ) : null}
+      </p>
     </li>
   );
 }
