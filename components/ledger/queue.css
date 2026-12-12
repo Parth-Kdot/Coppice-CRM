@@ -429,6 +429,7 @@
       padding: 6px 4px 6px 12px;
     }
     .lg-qrow[data-variant="fresh"] .lg-qgrid {
+      grid-template-columns: minmax(0, 1fr) auto;
       grid-template-areas: "n act";
       align-items: center;
     }
