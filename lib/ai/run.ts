@@ -42,6 +42,22 @@ export const DAILY_ARCHIVE_QUESTIONS_PER_PERSON = 30;
 // run, and only owners start runs. Kept in lib/limits for the page's "runs left today".
 export const DAILY_SCOUT_RUNS_PER_PERSON = SCOUT_RUNS_PER_DAY;
 
+// The rest of the features, per person per 24 hours, so one account (or a script) can't spend a
+// workspace's whole allowance in a day. Smart import reads free-text cells 15 rows to a call, so one
+// 300-row file takes 20 IMPORT_ROWS calls; its cap leaves room for three such files. A Time Capsule
+// report reads its first 60 companies four to a call (15 calls).
+export const DAILY_FEATURE_CAPS: Partial<Record<AiFeature, { limit: number; what: string }>> = {
+  CLAIM_CHECK: { limit: 100, what: "claim checks" },
+  TEMPLATE_LAB: { limit: 20, what: "Template Lab calls" },
+  FACT_EXTRACTION: { limit: 20, what: "fact sheet reads" },
+  IMPORT_MAPPING: { limit: 20, what: "Smart import column suggestions" },
+  IMPORT_LOOKALIKES: { limit: 20, what: "Smart import look-alike checks" },
+  IMPORT_ROWS: { limit: 60, what: "Smart import reads" },
+  SCORECARD_EXPLAIN: { limit: 20, what: "stats explanations" },
+  RESEARCH_BRIEF: { limit: 20, what: "research brief write-ups" },
+  CAPSULE_CARDS: { limit: 20, what: "Time Capsule card reads" },
+};
+
 // The Monday brief (lib/weekly-brief) writes itself when someone opens the queue, so nobody asked
 // for it: it is skipped unless more than this many of the workspace's calls are left, and it never
 // takes the last ones a person would want for a draft. No per-person cap (one call a week).
@@ -214,6 +230,13 @@ async function refusalIn(tx: Prisma.TransactionClient, tenant: Tenant, feature: 
   if (feature === "SCOUT_READ") {
     if ((await tx.aiRun.count({ where: { ...mine, feature: "SCOUT_READ", ...reachedModel } })) >= DAILY_SCOUT_RUNS_PER_PERSON) {
       return daily(`You've run Prospect Scout ${DAILY_SCOUT_RUNS_PER_PERSON} times in the last 24 hours. Try again tomorrow.`);
+    }
+  }
+  // Counted like drafts: a call that never reached the model doesn't count.
+  const cap = DAILY_FEATURE_CAPS[feature];
+  if (cap) {
+    if ((await tx.aiRun.count({ where: { ...mine, feature, ...reachedModel } })) >= cap.limit) {
+      return daily(`You've used ${cap.limit} ${cap.what} in the last 24 hours. Try again tomorrow.`);
     }
   }
   return null;

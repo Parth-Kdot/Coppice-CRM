@@ -3,7 +3,7 @@ import { afterAll, afterEach, beforeEach, describe, expect, it, test, vi } from 
 import { z } from "zod";
 import { updateAiSettings } from "@/app/(app)/[workspaceId]/settings/actions";
 import { generate, isCutOffJson, ROUTES } from "@/lib/ai/client";
-import { AI_ERROR_MESSAGES, aiBreakdown, aiUsage, DAILY_DRAFTS_PER_PERSON, draftsToday, isRetryableAiError, releaseAi, reserveAi, runAi } from "@/lib/ai/run";
+import { AI_ERROR_MESSAGES, aiBreakdown, aiUsage, DAILY_DRAFTS_PER_PERSON, DAILY_FEATURE_CAPS, draftsToday, isRetryableAiError, releaseAi, reserveAi, runAi } from "@/lib/ai/run";
 import { clamped, clampText, droppedItems, keptItems, toGeminiSchema } from "@/lib/ai/schema";
 import { dbNow } from "@/lib/claims";
 import { prisma, withTenant, type Tenant } from "@/lib/db";
@@ -448,6 +448,21 @@ describe("runAi (the gate every AI call goes through)", () => {
     expect((await runAi(A, request)).ok).toBe(true);
   });
 
+  it("stops one person at the daily cap of another feature too, counting only calls that reached the model", async () => {
+    const cap = DAILY_FEATURE_CAPS.CLAIM_CHECK!.limit;
+    expect(cap).toBe(100);
+    await turnOn(5000);
+    await pastRuns(OFFICER_A, cap - 1, "CLAIM_CHECK");
+    fakeGemini(answer(JSON.stringify(GOOD)), answer(JSON.stringify(GOOD)));
+    expect((await runAi(OFFICER_A, { ...request, feature: "CLAIM_CHECK" })).ok).toBe(true);
+    expect(await runAi(OFFICER_A, { ...request, feature: "CLAIM_CHECK" })).toEqual({
+      ok: false,
+      error: `You've used ${cap} claim checks in the last 24 hours. Try again tomorrow.`,
+    });
+    // Drafts and other people are not affected.
+    expect((await runAi(A, { ...request, feature: "CLAIM_CHECK" })).ok).toBe(true);
+  });
+
   it("counts only this workspace's calls", async () => {
     await turnOn(1);
     await prisma.workspace.update({ where: { id: "b" }, data: { aiEnabled: true } });
@@ -485,8 +500,8 @@ describe("Settings: the AI switch and limit", () => {
   });
 
   test.for([
-    ["-1", "Use 0 to 5000."],
-    ["5001", "Use 0 to 5000."],
+    ["-1", "Use 0 to 1000."],
+    ["1001", "Use 0 to 1000."],
     ["2.5", "Use a whole number."],
     ["lots", expect.any(String)],
   ] as const)("refuses a limit of %s", async ([limit, error]) => {
