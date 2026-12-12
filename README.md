@@ -289,3 +289,7 @@ Vercel runs one cron a day (`vercel.json`): `/api/cron/purge-previous-versions` 
 ## Status
 
 The core workflow works end to end: import (with Smart import for messy notes), claims, the queue and board, the fact sheet, drafts, the claim checker, logging outreach, reply rates for each template with the Template Lab, research briefs from approved pages, Ask Coppice, and the Time Capsule with its handoff. Members can connect their own AI assistant, which can do most of what they can in the app. Coppice never sends email, takes payments or shows public sponsor pages. The runbook for the first pilot week with a real club is in `docs/PILOT_NOTES.md`.
+
+## License
+
+Copyright (c) 2026 Parth Kaushik. All rights reserved. The source is public for reference only. See `LICENSE`.

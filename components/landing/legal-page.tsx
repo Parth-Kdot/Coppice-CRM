@@ -6,7 +6,7 @@ import "./landing.css";
 
 // The frame for the two plain pages anyone can read signed out: Privacy and Terms. A header bar
 // like the landing page's, one readable column, and the landing page's own footer.
-export const LEGAL_UPDATED = "December 1, 2026";
+export const LEGAL_UPDATED = "December 12, 2026";
 
 export function LegalPage({ title, intro, current, children }: { title: string; intro: ReactNode; current: "privacy" | "terms"; children: ReactNode }) {
   return (

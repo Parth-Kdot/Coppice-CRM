@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { TRUST } from "@/components/landing/copy";
 import { LegalPage, LegalSection } from "@/components/landing/legal-page";
-import { CONTACT_EMAIL, deletionRequestHref } from "@/lib/contact";
+import { CONTACT_EMAIL, GOVERNING_STATE, MINIMUM_AGE, OPERATOR_NAME, deletionRequestHref } from "@/lib/contact";
 
 export const metadata: Metadata = {
   title: "Privacy",
@@ -26,6 +26,17 @@ export default function PrivacyPage() {
         </p>
       }
     >
+      <LegalSection title="Who is responsible">
+        <p>
+          Coppice is operated by {OPERATOR_NAME}, an individual in {GOVERNING_STATE}, United States, who is responsible for the data
+          described on this page.
+        </p>
+        <p>
+          Coppice is for people who are {MINIMUM_AGE} or older and is not meant for younger children. If you believe a child under{" "}
+          {MINIMUM_AGE} has an account, write to the address at the bottom of this page and it will be deleted.
+        </p>
+      </LegalSection>
+
       <LegalSection title="What Coppice keeps">
         <ul>
           <li>
