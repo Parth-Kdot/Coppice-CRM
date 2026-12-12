@@ -119,9 +119,6 @@ export function InviteForm({ workspaceId, action }: { workspaceId: string; works
             className="lg-input"
             aria-describedby={`${id}-help`}
           />
-          <p id={`${id}-help`} className="lg-hint">
-            Coppice doesn&apos;t email invites. Create one, then copy the message and send it yourself.
-          </p>
         </div>
         {/* A segmented control, so the chosen role never looks like a second Invite button. */}
         <ChipGroup
@@ -138,6 +135,10 @@ export function InviteForm({ workspaceId, action }: { workspaceId: string; works
         <button type="submit" className="lg-btn lg-btn-primary" aria-disabled={pending || undefined}>
           {pending ? "Creating..." : "Create invite"}
         </button>
+        {/* Its own row under the controls, so Role and Create invite line up with the email box. */}
+        <p id={`${id}-help`} className="lg-hint lg-inviteform-hint">
+          Coppice doesn&apos;t email invites. Create one, then copy the message and send it yourself.
+        </p>
         {state && !state.ok && (
           <div className="lg-inviteform-error">
             <ErrorLine>{state.error}</ErrorLine>
