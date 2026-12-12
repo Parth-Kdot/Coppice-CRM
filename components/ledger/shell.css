@@ -212,6 +212,11 @@
     padding-top: 12px;
     border-top: 1px solid var(--rule);
   }
+  /* The items' words start on the name's edge; their padding hangs into the menu's margin. */
+  .lg-menu-sect .lg-menu-item {
+    width: calc(100% + 8px);
+    margin-left: -8px;
+  }
   .lg-menu-item {
     display: flex;
     width: 100%;
