@@ -115,7 +115,7 @@ export function basicsSteps({ role, empty, basicsRole, claimWindowDays = 14, aiC
       key: "welcome",
       kind: "welcome",
       title: "Welcome",
-      body: "Two minutes on how the team works here, then it is all yours.",
+      body: "Two minutes on how the team works here.",
       route: "queue",
       anchors: [],
     },

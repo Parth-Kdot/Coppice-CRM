@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { type ReactNode, useEffect, useRef } from "react";
 import { SHOOTS_THREE, Stool } from "../brand/stool";
-import { AgentModeButton } from "./agent-mode-button";
 import { HERO } from "./copy";
+import type { Visitor } from "./landing";
 import { DemoVideo } from "./demo-video";
 import type { MiniRow } from "./mini-data";
 import { MiniQueue } from "./mini-queue";
@@ -15,8 +15,11 @@ import { MOTION_OK, setupGsap } from "./motion";
 // grow, leaves open along the stems) and then stays. On the right, the product in its finished
 // state: a queue made of made-up rows (the window's own title says it is an example), cropped to
 // its first few rows and fading into the paper. Under it sits whatever the page passes in (the
-// agents and schools strip), so the whole first screen fits without scrolling.
-export function Hero({ signedIn, demoBusy = false, miniRows, children }: { signedIn: boolean; demoBusy?: boolean; miniRows: MiniRow[]; children?: ReactNode }) {
+// schools strip), so the whole first screen fits without scrolling.
+//
+// The buttons follow who is visiting: a stranger gets sign-in and the demo, someone already in a
+// demo copy gets sign-in and a way back to it, and a signed-in member gets their workspaces.
+export function Hero({ visitor, demoBusy = false, miniRows, children }: { visitor: Visitor; demoBusy?: boolean; miniRows: MiniRow[]; children?: ReactNode }) {
   const root = useRef<HTMLElement>(null);
   const stool = useRef<SVGSVGElement>(null);
 
@@ -62,12 +65,13 @@ export function Hero({ signedIn, demoBusy = false, miniRows, children }: { signe
       <div className="ld-wrap ld-grid ld-hero-grid">
         <div className="ld-hero-copy">
           <Stool ref={stool} shoots={SHOOTS_THREE} className="ld-stool ld-hero-stool ld-draw" />
+          <p className="ld-eyebrow ld-hero-eyebrow">{HERO.eyebrow}</p>
           <h1 id="hero-title" className="ld-h1">
             {HERO.headline}
           </h1>
           <p className="ld-lede">{HERO.subhead}</p>
           <div className="ld-cta-row">
-            {signedIn ? (
+            {visitor === "member" ? (
               <Link href="/workspaces" className="lg-btn lg-btn-primary ld-btn-lg">
                 Open your workspaces
               </Link>
@@ -76,26 +80,31 @@ export function Hero({ signedIn, demoBusy = false, miniRows, children }: { signe
                 <Link href="/signin" className="lg-btn lg-btn-primary ld-btn-lg">
                   Sign in with Google
                 </Link>
-                {/* A private copy of a made-up workspace, no sign-up (app/try/route.ts). */}
-                <form action="/try" method="post">
-                  <button type="submit" className="lg-btn ld-btn-lg">
-                    {HERO.tryDemo}
-                  </button>
-                </form>
+                {visitor === "demo" ? (
+                  <Link href="/workspaces" className="lg-btn ld-btn-lg">
+                    {HERO.backToDemo}
+                  </Link>
+                ) : (
+                  // A private copy of a made-up workspace, no sign-up (app/try/route.ts).
+                  <form action="/try" method="post" className="ld-cta-demo">
+                    <button type="submit" className="lg-btn ld-btn-lg">
+                      {HERO.tryDemo}
+                    </button>
+                    <p className="ld-cta-note">{HERO.tryDemoNote}</p>
+                  </form>
+                )}
               </>
             )}
           </div>
-          {demoBusy && !signedIn && (
+          {demoBusy && visitor === "guest" && (
             <p className="ld-busy" role="status">
               {HERO.demoBusy}
             </p>
           )}
-          {/* The two quieter ways in sit on their own line, so the row above stays at two buttons. */}
           <div className="ld-cta-more">
             <DemoVideo />
-            <AgentModeButton />
           </div>
-          {!signedIn && <p className="ld-micro">{HERO.micro}</p>}
+          {visitor !== "member" && <p className="ld-micro">{HERO.micro}</p>}
         </div>
         <div className="ld-hero-side">
           <figure className="ld-hero-window" aria-label={HERO.exampleLabel}>

@@ -17,7 +17,7 @@ export default function TermsPage() {
       title="Terms"
       intro={
         <p>
-          By signing in you agree to these terms. They are short and written to be read.
+          By signing in you agree to these terms. They are short.
         </p>
       }
     >

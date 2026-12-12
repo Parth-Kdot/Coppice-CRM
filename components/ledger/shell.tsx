@@ -490,7 +490,8 @@ export type ShellProps = {
   workspaces: WorkspaceChoice[];
   // "2026-27": the board year the book is for, printed after the workspace name like a volume.
   volume?: string;
-  // One of the try-it copies (lib/demo/create.ts): a small "Demo" mark sits after the name.
+  // One of the try-it copies (lib/demo/create.ts): a strip over every page says so, and a small
+  // "Demo" mark sits after the name.
   demo?: boolean;
   me: Me;
   // Drawn after the shell, inside the palette's provider (the onboarding tour).
@@ -534,6 +535,15 @@ export function WorkspaceShell({ workspaceId, workspaceName, workspaces, volume,
         <PhoneTabs workspaceId={workspaceId} workspaceName={workspaceName} screen={screen} listTab={listTab} groups={groups} me={me} accountItems={accountItems} />
 
         <div className="lg-pagecol">
+          {demo && (
+            // Every page of a try-it copy says so, on a phone too, with the way to a real workspace.
+            <div className="lg-demo-strip" role="note">
+              <p>Demo workspace with made-up companies. Nothing here is kept.</p>
+              <Link href="/signin" className="lg-demo-strip-link">
+                Sign in with Google to start yours
+              </Link>
+            </div>
+          )}
           <header className="lg-head">
             <div className="lg-bar">
               <Link href={queueHref} className="lg-bar-mark" aria-label="Coppice, back to the queue">

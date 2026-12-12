@@ -29,8 +29,9 @@ import "./tour.css";
 // ordinary page load never downloads it.
 //
 //   Welcome    A native modal <dialog> (focus trapped), shown once on the first full page load in a
-//              workspace. "Start (2 min)" goes to the queue (opened on another page, a link someone
-//              shared, it stays on that page). "Skip for now", or Escape, folds it into the pill
+//              workspace. "Take the 2-minute tour" goes to the queue (opened on another page, a link
+//              someone shared, it stays on that page). "Skip for now" ("Look around on my own" in a
+//              demo copy, where the card says what a demo is), or Escape, folds it into the pill
 //              ("Basics · Start"), remembered like Hide, so nobody is stuck in front of it.
 //   Coach card Every later card: a non-modal role=dialog beside the highlighted real control (a 3px
 //              moss outline, no scrim, the page stays usable). Back, Next, Hide; Escape hides it into
@@ -61,6 +62,8 @@ export type TourProgress = {
 export type TourProps = {
   workspaceId: string;
   workspaceName: string;
+  // A try-it copy: how long until it is deleted, as words ("3 hours"). The first card says what a demo is.
+  demoLifetime?: string;
   role: TourRole;
   empty: boolean;
   aiConfigured: boolean;
@@ -97,7 +100,7 @@ let navCounter = 0;
 const nextNav = () => ++navCounter;
 
 export function Tour(props: TourProps) {
-  const { workspaceId, workspaceName, role, empty, aiConfigured, aiOn, mcpOn, researchOn = true, claimWindowDays, request } = props;
+  const { workspaceId, workspaceName, demoLifetime, role, empty, aiConfigured, aiOn, mcpOn, researchOn = true, claimWindowDays, request } = props;
   const router = useRouter();
   const pathname = usePathname();
   const notify = useNotify();
@@ -525,17 +528,19 @@ export function Tour(props: TourProps) {
         }}
       >
         <h2 id={titleId} ref={titleRef} tabIndex={-1} className="lg-tour-title">
-          Welcome to {workspaceName}.
+          {demoLifetime ? "You're in a demo workspace." : `Welcome to ${workspaceName}.`}
         </h2>
         <p id={bodyId} className="lg-tour-body">
-          {step.body}
+          {demoLifetime
+            ? `${workspaceName} is a made-up club and you're signed in as its owner, Taylor. Click anything. This copy is deleted after ${demoLifetime}.`
+            : step.body}
         </p>
         <div className="lg-tour-actions">
           <button type="button" className="lg-btn lg-btn-primary" onClick={next}>
-            Start (2 min)
+            Take the 2-minute tour
           </button>
           <button type="button" className="lg-btn lg-tour-quiet" onClick={hide}>
-            Skip for now
+            {demoLifetime ? "Look around on my own" : "Skip for now"}
           </button>
         </div>
       </dialog>

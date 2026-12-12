@@ -22,7 +22,7 @@ export default function PrivacyPage() {
       title="Privacy"
       intro={
         <p>
-          Coppice is free for student teams. This page says in plain words what it keeps, who else sees it, and how to have it deleted.
+          This page says in plain words what Coppice keeps, who else sees it, and how to have it deleted.
         </p>
       }
     >
@@ -39,7 +39,7 @@ export default function PrivacyPage() {
             of members and invitations.
           </li>
           <li>
-            <strong>One sign-in cookie</strong> to keep you signed in. There are no ad cookies and no tracking scripts.
+            <strong>Sign-in cookies only</strong>, to keep you signed in. There are no ad cookies and no tracking scripts.
           </li>
         </ul>
       </LegalSection>
@@ -63,7 +63,7 @@ export default function PrivacyPage() {
         </p>
         <p>
           When it is on, Coppice uses two providers. It is built so that the text most likely to hold people&apos;s names goes to Groq,
-          and Google&apos;s Gemini gets names only as placeholders:
+          and Gemini drafts use placeholders for names:
         </p>
         <ul>
           <li>
@@ -77,7 +77,8 @@ export default function PrivacyPage() {
             <strong>Groq</strong> handles the text most likely to include names: the Time Capsule and Ask the Archive (company names and
             notes), free-text cells in a smart CSV import, questions you ask Ask Coppice, and the weekly counts in the Monday brief. Email
             addresses and phone numbers are masked first. Groq says it doesn&apos;t keep what it&apos;s sent, apart from logs it may hold for
-            up to 30 days to look into errors or abuse.
+            up to 30 days to look into errors or abuse. When Gemini&apos;s free daily quota runs out, the shorter Gemini features go to
+            Groq instead, with the same text.
           </li>
         </ul>
         <p>
@@ -121,17 +122,25 @@ export default function PrivacyPage() {
       <LegalSection title="Every detail, by feature">
         <p>
           The sections above are the summary. These are the full notes, one subject at a time, for anyone who wants to check exactly what
-          is kept or sent.
+          is kept or sent. Open a subject to read it.
         </p>
         {TRUST.privacy.map((item) => (
-          <div key={item.title}>
-            <h3 className="font-semibold text-ink">{item.title}</h3>
+          <details key={item.title} className="group border-t border-[var(--rule)] pt-3">
+            <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-3 font-semibold text-ink">
+              <h3>{item.title}</h3>
+              <span aria-hidden="true" className="text-ink-2 group-open:hidden">
+                Open
+              </span>
+              <span aria-hidden="true" className="hidden text-ink-2 group-open:inline">
+                Close
+              </span>
+            </summary>
             <ul>
               {sentences(item.body).map((sentence) => (
                 <li key={sentence}>{sentence}</li>
               ))}
             </ul>
-          </div>
+          </details>
         ))}
       </LegalSection>
 

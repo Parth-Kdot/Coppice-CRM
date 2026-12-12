@@ -26,7 +26,7 @@ export default async function SignInPage({ searchParams }: PageProps<"/signin">)
   return (
     <div className="lg-auth">
       <a className="lg-skip" href="#main">
-        Skip to the page
+        Skip to content
       </a>
       <div className="lg-auth-art" aria-hidden="true">
         <Stool shoots={SHOOTS_THREE} className="lg-auth-stool" />
@@ -34,11 +34,20 @@ export default async function SignInPage({ searchParams }: PageProps<"/signin">)
       </div>
       <main id="main" tabIndex={-1} className="lg-auth-main lg-page-enter">
         <h1 className="lg-auth-title">Coppice</h1>
-        <p className="lg-auth-sub">Your team&apos;s shared sponsorship outreach pipeline. Sign in with Google to open it.</p>
+        <p className="lg-auth-sub">Sponsorship outreach tracking for student clubs. Sign in with Google to open your club&apos;s workspace or start one.</p>
         <ErrorLine>{search.error ? "Sign-in didn't finish. Please try again." : null}</ErrorLine>
         <GoogleSignInButton next={next} />
-        <p className="lg-auth-who">Joining your club? Use the Google email your workspace owner invited.</p>
-        <p className="lg-auth-who">Starting a new club? Sign in, then create your workspace.</p>
+        <p className="lg-auth-who">Coppice only gets your name, email address and profile picture from Google.</p>
+        <p className="lg-auth-who">
+          Joining a club? Use the Google address your owner invited. Starting one? Sign in and name your workspace.
+        </p>
+        {/* A private copy of a made-up workspace, no sign-up (app/try/route.ts). */}
+        <form action="/try" method="post" className="lg-auth-who">
+          Not ready?{" "}
+          <button type="submit" className="lg-link lg-auth-tap lg-auth-try">
+            Try the demo workspace first
+          </button>
+        </form>
         <p className="lg-auth-who">
           By signing in you agree to the{" "}
           <Link href="/terms" className="lg-link lg-auth-tap">

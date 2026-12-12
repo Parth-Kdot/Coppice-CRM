@@ -5,13 +5,14 @@ import { useEffect, useRef } from "react";
 import { LogoMark } from "../brand/logo";
 import { SHOOTS_MANY, Stool } from "../brand/stool";
 import { contactHref } from "@/lib/contact";
-import { FINAL, FOOTER } from "./copy";
+import { FINAL, FOOTER, HERO } from "./copy";
+import type { Visitor } from "./landing";
 import { MOTION_OK, setupGsap } from "./motion";
 
 // The final call to action. When the stool scrolls into view its shoots draw once, one after
 // another, and the leaves open along them. Nothing repeats. With reduced motion (or without script)
 // the finished stool is simply there. The footer carries the one line about who built this.
-export function Final({ signedIn }: { signedIn: boolean }) {
+export function Final({ visitor }: { visitor: Visitor }) {
   const root = useRef<HTMLElement>(null);
   const stool = useRef<SVGSVGElement>(null);
 
@@ -55,14 +56,27 @@ export function Final({ signedIn }: { signedIn: boolean }) {
           </h2>
           <p className="ld-sub">{FINAL.subhead}</p>
           <div className="ld-cta-row">
-            {signedIn ? (
+            {visitor === "member" ? (
               <Link href="/workspaces" className="lg-btn lg-btn-primary ld-btn-lg">
                 Open your workspaces
               </Link>
             ) : (
-              <Link href="/signin" className="lg-btn lg-btn-primary ld-btn-lg">
-                Sign in with Google
-              </Link>
+              <>
+                <Link href="/signin" className="lg-btn lg-btn-primary ld-btn-lg">
+                  Sign in with Google
+                </Link>
+                {visitor === "demo" ? (
+                  <Link href="/workspaces" className="lg-btn ld-btn-lg">
+                    {HERO.backToDemo}
+                  </Link>
+                ) : (
+                  <form action="/try" method="post">
+                    <button type="submit" className="lg-btn ld-btn-lg">
+                      {HERO.tryDemo}
+                    </button>
+                  </form>
+                )}
+              </>
             )}
           </div>
         </div>
@@ -97,7 +111,7 @@ export function Final({ signedIn }: { signedIn: boolean }) {
               <li>
                 <a href={contactHref()}>{FOOTER.contact}</a>
               </li>
-              {!signedIn && (
+              {visitor !== "member" && (
                 <li>
                   <Link href="/signin">Sign in</Link>
                 </li>
