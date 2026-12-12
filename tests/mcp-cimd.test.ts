@@ -721,12 +721,12 @@ describe("a document is refused before anything is saved", () => {
 });
 
 describe("an http address is not a document address", () => {
-  it("is an unknown client: Better Auth's error page, no lookup, no connection, nothing saved", async () => {
+  it("is an unknown client: the sign-in error page, no lookup, no connection, nothing saved", async () => {
     const fake = serve({});
     const clientId = "http://assistant.example/client.json";
     const answer = await startAuthorize(clientId);
     expect(answer.status).toBe(302);
-    expect(answer.location).toContain("/api/auth/error?error=invalid_client");
+    expect(answer.location).toContain("/signin?error=invalid_client");
     expect(fake.requests).toEqual([]);
     expect(await clientRows(clientId)).toBe(0);
   });
@@ -759,9 +759,9 @@ describe("redirect addresses are bound to the document's own site", () => {
     const url = nextUrl();
     serve({ [url]: jsonReply(metadata(url)) });
     const answer = await startAuthorize(url, { redirectUri: "http://127.0.0.1:50000/elsewhere" });
-    // Better Auth's own error page, never the unlisted address, and no code.
+    // The sign-in page's error line (onAPIError in lib/auth.ts), never the unlisted address, and no code.
     expect(answer.status).toBe(302);
-    expect(answer.location).toContain("/api/auth/error?error=invalid_redirect");
+    expect(answer.location).toContain("/signin?error=invalid_redirect");
     expect(answer.location).not.toContain("127.0.0.1:50000");
   });
 });

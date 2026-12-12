@@ -266,6 +266,9 @@ export const auth = betterAuth({
   },
   // /token hands out a session JWT signed with the same key as MCP access tokens. Nothing in the
   // app uses it, so it is off: a session JWT must never pass as an assistant's token.
+  // A Google sign-in that fails partway (an expired or mismatched state, a refused consent at
+  // Google) lands back on the sign-in page with ?error=, which shows a short retry line.
+  onAPIError: { errorURL: "/signin" },
   disabledPaths: [...workspaceHttpPaths, "/token", ...oauthClientAdminPaths, ...unusedAccountPaths],
   // Limits on what open registration and the scope lists of the OAuth flow accept
   // (lib/mcp/oauth-limits.ts), on top of the plugin's own.
