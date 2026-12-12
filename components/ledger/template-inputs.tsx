@@ -8,7 +8,7 @@ import { FindingList } from "./finding-list";
 // A template's name and text boxes. They hold their own values, so a refused save (an unknown
 // placeholder, a name already taken) leaves what was typed in place instead of clearing the form.
 
-const PLACEHOLDER_HINT = "Use {{firstName}}, {{senderName}} and {{orgName}} for the names. No other {{...}} is allowed.";
+const PLACEHOLDER_HINT = "Use {{firstName}}, {{senderName}} and {{orgName}} for the names. Those three are the only placeholders.";
 
 // `bodyLocked`: the text can be read but not changed (a template in a running experiment).
 // `factNumbers`: the numbers in the verified facts. When given, the Claim Checker's rules run on
