@@ -84,14 +84,14 @@ export const GUIDE: GuideTopic[] = [
     body: [
       "Every company is in one of six stages: Not contacted, Contacted, Replied, In conversation, Committed or Declined. Logging outreach moves Not contacted to Contacted. You move the others yourself, on the board or the company page.",
       "Committed and Declined are the outcomes. Moving a company there asks first, ends the pitch and releases any claim. A closed company can't be claimed, logged on or given a follow-up date until someone reopens it.",
-      "Moving a company backwards, or reopening a closed one, asks first too. Moving into Replied, In conversation or Committed, or into Declined from Not contacted or Contacted, asks which outreach got the reply, so Stats knows what worked. A no counts as a reply.",
+      "Moving a company backwards, or reopening a closed one, asks first too. Moving into Replied, In conversation or Committed, or into Declined from Not contacted or Contacted, asks which outreach got the reply, so Stats can count it. A no counts as a reply.",
       "A live claim held by someone else blocks a stage move, unless you are an owner. Every move is kept in the company's history.",
     ],
   },
   {
     id: "duplicates",
     title: "Duplicates",
-    summary: "Possible duplicates are flagged, never merged.",
+    summary: "Possible duplicates: flagged, never merged.",
     body: [
       "Coppice flags two companies as possible duplicates when their names match after ignoring case, punctuation, a leading The and endings like Inc or LLC, or when they share a website. Pages on shared sites such as LinkedIn are told apart by the page address.",
       "Nothing is merged or blocked for you. When you add or import a company you see its possible duplicates, and you choose: mark them as separate, or archive the one you don't want.",
@@ -132,7 +132,7 @@ export const GUIDE: GuideTopic[] = [
   },
   {
     id: "drafts",
-    title: "Fact sheet, drafts and the fact check",
+    title: "Fact sheet, drafts, fact check",
     summary: "Drafts from verified facts. Nothing is sent.",
     body: [
       `An owner uploads the sponsorship packet as a PDF, up to ${megabytes(PDF_MAX_BYTES)} and ${PDF_MAX_PAGES} pages. The AI lists the facts in it, each with the sentence and page it came from, and code checks that the sentence really is on that page. No fact is used until an owner verifies it. Owners can also add, edit and delete facts by hand.`,
