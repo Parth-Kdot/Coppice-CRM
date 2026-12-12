@@ -13,9 +13,10 @@ export const STOOL_VIEWBOX = { x: 0, y: -28, w: 480, h: 468 };
 const STUMP = { cx: 240, cy: 330, rx: 150, ry: 38 };
 
 const r1 = (n: number) => Math.round(n * 10) / 10;
-const rimY = (x: number) => {
+// A point on the stump's cut face, part way from the centre line toward the front rim.
+const faceY = (x: number) => {
   const k = Math.max(0, 1 - ((x - STUMP.cx) / STUMP.rx) ** 2);
-  return STUMP.cy - STUMP.ry * Math.sqrt(k);
+  return r1(STUMP.cy + STUMP.ry * 0.38 * Math.sqrt(k));
 };
 
 export type ShootSpec = {
@@ -39,7 +40,9 @@ type BuiltShoot = { d: string; leaves: Leaf[]; tip: { x: number; y: number }; ba
 
 function buildShoot(s: ShootSpec): BuiltShoot {
   const x0 = s.x;
-  const y0 = rimY(s.x) + 3;
+  // The shoot leaves the cut face a little in front of its centre line, so it stands on top of the
+  // stump and is drawn over it, instead of rising from behind the back rim.
+  const y0 = faceY(s.x);
   const x3 = s.x + s.lean;
   const y3 = y0 - s.h;
   const bow = s.bow ?? 0;
