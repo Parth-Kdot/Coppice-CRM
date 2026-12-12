@@ -238,13 +238,15 @@ export default async function CompanyPage({ params, searchParams }: PageProps<"/
     />
   );
 
-  // With AI off there is nothing to open: an owner gets one line with the way to turn it on, an
-  // officer (who can't) sees no AI section at all.
-  // The workspace's switch is read even when the server has no key, so "off" wins over "not set up".
-  const aiOff = showAi && !(ai?.enabled ?? (await workspaceRow(workspaceId)).aiEnabled);
-  const aiTools = !(showAi && (canDraft || researchOn)) ? null : aiOff ? (
+  // With no AI on the server everyone reads one line saying so. With the workspace's switch off there
+  // is nothing to open: an owner gets one line with the way to turn it on, an officer (who can't)
+  // sees no AI section at all.
+  const aiOff = showAi && configured && !(ai?.enabled ?? (await workspaceRow(workspaceId)).aiEnabled);
+  const aiTools = !(showAi && (canDraft || researchOn)) ? null : !configured ? (
+    <AiOffNotice isOwner={isOwner} workspaceId={workspaceId} className="lg-hint lg-aitools-off" id="draft-email" />
+  ) : aiOff ? (
     isOwner ? (
-      <AiOffNotice isOwner workspaceId={workspaceId} lead="AI tools are off for this workspace." className="lg-hint lg-aitools-off" id="draft-email" />
+      <AiOffNotice isOwner workspaceId={workspaceId} lead="AI drafting is off for this workspace." className="lg-hint lg-aitools-off" id="draft-email" />
     ) : null
   ) : (
     <LazyDisclosure summary="AI tools" className="lg-block lg-aitools" data-tour="ai-tools">

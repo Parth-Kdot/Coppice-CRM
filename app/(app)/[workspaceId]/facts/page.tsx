@@ -104,7 +104,7 @@ export default async function FactSheetPage({ params }: PageProps<"/[workspaceId
           to read a packet.
         </>
       ) : (
-        "AI isn't available right now, so a packet can't be read here."
+        "AI isn't working on Coppice right now, so a packet can't be read here."
       )}{" "}
       You can still add facts by hand.
     </p>

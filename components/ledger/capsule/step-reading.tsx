@@ -187,7 +187,7 @@ export function StepReading({ workspaceId, year, view, locked }: { workspaceId: 
   const aiCards = view.cards.filter((c) => c.source === "AI").length;
   const finished = !remaining;
   // Only owners see the handoff, so the reason says where to turn AI on.
-  const noAiReason = !ai?.on ? "off" : !ai.configured ? "AI isn't available right now." : null;
+  const noAiReason = !ai?.on ? "off" : !ai.configured ? "AI isn't working on Coppice right now." : null;
 
   // When a call failed, the one Continue under the message is the way on, so the page does not show a second one.
   const retryHere = Boolean(readError && (readError.retryable || readError.rateLimited) && !busy);
@@ -264,7 +264,7 @@ export function StepReading({ workspaceId, year, view, locked }: { workspaceId: 
             <>
               AI is turned off for this workspace.{" "}
               <Link href={`/${workspaceId}/settings#ai`} className="lg-link">
-                Turn it on in Settings
+                Turn AI on in Settings
               </Link>
               .
             </>

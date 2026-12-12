@@ -297,10 +297,8 @@ export function aiSteps({ role, aiConfigured, aiOn, mcpOn, empty = false, resear
     steps.push({
       key: "ai-off",
       kind: "coach",
-      title: "AI is not set up yet",
-      body: owner
-        ? "AI is not available right now, so drafting, checking and research are off. Everything else works."
-        : "AI is not available here yet. Everything else works.",
+      title: "AI isn't working right now",
+      body: "AI isn't working on Coppice right now. Everything else works as usual.",
       route: null,
       anchors: [],
     });
@@ -309,7 +307,7 @@ export function aiSteps({ role, aiConfigured, aiOn, mcpOn, empty = false, resear
       key: "ai-off",
       kind: "coach",
       title: "AI is off",
-      body: owner ? "AI is off for this workspace. Turn it on in Settings, under AI." : "AI is not available here yet. Everything else works.",
+      body: owner ? "AI is off for this workspace. Turn it on in Settings, under AI." : "AI is off for this workspace. Everything else works as usual. An owner can turn it on in Settings.",
       route: null,
       anchors: [],
       link: owner ? { route: "settings", label: "Open Settings" } : undefined,
