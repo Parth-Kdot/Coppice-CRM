@@ -32,6 +32,17 @@ export function createNonce(): string {
   return Buffer.from(crypto.randomUUID()).toString("base64");
 }
 
+// API responses are JSON, redirects or plain files, never pages: nothing in one may load or run,
+// and no other site may frame one. style-src allows inline styles only for a browser's own error
+// or JSON viewer. Sent by next.config.ts on /api/*, which proxy.ts skips.
+export const apiContentSecurityPolicy = [
+  "default-src 'none'",
+  "style-src 'unsafe-inline'",
+  "frame-ancestors 'none'",
+  "base-uri 'none'",
+  "form-action 'self'",
+].join("; ");
+
 // Sent on every response, pages and API alike.
 export const securityHeaders = [
   // Older browsers that don't understand frame-ancestors.
@@ -42,6 +53,9 @@ export const securityHeaders = [
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
   // The app uses none of these, so nothing on the page may either.
   { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=(), usb=()" },
+  // A page another site opened (or that opened one) gets no handle on the other window, so a
+  // site can't open Coppice and then send it elsewhere or probe it.
+  { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
   // Once a browser has seen the site over HTTPS, it refuses plain HTTP for two years.
   // Browsers ignore this header on http://localhost.
   { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" },

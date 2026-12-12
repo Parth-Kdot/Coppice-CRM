@@ -72,7 +72,7 @@ function GroupCard({
   const options = groupOptions(group);
   const chosen = chosenOption(group, skips);
   const suggestedValue = chosenOption(group, suggested);
-  const names = [...group.rows.map((r) => nameIn(group, r.row)), ...group.existing.map((c) => `${c.name} in Coppice`)];
+  const heading = groupHeading(group);
   return (
     <div
       id={groupDomId(idPrefix, group.key)}
@@ -87,7 +87,7 @@ function GroupCard({
           Group {position.toLocaleString("en-US")} of {total.toLocaleString("en-US")}
         </p>
         <h3 id={groupHeadingId(idPrefix, group.key)} tabIndex={-1} className="lg-group-q">
-          {names.length <= 4 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : `${names.length} entries that look alike`}
+          {heading}
         </h3>
         <p className="lg-group-why">{group.reasons.join(". ")}</p>
       </div>
@@ -270,4 +270,20 @@ export function DuplicateGroups({ idPrefix, workspaceId, groups, skips, suggeste
       )}
     </section>
   );
+}
+
+const joinAnd = (items: string[]) => (items.length <= 1 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`);
+
+// A group's question. Against a saved company: "Acme is already on your board", or "Acme Inc might
+// already be on your board as Acme" when the names differ. Rows of the file alone: "Acme and ACME".
+function groupHeading(group: ReviewGroup): string {
+  const rows = group.rows.map((r) => nameIn(group, r.row));
+  if (group.existing.length === 0) return rows.length <= 4 ? joinAnd(rows) : `${rows.length} rows that look alike`;
+  const rowNames = rows.length <= 3 ? joinAnd(rows) : `${rows.length} rows`;
+  const verb = rows.length === 1 ? "is" : "are";
+  const saved = group.existing.map((c) => c.name.trim().toLowerCase());
+  const exact = group.rows.every((r) => saved.includes(r.name.trim().toLowerCase()));
+  if (exact) return `${rowNames} ${verb} already on your board`;
+  const existing = group.existing.length <= 3 ? joinAnd(group.existing.map((c) => c.name)) : `${group.existing.length} saved companies`;
+  return `${rowNames} might already be on your board as ${existing}`;
 }

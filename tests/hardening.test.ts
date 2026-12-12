@@ -1,10 +1,11 @@
 import { NextRequest } from "next/server";
 import { afterAll, beforeEach, describe, expect, it, test, vi } from "vitest";
 import nextConfig from "@/next.config";
+import { canonicalHostRedirects } from "@/lib/canonical-host";
 import { config as proxyConfig, proxy } from "@/proxy";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/db";
-import { contentSecurityPolicy, createNonce, securityHeaders } from "@/lib/security-headers";
+import { apiContentSecurityPolicy, contentSecurityPolicy, createNonce, securityHeaders } from "@/lib/security-headers";
 import { notFound, redirect } from "next/navigation";
 import { Prisma } from "@/generated/prisma/client";
 import { APIError } from "better-auth";
@@ -98,6 +99,10 @@ describe("proxy.ts", () => {
     expect(pattern.test("/_next/static/chunks/app.js")).toBe(false);
   });
 
+  it("skips only the router's own prefetches, so a browser prefetch still gets the policy", () => {
+    expect(proxyConfig.matcher[0].missing).toEqual([{ type: "header", key: "next-router-prefetch" }]);
+  });
+
   it("only skips /api/ itself, so a page whose path merely starts with api still gets the policy", () => {
     const pattern = new RegExp(`^${proxyConfig.matcher[0].source}$`);
     expect(pattern.test("/apixyz")).toBe(true);
@@ -119,7 +124,10 @@ describe("proxy.ts", () => {
 describe("headers on every response (next.config.ts)", () => {
   it("applies all security headers to every path and hides X-Powered-By", async () => {
     const rules = await nextConfig.headers!();
-    expect(rules).toEqual([{ source: "/:path*", headers: securityHeaders }]);
+    expect(rules).toEqual([
+      { source: "/:path*", headers: securityHeaders },
+      { source: "/api/:path*", headers: [{ key: "Content-Security-Policy", value: apiContentSecurityPolicy }] },
+    ]);
     expect(nextConfig.poweredByHeader).toBe(false);
   });
 
@@ -128,8 +136,17 @@ describe("headers on every response (next.config.ts)", () => {
     ["X-Content-Type-Options", "nosniff"],
     ["Referrer-Policy", "strict-origin-when-cross-origin"],
     ["Strict-Transport-Security", "max-age=63072000; includeSubDomains"],
+    ["Cross-Origin-Opener-Policy", "same-origin"],
   ])("includes %s: %s", (key, value) => {
     expect(securityHeaders).toContainEqual({ key, value });
+  });
+
+  it("gives API responses a policy that loads and runs nothing", () => {
+    const d = directives(apiContentSecurityPolicy);
+    expect(d["default-src"]).toBe("default-src 'none'");
+    expect(d["frame-ancestors"]).toBe("frame-ancestors 'none'");
+    expect(d["base-uri"]).toBe("base-uri 'none'");
+    expect(d["script-src"]).toBeUndefined();
   });
 
   it("switches off camera, microphone and location", () => {
@@ -137,6 +154,29 @@ describe("headers on every response (next.config.ts)", () => {
     expect(policy).toContain("camera=()");
     expect(policy).toContain("microphone=()");
     expect(policy).toContain("geolocation=()");
+  });
+});
+
+describe("canonical host redirect (next.config.ts redirects)", () => {
+  it("does nothing while CANONICAL_HOST is unset", async () => {
+    expect(canonicalHostRedirects(undefined)).toEqual([]);
+    expect(canonicalHostRedirects("  ")).toEqual([]);
+    expect(canonicalHostRedirects("boilerpitch.vercel.app")).toEqual([]);
+    if (!process.env.CANONICAL_HOST) expect(await nextConfig.redirects!()).toEqual([]);
+  });
+
+  it("sends every path on the old Vercel host to the same path on the real domain, keeping the method", () => {
+    const [rule, ...rest] = canonicalHostRedirects("coppicecrm.com");
+    expect(rest).toEqual([]);
+    expect(rule).toMatchObject({ source: "/:path*", destination: "https://coppicecrm.com/:path*", permanent: false });
+    // Next.js matches a host value as an anchored regular expression.
+    const host = rule.has?.[0];
+    expect(host?.type).toBe("host");
+    const matches = (name: string) => new RegExp(`^${host?.value}$`).test(name);
+    expect(matches("boilerpitch.vercel.app")).toBe(true);
+    expect(matches("boilerpitchxvercel.app")).toBe(false);
+    expect(matches("coppicecrm.com")).toBe(false);
+    expect(matches("evil-boilerpitch.vercel.app")).toBe(false);
   });
 });
 
@@ -161,16 +201,18 @@ describe("rate limiting on /api/auth (stored in the database)", () => {
     await prisma.$disconnect();
   });
 
-  it("allows 3 sign-in attempts per 10 seconds, then answers 429", async () => {
+  // Was 3 per 10 seconds (Better Auth's default), which locked out a campus sharing one address.
+  it("allows 60 sign-in starts per minute from one address, then answers 429", async () => {
     const attacker = ip();
     const statuses = [];
-    for (let i = 0; i < 5; i++) statuses.push((await signIn(attacker)).status);
-    expect(statuses).toEqual([200, 200, 200, 429, 429]);
+    for (let i = 0; i < 62; i++) statuses.push((await signIn(attacker)).status);
+    expect(statuses.slice(0, 60).every((status) => status === 200)).toBe(true);
+    expect(statuses.slice(60)).toEqual([429, 429]);
   });
 
   it("counts each client separately", async () => {
     const attacker = ip();
-    for (let i = 0; i < 4; i++) await signIn(attacker);
+    for (let i = 0; i < 61; i++) await signIn(attacker);
     expect((await signIn(ip())).status).toBe(200);
   });
 
@@ -308,7 +350,7 @@ describe("readable validation messages", () => {
   it("more than 20 look-alikes kept apart reads as a sentence", () => {
     const ids = Array.from({ length: 21 }, (_, i) => `c${i}`).join(",");
     expect(message(createCompanySchema.safeParse({ workspaceId: "a", name: "Acme", industry: null, website: null, notes: null, separateFrom: ids }))).toBe(
-      "Too many look-alikes to keep apart at once; save again.",
+      "Too many possible duplicates to keep apart at once. Save again.",
     );
   });
 

@@ -857,7 +857,7 @@ describe("accept_brief_item", () => {
     const { id, briefId } = await setup();
     await claimCompany(OWNER_A, id);
     const refused = await callAs("officerA", "accept_brief_item", { companyId: id, briefId, itemId: "i1" });
-    expect(resultText(refused)).toBe("Someone else holds this company. Only they or an owner can add research to its notes.");
+    expect(resultText(refused)).toBe("Someone else has claimed this company. Only they or an owner can add research to its notes.");
     expect(await notesOf(id)).toBe("Met them at the fair.");
     expect((await callAs("officerA", "claim_company", { companyId: id })).isError).toBe(true);
 

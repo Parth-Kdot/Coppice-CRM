@@ -20,6 +20,7 @@ import {
   formatCount,
   formatPct,
   formatRange,
+  MATURITY_DAYS,
   MIN_SENDS,
   pairText,
   type ActiveVerdict,
@@ -90,8 +91,8 @@ function Verdict({
   if (rated < 2) {
     why =
       rated === 0
-        ? `Too few sends yet to name a best or worst: no template in use has ${MIN_SENDS} sends old enough to count.`
-        : `Too few sends yet to name a best or worst: only one template in use has ${MIN_SENDS} sends old enough to count.`;
+        ? `Not enough emails yet. Each template needs ${MIN_SENDS} that are at least ${MATURITY_DAYS} days old.`
+        : `Only one template has enough emails so far. Each template needs ${MIN_SENDS} that are at least ${MATURITY_DAYS} days old.`;
   } else if (!b && !w) {
     why = "No clear best or worst yet: the likely ranges overlap, so the data can't tell the templates apart.";
   }
@@ -103,7 +104,7 @@ function Verdict({
         </h2>
         {inUse > 0 && (
           <span className="lg-panel-count">
-            {rated} of {inUse} in use rated
+            {rated} of {inUse} {inUse === 1 ? "template" : "templates"} rated so far
           </span>
         )}
       </div>
@@ -114,7 +115,7 @@ function Verdict({
           <p className="lg-hint">
             These two were sent at different points, and follow-ups usually get fewer replies than first emails.{" "}
             <Link href={touchHref} className="lg-link">
-              Split the table by touch
+              Split the table by attempt
             </Link>{" "}
             to compare like with like.
           </p>
@@ -154,7 +155,7 @@ export default async function StatsPage({ params, searchParams }: PageProps<"/[w
   const more =
     role === "owner" ? (
       <OverflowMenu
-        label="More actions for template stats"
+        label="More actions for stats"
         items={[{ key: "manage", label: "Manage templates", href: `/${workspaceId}/settings#templates` }]}
       />
     ) : undefined;
@@ -224,7 +225,7 @@ export default async function StatsPage({ params, searchParams }: PageProps<"/[w
           changed={explained.changed}
           dropped={explained.narrative?.dropped ?? 0}
           canAsk={aiOn}
-          limitLine={aiOn && usage.used >= usage.limit ? `This workspace has used its ${usage.limit} AI calls for the last ${AI_WINDOW_DAYS} days.` : null}
+          limitLine={aiOn && usage.used >= usage.limit ? `This workspace has used its ${usage.limit} AI requests for the last ${AI_WINDOW_DAYS} days.` : null}
         />
       )}
 
@@ -239,7 +240,7 @@ export default async function StatsPage({ params, searchParams }: PageProps<"/[w
             options={[
               { value: "none", label: "All", href: base },
               { value: "industry", label: "By industry", href: `${base}?by=industry` },
-              { value: "touch", label: "By touch", href: `${base}?by=touch` },
+              { value: "touch", label: "By attempt", href: `${base}?by=touch` },
             ]}
           />
         </div>
@@ -262,7 +263,7 @@ export default async function StatsPage({ params, searchParams }: PageProps<"/[w
                 : undefined
             }
           />
-          {split === "touch" && <p className="lg-hint mt-2">Split by whether it was the 1st, 2nd, or 3rd-or-later outreach to that company.</p>}
+          {split === "touch" && <p className="lg-hint mt-2">Split by attempt: the 1st, 2nd, or 3rd-or-later outreach to that company.</p>}
         </div>
       </section>
 

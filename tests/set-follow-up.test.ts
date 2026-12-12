@@ -92,7 +92,7 @@ describe("setFollowUp", () => {
     const before = await row(id);
     const result = await setFollowUp(OWNER, id, addDays(today, 3));
     // Owners are not exempt: only the holder reschedules.
-    expect(result).toEqual({ ok: false, error: expect.stringMatching(/^officerA holds this company until [A-Z][a-z]{2} \d{1,2}\.$/) });
+    expect(result).toEqual({ ok: false, error: expect.stringMatching(/^officerA has claimed this company until [A-Z][a-z]{2} \d{1,2}\.$/) });
     expect(await row(id)).toEqual(before);
     expect(await counts()).toEqual({ outreach: 0, changes: 0 });
   });
@@ -316,7 +316,7 @@ describe("the setFollowUp server action", () => {
     const id = await company();
     await claimCompany(OFFICER, id);
     const result = await send("ownerA", { workspaceId: "a", companyId: id, followUpOn: addDays(today, 3) });
-    expect(result).toMatchObject({ ok: false, error: expect.stringContaining("holds this company until") });
+    expect(result).toMatchObject({ ok: false, error: expect.stringContaining("has claimed this company until") });
     expect(revalidatePath).toHaveBeenCalledWith(`/a/companies/${id}`);
   });
 

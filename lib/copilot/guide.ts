@@ -73,7 +73,7 @@ export const GUIDE: GuideTopic[] = [
     summary: "Due companies, longest overdue first.",
     body: [
       "The queue is the home screen. It lists open companies (not Committed, Declined or archived) whose follow-up date has arrived. The longest overdue come first, then companies by name.",
-      `They sit in three groups: Yours (you hold the claim), Up for grabs (nobody holds it, or its claim ended) and Held by others. Yours and Up for grabs show the first ${QUEUE_SIZE} and load ${QUEUE_STEP} more at a time, up to ${QUEUE_CAP}.`,
+      `They sit in three groups: Yours (you claimed it), Up for grabs (nobody has claimed it, or the claim ended) and Claimed by others. Yours and Up for grabs show the first ${QUEUE_SIZE} and load ${QUEUE_STEP} more at a time, up to ${QUEUE_CAP}.`,
       `Fresh leads are companies nobody has contacted, with no follow-up date, that nobody else holds. They wait in a list at the bottom, newest first, ${FRESH_PAGE} at a time, up to ${FRESH_CAP}.`,
     ],
   },
@@ -84,17 +84,17 @@ export const GUIDE: GuideTopic[] = [
     body: [
       "Every company is in one of six stages: Not contacted, Contacted, Replied, In conversation, Committed or Declined. Logging outreach moves Not contacted to Contacted. You move the others yourself, on the board or the company page.",
       "Committed and Declined are the outcomes. Moving a company there asks first, ends the pitch and releases any claim. A closed company can't be claimed, logged on or given a follow-up date until someone reopens it.",
-      "Moving a company backwards, or reopening a closed one, asks first too. Moving into Replied, In conversation or Committed, or into Declined from Not contacted or Contacted, asks which outreach got the reply, so template stats know what worked. A no counts as a reply.",
+      "Moving a company backwards, or reopening a closed one, asks first too. Moving into Replied, In conversation or Committed, or into Declined from Not contacted or Contacted, asks which outreach got the reply, so Stats can count it. A no counts as a reply.",
       "A live claim held by someone else blocks a stage move, unless you are an owner. Every move is kept in the company's history.",
     ],
   },
   {
     id: "duplicates",
     title: "Duplicates",
-    summary: "Look-alikes are flagged, never merged.",
+    summary: "Possible duplicates: flagged, never merged.",
     body: [
       "Coppice flags two companies as possible duplicates when their names match after ignoring case, punctuation, a leading The and endings like Inc or LLC, or when they share a website. Pages on shared sites such as LinkedIn are told apart by the page address.",
-      "Nothing is merged or blocked for you. When you add or import a company you see its look-alikes, and you choose: mark them as separate, or archive the one you don't want.",
+      "Nothing is merged or blocked for you. When you add or import a company you see its possible duplicates, and you choose: mark them as separate, or archive the one you don't want.",
       "Archived companies count too, so adding a company you archived last year offers to bring it back with its history. Smart import also flags names that look alike without matching, such as Lilly and Eli Lilly, and says why.",
     ],
   },
@@ -132,14 +132,14 @@ export const GUIDE: GuideTopic[] = [
   },
   {
     id: "drafts",
-    title: "Fact sheet, drafts and Claim Checker",
+    title: "Fact sheet, drafts, fact check",
     summary: "Drafts from verified facts. Nothing is sent.",
     body: [
       `An owner uploads the sponsorship packet as a PDF, up to ${megabytes(PDF_MAX_BYTES)} and ${PDF_MAX_PAGES} pages. The AI lists the facts in it, each with the sentence and page it came from, and code checks that the sentence really is on that page. No fact is used until an owner verifies it. Owners can also add, edit and delete facts by hand.`,
       `Draft email writes two variants of a first email or a follow-up, from verified facts only, and claims the company for you first. Coppice fills in names after the AI answers. Each person can make ${DAILY_DRAFTS_PER_PERSON} drafts in 24 hours.`,
       "Coppice never sends email. You open a draft in Gmail, Outlook on the web or your mail app, send it from there, and press I sent it to log the outreach.",
-      "The Claim Checker flags what a draft says that the facts don't back up: numbers with no verified fact, links, and claims of a past sponsorship. Rules run as you type and an AI check adds more. It only advises. You decide what to change.",
-      "The Claim Checker also accepts what the company's own record shows: research brief items someone added to the notes, a move to Committed that lasted at least a week (proof of a past sponsorship), and a reply in an earlier board year (proof of having been in touch, not of a sponsorship). A reply followed by a decline proves nothing.",
+      "The fact check flags what a draft says that the facts don't back up: numbers with no verified fact, links, and claims of a past sponsorship. Rules run as you type and an AI check adds more. It only advises. You decide what to change.",
+      "The fact check also accepts what the company's own record shows: research brief items someone added to the notes, a move to Committed that lasted at least a week (proof of a past sponsorship), and a reply in an earlier board year (proof of having been in touch, not of a sponsorship). A reply followed by a decline proves nothing.",
     ],
   },
   {
@@ -172,7 +172,7 @@ export const GUIDE: GuideTopic[] = [
     body: [
       "Everyone in a workspace is an owner or an officer. Officers do the daily work: add and edit companies, claim, log outreach, move stages, import, draft emails and ask for research briefs.",
       "Owners can do all of that, and they alone can invite and remove members, change roles, set the claim window, turn AI and assistants on or off, set the AI limit, manage templates, the fact sheet and research sources, force-release claims and delete the workspace.",
-      "An owner can move a company's stage even while an officer holds it, but can't log outreach on a company they don't hold.",
+      "An owner can move a company's stage even while an officer holds it, but can't log outreach on a company someone else has claimed.",
       "A workspace always keeps at least one owner. To hand over, make someone else an owner first, then become an officer.",
     ],
   },

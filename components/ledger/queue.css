@@ -331,6 +331,22 @@
   .lg-firstrun-text .lg-muted {
     font-size: var(--fs-2);
   }
+  /* The tour, offered under the steps instead of opening by itself. */
+  .lg-firstrun-tour {
+    margin-top: 14px;
+    padding-left: 4px;
+    color: var(--ink-2);
+    font-size: var(--fs-2);
+  }
+  .lg-firstrun-tour a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    color: var(--ink);
+    font-weight: 600;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
 
   /* ---------- 760 to 1100 px: the company name gets the room ---------- */
   /* The note goes, and "When" shrinks to the short form ("9d late"); the full words stay in the

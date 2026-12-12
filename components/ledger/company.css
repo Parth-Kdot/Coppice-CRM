@@ -981,6 +981,8 @@
   .lg-entryby {
     color: var(--ink-2);
     font-size: var(--fs-2);
+    /* Breaks inside a word only when one word is wider than the line, so names stay whole. */
+    overflow-wrap: break-word;
   }
   .lg-entryby .lg-badge {
     margin-right: 8px;
@@ -1388,6 +1390,12 @@
     .lg-entryline {
       grid-template-columns: 3.9rem minmax(0, 1fr);
       column-gap: 10px;
+    }
+    /* On a phone the reply badge and its Undo get their own line above who sent it. */
+    .lg-entryflags {
+      display: flex;
+      align-items: center;
+      margin-bottom: 2px;
     }
     .lg-row2,
     .lg-row3 {

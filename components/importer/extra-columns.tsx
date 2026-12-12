@@ -96,10 +96,8 @@ export function ExtraColumns({ view, disabled, apply }: { view: ImportPreview; d
               </ul>
               {closed > 0 && (
                 <label className="lg-impcheck lg-impconfirm">
-                  <input type="checkbox" className="lg-check" disabled={disabled} checked={Boolean(mapping.closedConfirmed)} onChange={(e) => apply({ ...mapping, closedConfirmed: e.target.checked })} />
-                  <span>
-                    {closedSentence(view.stageCounts.COMMITTED ?? 0, view.stageCounts.DECLINED ?? 0)} Those pitches are closed: nobody can claim them or log outreach on them until someone moves them back.
-                  </span>
+                  <input id={CLOSED_CONFIRM_ID} type="checkbox" className="lg-check" disabled={disabled} checked={Boolean(mapping.closedConfirmed)} onChange={(e) => apply({ ...mapping, closedConfirmed: e.target.checked })} />
+                  <span>{closedConfirmLabel(view.stageCounts.COMMITTED ?? 0, view.stageCounts.DECLINED ?? 0)}</span>
                 </label>
               )}
             </>
@@ -110,8 +108,22 @@ export function ExtraColumns({ view, disabled, apply }: { view: ImportPreview; d
   );
 }
 
-function closedSentence(committed: number, declined: number): string {
-  const rows = (n: number) => `${n.toLocaleString("en-US")} ${n === 1 ? "row imports" : "rows import"}`;
-  if (committed > 0 && declined > 0) return `${rows(committed)} as Committed and ${declined.toLocaleString("en-US")} as Declined.`;
-  return committed > 0 ? `${rows(committed)} as Committed.` : `${rows(declined)} as Declined.`;
+// The id of the "Yes, import ... as Declined" checkbox, so the summary bar's "below" can bring it into view.
+export const CLOSED_CONFIRM_ID = "imp-closed-confirm";
+
+// "1 row as Declined", "3 rows as Committed and 1 as Declined": only the stages that occur.
+function closedRows(committed: number, declined: number): string {
+  const rows = (n: number) => `${n.toLocaleString("en-US")} ${n === 1 ? "row" : "rows"}`;
+  if (committed > 0 && declined > 0) return `${rows(committed)} as Committed and ${declined.toLocaleString("en-US")} as Declined`;
+  return committed > 0 ? `${rows(committed)} as Committed` : `${rows(declined)} as Declined`;
+}
+
+function closedConfirmLabel(committed: number, declined: number): string {
+  const one = committed + declined === 1;
+  return `Yes, import ${closedRows(committed, declined)}. Nobody can claim ${one ? "it" : "them"} or log outreach until someone reopens ${one ? "it" : "them"}.`;
+}
+
+// The summary bar's line while that box is unticked: "1 row will come in as Declined."
+export function closedHoldSentence(committed: number, declined: number): string {
+  return `${closedRows(committed, declined).replace(" as ", " will come in as ")}.`;
 }

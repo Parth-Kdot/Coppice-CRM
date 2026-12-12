@@ -104,7 +104,7 @@ export default async function CapsulePage({ params, searchParams }: PageProps<"/
 
   return (
     <div className="lg-page-capsule">
-      <PageHead title="Time Capsule" sub="Look back on the year, hand it on to the next board, and ask what past boards wrote." />
+      <PageHead title="Time Capsule" sub="Look back on this year and prepare the handoff for next year's board." />
 
       <section className="lg-panel lg-cap-hero" aria-labelledby="cap-hero-h" data-tour="capsule-recap-card">
         <div className="lg-cap-herostamp" aria-hidden="true">
@@ -208,7 +208,7 @@ export default async function CapsulePage({ params, searchParams }: PageProps<"/
             {archiveOn ? (
               <ArchiveAsk workspaceId={workspaceId} perDay={DAILY_ARCHIVE_QUESTIONS_PER_PERSON} />
             ) : (
-              <p className="lg-hint">Ask the Archive isn&apos;t available right now. Everything else on this page works.</p>
+              <p className="lg-hint">Ask the Archive isn&apos;t working right now. Everything else on this page works as usual.</p>
             )}
           </div>
         </section>
@@ -216,8 +216,8 @@ export default async function CapsulePage({ params, searchParams }: PageProps<"/
 
       <Disclosure variant="inline" summary="How the capsule is made" className="lg-cap-how">
         <ul className="lg-rules">
-          <li>The recap and the playbook are counted by code from your outreach. No AI is involved.</li>
-          <li>A relationship card holds facts that code read from your records. Its bullets are written by AI from the notes, and each one is kept only if code finds its quote in the note.</li>
+          <li>The recap and playbook are counted straight from your outreach log, with no AI.</li>
+          <li>Each card starts with facts from your records: stage, outreach, replies, who logged it and the contacts. Its bullets are written by AI from the notes, and each one is kept only if its quote is really in the note.</li>
           <li>Officers see a handoff only after an owner publishes it, and only the cards and bullets the owner approved.</li>
           <li>The capsule never changes a company until an owner presses Apply or Reopen for next year.</li>
         </ul>

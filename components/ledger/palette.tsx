@@ -143,7 +143,7 @@ export function SearchBar({ className = "" }: { className?: string }) {
 type PageItem = { kind: "page"; key: string; label: string; hint: string; href: string; words: string; icon: ReactNode };
 type CompanyItem = { kind: "company"; key: string; company: FoundCompany; href: string };
 type Item = PageItem | CompanyItem;
-type Group = { id: "ask" | "companies" | "pages"; title: string; items: Item[] };
+type Group = { id: "ask" | "companies" | "pages" | "filter"; title: string; items: Item[] };
 
 // With nothing typed, only these three; the rest are found by typing.
 const SUGGESTED = ["yours", "board", "new"];
@@ -151,22 +151,22 @@ const SUGGESTED = ["yours", "board", "new"];
 function pageItems(workspaceId: string, query: string, askOn: boolean, scoutOn: boolean): PageItem[] {
   const base = `/${workspaceId}`;
   const pages: PageItem[] = [
-    { kind: "page", key: "yours", label: "My follow-ups", hint: "Due companies you hold", href: `${base}#yours`, words: "my mine yours follow-ups due claimed queue", icon: <QueueIcon size={18} /> },
-    { kind: "page", key: "board", label: "Go to Board", hint: "Companies by stage", href: `${base}/board`, words: "board stages companies pipeline", icon: <BoardIcon size={18} /> },
+    { kind: "page", key: "yours", label: "My follow-ups", hint: "Due companies you claimed", href: `${base}#yours`, words: "my mine yours follow-ups due claimed queue", icon: <QueueIcon size={18} /> },
+    { kind: "page", key: "board", label: "Board", hint: "Companies by stage", href: `${base}/board`, words: "board stages companies pipeline", icon: <BoardIcon size={18} /> },
     { kind: "page", key: "new", label: "Add a company", hint: "New company", href: `${base}/companies/new`, words: "add new create company", icon: <PlusIcon size={18} /> },
-    { kind: "page", key: "queue", label: "Go to Queue", hint: "Follow-ups that are due", href: base, words: "queue home due follow-ups today", icon: <QueueIcon size={18} /> },
+    { kind: "page", key: "queue", label: "Queue", hint: "Follow-ups that are due", href: base, words: "queue home due follow-ups today", icon: <QueueIcon size={18} /> },
     { kind: "page", key: "fresh", label: "Fresh leads", hint: "Never contacted", href: `${base}#fresh`, words: "fresh leads never contacted new uncontacted", icon: <SproutIcon size={18} /> },
     ...(askOn && scoutOn
       ? [{ kind: "page" as const, key: "prospects", label: "Find prospects", hint: "Companies named on Scout pages", href: `${base}/prospects`, words: "find prospects scout new companies sponsors leads suggestions", icon: <SproutIcon size={18} /> }]
       : []),
-    { kind: "page", key: "import", label: "Go to Import", hint: "Bring in a CSV", href: `${base}/import`, words: "import csv spreadsheet upload sheet", icon: <ImportIcon size={18} /> },
-    { kind: "page", key: "facts", label: "Go to Facts", hint: "The fact sheet", href: `${base}/facts`, words: "facts fact sheet packet pdf ai verify", icon: <FactsIcon size={18} /> },
-    { kind: "page", key: "stats", label: "Go to Template stats", hint: "Which templates get replies", href: `${base}/stats`, words: "stats templates reply rate", icon: <StatsIcon size={18} /> },
+    { kind: "page", key: "import", label: "Import", hint: "Bring in a spreadsheet", href: `${base}/import`, words: "import csv spreadsheet upload sheet", icon: <ImportIcon size={18} /> },
+    { kind: "page", key: "facts", label: "Fact sheet", hint: "What drafts may say", href: `${base}/facts`, words: "facts fact sheet packet pdf ai verify", icon: <FactsIcon size={18} /> },
+    { kind: "page", key: "stats", label: "Stats", hint: "Which templates get replies", href: `${base}/stats`, words: "stats templates reply rate", icon: <StatsIcon size={18} /> },
     ...(askOn
-      ? [{ kind: "page" as const, key: "ask", label: "Go to Ask Coppice", hint: "Ask about your pipeline", href: `${base}/ask`, words: "ask coppice question copilot assistant ai help how", icon: <AiDraftIcon size={18} /> }]
+      ? [{ kind: "page" as const, key: "ask", label: "Ask Coppice", hint: "Ask about your pipeline", href: `${base}/ask`, words: "ask coppice question copilot assistant ai help how", icon: <AiDraftIcon size={18} /> }]
       : []),
-    { kind: "page", key: "capsule", label: "Go to Time Capsule", hint: "Your year, and the handoff", href: `${base}/capsule`, words: "time capsule year recap wrapped handoff turnover archive playbook", icon: <CapsuleIcon size={18} /> },
-    { kind: "page", key: "settings", label: "Go to Settings", hint: "Members and claim window", href: `${base}/settings`, words: "settings members invite claim window ai owner", icon: <SettingsIcon size={18} /> },
+    { kind: "page", key: "capsule", label: "Time Capsule", hint: "Your year, and the handoff", href: `${base}/capsule`, words: "time capsule year recap wrapped handoff turnover archive playbook", icon: <CapsuleIcon size={18} /> },
+    { kind: "page", key: "settings", label: "Settings", hint: "Members and claim window", href: `${base}/settings`, words: "settings members invite claim window ai owner", icon: <SettingsIcon size={18} /> },
     { kind: "page", key: "workspaces", label: "Switch workspace", hint: "Your workspaces", href: "/workspaces?list=1", words: "switch workspace workspaces club team", icon: <UserIcon size={18} /> },
   ];
   const tokens = query.toLowerCase().split(/\s+/).filter(Boolean);
@@ -278,12 +278,16 @@ function CommandPalette({ workspaceId, askOn, scoutOn, onClose, onNavigate }: { 
         ? found.companies.map((company) => ({ kind: "company", key: `c-${company.id}`, company, href: `/${workspaceId}/companies/${company.id}` }))
         : [];
     const pages = pageItems(workspaceId, query, askOn, scoutOn);
-    // On the board, "Filter the board" is the first thing offered for typed text.
-    const ordered = onBoard ? [...pages.filter((p) => p.key === "board-filter"), ...pages.filter((p) => p.key !== "board-filter")] : pages;
+    // "Filter the board for ..." is its own group. On the board it is the first thing offered for
+    // typed text; elsewhere it comes after the pages.
+    const filter = pages.filter((p) => p.key === "board-filter");
+    const goTo = pages.filter((p) => p.key !== "board-filter");
     const out: Group[] = [];
     if (askOn && asksQuestion(query)) out.push({ id: "ask", title: "Ask", items: [askItem(workspaceId, query)] });
+    if (onBoard && filter.length > 0) out.push({ id: "filter", title: "On the board", items: filter });
     if (companies.length > 0) out.push({ id: "companies", title: "Companies", items: companies });
-    if (ordered.length > 0) out.push({ id: "pages", title: "Go to", items: ordered });
+    if (goTo.length > 0) out.push({ id: "pages", title: "Go to", items: goTo });
+    if (!onBoard && filter.length > 0) out.push({ id: "filter", title: "On the board", items: filter });
     return out;
   }, [found, text, query, workspaceId, onBoard, askOn, scoutOn]);
 

@@ -20,7 +20,7 @@ describe("breakdownAiUsage (pure)", () => {
       { feature: "IMPORT_ROWS", status: "FAILED", count: 1 },
       { feature: "FACT_EXTRACTION", status: "SUCCEEDED", count: 2 },
     ]);
-    expect(describeAiUsage(b)).toBe("4 draft calls, 4 claim checks, 3 Smart import calls, 2 fact sheet reads.");
+    expect(describeAiUsage(b)).toBe("4 draft calls, 4 fact checks, 3 Smart import calls, 2 fact sheet reads.");
     expect(b.total).toBe(13);
     expect(b.failed).toBe(1);
   });
@@ -52,7 +52,7 @@ describe("breakdownAiUsage covers every feature", () => {
       { feature: "RESEARCH_READ", status: "SUCCEEDED", count: 1 },
       { feature: "RESEARCH_BRIEF", status: "FAILED", count: 1 },
     ]);
-    expect(describeAiUsage(b)).toBe("83 draft calls, 27 claim checks, 19 fact sheet reads, 2 research brief calls.");
+    expect(describeAiUsage(b)).toBe("83 draft calls, 27 fact checks, 19 fact sheet reads, 2 research brief calls.");
     expect(b.total).toBe(131);
   });
 
@@ -110,7 +110,7 @@ describe("aiBreakdown (database)", () => {
     await add(A, "DRAFT", "SUCCEEDED", 5, 31);
     await add(B, "DRAFT", "SUCCEEDED", 9);
     const b = await aiBreakdown(A);
-    expect(describeAiUsage(b)).toBe("3 draft calls, 3 claim checks, 1 Smart import call.");
+    expect(describeAiUsage(b)).toBe("3 draft calls, 3 fact checks, 1 Smart import call.");
     expect(b.failed).toBe(1);
     expect(describeAiUsage(await aiBreakdown(B))).toBe("9 draft calls.");
     // Settings' count is the breakdown's total: the same number aiUsage counts.

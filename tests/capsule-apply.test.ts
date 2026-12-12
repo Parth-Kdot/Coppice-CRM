@@ -119,7 +119,7 @@ describe("Apply: each saved date goes through setFollowUp", () => {
     expect(result.set.map((s) => s.companyId)).toEqual(["co-echo"]);
     expect(result.refused).toHaveLength(1);
     expect(result.refused[0]).toMatchObject({ companyId: "co-cedar", name: "Cedar" });
-    expect(result.refused[0].reason).toMatch(/holds this company until/);
+    expect(result.refused[0].reason).toMatch(/has claimed this company until/);
     // Cedar keeps the follow-up it had; the claim is untouched.
     expect((await company("co-cedar")).nextFollowUpAt).toBeNull();
     expect((await company("co-cedar")).claimedById).toBe("officerA");

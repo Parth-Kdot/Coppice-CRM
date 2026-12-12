@@ -13,8 +13,9 @@ export const WORKSPACE_NAME_MAX = 80;
 export const WORKSPACES_SHOWN = 20;
 export const CLAIM_WINDOW_MIN_DAYS = 1;
 export const CLAIM_WINDOW_MAX_DAYS = 60;
-// AI calls allowed per 30 days across a workspace. 0 pauses AI without switching it off.
-export const AI_LIMIT_MAX = 5000;
+// AI calls allowed per 30 days across a workspace. 0 pauses AI without switching it off. All
+// workspaces share the app's AI provider quota, so one workspace's ceiling stays modest.
+export const AI_LIMIT_MAX = 1000;
 
 // ----- Companies, outreach and drafts -----
 

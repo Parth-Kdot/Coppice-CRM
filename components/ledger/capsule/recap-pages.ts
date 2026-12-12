@@ -175,7 +175,7 @@ export function recapPages(recap: Recap): RecapPage[] {
           kicker: "The best template",
           value: "Too early",
           word: true,
-          line: "to say which template is best this year. Template stats names one once the numbers can tell them apart.",
+          line: "to say which template is best this year. Stats names one once the numbers can tell them apart.",
         },
   );
 

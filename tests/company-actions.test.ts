@@ -462,7 +462,7 @@ describe("the board's Possible duplicates box", () => {
     await pair();
     await withTenant(A, (tx) => tx.$executeRaw`UPDATE "Company" SET "claimedById" = 'ownerA', "claimExpiresAt" = now() + interval '1 day' WHERE id = 'dupe-2'`);
     const result = await asUser("officerA", () => archiveDuplicate(null, form({ workspaceId: "a", keepId: "dupe-1", archiveId: "dupe-2" })));
-    expect(result).toEqual({ ok: false, error: expect.stringContaining("ownerA holds this company") });
+    expect(result).toEqual({ ok: false, error: expect.stringContaining("ownerA has claimed this company") });
     expect((await row("dupe-2"))?.archivedAt).toBeNull();
   });
 
@@ -484,9 +484,9 @@ describe("the server refuses what the UI hides", () => {
     await claims.claimCompany(A, acme);
     expect(await asUser("officerA", () => moveStage(null, form({ workspaceId: "a", companyId: acme, stage: "REPLIED" })))).toEqual({
       ok: false,
-      error: expect.stringContaining("ownerA holds this company"),
+      error: expect.stringContaining("ownerA has claimed this company"),
     });
-    expect(await asUser("officerA", () => archiveCompany(null, ref(acme)))).toEqual({ ok: false, error: expect.stringContaining("ownerA holds this company") });
+    expect(await asUser("officerA", () => archiveCompany(null, ref(acme)))).toEqual({ ok: false, error: expect.stringContaining("ownerA has claimed this company") });
     expect(await row(acme)).toMatchObject({ stage: "NOT_CONTACTED", archivedAt: null, claimedById: "ownerA" });
   });
 

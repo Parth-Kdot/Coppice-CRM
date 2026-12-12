@@ -378,7 +378,7 @@ export async function acceptBriefItemTool(principal: McpPrincipal, args: z.infer
   const { company } = found;
   if (TERMINAL_STAGES.includes(company.stage)) return fail(`This company is ${STAGE_LABELS[company.stage]}. Reopen it before adding research to its notes.`);
   if (member.role !== "owner" && claimState(company, await dbNow(), member.userId) === "theirs") {
-    return fail("Someone else holds this company. Only they or an owner can add research to its notes.");
+    return fail("Someone else has claimed this company. Only they or an owner can add research to its notes.");
   }
   // An item that is already in the notes is accepted again without a change, so it is not logged again.
   const brief = await loadBrief(member, { id: args.briefId, companyId: args.companyId });

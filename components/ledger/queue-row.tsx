@@ -369,7 +369,7 @@ export function HeldByOthers({ count, ids, children }: { count: number; ids: str
   const refusedHere = refusals.any(ids);
   if (refusedHere && !opened) setOpened(true);
   return (
-    <Disclosure summary="Held by others" count={count} id="held" className="lg-qsection" defaultOpen={refusedHere || opened}>
+    <Disclosure summary="Claimed by others" count={count} id="held" className="lg-qsection" defaultOpen={refusedHere || opened}>
       {children}
     </Disclosure>
   );

@@ -5,8 +5,8 @@ import { useId, useState, type ReactNode } from "react";
 import { SHOOTS_FIVE, Stool } from "../brand/stool";
 import { AUDIENCE, NAME, TRUST } from "./copy";
 
-// Who it is for, then the name: four kinds of team as a ruled column, then the old woodland
-// practice beside the engraved stool. Nothing here scrubs or loops.
+// Who it is for, in one line, then the name: the old woodland practice beside the engraved stool.
+// Nothing here scrubs or loops.
 export function WhoAndName() {
   return (
     <section id="name" className="ld-sec ld-who" aria-labelledby="audience-title">
@@ -17,19 +17,7 @@ export function WhoAndName() {
               {AUDIENCE.headline}
             </h2>
           </header>
-          <ol className="ld-aud">
-            {AUDIENCE.items.map((item, i) => (
-              <li key={item.title}>
-                <span className="ld-aud-no lg-num" aria-hidden="true">
-                  {String(i + 1).padStart(2, "0")}
-                </span>
-                <div>
-                  <h3 className="ld-h3">{item.title}</h3>
-                  <p>{item.body}</p>
-                </div>
-              </li>
-            ))}
-          </ol>
+          <p className="ld-lede ld-aud ld-aud-line">{AUDIENCE.body}</p>
         </div>
 
         <div className="ld-grid ld-name-grid">

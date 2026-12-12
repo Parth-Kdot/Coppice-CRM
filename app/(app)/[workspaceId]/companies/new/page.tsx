@@ -30,7 +30,7 @@ export default async function NewCompanyPage({ params, searchParams }: PageProps
     <div className="lg-sheetwrap">
       {/* The same way back as a company page: above the heading, to the list you came from. */}
       <BackToList workspaceId={workspaceId} className="lg-back" icon={<ChevronLeftIcon size={18} />} />
-      <PageHead title="Add a company" sub={prefill ? "Filled in from a Prospect Scout suggestion. Check it, then save. We check for look-alikes before saving." : "We check for look-alikes before saving."} />
+      <PageHead title="Add a company" sub={prefill ? "Filled in from a Prospect Scout suggestion. Check it, then save. We check for possible duplicates before saving." : "We check for possible duplicates before saving."} />
       <CompanyForm
         mode="create"
         workspaceId={workspaceId}

@@ -651,7 +651,7 @@ export function BoardView(props: Props) {
           companyName={menuCard.name}
           current={menuCard.stage}
           disabledReason={
-            !isOwner && menuCard.claim.state === "theirs" ? `Held by ${menuCard.claim.holderName ?? "someone else"} until ${menuCard.claim.until}` : undefined
+            !isOwner && menuCard.claim.state === "theirs" ? `Claimed by ${menuCard.claim.holderName ?? "someone else"} until ${menuCard.claim.until}` : undefined
           }
           actions={menuActions(menuCard)}
           onClose={(restore) => closeMenu(restore, menu.anchor)}

@@ -69,7 +69,7 @@ export function TemplatesSection({ isOwner, workspaceId, templates, factNumbers,
         )}
         {armOf(t.id) && t.archivedAt === null && (
           <p className="lg-hint lg-armnote" id={`tpl-${t.id}-lock`}>
-            Arm {armOf(t.id)} of the running experiment. Its text is fixed and it can&apos;t be archived. You can still rename it. {EXPERIMENT_LOCKED}{" "}
+            Arm {armOf(t.id)} of the running experiment. Its text is fixed and it can&apos;t be retired. You can still rename it. {EXPERIMENT_LOCKED}{" "}
             <Link href={`/${workspaceId}/stats#template-lab`} className="lg-link">
               Open the Template Lab
             </Link>
@@ -111,20 +111,20 @@ export function TemplatesSection({ isOwner, workspaceId, templates, factNumbers,
                       bodyLocked={armOf(t.id) !== undefined}
                       factNumbers={factNumbers}
                     />
-                    {t.uses > 0 && !armOf(t.id) && <p className="lg-hint">Outreach already logged keeps counting for this template. For a real rewrite, archive it and add a new one.</p>}
+                    {t.uses > 0 && !armOf(t.id) && <p className="lg-hint">Outreach already logged keeps counting for this template. For a real rewrite, retire it and add a new one.</p>}
                   </ActionForm>
                 </LazyDisclosure>
                 {armOf(t.id) ? (
                   <button type="button" className="lg-btn lg-btn-sm lg-btn-quiet" disabled aria-describedby={`tpl-${t.id}-lock`}>
-                    Archive<span className="lg-sr"> {t.name}</span>
+                    Retire<span className="lg-sr"> {t.name}</span>
                   </button>
                 ) : (
                   <ActionForm
                     action={archiveTemplate}
-                    submitLabel="Archive"
-                    submitAriaLabel={`Archive ${t.name}`}
-                    successMessage={`${t.name} archived.`}
-                    confirmMessage={`Archive ${t.name}? It leaves the pickers; its stats are kept and you can unarchive it.`}
+                    submitLabel="Retire"
+                    submitAriaLabel={`Retire ${t.name}`}
+                    successMessage={`${t.name} retired.`}
+                    confirmMessage={`Retire ${t.name}? Officers can no longer pick it. Its stats are kept and you can bring it back.`}
                     focusAfter="#templates > summary"
                     submitClassName="lg-btn-quiet"
                     className="lg-tplarchive"
@@ -139,9 +139,9 @@ export function TemplatesSection({ isOwner, workspaceId, templates, factNumbers,
             ) : (
               <ActionForm
                 action={unarchiveTemplate}
-                submitLabel="Unarchive"
-                submitAriaLabel={`Unarchive ${t.name}`}
-                successMessage={`${t.name} is back in the pickers.`}
+                submitLabel="Bring back"
+                submitAriaLabel={`Bring back ${t.name}`}
+                successMessage={`${t.name} can be picked again.`}
                 focusAfter="#templates > summary"
                 small
               >
@@ -175,7 +175,7 @@ export function TemplatesSection({ isOwner, workspaceId, templates, factNumbers,
       )}
       {isOwner && (
         <LazyDisclosure variant="inline" summary="Add a template" className="lg-tpladd-disc">
-          <ActionForm action={createTemplate} submitLabel="Add template" successMessage="Template added." className="lg-editform" focusAfter="#tpl-new-name">
+          <ActionForm action={createTemplate} submitLabel="Add template" primary successMessage="Template added." className="lg-editform" focusAfter="#tpl-new-name">
             {ids}
             {/* Keyed by the count, so the boxes empty once a template is added. */}
             <TemplateInputs key={templates.length} idPrefix="tpl-new" factNumbers={factNumbers} />
@@ -185,8 +185,8 @@ export function TemplatesSection({ isOwner, workspaceId, templates, factNumbers,
       {/* Archiving one stamps the "Archived" line it folded into. */}
       <StampOnNew ids={archived.map((t) => t.id)} target=".lg-tplarch > summary">
         {archived.length > 0 && (
-          <Disclosure variant="inline" summary="Archived" count={archived.length} className="lg-tplarch">
-            <ShowMore initial={TEMPLATES_SHOWN} label="archived templates" as="ul" listClassName="lg-tplrows">
+          <Disclosure variant="inline" summary="Retired" count={archived.length} className="lg-tplarch">
+            <ShowMore initial={TEMPLATES_SHOWN} label="retired templates" as="ul" listClassName="lg-tplrows">
               {archived.map(row)}
             </ShowMore>
           </Disclosure>

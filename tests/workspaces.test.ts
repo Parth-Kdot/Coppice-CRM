@@ -2,7 +2,7 @@ import { afterAll, afterEach, beforeEach, describe, expect, it, test, vi } from 
 import { acceptInvitation, createWorkspace } from "@/app/(app)/workspaces/actions";
 import { prisma } from "@/lib/db";
 import { DEMO_EMAIL_DOMAIN } from "@/lib/demo/create";
-import { DEMO_CANNOT_CREATE, OWNED_LIMIT_MESSAGE } from "@/lib/workspace-rules";
+import { DEMO_CANNOT_CREATE, OWNED_LIMIT_MESSAGE, undoCreateOverLimit } from "@/lib/workspace-rules";
 import { form, redirectTo } from "./helpers/form";
 import { asUser, signedOut } from "./helpers/next-request";
 import { invite, resetAndSeed, roleOf } from "./helpers/seed";
@@ -65,6 +65,27 @@ describe("createWorkspace (anyone may own up to two workspaces)", () => {
     expect(await prisma.membership.count({ where: { userId: "ownerB", role: "owner" } })).toBe(2);
     expect(await asUser("ownerB", () => create("Third Org"))).toEqual({ ok: false, error: OWNED_LIMIT_MESSAGE });
     expect(await prisma.workspace.count({ where: { name: "Third Org" } })).toBe(0);
+  });
+
+  it("ends two creates sent at the same moment with two workspaces owned, not three", async () => {
+    const results = await Promise.allSettled([asUser("ownerB", () => create("Race One")), asUser("ownerB", () => create("Race Two"))]);
+    expect(await prisma.membership.count({ where: { userId: "ownerB", role: "owner" } })).toBe(2);
+    expect(results.filter((r) => r.status === "fulfilled" && (r.value as { error?: string }).error === OWNED_LIMIT_MESSAGE)).toHaveLength(1);
+  });
+
+  it("undoes only the newest workspace over the limit", async () => {
+    const owner = { id: "ownerB", email: "ownerb@example.com" };
+    const at = (minutes: number) => new Date(Date.now() + minutes * 60_000);
+    for (const [id, minutes] of [["w2", 1], ["w3", 2]] as const) {
+      await prisma.workspace.create({ data: { id, name: id, slug: id, createdAt: at(minutes) } });
+      await prisma.membership.create({ data: { id: `m-${id}`, workspaceId: id, userId: "ownerB", role: "owner", createdAt: at(minutes) } });
+    }
+    expect(await undoCreateOverLimit(owner, "w2")).toBe(false);
+    expect(await undoCreateOverLimit(owner, "w3")).toBe(true);
+    expect(await prisma.workspace.findUnique({ where: { id: "w3" } })).toBeNull();
+    expect(await prisma.workspace.findUnique({ where: { id: "w2" } })).not.toBeNull();
+    // A listed address is never undone.
+    expect(await undoCreateOverLimit({ id: "ownerA", email: "ownera@example.com" }, "a")).toBe(false);
   });
 
   it("counts workspaces owned, so an officer in two workspaces can still create", async () => {

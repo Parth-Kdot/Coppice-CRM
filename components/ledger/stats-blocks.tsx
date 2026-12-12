@@ -90,7 +90,7 @@ function StatCells({ stat, standing = null, rated = true, chance }: { stat: Rate
           <span className="lg-muted">None yet</span>
         )}
       </td>
-      <td data-label="Standing" className="lg-c-standing">
+      <td data-label="Rating" className="lg-c-standing">
         <span className="lg-cell">
           {rated ? standingOf(stat, standing) : <span className="lg-muted">Never ranked</span>}
           {chance !== undefined && <span className="lg-hint lg-chance">{vsOthersText(chance)}</span>}
@@ -119,7 +119,7 @@ function Head({ first }: { first: string }) {
         <th scope="col">{first}</th>
         <th scope="col">Reply rate</th>
         <th scope="col">Probably between</th>
-        <th scope="col">Standing</th>
+        <th scope="col">Rating</th>
       </tr>
     </thead>
   );
@@ -259,11 +259,7 @@ export function CompareTable({ first, rows }: { first: string; rows: { label: st
 }
 
 export const RULES_NOTE = [
-  `A send counts once it is ${MATURITY_DAYS} days old, so a recent email with no answer yet isn't held against its template. Newer sends show as too new to count yet.`,
-  `A template gets a rating only after ${MIN_SENDS} sends old enough to count. Below that it says "too few yet" and isn't ranked.`,
-  "\u201cProbably between\u201d is where the template's real reply rate most likely sits. A few sends give a wide range; more sends narrow it.",
-  "The chance figures say how likely it is that one template really gets more replies than another, treating each rate as uncertain and starting from no opinion (as if one reply and one miss). A template is compared only with the other rated templates people can still use. The figures never decide best or worst.",
-  "Best and worst are named only when one template's whole range sits above (or below) every other rated template's range. Overlapping ranges mean the data can't tell them apart yet, so nothing is called. Retired templates are never named.",
-  "A reply counts when someone marks which outreach got it, and a no counts too. Coppice asks when a company moves into Replied, In conversation or Committed, or into Declined from Not contacted or Contacted, and the company page has a link to mark it. A mark on the wrong entry comes off with “Undo” beside it on the company page.",
-  "An AI draft based on a template is counted under AI-drafted, not under that template, so a template's sends are only the emails logged with it by hand.",
+  `An email counts after ${MATURITY_DAYS} days, so replies have time to arrive.`,
+  `A template is rated after ${MIN_SENDS} counted emails.`,
+  "The range shows where its real reply rate probably sits. More emails make it narrower.",
 ];

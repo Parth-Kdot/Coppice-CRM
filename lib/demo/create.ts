@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { cache } from "react";
 import type { Prisma } from "@/generated/prisma/client";
+import { AuthzError } from "@/lib/authz";
 import { claimCompany, dbNow } from "@/lib/claims";
 import { DAY_MS } from "@/lib/dates";
 import { prisma, withTenant } from "@/lib/db";
@@ -19,11 +20,18 @@ import { DEMO_SPONSORS } from "./sponsors";
 
 export const DEMO_SLUG_PREFIX = "try-demo-";
 export const DEMO_EMAIL_DOMAIN = "@demo.coppice.invalid";
-export const DEMO_TTL_MS = 3 * 60 * 60 * 1000;
-// Brakes on a public button that writes rows: at most this many copies alive at once, and at most
-// this many started in the last minute, across everyone.
+export const DEMO_TTL_MS = 45 * 60 * 1000;
+// Brakes on a public button that writes rows: at most this many copies alive at once, at most this
+// many started in the last minute across everyone, and at most DEMO_MAX_PER_IP_HOUR new copies an
+// hour from one address (POST /try).
 export const DEMO_MAX_LIVE = 300;
-export const DEMO_MAX_PER_MINUTE = 20;
+export const DEMO_MAX_PER_MINUTE = 60;
+export const DEMO_MAX_PER_IP_HOUR = 5;
+const IP_WINDOW_MS = 60 * 60 * 1000;
+
+// What a demo visitor reads when they try something a demo copy keeps switched off: anything that
+// reaches outside the copy (invites, assistants), changes the workspace itself, or takes in a file.
+export const DEMO_REFUSAL = "This is a demo workspace, so this is switched off. Sign in with Google to start your own.";
 
 // The header marks a try-it copy with a small "Demo" badge, so the name stays a plain club name.
 const DEMO_NAME = "Electrathon Racing";
@@ -43,21 +51,69 @@ export const isDemoWorkspace = cache(async (workspaceId: string): Promise<boolea
 
 export const isDemoEmail = (email: string | null | undefined) => !!email && email.toLowerCase().endsWith(DEMO_EMAIL_DOMAIN);
 
-const slugTime = (slug: string) => Number(slug.slice(DEMO_SLUG_PREFIX.length).split("-")[0]);
+// For server actions and tools a demo copy keeps off: throws an AuthzError, which failure()
+// (lib/action-failure.ts) turns into { ok: false, error: DEMO_REFUSAL }.
+export async function refuseInDemo(workspaceId: string): Promise<void> {
+  if (await isDemoWorkspace(workspaceId)) throw new AuthzError(DEMO_REFUSAL);
+}
 
-// Deletes copies older than DEMO_TTL_MS, then demo users left with no workspace. Returns how many
-// copies are still alive and how many were started in the last minute.
+// The slug of a copy made at this moment, without its tag. The time is in milliseconds, 13 digits
+// until the year 2286, so slugs sort by the time they were made and one comparison finds every
+// copy older or newer than a moment. (createdAt can't be used: it is set 60 days back, so the
+// copy's history looks lived in.)
+const slugAt = (ms: number) => `${DEMO_SLUG_PREFIX}${ms}`;
+
+// Deletes copies older than DEMO_TTL_MS in one statement (each copy's rows go with it through the
+// workspace's cascades), then demo users left with no workspace. Returns how many copies are still
+// alive and how many were started in the last minute.
 export async function sweepDemoWorkspaces(now: Date): Promise<{ live: number; lastMinute: number }> {
-  const copies = await prisma.workspace.findMany({ where: { slug: { startsWith: DEMO_SLUG_PREFIX } }, select: { id: true, slug: true } });
-  const expired = copies.filter((c) => !(now.getTime() - slugTime(c.slug) < DEMO_TTL_MS));
-  for (const copy of expired) {
-    await prisma.workspace.deleteMany({ where: { id: copy.id, slug: { startsWith: DEMO_SLUG_PREFIX } } });
-  }
-  if (expired.length) {
+  const copies = { startsWith: DEMO_SLUG_PREFIX };
+  const expired = await prisma.workspace.deleteMany({ where: { slug: { ...copies, lt: slugAt(now.getTime() - DEMO_TTL_MS) } } });
+  if (expired.count) {
     await prisma.user.deleteMany({ where: { email: { endsWith: DEMO_EMAIL_DOMAIN }, memberships: { none: {} } } });
   }
-  const alive = copies.filter((c) => !expired.includes(c));
-  return { live: alive.length, lastMinute: alive.filter((c) => now.getTime() - slugTime(c.slug) < 60_000).length };
+  const [live, lastMinute] = await Promise.all([
+    prisma.workspace.count({ where: { slug: copies } }),
+    prisma.workspace.count({ where: { slug: { ...copies, gte: slugAt(now.getTime() - 60_000) } } }),
+  ]);
+  return { live, lastMinute };
+}
+
+// The copy a demo visitor is already using, while it lasts, so pressing the button again (or the
+// back button and the button) doesn't make another one.
+export async function liveDemoCopy(userId: string, now: Date): Promise<string | null> {
+  const membership = await prisma.membership.findFirst({
+    where: { userId, workspace: { slug: { startsWith: DEMO_SLUG_PREFIX, gte: slugAt(now.getTime() - DEMO_TTL_MS) } } },
+    select: { workspaceId: true },
+  });
+  return membership?.workspaceId ?? null;
+}
+
+// Takes one of an address's DEMO_MAX_PER_IP_HOUR new copies, counted in the rateLimit table Better
+// Auth's limits use (key "try:<address>", lastRequest is when the hour started). False when the
+// hour's copies are used up. Each step is one conditional update, so two presses at the same
+// moment can't both take the last one.
+export async function takeDemoSlot(ip: string, now: Date): Promise<boolean> {
+  const key = `try:${ip}`;
+  const start = BigInt(now.getTime());
+  const windowOpen = BigInt(now.getTime() - IP_WINDOW_MS);
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const counted = await prisma.rateLimit.updateMany({
+      where: { key, lastRequest: { gt: windowOpen }, count: { lt: DEMO_MAX_PER_IP_HOUR } },
+      data: { count: { increment: 1 } },
+    });
+    if (counted.count) return true;
+    const restarted = await prisma.rateLimit.updateMany({ where: { key, lastRequest: { lte: windowOpen } }, data: { count: 1, lastRequest: start } });
+    if (restarted.count) return true;
+    if (await prisma.rateLimit.findUnique({ where: { key }, select: { id: true } })) return false;
+    try {
+      await prisma.rateLimit.create({ data: { id: id(), key, count: 1, lastRequest: start } });
+      return true;
+    } catch {
+      // Someone from the same address made the row first: count against it.
+    }
+  }
+  return false;
 }
 
 // Makes one visitor's copy and returns the visitor's user id and the workspace id, or null when the

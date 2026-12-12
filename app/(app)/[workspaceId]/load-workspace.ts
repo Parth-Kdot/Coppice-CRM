@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { cache } from "react";
 import type { WorkspaceChoice } from "@/components/ledger/workspace-switcher";
-import { AuthzError, checkMembership, requireUser } from "@/lib/authz";
+import { AuthzError, checkMembership, requireUser, workspaceExists } from "@/lib/authz";
 import { dbNow } from "@/lib/claims";
 import { withTenant } from "@/lib/db";
 import { roleLabel, toRole } from "@/lib/roles";
@@ -9,7 +9,11 @@ import { listMyWorkspaces, workspaceRow } from "@/lib/workspaces";
 
 // Who is signed in and their membership in this workspace, read once per request (React cache). A
 // stranger gets the same 404 as a workspace that does not exist, and nothing else is read for them.
+// An address that is no workspace at all (a typo, /anything) is a 404 before sign-in comes up, so a
+// signed-out visitor sees "page not found" instead of a sign-in page with no explanation. A real
+// workspace still sends them to sign in, so an invite link works (lib/authz.ts workspaceExists).
 export const signedInMember = cache(async (workspaceId: string) => {
+  if (!(await workspaceExists(workspaceId))) notFound();
   const user = await requireUser();
   try {
     return { user, membership: await checkMembership(user.id, workspaceId) };

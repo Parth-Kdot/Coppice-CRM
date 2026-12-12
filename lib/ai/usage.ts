@@ -16,12 +16,12 @@ export type AiBreakdown = { parts: AiUsagePart[]; failed: number; total: number 
 // always add up to the total.
 const GROUPS: { key: string; one: string; many: string; features: AiFeature[] }[] = [
   { key: "draft", one: "draft call", many: "draft calls", features: ["DRAFT"] },
-  { key: "claim-check", one: "claim check", many: "claim checks", features: ["CLAIM_CHECK"] },
+  { key: "claim-check", one: "fact check", many: "fact checks", features: ["CLAIM_CHECK"] },
   { key: "smart-import", one: "Smart import call", many: "Smart import calls", features: ["IMPORT_MAPPING", "IMPORT_LOOKALIKES", "IMPORT_ROWS"] },
   { key: "fact-sheet", one: "fact sheet read", many: "fact sheet reads", features: ["FACT_EXTRACTION"] },
   { key: "research", one: "research brief call", many: "research brief calls", features: ["RESEARCH_READ", "RESEARCH_BRIEF"] },
   { key: "ask-coppice", one: "Ask Coppice call", many: "Ask Coppice calls", features: ["COPILOT", "WEEKLY_BRIEF"] },
-  { key: "template-stats", one: "Template stats call", many: "Template stats calls", features: ["SCORECARD_EXPLAIN", "TEMPLATE_LAB"] },
+  { key: "template-stats", one: "Stats call", many: "Stats calls", features: ["SCORECARD_EXPLAIN", "TEMPLATE_LAB"] },
   { key: "time-capsule", one: "Time Capsule call", many: "Time Capsule calls", features: ["CAPSULE_CARDS", "ARCHIVE_ASK"] },
   { key: "prospect-scout", one: "Prospect Scout call", many: "Prospect Scout calls", features: ["SCOUT_READ"] },
 ];

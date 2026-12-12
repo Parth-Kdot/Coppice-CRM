@@ -136,7 +136,7 @@ describe("aiSteps", () => {
     const officer = aiSteps({ role: "member", aiConfigured: true, aiOn: false, mcpOn: false }).find((s) => s.key === "ai-off")!;
     expect(owner.body).toBe("AI is off for this workspace. Turn it on in Settings, under AI.");
     expect(owner.link?.route).toBe("settings");
-    expect(officer.body).toBe("AI is not available here yet. Everything else works.");
+    expect(officer.body).toBe("AI is off for this workspace. Everything else works as usual. An owner can turn it on in Settings.");
     expect(officer.link).toBeUndefined();
   });
 

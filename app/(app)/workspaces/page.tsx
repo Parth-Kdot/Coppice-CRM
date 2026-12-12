@@ -5,7 +5,6 @@ import { ActionForm } from "@/components/action-form";
 import { SignOutButton } from "@/components/auth-buttons";
 import { Disclosure } from "@/components/ledger/disclosure";
 import { LogoMark } from "@/components/brand/logo";
-import { Empty } from "@/components/ledger/shared";
 import { requireUser, roleLabel, type Role } from "@/lib/authz";
 import { prisma } from "@/lib/db";
 import { WORKSPACE_NAME_MAX, WORKSPACES_SHOWN } from "@/lib/limits";
@@ -60,10 +59,10 @@ export default async function WorkspacesPage({ searchParams }: { searchParams: P
 
   const createForm = (
     <div className="lg-createform">
-      <ActionForm action={createWorkspace} submitLabel="Create" primary className="lg-createrow">
+      <ActionForm action={createWorkspace} submitLabel="Create workspace" primary className="lg-createrow">
         <label className="lg-createfield">
-          <span className="lg-label">Workspace name</span>
-          <input name="name" required minLength={2} maxLength={WORKSPACE_NAME_MAX} placeholder="Your org's name" className="lg-input" autoComplete="off" />
+          <span className="lg-label">Club or team name</span>
+          <input name="name" required minLength={2} maxLength={WORKSPACE_NAME_MAX} placeholder="e.g. Riverbend Robotics Club" className="lg-input" autoComplete="off" />
         </label>
       </ActionForm>
     </div>
@@ -72,7 +71,7 @@ export default async function WorkspacesPage({ searchParams }: { searchParams: P
   return (
     <div className="lg-wslist">
       <a className="lg-skip" href="#main">
-        Skip to the page
+        Skip to content
       </a>
       <header className="lg-wshead">
         <Link href="/" className="lg-wslogo" aria-label="Coppice, home">
@@ -93,7 +92,7 @@ export default async function WorkspacesPage({ searchParams }: { searchParams: P
 
         {memberships.length > 0 && (
           <>
-            <p className="lg-sub">Pick a workspace.</p>
+            <p className="lg-sub">Open your workspace or start a new one.</p>
             <ul className="lg-wscards" aria-label="Your workspaces">
               {memberships.map(({ role, workspace }) => (
                 <li key={workspace.id}>
@@ -144,14 +143,19 @@ export default async function WorkspacesPage({ searchParams }: { searchParams: P
 
         {nothingHere && (
           <div className="lg-wsnone">
-            <Empty kind="no-workspace">
-              <p className="lg-empty-title">You&apos;re signed in. Next, join your club&apos;s workspace or start one.</p>
-              <p className="lg-sub mt-1">
-                Coppice is a shared sponsorship outreach pipeline for teams that turn over every year: one officer claims each company, and
-                the history stays when the board changes.
-              </p>
-            </Empty>
+            <p className="lg-sub mt-2 mb-5">You&apos;re signed in. Start your club&apos;s workspace, or join one you were invited to.</p>
             <ul className="lg-wspaths" aria-label="Ways in">
+              <li className="lg-wspath">
+                <h2 className="lg-h3">Starting a new club?</h2>
+                {canCreate ? (
+                  <>
+                    <p>You&apos;ll be its Owner and can invite your officers next.</p>
+                    {createForm}
+                  </>
+                ) : (
+                  <p>{createBlocked}</p>
+                )}
+              </li>
               <li className="lg-wspath">
                 <h2 className="lg-h3">Joining your club&apos;s team?</h2>
                 <p>
@@ -162,21 +166,10 @@ export default async function WorkspacesPage({ searchParams }: { searchParams: P
                 </p>
                 <div className="lg-wspath-acts">
                   <Link href="/workspaces" className="lg-btn" prefetch={false}>
-                    Check for an invite
+                    Refresh to check for an invite
                   </Link>
                   <SignOutButton label="Use a different account" />
                 </div>
-              </li>
-              <li className="lg-wspath">
-                <h2 className="lg-h3">Starting a new club?</h2>
-                {canCreate ? (
-                  <>
-                    <p>Name your workspace. You become its Owner. Next: import your spreadsheet and invite officers.</p>
-                    {createForm}
-                  </>
-                ) : (
-                  <p>{createBlocked}</p>
-                )}
               </li>
             </ul>
           </div>
@@ -187,7 +180,7 @@ export default async function WorkspacesPage({ searchParams }: { searchParams: P
             <Disclosure variant="inline" summary="New workspace">
               {canCreate ? (
                 <>
-                  <p className="lg-sub">You become its Owner. Next: import your spreadsheet and invite officers.</p>
+                  <p className="lg-sub">You&apos;ll be its Owner and can invite your officers next.</p>
                   {createForm}
                 </>
               ) : (

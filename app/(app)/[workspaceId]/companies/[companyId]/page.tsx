@@ -177,6 +177,13 @@ export default async function CompanyPage({ params, searchParams }: PageProps<"/
       {STAGE_LABELS[company.stage]}
       {outcome ? ` ${day(outcome.changedAt)}` : ""}
     </span>
+  ) : company.nextFollowUpAt && followDays !== null && followDays < 0 ? (
+    // Not due yet: one plain line, "Follow up Dec 16 (in 4 days)".
+    <span className="lg-cofollow">
+      <span>
+        Follow up {day(company.nextFollowUpAt)} ({followDays === -1 ? "tomorrow" : `in ${-followDays} days`})
+      </span>
+    </span>
   ) : company.nextFollowUpAt && followDays !== null ? (
     <span className="lg-cofollow">
       <span>Follow up {day(company.nextFollowUpAt)}</span>
@@ -238,13 +245,15 @@ export default async function CompanyPage({ params, searchParams }: PageProps<"/
     />
   );
 
-  // With AI off there is nothing to open: an owner gets one line with the way to turn it on, an
-  // officer (who can't) sees no AI section at all.
-  // The workspace's switch is read even when the server has no key, so "off" wins over "not set up".
-  const aiOff = showAi && !(ai?.enabled ?? (await workspaceRow(workspaceId)).aiEnabled);
-  const aiTools = !(showAi && (canDraft || researchOn)) ? null : aiOff ? (
+  // With no AI on the server everyone reads one line saying so. With the workspace's switch off there
+  // is nothing to open: an owner gets one line with the way to turn it on, an officer (who can't)
+  // sees no AI section at all.
+  const aiOff = showAi && configured && !(ai?.enabled ?? (await workspaceRow(workspaceId)).aiEnabled);
+  const aiTools = !(showAi && (canDraft || researchOn)) ? null : !configured ? (
+    <AiOffNotice isOwner={isOwner} workspaceId={workspaceId} className="lg-hint lg-aitools-off" id="draft-email" />
+  ) : aiOff ? (
     isOwner ? (
-      <AiOffNotice isOwner workspaceId={workspaceId} lead="AI tools are off for this workspace." className="lg-hint lg-aitools-off" id="draft-email" />
+      <AiOffNotice isOwner workspaceId={workspaceId} lead="AI drafting is off for this workspace." className="lg-hint lg-aitools-off" id="draft-email" />
     ) : null
   ) : (
     <LazyDisclosure summary="AI tools" className="lg-block lg-aitools" data-tour="ai-tools">
@@ -310,14 +319,14 @@ export default async function CompanyPage({ params, searchParams }: PageProps<"/
   const outreachHint =
     archived || closed ? null : canLog ? (
       <>
-        You hold it.{" "}
+        It&apos;s yours.{" "}
         <a href="#log-outreach" className="lg-link">
           Log your first email or call
         </a>{" "}
-        once you have sent it.
+        after you send it.
       </>
     ) : claim === "theirs" ? (
-      `${company.claimedBy?.name ?? "Someone else"} holds it${company.claimExpiresAt ? ` until ${day(company.claimExpiresAt)}` : ""} and logs the outreach here.`
+      `Claimed by ${company.claimedBy?.name ?? "someone else"}${company.claimExpiresAt ? ` until ${day(company.claimExpiresAt)}` : ""}. They log the outreach here.`
     ) : (
       "Claim it, then log your first email or call."
     );

@@ -8,6 +8,7 @@ import { failure } from "@/lib/action-failure";
 import { requireMembership, requireOwner } from "@/lib/authz";
 import { releaseClaimsOf } from "@/lib/claims";
 import { prisma } from "@/lib/db";
+import { refuseInDemo } from "@/lib/demo/create";
 import { notFound } from "@/lib/messages";
 import { recordNeedMore } from "@/lib/ai/need-more";
 import {
@@ -38,6 +39,7 @@ import {
 
 // Every action checks our own rule first (requireOwner / requireMembership), then calls
 // Better Auth, which checks again (roles, last owner, right workspace) before writing.
+// A try-it demo copy (lib/demo/create.ts) keeps these off, except the claim window and leaving.
 
 const settingsPath = (workspaceId: string) => `/${workspaceId}/settings`;
 
@@ -57,6 +59,7 @@ export async function inviteMember(_prev: ActionResult<InviteResult> | null, for
   let result: InviteResult;
   try {
     await requireOwner(workspaceId);
+    await refuseInDemo(workspaceId);
     const existing = await prisma.invitation.findFirst({
       where: { workspaceId, status: "pending", expiresAt: { gt: new Date() }, email: { equals: email, mode: "insensitive" } },
       select: { id: true },
@@ -85,6 +88,7 @@ export async function cancelInvitation(_prev: ActionResult | null, form: FormDat
 
   try {
     await requireOwner(workspaceId);
+    await refuseInDemo(workspaceId);
     await auth.api.cancelInvitation({ body: { invitationId }, headers: await headers() });
   } catch (e) {
     return failure(e, "cancelInvitation");
@@ -106,6 +110,7 @@ export async function changeMemberRole(_prev: ActionResult | null, form: FormDat
 
   try {
     await requireOwner(workspaceId);
+    await refuseInDemo(workspaceId);
     await auth.api.updateMemberRole({
       body: { memberId, role, organizationId: workspaceId },
       headers: await headers(),
@@ -126,6 +131,7 @@ export async function removeMember(_prev: ActionResult | null, form: FormData): 
 
   try {
     const owner = await requireOwner(workspaceId);
+    await refuseInDemo(workspaceId);
     const memberUser = await memberUserId(workspaceId, memberId);
     if (!memberUser) return notFound("Member");
     await auth.api.removeMember({
@@ -189,6 +195,7 @@ export async function updateAiSettings(_prev: ActionResult | null, form: FormDat
 
   try {
     const { userId } = await requireOwner(workspaceId);
+    await refuseInDemo(workspaceId);
     await setAiSettings(userId, workspaceId, { enabled, limit });
   } catch (e) {
     return failure(e, "updateAiSettings");
@@ -206,6 +213,7 @@ export async function answerNeedMore(_prev: ActionResult | null, form: FormData)
 
   try {
     const owner = await requireOwner(workspaceId);
+    await refuseInDemo(workspaceId);
     await recordNeedMore({ userId: owner.userId, workspaceId }, answer);
   } catch (e) {
     return failure(e, "answerNeedMore");
@@ -221,6 +229,7 @@ export async function updateMcpSettings(_prev: ActionResult | null, form: FormDa
 
   try {
     const { userId } = await requireOwner(workspaceId);
+    await refuseInDemo(workspaceId);
     await setMcpEnabled(userId, workspaceId, enabled);
   } catch (e) {
     return failure(e, "updateMcpSettings");
@@ -237,6 +246,7 @@ export async function renameWorkspace(_prev: ActionResult | null, form: FormData
 
   try {
     const { userId } = await requireOwner(workspaceId);
+    await refuseInDemo(workspaceId);
     await renameWorkspaceRow(userId, workspaceId, name);
   } catch (e) {
     return failure(e, "renameWorkspace");
@@ -255,6 +265,7 @@ export async function deleteWorkspace(_prev: ActionResult | null, form: FormData
 
   try {
     const { userId } = await requireOwner(workspaceId);
+    await refuseInDemo(workspaceId);
     const deleted = await deleteWorkspaceRow(userId, workspaceId, confirmName);
     if (!deleted) return { ok: false, error: DELETE_NAME_MISMATCH };
   } catch (e) {

@@ -167,7 +167,7 @@ export function LogOutreachForm({ workspaceId, companyId, action, today, aiDraft
         action={logAndStamp}
         submitLabel={label}
         primary
-        successMessage="Logged."
+        successMessage={`Outreach logged. Follow up ${formatYmd(followUpOn)}.`}
         onSuccess={() => {
           setLogged((n) => n + 1);
           setClientKey(newKey());
@@ -225,7 +225,7 @@ export function LogOutreachForm({ workspaceId, companyId, action, today, aiDraft
 
         <NoteBox id={`${id}-note`} rows={compact ? 2 : 3} initialNote={initialNote} />
         {!aiDraftId && templates.length > 0 && (
-          <Disclosure summary="Based on a template?" count={experimentRunning(templates) ? "Experiment running" : undefined} variant="inline" className="lg-tpldisc">
+          <Disclosure summary="Used a template?" count={experimentRunning(templates) ? "Experiment running" : undefined} variant="inline" className="lg-tpldisc">
             <TemplatePicker key={logged} id={`${id}-tpl`} templates={templates} />
           </Disclosure>
         )}
@@ -340,7 +340,7 @@ function TemplatePicker({ id, templates }: { id: string; templates: TemplateOpti
               Copy text
             </button>
             <p className="lg-hint" role="status">
-              {copied || "Fill in {{firstName}}, {{senderName}} and {{orgName}} in your mail before sending."}
+              {copied || "Replace the {{...}} parts with real names before you send."}
             </p>
           </div>
         </div>
