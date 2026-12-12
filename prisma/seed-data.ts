@@ -31,7 +31,7 @@ export const TEMPLATES = {
   },
   retired: {
     id: "demo-tpl-fall-pitch",
-    name: "Fall pitch (retired)",
+    name: "Fall pitch",
     body: "Hello {{firstName}},\n\n{{orgName}} is looking for partners for the fall semester. If a short conversation sounds worthwhile, reply here and I will find a time.\n\nRegards,\n{{senderName}}",
     archived: true,
   },

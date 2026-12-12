@@ -5,7 +5,7 @@ import { fileProblem } from "@/lib/csv-file";
 import { DuplicateGroups, groupHeadingId } from "@/components/importer/duplicates";
 import { ImportDone, type Done } from "@/components/importer/result";
 import { SampleRows } from "@/components/importer/sample";
-import { ExtraColumns } from "@/components/importer/extra-columns";
+import { CLOSED_CONFIRM_ID, closedHoldSentence, ExtraColumns } from "@/components/importer/extra-columns";
 import { PasteBox } from "@/components/importer/paste-box";
 import { ColumnsGrid, ColumnsLine, Entry, MalformedRows, RowProblems, RowWarnings, swapColumn, UnusedColumns } from "@/components/importer/steps";
 import { ImportSummary } from "@/components/importer/summary";
@@ -378,14 +378,29 @@ export function CsvImporter({ workspaceId, preview, run, smart }: Props) {
       <ImportSummary
         importing={importing}
         skipping={skips.size}
+        skippingDuplicates={[...skips].every((row) => groups.some((g) => g.rows.some((r) => r.row === row)))}
         toReview={open.length}
         undecidedSkips={undecidedSkips}
         errored={view.errors.length}
         zeroReason={zeroReason}
         hold={
-          (view.stageCounts.COMMITTED ?? 0) + (view.stageCounts.DECLINED ?? 0) > 0 && !view.mapping.closedConfirmed
-            ? "Some rows import as Committed or Declined. Tick that line in Columns first."
-            : null
+          (view.stageCounts.COMMITTED ?? 0) + (view.stageCounts.DECLINED ?? 0) > 0 && !view.mapping.closedConfirmed ? (
+            <>
+              {closedHoldSentence(view.stageCounts.COMMITTED ?? 0, view.stageCounts.DECLINED ?? 0)} Confirm that{" "}
+              <button
+                type="button"
+                className="lg-linkbtn"
+                onClick={() => {
+                  const box = document.getElementById(CLOSED_CONFIRM_ID);
+                  box?.scrollIntoView({ block: "center", behavior: prefersReducedMotion() ? "auto" : "smooth" });
+                  box?.focus({ preventScroll: true });
+                }}
+              >
+                below
+              </button>{" "}
+              before importing.
+            </>
+          ) : null
         }
         onJump={open.length > 0 ? () => jumpTo(open.find((g) => g.key === current)?.key ?? open[0].key) : null}
         onImport={() => importNow(file, view)}

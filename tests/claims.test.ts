@@ -106,7 +106,7 @@ describe("claimCompany", () => {
   it("refuses while someone else holds it, saying who and until when", async () => {
     const id = await company();
     await claimCompany(OWNER, id);
-    expect(await claimCompany(OFFICER, id)).toEqual({ ok: false, error: expect.stringMatching(/^ownerA claimed this first and holds it until /) });
+    expect(await claimCompany(OFFICER, id)).toEqual({ ok: false, error: expect.stringMatching(/^ownerA claimed this first. It's theirs until /) });
     // The short date used everywhere ("Nov 21"), no clock time.
     expect(await claimCompany(OFFICER, id)).toEqual({ ok: false, error: expect.stringMatching(/until [A-Z][a-z]{2} \d{1,2}\.$/) });
     expect((await row(id)).claimedById).toBe("ownerA");
@@ -149,7 +149,7 @@ describe("releasing claims", () => {
   it("lets the holder release, and nobody else", async () => {
     const id = await company();
     await claimCompany(OFFICER, id);
-    expect(await releaseClaim(OWNER, id)).toEqual({ ok: false, error: "You don't hold this company." });
+    expect(await releaseClaim(OWNER, id)).toEqual({ ok: false, error: "You haven't claimed this company." });
     expect(await releaseClaim(OFFICER, id)).toEqual({ ok: true, data: undefined });
     expect(await row(id)).toMatchObject({ claimedById: null, claimExpiresAt: null });
   });
@@ -161,7 +161,7 @@ describe("releasing claims", () => {
     expect((await row(id)).claimedById).toBe("officerA");
     expect(await forceRelease(OWNER, id)).toEqual({ ok: true, data: undefined });
     expect((await row(id)).claimedById).toBeNull();
-    expect(await forceRelease(OWNER, id)).toEqual({ ok: false, error: "Nobody holds this company." });
+    expect(await forceRelease(OWNER, id)).toEqual({ ok: false, error: "Nobody has claimed this company." });
   });
 
   it("releases every claim one person holds in the workspace, and only theirs", async () => {
@@ -233,7 +233,7 @@ describe("logOutreach", () => {
     const before = await row(id);
 
     const result = await logOutreach(OFFICER, id, await outreach());
-    expect(result).toEqual({ ok: false, error: expect.stringMatching(/^ownerA holds this company now, until .*Nothing was saved\.$/) });
+    expect(result).toEqual({ ok: false, error: expect.stringMatching(/^ownerA has claimed this company until .*Nothing was saved\.$/) });
     expect(await row(id)).toEqual(before);
     expect(await outreachCount()).toBe(0);
     expect(await historyOf(id)).toEqual([]);
@@ -310,7 +310,7 @@ describe("a live claim protects the company from others", () => {
   it("stage moves: blocked for another officer, allowed for the holder and for an owner", async () => {
     const id = await company();
     await claimCompany(OWNER, id);
-    expect(await changeStage(OFFICER, id, "REPLIED")).toEqual({ ok: false, error: expect.stringMatching(/^ownerA holds this company until .*Ask them, or an owner\.$/) });
+    expect(await changeStage(OFFICER, id, "REPLIED")).toEqual({ ok: false, error: expect.stringMatching(/^ownerA has claimed this company until .*Ask them, or an owner\.$/) });
     expect((await row(id)).stage).toBe("NOT_CONTACTED");
     expect((await changeStage(OWNER, id, "REPLIED")).ok).toBe(true);
 
@@ -331,7 +331,7 @@ describe("a live claim protects the company from others", () => {
   it("archiving: blocked for another officer, allowed for an owner, and the claim is cleared", async () => {
     const id = await company();
     await claimCompany(OWNER, id);
-    expect(await archiveCompany(OFFICER, id)).toEqual({ ok: false, error: expect.stringContaining("ownerA holds this company") });
+    expect(await archiveCompany(OFFICER, id)).toEqual({ ok: false, error: expect.stringContaining("ownerA has claimed this company") });
     expect((await row(id)).archivedAt).toBeNull();
 
     await forceRelease(OWNER, id);
@@ -353,7 +353,7 @@ describe("a live claim protects the company from others", () => {
     const keep = await company("Acme");
     const dupe = await company("Globex");
     await claimCompany(OWNER, dupe);
-    expect(await resolveAsDuplicate(OFFICER, keep, dupe)).toEqual({ ok: false, error: expect.stringContaining("ownerA holds this company") });
+    expect(await resolveAsDuplicate(OFFICER, keep, dupe)).toEqual({ ok: false, error: expect.stringContaining("ownerA has claimed this company") });
     expect((await resolveAsDuplicate(OWNER, keep, dupe)).ok).toBe(true);
     expect(await row(dupe)).toMatchObject({ claimedById: null });
     expect((await row(dupe)).archivedAt).not.toBeNull();
@@ -407,12 +407,12 @@ describe("claim actions", () => {
   it("releases through the form: Release for the holder, Force release for an owner", async () => {
     const id = await company();
     await claimCompany(OFFICER, id);
-    expect(await asUser("ownerA", () => releaseAction(null, form(ref(id))))).toEqual({ ok: false, error: "You don't hold this company." });
+    expect(await asUser("ownerA", () => releaseAction(null, form(ref(id))))).toEqual({ ok: false, error: "You haven't claimed this company." });
     expect(await asUser("officerA", () => releaseAction(null, form(ref(id))))).toEqual({ ok: true, data: undefined });
     await claimCompany(OFFICER, id);
     expect(await asUser("ownerA", () => forceReleaseAction(null, form(ref(id))))).toEqual({ ok: true, data: undefined });
     expect((await row(id)).claimedById).toBeNull();
-    expect(await asUser("ownerA", () => forceReleaseAction(null, form(ref(id))))).toEqual({ ok: false, error: "Nobody holds this company." });
+    expect(await asUser("ownerA", () => forceReleaseAction(null, form(ref(id))))).toEqual({ ok: false, error: "Nobody has claimed this company." });
   });
 
   it("refuses malformed ids and a lost claim through the form", async () => {

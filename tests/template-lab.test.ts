@@ -272,7 +272,7 @@ describe("proposeVariants", () => {
     fakeGemini(recorded(B), recorded(B));
     await proposeVariants(OWNER, base);
     await proposeVariants(OWNER, base);
-    expect((await aiBreakdown(OWNER)).parts).toEqual([{ key: "template-stats", label: "2 Template stats calls", count: 2 }]);
+    expect((await aiBreakdown(OWNER)).parts).toEqual([{ key: "template-stats", label: "2 Stats calls", count: 2 }]);
   });
 
   it("saves nothing: no template and no experiment", async () => {

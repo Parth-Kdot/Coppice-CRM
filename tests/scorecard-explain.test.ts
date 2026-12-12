@@ -587,7 +587,7 @@ describe("explainScorecard", () => {
   it("counts against the workspace's AI limit like any other call, as a Template stats call", async () => {
     fakeGemini(answer(JSON.stringify(GOOD)));
     await explainScorecard(OWNER);
-    expect((await aiBreakdown(OWNER)).parts).toEqual([{ key: "template-stats", label: "1 Template stats call", count: 1 }]);
+    expect((await aiBreakdown(OWNER)).parts).toEqual([{ key: "template-stats", label: "1 Stats call", count: 1 }]);
   });
 
   // The replies the model must never get away with: each is logged FAILED broke_rules, nothing is stored.

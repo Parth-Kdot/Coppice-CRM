@@ -228,7 +228,7 @@ const separateFrom = z
   .string()
   .nullable()
   .transform((v) => (v ? v.split(",") : []))
-  .pipe(z.array(id).max(20, "Too many look-alikes to keep apart at once; save again."));
+  .pipe(z.array(id).max(20, "Too many possible duplicates to keep apart at once. Save again."));
 
 // prospectId: the Prospect Scout suggestion the Add form was opened from, if any. It never decides
 // whether the company is saved; a stale one is ignored (app/(app)/[workspaceId]/companies/actions.ts).

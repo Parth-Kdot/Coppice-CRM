@@ -46,6 +46,8 @@ type Props = {
   successMessage?: string;
   // Asks "are you sure?" first, in the page's own dialog; for removing someone or leaving.
   confirmMessage?: string;
+  // The confirm's yes button is red: for removing, archiving, disconnecting.
+  danger?: boolean;
   // The main button of its page: a moss fill.
   primary?: boolean;
   // A smaller button, for rows of controls inside a list.
@@ -79,6 +81,7 @@ export function ActionForm({
   submitLabel,
   successMessage,
   confirmMessage,
+  danger = false,
   primary = false,
   small = false,
   className = "flex flex-wrap items-center gap-2",
@@ -158,7 +161,7 @@ export function ActionForm({
         }
         e.preventDefault();
         const submitter = (e.nativeEvent as SubmitEvent).submitter as HTMLElement | null;
-        void confirm({ message: confirmMessage, confirmLabel: submitLabel }).then((ok) => {
+        void confirm({ message: confirmMessage, confirmLabel: submitLabel, danger }).then((ok) => {
           if (!ok) return;
           confirmed.current = true;
           form.current?.requestSubmit(submitter);

@@ -42,7 +42,7 @@ export function fail(message: string): ToolResult {
   return { content: [{ type: "text", text: message }], isError: true };
 }
 
-// A refusal from lib/claims.ts can name people ("Sam holds this company until ..."), and a member
+// A refusal from lib/claims.ts can name people ("Sam has claimed this company until ..."), and a member
 // chooses their own display name, so the message is wrapped as untrusted like any other text.
 export function refusedBy(error: string): ToolResult {
   return { content: [{ type: "text", text: JSON.stringify({ notice: UNTRUSTED_NOTICE, error: untrusted(error) }, null, 2) }], isError: true };

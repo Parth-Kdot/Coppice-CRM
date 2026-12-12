@@ -35,12 +35,12 @@ function overlaps(a: DOMRect, b: DOMRect): boolean {
 // phone stage strip (Add a company, ⋯, the stage buttons).
 const TOP_CONTROLS = ".lg-head, .lg-btop, .lg-bstrip";
 
-// Where the lane sits: always at the foot of the page column (bottom left; on a phone across the
-// width, above the tab bar), so a note turns up in the same place on every page and never covers
-// the header or a page's toolbar. Only when a note there would lie over what the person is working
+// Where the lane sits: always at the foot of the page (bottom right; on a phone centred just above
+// the tab bar), so a note turns up in the same place on every page and never covers the header,
+// the headings or a page's toolbar. Only when a note there would lie over what the person is working
 // on (the focused control, or what the caller asked to keep clear, like the slip that just moved):
-//   1. on a wide screen it moves to the other end of the foot (bottom right);
-//   2. if that is in the way too (or on a phone, where the lane is full width), it rises to sit just
+//   1. data-at="end" (bottom right, where it already sits; kept for pages that move the lane);
+//   2. if that is in the way too (or on a phone), it rises to sit just
 //      above that control, as long as it stays below the page's top controls;
 //   3. otherwise it stays at the foot.
 // Measured, so it holds on any page.
@@ -99,7 +99,8 @@ export const useSheetNoteLane = () => useContext(SheetNoteLaneContext);
 
 // ----- Confirm -----
 
-type ConfirmOptions = { message: string; confirmLabel?: string; cancelLabel?: string; title?: string };
+// danger: the yes button takes the red danger style, for removing, archiving and deleting.
+type ConfirmOptions = { message: string; confirmLabel?: string; cancelLabel?: string; title?: string; danger?: boolean };
 type Confirm = (options: ConfirmOptions) => Promise<boolean>;
 
 const ConfirmContext = createContext<Confirm>(() => Promise.resolve(false));
@@ -261,7 +262,11 @@ export function LedgerProviders({ children }: { children: ReactNode }) {
                     <button type="button" className="lg-btn whitespace-normal" onClick={() => finish(false)} autoFocus>
                       {pending.options.cancelLabel ?? "Cancel"}
                     </button>
-                    <button type="button" className="lg-btn lg-btn-primary whitespace-normal text-left" onClick={() => finish(true)}>
+                    <button
+                      type="button"
+                      className={`lg-btn ${pending.options.danger ? "lg-btn-danger" : "lg-btn-primary"} whitespace-normal text-left`}
+                      onClick={() => finish(true)}
+                    >
                       {pending.options.confirmLabel ?? "Yes, continue"}
                     </button>
                   </div>

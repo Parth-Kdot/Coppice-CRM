@@ -132,8 +132,8 @@ describe("the facts and the lines", () => {
     expect(weeklyLines(fixture())).toEqual([
       "Last week 2 members logged 5 outreach entries to 4 companies, 3 more than the week before.",
       "2 companies answered, 1 committed and 3 declined. 4 companies were added.",
-      "This week: 1 follow-up is overdue, 1 is due by Sunday, and 1 claim ends by Sunday.",
-      "6 companies are open, 2 held by a claim and 2 fresh leads waiting.",
+      "This week: 1 follow-up is overdue, 1 is due by Sunday and 1 claim ends by Sunday.",
+      "6 companies are open, 2 are claimed and 2 fresh leads are waiting.",
     ]);
   });
 
@@ -150,7 +150,9 @@ describe("the facts and the lines", () => {
       expect(isQuiet({ ...quiet, ...change })).toBe(false);
     }
     expect(weeklyLines(quiet)[0]).toBe("Last week nobody logged outreach.");
-    expect(weeklyLines(quiet, "Nov 23 to 29")[0]).toBe("Last week (Nov 23 to 29) nobody logged outreach.");
+    expect(weeklyLines(quiet, "Nov 23 to 29")[0]).toBe("Last week (Nov 23 to 29), nobody logged outreach.");
+    // Clauses whose count is zero are left out.
+    expect(weeklyLines(quiet)).toEqual(["Last week nobody logged outreach.", "Nothing is overdue or due this week.", "12 companies are open, 3 are claimed and 7 fresh leads are waiting."]);
   });
 
   it("builds the lines without reading the stats page", async () => {

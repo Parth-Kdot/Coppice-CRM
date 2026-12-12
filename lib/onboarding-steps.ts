@@ -90,7 +90,7 @@ export const ROUTE_LABELS: Record<TourRoute, string> = {
   import: "Go to Import",
   facts: "Go to Facts",
   ask: "Go to Ask Coppice",
-  stats: "Go to Template stats",
+  stats: "Go to Stats",
   capsule: "Go to the Time Capsule",
   settings: "Go to Settings",
 };
@@ -172,7 +172,7 @@ export function basicsSteps({ role, empty, basicsRole, claimWindowDays = 14, aiC
       key: "add",
       kind: "coach",
       title: "Add companies",
-      body: "Bring in your sponsor spreadsheet or add one company. Look-alikes are caught for you.",
+      body: "Bring in your sponsor spreadsheet or add one company. Possible duplicates are caught for you.",
       route: "queue",
       // An owner's first-run checklist: the card points at its steps as a whole and sits under them,
       // so it never covers "Add a company" while it describes it.
@@ -256,7 +256,7 @@ export function aiSteps({ role, aiConfigured, aiOn, mcpOn, empty = false, resear
       }),
       onCompany({
         key: "checker",
-        title: "Claim Checker",
+        title: "Fact check",
         body: "Every draft is checked; anything not backed by a verified fact is flagged.",
         emptyBody: "Every draft is checked; anything not backed by a verified fact is flagged.",
         anchors: [".lg-claimcheck"],
@@ -288,7 +288,7 @@ export function aiSteps({ role, aiConfigured, aiOn, mcpOn, empty = false, resear
         key: "stats",
         kind: "coach",
         title: "Explain these numbers",
-        body: "Template stats in plain words. It uses one AI call, only when you press the button.",
+        body: "Your stats in plain words. It uses one AI call, only when you press the button.",
         route: "stats",
         anchors: ["explain-stats", "stats-verdict"],
       },
@@ -297,10 +297,8 @@ export function aiSteps({ role, aiConfigured, aiOn, mcpOn, empty = false, resear
     steps.push({
       key: "ai-off",
       kind: "coach",
-      title: "AI is not set up yet",
-      body: owner
-        ? "AI is not available right now, so drafting, checking and research are off. Everything else works."
-        : "AI is not available here yet. Everything else works.",
+      title: "AI isn't working right now",
+      body: "AI isn't working on Coppice right now. Everything else works as usual.",
       route: null,
       anchors: [],
     });
@@ -309,7 +307,7 @@ export function aiSteps({ role, aiConfigured, aiOn, mcpOn, empty = false, resear
       key: "ai-off",
       kind: "coach",
       title: "AI is off",
-      body: owner ? "AI is off for this workspace. Turn it on in Settings, under AI." : "AI is not available here yet. Everything else works.",
+      body: owner ? "AI is off for this workspace. Turn it on in Settings, under AI." : "AI is off for this workspace. Everything else works as usual. An owner can turn it on in Settings.",
       route: null,
       anchors: [],
       link: owner ? { route: "settings", label: "Open Settings" } : undefined,

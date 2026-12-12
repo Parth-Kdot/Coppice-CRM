@@ -1,6 +1,7 @@
 import { CAPSULE_PRIVACY } from "@/lib/capsule/limits";
 import { WEEKLY_BRIEF_PRIVACY } from "@/lib/weekly-brief/privacy";
 import type { Metadata } from "next";
+import Link from "next/link";
 import { ActionForm } from "@/components/action-form";
 import { AssistantActivityList } from "@/components/ledger/assistant-activity";
 import { Disclosure } from "@/components/ledger/disclosure";
@@ -64,14 +65,14 @@ const AI_LEAD = "AI helps draft emails, read sheets and summarize your year. Not
 function aiFeatureList(flags: { SHOW_RESEARCH_BRIEF: boolean; SHOW_PROSPECT_SCOUT: boolean }): string[] {
   return [
     "Reading your sponsorship packet into a fact sheet",
-    "Pitch drafts and the Claim Checker",
+    "Pitch drafts and the fact check",
     ...(flags.SHOW_RESEARCH_BRIEF ? ["Who to contact research briefs"] : []),
     ...(flags.SHOW_PROSPECT_SCOUT ? ["Prospect Scout"] : []),
     "Smart import",
     "The Monday brief",
     "Ask Coppice",
     "Time Capsule cards read from notes",
-    "Explain these numbers on Template stats",
+    "Explain these numbers on Stats",
     "The Template Lab",
   ];
 }
@@ -169,7 +170,7 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
   const connectSteps = (
     <ol className="lg-mcp-steps">
       <li>
-        In your assistant, add a custom connector (or remote MCP server) with this address:
+        In your assistant&apos;s settings, add a connector with this address: <span className="lg-hint">(MCP server)</span>
         <code className="lg-mcp-url">{mcpResourceUrl()}</code>
       </li>
       <li>Sign in with Google, with the same account you use for Coppice.</li>
@@ -178,7 +179,7 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
   );
   const atLimit = ai.used >= ai.limit;
   const claimLine = `Claims last ${workspace.claimWindowDays} ${workspace.claimWindowDays === 1 ? "day" : "days"}`;
-  const aiSummary = state === "unavailable" ? AI_STATE_LABEL[state] : `${AI_STATE_LABEL[state]} · ${ai.used} of ${ai.limit} calls`;
+  const aiSummary = state === "unavailable" ? AI_STATE_LABEL[state] : `${AI_STATE_LABEL[state]} · ${ai.used} of ${ai.limit} requests`;
 
   return (
     <div className="lg-page-settings lg-settings">
@@ -217,7 +218,7 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
                           <EmailText email={invite.email} />
                         </p>
                         <p className="lg-hint">
-                          {roleLabel(toRole(invite.role ?? "member"))} · pending until {day(invite.expiresAt)}
+                          {roleLabel(toRole(invite.role ?? "member"))} · not joined yet · expires {day(invite.expiresAt)}
                         </p>
                       </div>
                       <div className="lg-invite-acts">
@@ -287,7 +288,7 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
           <p className="lg-set-line" data-tour="settings-claim-window">
             <LockIcon size={16} className="lg-set-line-icon" />
             <span className="lg-set-line-title">Claim window</span>
-            <span className="lg-disc-count">{claimLine} &middot; set by an owner</span>
+            <span className="lg-disc-count">{claimLine}. Only owners can change this.</span>
           </p>
         )}
 
@@ -296,10 +297,10 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
             (isOwner ? (
               <p className="lg-error !mt-0 mb-3">
                 <WarningIcon size={16} />
-                <span>AI isn&apos;t available on Coppice right now. The switch is saved and takes effect once it is.</span>
+                <span>AI isn&apos;t working on Coppice right now. Your choice is saved and applies when it&apos;s back.</span>
               </p>
             ) : (
-              <p className="mb-3">AI isn&apos;t available yet. Everything else works.</p>
+              <p className="mb-3">AI isn&apos;t working on Coppice right now. Everything else works as usual.</p>
             ))}
           {isOwner ? (
             <SettingSwitch
@@ -314,27 +315,24 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
               description={
                 <>
                   <p>{AI_LEAD}</p>
-                  <AiFeatures items={aiFeatureList(flags)} />
-                  <p className="lg-hint">
-                    Saved as soon as you switch it, for everyone here. Each person can own one workspace with AI on. AI assistants have their own
-                    switch, below.
-                  </p>
+                  {state !== "unavailable" && <AiFeatures items={aiFeatureList(flags)} />}
+                  <p className="lg-hint">This applies to everyone in the workspace. You can have AI on in one workspace you own.</p>
                 </>
               }
             />
           ) : (
             <div className="lg-set-note">
               <p>
-                AI is <strong>{state === "on" ? "on" : "off"}</strong> for this workspace. Only an owner can change that.
+                AI is <strong>{state === "on" ? "on" : "off"}</strong> for this workspace. Only owners can change this.
               </p>
               <p className="mt-1">{AI_LEAD}</p>
-              <AiFeatures items={aiFeatureList(flags)} />
+              {state !== "unavailable" && <AiFeatures items={aiFeatureList(flags)} />}
             </div>
           )}
           {state !== "unavailable" && (
             <div className="lg-usage">
               <p className="lg-usage-line">
-                {ai.used} of {ai.limit} AI {ai.limit === 1 ? "call" : "calls"} used in the last {AI_WINDOW_DAYS} days.
+                {ai.used} of {ai.limit} AI {ai.limit === 1 ? "request" : "requests"} used in the last {AI_WINDOW_DAYS} days.
               </p>
               <Meter value={ai.used} max={ai.limit} full={atLimit} />
               {atLimit && ai.limit > 0 && <p className="lg-error">Limit reached. {isOwner ? "Raise it below." : "Ask an owner to raise it."}</p>}
@@ -342,7 +340,7 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
                 <Disclosure variant="inline" summary="See what used them">
                   <p className="lg-usage-detail">
                     That is {describeAiUsage(ai.breakdown)} {describeAiFailures(ai.breakdown.failed)} {NOT_COUNTED_NOTE} Everyone in the workspace is
-                    counted. One Draft click uses two calls: one to write, one to check.
+                    counted. One Draft click uses two requests: one to write, one to check.
                   </p>
                 </Disclosure>
               )}
@@ -355,18 +353,18 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
               </p>
               {needMore.answer ? (
                 <p className="mt-1">
-                  You answered {NEED_MORE_LABEL[needMore.answer].toLowerCase()} to paying for more AI calls. Thanks, that helps decide what to build.
+                  You answered {NEED_MORE_LABEL[needMore.answer].toLowerCase()} to paying for more AI requests. Thanks, that helps decide what to build.
                 </p>
               ) : (
                 <>
-                  <p className="mt-1">Would your club pay a few dollars a month for more AI calls?</p>
+                  <p className="mt-1">Would your club pay a few dollars a month for more AI requests?</p>
                   <div className="mt-2 flex flex-wrap items-center gap-2">
                     {NEED_MORE_ANSWERS.map((answer) => (
                       <ActionForm
                         key={answer}
                         action={answerNeedMore}
                         submitLabel={NEED_MORE_LABEL[answer]}
-                        submitAriaLabel={`${NEED_MORE_LABEL[answer]}, about paying for more AI calls`}
+                        submitAriaLabel={`${NEED_MORE_LABEL[answer]}, about paying for more AI requests`}
                         successMessage="Thanks. Your answer is saved."
                         small
                       >
@@ -380,11 +378,11 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
               )}
             </div>
           )}
-          {isOwner && (
+          {isOwner && state !== "unavailable" && (
             <ActionForm
               action={updateAiSettings}
               submitLabel="Save limit"
-              submitAriaLabel="Save AI call limit"
+              submitAriaLabel="Save AI request limit"
               successMessage="Saved."
               savedNote
               className="lg-aiform lg-aiset"
@@ -395,8 +393,8 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
               {ai.enabled && <input type="hidden" name="enabled" value="on" />}
               <div className="lg-setrow">
                 <span className="lg-label !mb-0">Limit</span>
-                <Stepper name="limit" label={`AI calls allowed per ${AI_WINDOW_DAYS} days`} defaultValue={ai.limit} min={0} max={AI_LIMIT_MAX} step={10} />
-                <span>calls per {AI_WINDOW_DAYS} days</span>
+                <Stepper name="limit" label={`AI requests allowed per ${AI_WINDOW_DAYS} days`} defaultValue={ai.limit} min={0} max={AI_LIMIT_MAX} step={10} />
+                <span>AI requests per {AI_WINDOW_DAYS} days</span>
               </div>
             </ActionForm>
           )}
@@ -408,14 +406,21 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
                 Smart import&apos;s free text, Ask Coppice, the Monday brief and the Time Capsule go to Groq.
               </li>
               <li>
-                When Google&apos;s free daily quota runs out, a draft, a claim check, Smart import&apos;s column and look-alike steps, the writing
+                When Google&apos;s free daily quota runs out, a draft, a fact check, Smart import&apos;s column and duplicate steps, the writing
                 step of a research brief, Explain these numbers and the Template Lab are sent to Groq instead, with the same text. Packets,
                 research pages and Scout pages never move to Groq.
               </li>
               <li>Email addresses and phone numbers are masked first. A name in a note, a packet or a template can still reach them, so keep names out.</li>
               <li>Nothing is sent while AI is off. AI assistants a member connects are separate and see more: read AI assistants below.</li>
             </ul>
-            <Disclosure variant="inline" summary="Full details" className="lg-privacy-full">
+            <p className="lg-hint mt-2">
+              The same details are on the{" "}
+              <Link href="/privacy#every-detail-by-feature" className="lg-link">
+                privacy page
+              </Link>
+              .
+            </p>
+            <Disclosure variant="inline" summary="Every detail, by feature" className="lg-privacy-full">
               <h4 className="lg-privacy-h">Drafts</h4>
               <p className="max-w-[66ch]">
                 Drafts pitch emails from facts your workspace has verified. AI runs on Google&apos;s free Gemini tier, which may use what
@@ -425,7 +430,7 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
                 your verified facts, the company&apos;s name, industry, website and stage, the contact&apos;s job title and any note you add. For a
                 follow-up it also carries the date and channel of each of the last five earlier outreach entries, whether they replied and whether that reply was followed by a decline, and the
                 subject of its AI draft with the names put back to placeholders.
-                {" "}The claim check on a draft also sends the research brief items someone accepted for that company (the brief&apos;s own text,
+                {" "}The fact check on a draft also sends the research brief items someone accepted for that company (the brief&apos;s own text,
                 written from public pages an owner approved, never the notes field itself) and a summary of the company&apos;s history by board
                 year: how many outreach entries and replies, and the month of any move to Committed or Declined. Never note text, names or who did what.
               </p>
@@ -467,7 +472,7 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
                 Smart import, an option on the CSV importer, sends Gemini a sheet&apos;s headers only when they are plain spreadsheet words (like
                 &ldquo;Last contacted&rdquo;), and otherwise their shape (like &ldquo;2 words&rdquo;), the company names and industries from columns plainly
                 labeled as such (like &ldquo;Company&rdquo; or &ldquo;Industry&rdquo;), and, for up to 15 sample rows, only the shape of its other cells (like
-                &ldquo;6 words, has a date&rdquo;), not their words. To spot look-alikes it also sends Gemini the sheet&apos;s company names and the names of the
+                &ldquo;6 words, has a date&rdquo;), not their words. To spot possible duplicates it also sends Gemini the sheet&apos;s company names and the names of the
                 companies already saved in this workspace, archived ones included, each cut before any note (&ldquo;Acme (ask Dana)&rdquo; is sent as
                 &ldquo;Acme&rdquo;) or left out if it is only a note; with more than 600 names in all, that check is skipped. Its free-text cells, which can include
                 names, go to Groq instead, with email addresses and phone numbers in US or international (+) format masked. Groq says it doesn&apos;t keep what it&apos;s sent by default, apart from logs it may hold for up to 30 days to
@@ -476,7 +481,7 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
               <h4 className="lg-privacy-h">Ask Coppice</h4>
               <p className="max-w-[66ch]">
                 Ask Coppice sends Groq your question, your last few questions in that conversation, the names of companies it just showed you, and the industry names your workspace uses,
-                and Groq keeps them as described above. Notes, contacts and outreach history are not sent; answers are read from your workspace by code.
+                and Groq keeps them as described above. Notes, contacts and outreach history are not sent. Coppice looks up the answers in your workspace itself.
               </p>
               <h4 className="lg-privacy-h">Monday brief</h4>
               <p className="max-w-[66ch]">{WEEKLY_BRIEF_PRIVACY}</p>
@@ -512,8 +517,8 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
         <Disclosure summary="AI assistants" count={workspace.mcpEnabled ? "On" : "Off"} data-tour="mcp" id="mcp">
           <div className="lg-set-mcp">
             <p className="max-w-[66ch]">
-              Members can connect their own AI assistant to read this workspace and, if they allow it, make changes as them. It follows the same
-              rules as the member, and every change it makes is listed below.
+              Members can connect an AI assistant such as ChatGPT to read this workspace and, if you allow it, make changes as them. It
+              follows the same rules as that member, and every change it makes is listed below.
             </p>
             <Disclosure variant="inline" summary="What an assistant can and cannot do">
               <p className="max-w-[66ch]">
@@ -553,8 +558,8 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
               Your connected assistants
             </h3>
             <p className="lg-hint max-w-[66ch]">
-              Only you see this list. Removing the connector in your assistant may not end its access; Disconnect here ends it at once, in
-              every workspace you are in. An owner turning assistants off blocks every one in this workspace until it is turned back on.
+              Only you see this list. Removing Coppice inside your assistant may not cut its access. Disconnect here to cut it right away, in every
+              workspace you are in. If an owner turns assistants off, every one is blocked in this workspace until they are turned back on.
             </p>
             {connections.length === 0 ? (
               <p className="mt-2">None connected.</p>
@@ -583,6 +588,7 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
                       <ActionForm
                         action={disconnectAssistant}
                         submitLabel="Disconnect"
+                        danger
                         submitAriaLabel={`Disconnect ${isolate(c.name)}`}
                         confirmMessage={`Disconnect ${isolate(c.name)}? It loses access to Coppice at once, in every workspace. To use it again, connect it again.`}
                         successMessage={`${isolate(c.name)} disconnected.`}
@@ -624,7 +630,7 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
               </ActionForm>
             ) : (
               <p className="mt-3">
-                Assistants are {workspace.mcpEnabled ? "allowed" : "off"} in this workspace. Only an owner can change that.
+                Assistants are {workspace.mcpEnabled ? "allowed" : "off"} in this workspace. Only owners can change this.
               </p>
             )}
           </div>

@@ -21,10 +21,9 @@ export const initialsOf = (name: string) =>
     .map((part) => part[0]?.toUpperCase())
     .join("") || "?";
 
-// "Owner · claims last 14 days"
+// "Owner": just the role. The claim window has its own line in Settings.
 function roleLine(me: Me): string | null {
-  const parts = [me.roleLabel, me.claimWindowDays ? `claims last ${me.claimWindowDays} ${me.claimWindowDays === 1 ? "day" : "days"}` : null].filter(Boolean);
-  return parts.length ? parts.join(" · ") : null;
+  return me.roleLabel;
 }
 
 export function UserMenu({ me, placement, extraItems }: { me: Me; placement: "spine" | "header"; extraItems?: ReactNode }) {
@@ -130,22 +129,26 @@ export function UserMenuPanel({
 }
 
 // The onboarding tours in the account menu (desktop popover and the phone's account row): replay
-// the basics, and the optional AI tour, marked "recommended" with a small dot until it is taken.
-// Each asks for its tour with ?tour= on the current page; tour-gate.tsx reads it and removes it.
-export function TourMenuItems({ aiRecommended }: { aiRecommended: boolean }) {
+// the intro tour, and the optional AI tour, marked "recommended" with a small dot until it is taken.
+// The AI tour is left out while AI is off or unavailable here, since its cards would be about
+// features nobody can use. Each asks for its tour with ?tour= on the current page; tour-gate.tsx
+// reads it and removes it.
+export function TourMenuItems({ aiOn, aiRecommended }: { aiOn: boolean; aiRecommended: boolean }) {
   const pathname = usePathname();
   return (
     <>
       <Link href={`${pathname}?tour=basics`} className="lg-menu-item" data-tour="replay-basics">
-        Replay the basics
+        Replay the intro tour
       </Link>
-      <Link href={`${pathname}?tour=ai`} className="lg-menu-item" data-tour="replay-ai">
-        <span>
-          AI tour
-          {aiRecommended && <span className="lg-menu-hint"> · recommended</span>}
-        </span>
-        {aiRecommended && <span className="lg-menu-dot" aria-hidden="true" />}
-      </Link>
+      {aiOn && (
+        <Link href={`${pathname}?tour=ai`} className="lg-menu-item" data-tour="replay-ai">
+          <span>
+            AI tour
+            {aiRecommended && <span className="lg-menu-hint"> · recommended</span>}
+          </span>
+          {aiRecommended && <span className="lg-menu-dot" aria-hidden="true" />}
+        </Link>
+      )}
     </>
   );
 }

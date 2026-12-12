@@ -18,7 +18,7 @@ export function Entry({ n, done, title, children }: { n: number; done: boolean; 
   return (
     <li className="lg-step lg-impstep" data-state={done ? "done" : "set"}>
       <div className="lg-step-margin" aria-hidden="true">
-        <span className="lg-step-no">{done ? <Tick size={18} /> : n}</span>
+        <span className="lg-step-no">{done ? <Tick size={20} auto={false} className="lg-tick-still" /> : n}</span>
       </div>
       <div className="lg-step-body">
         <h2 className="lg-step-h">
@@ -51,17 +51,32 @@ const SHORT_LABELS: Record<ImportField, string> = {
   contactEmail: "Email",
 };
 
-// Step 2 as one line: "Company: column Name, Website: column Site", and Change for the full grid.
+// "Company, Industry and Website"
+const joinAnd = (items: string[]) => (items.length <= 1 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`);
+const sameName = (header: string, field: ImportField) => {
+  const h = header.trim().toLowerCase();
+  return h === FIELD_LABELS[field].toLowerCase() || h === SHORT_LABELS[field].toLowerCase();
+};
+
+// Step 2 as one sentence, and Change for the full grid. When every column has the field's own name:
+// "Reading Company, Industry and Website from your columns of the same name." Otherwise only the ones
+// that differ are named: "Reading Company from "Org" and Email from "E-mail"."
 export function ColumnsLine({ view }: { view: ImportPreview }) {
-  const used = IMPORT_FIELDS.filter((f) => view.mapping[f] !== null);
+  const used = IMPORT_FIELDS.filter((f) => view.mapping[f] !== null && view.mapping[f] !== undefined);
+  const differ = used.filter((f) => !sameName(view.headers[view.mapping[f] as number] ?? "", f));
+  if (differ.length === 0) {
+    return <span className="lg-colsline">Reading {joinAnd(used.map((f) => SHORT_LABELS[f]))} from your columns of the same name.</span>;
+  }
   return (
     <span className="lg-colsline">
-      {used.map((f, i) => (
+      Reading{" "}
+      {differ.map((f, i) => (
         <span key={f} className="lg-colpair">
-          {SHORT_LABELS[f]}: column <strong className="lg-wrap-any">{columnName(view.headers, view.mapping[f])}</strong>
-          {i < used.length - 1 ? ", " : ""}
+          {SHORT_LABELS[f]} from <strong className="lg-wrap-any">&ldquo;{columnName(view.headers, view.mapping[f])}&rdquo;</strong>
+          {i < differ.length - 2 ? ", " : i === differ.length - 2 ? " and " : ""}
         </span>
       ))}
+      {differ.length < used.length ? ", and the rest from columns of the same name." : "."}
     </span>
   );
 }

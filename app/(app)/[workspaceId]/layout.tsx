@@ -21,7 +21,7 @@ import { loadWorkspace } from "./load-workspace";
 // The onboarding tours: the person's progress is read here, after the membership check and one
 // query after another (never Promise.all inside withTenant). TourGate goes in the shell's overlay
 // slot and loads the tour only when the basics are due or a tour is asked for; the account menu
-// gets "Replay the basics" and "AI tour". Someone who finished the basics in another of their
+// gets "Replay the intro tour" and "AI tour". Someone who finished the basics in another of their
 // workspaces is treated as having finished them here too, and that is saved here on the first
 // visit (an officer there who is an owner here sees only the invite card).
 export async function generateMetadata({ params }: LayoutProps<"/[workspaceId]">): Promise<Metadata> {
@@ -63,7 +63,7 @@ export default async function WorkspaceLayout({ children, params }: LayoutProps<
       me={{ name: user.name, email: user.email, roleLabel: roleLabel(membership.role), claimWindowDays: workspace.claimWindowDays }}
       // The AI tour is recommended only while AI works here; with it off, most cards would be about
       // features nobody can use yet.
-      accountItems={<TourMenuItems aiRecommended={!progress?.aiDoneAt && isConfigured() && workspace.aiEnabled} />}
+      accountItems={<TourMenuItems aiOn={isConfigured() && workspace.aiEnabled} aiRecommended={!progress?.aiDoneAt && isConfigured() && workspace.aiEnabled} />}
       overlay={
         // useSearchParams inside (the ?tour= request, and the address the page-change bar watches);
         // the boundary keeps the rest of the page static-safe.

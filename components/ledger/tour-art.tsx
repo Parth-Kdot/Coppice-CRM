@@ -66,7 +66,7 @@ export function Drawing({ kind }: { kind: Illustration }) {
       )}
       {kind === "check" && (
         <>
-          <span className="lg-tour-art-label">Claim check: 1 line to check</span>
+          <span className="lg-tour-art-label">Fact check: 1 line to check</span>
           <span className="lg-tour-art-line">
             We have <span className="lg-tour-art-flag">40 members</span> and meet weekly.
           </span>

@@ -3,6 +3,7 @@ import { ProspectsScreen } from "@/components/ledger/prospects";
 import { AiOffNotice } from "@/components/ledger/ai-off-notice";
 import { PageHead } from "@/components/ledger/shared";
 import { aiUsage, DAILY_SCOUT_RUNS_PER_PERSON } from "@/lib/ai/run";
+import { isConfigured } from "@/lib/ai/client";
 import { requireMembershipOr404 } from "@/lib/authz";
 import { listProspects, scoutRunsToday } from "@/lib/research/prospects";
 import { listSources } from "@/lib/research/sources";
@@ -18,7 +19,7 @@ export async function generateMetadata({ params }: PageProps<"/[workspaceId]/pro
   return pageTitle(workspaceId, "Find prospects");
 }
 
-const SUB = "New companies named on pages an owner approved for Prospect Scout, each with the line that names it.";
+const SUB = "Companies mentioned on web pages your owner picked, with the sentence that mentions each one.";
 
 // Find prospects (Prospect Scout). Owners run it on up to four Scout pages; every member sees the
 // suggestions and adds one as a company (through the normal Add form) or sets it aside. With AI off
@@ -28,11 +29,11 @@ export default async function ProspectsPage({ params }: PageProps<"/[workspaceId
   const member = await requireMembershipOr404(workspaceId);
   const usage = await aiUsage(member);
 
-  if (!usage.enabled) {
+  if (!usage.enabled || !isConfigured()) {
     return (
       <div className="lg-page-prospects">
         <PageHead title="Find prospects" sub={SUB} />
-        <AiOffNotice isOwner={member.role === "owner"} workspaceId={workspaceId} className="lg-draftoff" />
+        <AiOffNotice isOwner={member.role === "owner"} workspaceId={workspaceId} className="mt-3 max-w-[62ch]" />
       </div>
     );
   }

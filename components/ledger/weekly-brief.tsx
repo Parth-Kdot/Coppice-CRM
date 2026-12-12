@@ -95,7 +95,7 @@ export function WeeklyBrief({ workspaceId, initial, defaultOpen }: Props) {
             )}
             <p className="lg-hint lg-wbrief-meta">
               {view.writtenAt && <>Written {view.writtenAt}. </>}
-              Every number is counted by Coppice.
+              These numbers come straight from your log.
               {view.dropped > 0 && <> {view.dropped === 1 ? "1 sentence was left out by the checks." : `${view.dropped} sentences were left out by the checks.`}</>}
             </p>
             <Disclosure summary="The numbers" variant="inline" className="lg-wbrief-numbers">
@@ -109,8 +109,8 @@ export function WeeklyBrief({ workspaceId, initial, defaultOpen }: Props) {
               {writing
                 ? "Coppice is writing this week's brief. The numbers are here meanwhile."
                 : asked === "failed"
-                  ? "The brief couldn't be written just now. The numbers above are counted by Coppice."
-                  : "Counted by Coppice."}
+                  ? "The brief couldn't be written just now. These numbers come straight from your log."
+                  : "These numbers come straight from your log."}
             </p>
           </>
         )}

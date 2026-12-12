@@ -124,7 +124,7 @@ export default async function QueuePage({ params, searchParams }: PageProps<"/[w
     home.yoursNotDue > 0 ? (
       <div className="lg-qlater">
         <p className="lg-qlater-h" id="yours-later">
-          {home.yours.count > 0 ? "Also yours, not due yet" : "Not due yet"} <span className="lg-qgroup-n">{home.yoursNotDue.toLocaleString("en-US")}</span>
+          Yours, not due yet <span className="lg-qgroup-n">{home.yoursNotDue.toLocaleString("en-US")}</span>
         </p>
         <ul className="lg-qlater-list" aria-labelledby="yours-later">
           {home.yoursNotDueRows.map((row) => (
@@ -142,7 +142,7 @@ export default async function QueuePage({ params, searchParams }: PageProps<"/[w
         </ul>
         <p className="lg-muted lg-qhint">
           <Link href={`${base}/board`} className="lg-link">
-            {home.yoursNotDue > home.yoursNotDueRows.length ? `See all ${home.yoursNotDue.toLocaleString("en-US")} on the board` : "See them on the board"}
+            {home.yoursNotDue > home.yoursNotDueRows.length ? `See all ${home.yoursNotDue.toLocaleString("en-US")} on the board` : home.yoursNotDue === 1 ? "See it on the board" : "See them on the board"}
           </Link>
         </p>
       </div>
@@ -152,20 +152,23 @@ export default async function QueuePage({ params, searchParams }: PageProps<"/[w
     <QueueProvider today={today}>
       <div className="lg-queue">
         <PageHead title="Queue" count={total > 0 ? total : undefined}>
-          {/* The same choices as the phone tab bar's Add sheet (components/ledger/shell.tsx). */}
-          <OverflowMenu
-            label="Add companies"
-            buttonText="Add"
-            icon={<PlusIcon size={16} />}
-            caret
-            align="right"
-            data-tour="add-menu"
-            items={[
-              { key: "new", label: "Add a company", href: `${base}/companies/new` },
-              { key: "import", label: "Import a spreadsheet", href: `${base}/import` },
-              ...(workspace.aiEnabled && isFeatureOn("SHOW_PROSPECT_SCOUT") ? [{ key: "prospects", label: "Find prospects", href: `${base}/prospects` }] : []),
-            ]}
-          />
+          {/* The same choices as the phone tab bar's Add sheet (components/ledger/shell.tsx), so at phone
+              widths, where that bar shows (760 px and under), this button is hidden. */}
+          <div className="max-[761px]:hidden">
+            <OverflowMenu
+              label="Add companies"
+              buttonText="Add"
+              icon={<PlusIcon size={16} />}
+              caret
+              align="right"
+              data-tour="add-menu"
+              items={[
+                { key: "new", label: "Add a company", href: `${base}/companies/new` },
+                { key: "import", label: "Import a spreadsheet", href: `${base}/import` },
+                ...(workspace.aiEnabled && isFeatureOn("SHOW_PROSPECT_SCOUT") ? [{ key: "prospects", label: "Find prospects", href: `${base}/prospects` }] : []),
+              ]}
+            />
+          </div>
         </PageHead>
 
         {brief && <WeeklyBrief workspaceId={workspaceId} initial={brief} defaultOpen={briefStartsOpen} />}
@@ -247,7 +250,7 @@ export default async function QueuePage({ params, searchParams }: PageProps<"/[w
 
         {home.heldByOthers.count > 0 && (
           <HeldByOthers count={home.heldByOthers.count} ids={home.heldByOthers.rows.map((r) => r.id)}>
-            <ul className="lg-qlist" aria-label="Held by others">
+            <ul className="lg-qlist" aria-label="Claimed by others">
               {home.heldByOthers.rows.map((row) => (
                 <QueueRow key={row.id} workspaceId={workspaceId} row={toRow(row)} variant="held" />
               ))}
