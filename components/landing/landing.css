@@ -4,7 +4,8 @@
    from are gated on a data attribute that is set only after script runs, so without script or with
    reduced motion every section simply shows its finished state.
 
-   House rules here: a twelve column grid with a few shared edges, ruled lines only inside ledger
+   House rules here: a twelve column grid with one split for every two-column section (columns 1 to 5
+   and 7 to 12, so the right column always starts on the same edge), ruled lines only inside ledger
    objects (the sheet, the mock windows, the race), square paper surfaces, a 3 px radius on controls
    only, links always underlined, one hard 2 px offset on the hero window and nowhere else.
    ========================================================================================== */
@@ -69,6 +70,12 @@ html.lenis body {
   font-weight: 400;
   text-wrap: balance;
 }
+/* Body-length headings in the lists wrap without leaving one word alone on the last line. */
+.ld-entry-title,
+.ld-trust-list .ld-h3,
+.ld-prob-title .ld-h3 {
+  text-wrap: pretty;
+}
 .ld-h1 {
   font-size: var(--fs-7);
   line-height: 0.98;
@@ -91,6 +98,7 @@ html.lenis body {
 }
 .ld-lede {
   max-width: 34em;
+  text-wrap: pretty;
   font-size: var(--fs-3);
   line-height: 1.55;
   color: var(--ink);
@@ -98,6 +106,7 @@ html.lenis body {
 .ld-sub {
   max-width: 34em;
   color: var(--ink-2);
+  text-wrap: pretty;
 }
 .ld-btn-lg {
   min-height: 48px;
@@ -125,7 +134,7 @@ html.lenis body {
   font-size: var(--fs-2);
 }
 .ld-sec {
-  padding: clamp(56px, 7vw, 104px) 0;
+  padding: clamp(48px, 5.5vw, 80px) 0;
 }
 .ld .lg-btn {
   font-size: var(--fs-2);
@@ -266,7 +275,7 @@ html.lenis body {
   .ld-hero {
     display: grid;
     align-content: center;
-    min-height: 100svh;
+    min-height: min(100svh, 860px);
     padding: 80px 0 30px;
   }
 }
@@ -427,7 +436,7 @@ html.lenis body {
   align-items: start;
 }
 .ld-problem-head {
-  grid-column: 1 / span 4;
+  grid-column: 1 / span 5;
   position: sticky;
   top: 96px;
 }
@@ -442,7 +451,7 @@ html.lenis body {
   line-height: 1.3;
 }
 .ld-sheetfile {
-  grid-column: 6 / -1;
+  grid-column: 7 / -1;
   min-width: 0;
   border: 1px solid var(--edge);
   background: var(--sheet);
@@ -478,11 +487,14 @@ html.lenis body {
   text-align: center;
   font-variant-numeric: tabular-nums;
 }
+/* Each cell stays on one line, the way a spreadsheet cell does, so the strike runs through the text. */
 .ld-sheet-cell {
   min-width: 0;
   padding: 9px 8px;
   border-left: 1px solid var(--rule);
-  overflow-wrap: anywhere;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .ld-strike {
   position: absolute;
@@ -540,24 +552,19 @@ html.lenis body {
     grid-column: 1 / -1;
   }
 }
-/* On a phone the four cells sit two by two beside the row number. */
+/* On a phone the row stays one line: the number, the company and the next two cells. */
 @media (max-width: 560px) {
   .ld-prob {
     padding: 18px 14px 20px;
   }
   .ld-sheet-row {
-    grid-template-columns: 38px repeat(2, minmax(0, 1fr));
+    grid-template-columns: 34px minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr);
   }
   .ld-sheet-num {
-    grid-row: span 2;
-    display: grid;
-    place-items: center;
+    padding-inline: 4px;
   }
-  .ld-sheet-cell:nth-child(n + 4) {
-    border-top: 1px solid var(--rule);
-  }
-  .ld-sheet-cell:nth-child(4) {
-    border-left: 1px solid var(--rule);
+  .ld-sheet-cell:nth-child(5) {
+    display: none;
   }
 }
 
@@ -1110,51 +1117,22 @@ html.lenis body {
   }
 }
 
-/* ---------- Who it is for, the name ---------- */
-.ld-who-grid {
-  align-items: start;
-}
-.ld-who-head {
-  grid-column: 1 / span 5;
-}
-.ld-aud {
-  grid-column: 7 / -1;
-  list-style: none;
-  border-bottom: 1px solid var(--edge);
-}
-.ld-aud li {
-  display: grid;
-  grid-template-columns: 40px minmax(0, 1fr);
-  column-gap: 12px;
-  padding: 14px 0 16px;
-  border-top: 1px solid var(--edge);
-}
-.ld-aud-no {
-  padding-top: 2px;
-  color: var(--ink-2);
-  font-size: var(--fs-2);
-}
-.ld-aud p:last-child {
-  color: var(--ink-2);
-}
+/* ---------- The name, and who it is for ---------- */
 .ld-aud-line {
-  max-width: none;
-  padding: 16px 0 18px;
-  border-top: 1px solid var(--edge);
+  margin-top: 16px;
 }
 .ld-name-grid {
   align-items: center;
-  margin-top: clamp(64px, 8vw, 120px);
 }
 .ld-name-art {
-  grid-column: 1 / span 4;
+  grid-column: 1 / span 5;
 }
 .ld-name-stool {
   max-width: 300px;
   margin: 0 auto;
 }
 .ld-name-copy {
-  grid-column: 6 / span 6;
+  grid-column: 7 / -1;
 }
 .ld-name-copy .ld-lede {
   margin-top: 16px;
@@ -1169,13 +1147,6 @@ html.lenis body {
   letter-spacing: 0.06em;
 }
 @media (max-width: 900px) {
-  .ld-who-head,
-  .ld-aud {
-    grid-column: 1 / -1;
-  }
-  .ld-aud {
-    margin-top: 24px;
-  }
   .ld-name-art,
   .ld-name-copy {
     grid-column: 1 / -1;
@@ -1194,13 +1165,19 @@ html.lenis body {
   align-items: start;
 }
 .ld-trust-head {
-  grid-column: 1 / span 4;
+  grid-column: 1 / span 5;
+  position: sticky;
+  top: 96px;
+  align-self: start;
 }
 .ld-trust-head .ld-sub {
   margin-top: 16px;
 }
+.ld-trust-body {
+  grid-column: 7 / -1;
+  min-width: 0;
+}
 .ld-trust-list {
-  grid-column: 6 / -1;
   list-style: none;
   border-bottom: 1px solid var(--edge);
 }
@@ -1218,7 +1195,7 @@ html.lenis body {
   margin-top: 10px;
 }
 .ld-priv-wrap {
-  margin-top: clamp(40px, 5vw, 64px);
+  margin-top: 32px;
   border-top: 1px solid var(--edge);
 }
 .ld-priv {
@@ -1239,7 +1216,7 @@ html.lenis body {
   gap: 16px;
   width: 100%;
   min-height: 56px;
-  padding: 12px 4px;
+  padding: 12px 0;
   background: transparent;
   color: var(--ink);
   font-family: var(--font-display);
@@ -1258,10 +1235,10 @@ html.lenis body {
   display: grid;
   grid-template-columns: repeat(12, minmax(0, 1fr));
   column-gap: 24px;
-  padding: 4px 4px 12px;
+  padding: 4px 0 12px;
 }
 .ld-priv-list li {
-  grid-column: span 6;
+  grid-column: 1 / -1;
   padding: 12px 0 14px;
   border-top: 1px solid var(--rule);
 }
@@ -1275,7 +1252,7 @@ html.lenis body {
   font-size: var(--fs-2);
 }
 .ld-priv-more {
-  padding: 4px 4px 20px;
+  padding: 4px 0 20px;
   font-size: var(--fs-2);
 }
 .ld-priv-more a {
@@ -1289,7 +1266,7 @@ html.lenis body {
 }
 .ld-coming {
   list-style: none;
-  padding: 4px 4px 20px;
+  padding: 4px 0 20px;
 }
 .ld-coming li {
   display: grid;
@@ -1315,10 +1292,13 @@ html.lenis body {
 }
 @media (max-width: 900px) {
   .ld-trust-head,
-  .ld-trust-list {
+  .ld-trust-body {
     grid-column: 1 / -1;
   }
-  .ld-trust-list {
+  .ld-trust-head {
+    position: static;
+  }
+  .ld-trust-body {
     margin-top: 24px;
   }
   .ld-priv-list li {
@@ -1382,7 +1362,7 @@ html.lenis body {
   gap: 16px;
   width: 100%;
   min-height: 56px;
-  padding: 12px 4px;
+  padding: 12px 0;
   background: transparent;
   color: var(--ink);
   font-family: var(--font-display);
@@ -1427,7 +1407,7 @@ html.lenis body {
   transform: scaleY(0);
 }
 .ld-faq-a {
-  padding: 4px 4px 22px;
+  padding: 4px 0 22px;
   max-width: 46em;
   color: var(--ink-2);
   font-size: var(--fs-2);
@@ -1453,14 +1433,14 @@ html.lenis body {
   align-items: center;
 }
 .ld-final-art {
-  grid-column: 1 / span 4;
+  grid-column: 1 / span 5;
 }
 .ld-final-stool {
   max-width: 300px;
   margin: 0 auto;
 }
 .ld-final-copy {
-  grid-column: 6 / -1;
+  grid-column: 7 / -1;
 }
 .ld-final-copy .ld-sub {
   margin: 14px 0 26px;
