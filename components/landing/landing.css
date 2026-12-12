@@ -271,7 +271,7 @@ html.lenis body {
   }
 }
 .ld-hero-grid {
-  align-items: center;
+  align-items: start;
 }
 .ld-hero-copy {
   grid-column: 1 / span 6;
@@ -305,8 +305,24 @@ html.lenis body {
 .ld-hero-copy .ld-cta-row {
   margin-top: 28px;
 }
+/* The buttons decide how wide this block is. The line and the notice under them take that width
+   and wrap inside it, so no text ever runs past the edge of the second button. */
+.ld-cta-block {
+  display: inline-grid;
+  max-width: 100%;
+}
+.ld-cta-block > .ld-micro,
+.ld-cta-block > .ld-busy {
+  width: 0;
+  min-width: 100%;
+}
 .ld-hero-copy .ld-micro {
-  margin-top: 4px;
+  margin-top: 12px;
+}
+@media (max-width: 520px) {
+  .ld-cta-block {
+    display: block;
+  }
 }
 .ld-stool {
   display: block;
@@ -354,29 +370,23 @@ html.lenis body {
   }
 }
 
-/* The window sits on the right, inside the grid, and shows only the top of the queue: its height is
-   capped at about half the copy beside it, with a short fade into the paper where rows continue. */
+/* The window sits on the right, inside the grid. It shows the first three rows of the queue, one
+   for each claim state (free, held by someone, yours), and the status line under them, whole: a
+   short, complete window, with no row cut in half. Its top edge lines up with the eyebrow beside it:
+   the stool above the eyebrow is 82 px tall with 12 px under it. */
 .ld-hero-side {
   grid-column: 7 / -1;
-  align-self: center;
   min-width: 0;
+  margin-top: 94px;
 }
 .ld-hero-window {
   margin: 0;
 }
 .ld-hero-window .ldm-wrap {
-  position: relative;
-  max-height: 300px;
   padding: 0 2px 2px 0;
-  overflow: hidden;
 }
-.ld-hero-window .ldm-wrap::after {
-  content: "";
-  position: absolute;
-  inset: auto 0 0 0;
-  height: 72px;
-  background: linear-gradient(to bottom, rgb(246 241 230 / 0), var(--paper));
-  pointer-events: none;
+.ld-hero-window .ldm-row:nth-child(n + 4) {
+  display: none;
 }
 .ld-hero-window .ldm {
   width: 100%;
@@ -409,12 +419,6 @@ html.lenis body {
   }
   .ld-hero-window .ldm {
     width: 100%;
-  }
-  .ld-hero-window .ldm-wrap {
-    max-height: 240px;
-  }
-  .ld-hero-window .ldm-wrap {
-    padding-bottom: 28px;
   }
 }
 
@@ -1558,18 +1562,19 @@ html.lenis body {
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
+/* One row of five equal columns at every width, each mark and its name set flush left in its
+   column, so the first circle lines up with the label above it. */
 .ld-proof-icons {
-  display: flex;
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 8px;
 }
 .ld-proof-agent {
   display: flex;
   flex-direction: column;
-  align-items: center;
+  align-items: flex-start;
   gap: 6px;
   min-width: 0;
-  text-align: center;
 }
 .ld-proof-circle {
   display: grid;
@@ -1619,7 +1624,7 @@ html.lenis body {
 
 .ld-marquee {
   overflow: hidden;
-  mask-image: linear-gradient(to right, transparent, #000 10%, #000 90%, transparent);
+  mask-image: linear-gradient(to right, transparent, #000 6%, #000 94%, transparent);
 }
 .ld-marquee-track {
   display: flex;
@@ -1632,9 +1637,9 @@ html.lenis body {
 .ld-marquee-item {
   display: flex;
   align-items: center;
-  padding: 0 22px;
+  padding: 0 14px;
   font-family: var(--font-display);
-  font-size: var(--fs-4);
+  font-size: var(--fs-3);
   line-height: 1.2;
   white-space: nowrap;
   color: var(--ink);
@@ -1643,7 +1648,7 @@ html.lenis body {
   content: "";
   width: 5px;
   height: 5px;
-  margin-left: 44px;
+  margin-left: 28px;
   border-radius: 999px;
   background: var(--moss-2);
 }
@@ -1695,19 +1700,7 @@ html.lenis body {
 }
 @media (max-width: 900px) {
   .ld-proof {
-    margin-top: 4px;
-  }
-  .ld-proof-icons {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 14px 12px;
-  }
-  .ld-marquee-item {
-    padding: 0 18px;
-    font-size: var(--fs-3);
-  }
-  .ld-marquee-item::after {
-    margin-left: 36px;
+    margin-top: 24px;
   }
 }
 

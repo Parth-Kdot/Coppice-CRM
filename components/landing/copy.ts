@@ -16,7 +16,7 @@ export const HERO = {
   headline: "Sponsorship outreach your club keeps when the board graduates.",
   subhead:
     "A free shared tracker for student clubs that ask companies for sponsorship. Claim a company before you email it, get the follow-up back on its date, and leave next year's board everything that was said.",
-  micro: "Free, with no credit card. The demo is a private copy with made-up companies and needs no sign-up.",
+  micro: "Free, no credit card. The demo needs no sign-up.",
   tryDemo: "Try the demo workspace",
   // For a visitor who already opened a demo copy: their copy is still there.
   backToDemo: "Back to the demo",
@@ -448,8 +448,8 @@ export const PROOF = {
     { id: "claude", name: "Claude" },
     { id: "chatgpt", name: "ChatGPT" },
     { id: "cursor", name: "Cursor" },
-    { id: "copilot", name: "GitHub Copilot" },
-    { id: "gemini", name: "Gemini CLI" },
+    { id: "copilot", name: "Copilot" },
+    { id: "gemini", name: "Gemini" },
   ],
   schoolsTitle: "Trusted by teams at",
   schools: ["Purdue University", "University of Michigan", "University of Waterloo", "Vanderbilt University", "Carnegie Mellon University", "New York University", "University of Toronto"],

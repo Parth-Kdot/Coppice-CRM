@@ -70,40 +70,43 @@ export function Hero({ visitor, demoBusy = false, miniRows, children }: { visito
             {HERO.headline}
           </h1>
           <p className="ld-lede">{HERO.subhead}</p>
-          <div className="ld-cta-row">
-            {visitor === "member" ? (
-              <Link href="/workspaces" className="lg-btn lg-btn-primary ld-btn-lg">
-                Open your workspaces
-              </Link>
-            ) : (
-              <>
-                <Link href="/signin" className="lg-btn lg-btn-primary ld-btn-lg">
-                  Sign in with Google
+          {/* The buttons set the width of this block; the line under them wraps inside it. */}
+          <div className="ld-cta-block">
+            <div className="ld-cta-row">
+              {visitor === "member" ? (
+                <Link href="/workspaces" className="lg-btn lg-btn-primary ld-btn-lg">
+                  Open your workspaces
                 </Link>
-                {visitor === "demo" ? (
-                  <Link href="/workspaces" className="lg-btn ld-btn-lg">
-                    {HERO.backToDemo}
+              ) : (
+                <>
+                  <Link href="/signin" className="lg-btn lg-btn-primary ld-btn-lg">
+                    Sign in with Google
                   </Link>
-                ) : (
-                  // A private copy of a made-up workspace, no sign-up (app/try/route.ts).
-                  <form action="/try" method="post" className="ld-cta-demo">
-                    <button type="submit" className="lg-btn ld-btn-lg">
-                      {HERO.tryDemo}
-                    </button>
-                  </form>
-                )}
-              </>
+                  {visitor === "demo" ? (
+                    <Link href="/workspaces" className="lg-btn ld-btn-lg">
+                      {HERO.backToDemo}
+                    </Link>
+                  ) : (
+                    // A private copy of a made-up workspace, no sign-up (app/try/route.ts).
+                    <form action="/try" method="post" className="ld-cta-demo">
+                      <button type="submit" className="lg-btn ld-btn-lg">
+                        {HERO.tryDemo}
+                      </button>
+                    </form>
+                  )}
+                </>
+              )}
+            </div>
+            {visitor !== "member" && <p className="ld-micro">{HERO.micro}</p>}
+            {demoBusy && visitor === "guest" && (
+              <p className="ld-busy" role="status">
+                {HERO.demoBusy}
+              </p>
             )}
+            <div className="ld-cta-more">
+              <DemoVideo />
+            </div>
           </div>
-          {demoBusy && visitor === "guest" && (
-            <p className="ld-busy" role="status">
-              {HERO.demoBusy}
-            </p>
-          )}
-          <div className="ld-cta-more">
-            <DemoVideo />
-          </div>
-          {visitor !== "member" && <p className="ld-micro">{HERO.micro}</p>}
         </div>
         <div className="ld-hero-side">
           <figure className="ld-hero-window" aria-label={HERO.exampleLabel}>
