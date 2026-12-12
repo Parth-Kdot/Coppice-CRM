@@ -288,22 +288,16 @@ html.lenis body {
 .ld-hero-eyebrow {
   color: var(--moss);
 }
-/* The demo button carries its own small note under it. */
+/* The demo button's form. Its note lives in the micro line under the buttons. */
 .ld-cta-demo {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 6px;
 }
 @media (max-width: 520px) {
   .ld-cta-demo {
     align-items: stretch;
   }
-}
-.ld-cta-note {
-  color: var(--ink-2);
-  font-size: var(--fs-1);
-  line-height: 1.4;
 }
 .ld-hero-copy .ld-lede {
   margin-top: 20px;
@@ -1564,6 +1558,65 @@ html.lenis body {
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
+.ld-proof-icons {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.ld-proof-agent {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  text-align: center;
+}
+.ld-proof-circle {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--edge);
+  border-radius: 999px;
+  background: var(--sheet);
+  color: var(--ink);
+  transition: transform var(--dur-base) var(--ease-out), border-color var(--dur-base) var(--ease-out);
+}
+.ld-proof-circle svg {
+  width: 20px;
+  height: 20px;
+  fill: currentColor;
+}
+.ld-proof-initial {
+  font-family: var(--font-display);
+  font-size: 1.375rem;
+  line-height: 1;
+}
+/* The dock: agent-dock.tsx sets --dock on each mark from the pointer's distance,
+   so the magnification follows the cursor across the gaps like a Mac's Dock. */
+.ld-proof-circle {
+  transform-origin: 50% 100%;
+}
+@media (prefers-reduced-motion: no-preference) and (hover: hover) {
+  .ld-proof-icons {
+    padding-top: 18px;
+  }
+  .ld-proof-circle {
+    transform: scale(var(--dock, 1));
+    transition: transform 120ms var(--ease-out), border-color var(--dur-base) var(--ease-out);
+    will-change: transform;
+  }
+}
+.ld-proof-agent:hover .ld-proof-circle {
+  border-color: var(--moss);
+}
+.ld-proof-name {
+  color: var(--ink-2);
+  font-size: var(--fs-1);
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
 .ld-marquee {
   overflow: hidden;
   mask-image: linear-gradient(to right, transparent, #000 10%, #000 90%, transparent);
@@ -1635,9 +1688,19 @@ html.lenis body {
     display: none;
   }
 }
+@media (max-width: 1100px) {
+  .ld-proof-name {
+    font-size: 0.75rem;
+  }
+}
 @media (max-width: 900px) {
   .ld-proof {
     margin-top: 4px;
+  }
+  .ld-proof-icons {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px 12px;
   }
   .ld-marquee-item {
     padding: 0 18px;

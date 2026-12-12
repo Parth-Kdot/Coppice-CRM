@@ -90,7 +90,6 @@ export function Hero({ visitor, demoBusy = false, miniRows, children }: { visito
                     <button type="submit" className="lg-btn ld-btn-lg">
                       {HERO.tryDemo}
                     </button>
-                    <p className="ld-cta-note">{HERO.tryDemoNote}</p>
                   </form>
                 )}
               </>

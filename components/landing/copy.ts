@@ -16,9 +16,8 @@ export const HERO = {
   headline: "Sponsorship outreach your club keeps when the board graduates.",
   subhead:
     "A free shared tracker for student clubs that ask companies for sponsorship. Claim a company before you email it, get the follow-up back on its date, and leave next year's board everything that was said.",
-  micro: "Free. Sign in with Google, no credit card.",
+  micro: "Free, with no credit card. The demo is a private copy with made-up companies and needs no sign-up.",
   tryDemo: "Try the demo workspace",
-  tryDemoNote: "No sign-up. A private copy with made-up companies.",
   // For a visitor who already opened a demo copy: their copy is still there.
   backToDemo: "Back to the demo",
   // Shown under the buttons when /try could not make a demo copy.
@@ -444,6 +443,14 @@ export const FOOTER = {
 // The strip under the hero: schools whose student teams use Coppice. Edit this list to add or
 // remove one, and the carousel picks it up.
 export const PROOF = {
+  agentsTitle: "Works with the AI assistants you already use",
+  agents: [
+    { id: "claude", name: "Claude" },
+    { id: "chatgpt", name: "ChatGPT" },
+    { id: "cursor", name: "Cursor" },
+    { id: "copilot", name: "GitHub Copilot" },
+    { id: "gemini", name: "Gemini CLI" },
+  ],
   schoolsTitle: "Trusted by teams at",
   schools: ["Purdue University", "University of Michigan", "University of Waterloo", "Vanderbilt University", "Carnegie Mellon University", "New York University", "University of Toronto"],
 } as const;
