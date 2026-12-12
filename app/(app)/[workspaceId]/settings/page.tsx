@@ -287,7 +287,7 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
           <p className="lg-set-line" data-tour="settings-claim-window">
             <LockIcon size={16} className="lg-set-line-icon" />
             <span className="lg-set-line-title">Claim window</span>
-            <span className="lg-disc-count">{claimLine} &middot; set by an owner</span>
+            <span className="lg-disc-count">{claimLine}. Only owners can change this.</span>
           </p>
         )}
 
@@ -322,7 +322,7 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
           ) : (
             <div className="lg-set-note">
               <p>
-                AI is <strong>{state === "on" ? "on" : "off"}</strong> for this workspace. Only an owner can change that.
+                AI is <strong>{state === "on" ? "on" : "off"}</strong> for this workspace. Only owners can change this.
               </p>
               <p className="mt-1">{AI_LEAD}</p>
               {state !== "unavailable" && <AiFeatures items={aiFeatureList(flags)} />}
@@ -587,6 +587,7 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
                       <ActionForm
                         action={disconnectAssistant}
                         submitLabel="Disconnect"
+                        danger
                         submitAriaLabel={`Disconnect ${isolate(c.name)}`}
                         confirmMessage={`Disconnect ${isolate(c.name)}? It loses access to Coppice at once, in every workspace. To use it again, connect it again.`}
                         successMessage={`${isolate(c.name)} disconnected.`}
@@ -628,7 +629,7 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
               </ActionForm>
             ) : (
               <p className="mt-3">
-                Assistants are {workspace.mcpEnabled ? "allowed" : "off"} in this workspace. Only an owner can change that.
+                Assistants are {workspace.mcpEnabled ? "allowed" : "off"} in this workspace. Only owners can change this.
               </p>
             )}
           </div>

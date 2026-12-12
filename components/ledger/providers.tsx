@@ -99,7 +99,8 @@ export const useSheetNoteLane = () => useContext(SheetNoteLaneContext);
 
 // ----- Confirm -----
 
-type ConfirmOptions = { message: string; confirmLabel?: string; cancelLabel?: string; title?: string };
+// danger: the yes button takes the red danger style, for removing, archiving and deleting.
+type ConfirmOptions = { message: string; confirmLabel?: string; cancelLabel?: string; title?: string; danger?: boolean };
 type Confirm = (options: ConfirmOptions) => Promise<boolean>;
 
 const ConfirmContext = createContext<Confirm>(() => Promise.resolve(false));
@@ -261,7 +262,11 @@ export function LedgerProviders({ children }: { children: ReactNode }) {
                     <button type="button" className="lg-btn whitespace-normal" onClick={() => finish(false)} autoFocus>
                       {pending.options.cancelLabel ?? "Cancel"}
                     </button>
-                    <button type="button" className="lg-btn lg-btn-primary whitespace-normal text-left" onClick={() => finish(true)}>
+                    <button
+                      type="button"
+                      className={`lg-btn ${pending.options.danger ? "lg-btn-danger" : "lg-btn-primary"} whitespace-normal text-left`}
+                      onClick={() => finish(true)}
+                    >
                       {pending.options.confirmLabel ?? "Yes, continue"}
                     </button>
                   </div>
