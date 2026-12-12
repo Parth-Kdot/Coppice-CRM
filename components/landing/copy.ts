@@ -221,6 +221,9 @@ export const FEATURES = {
   featured: ["claim", "queue", "log", "import", "draft", "board"],
   seeAll: "See all features",
   seeFewer: "Show fewer",
+  // On a phone each feature's long paragraph opens on request.
+  moreDetail: "More about this",
+  lessDetail: "Less",
   items: [
     {
       icon: "claim",

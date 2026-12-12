@@ -202,6 +202,12 @@ html.lenis body {
 .ld-nav-menu-btn {
   display: none;
 }
+.ld-nav-scrim {
+  display: none;
+  position: fixed;
+  inset: 64px 0 0 0;
+  background: rgb(31 27 20 / 0.35);
+}
 @media (max-width: 1060px) {
   .ld-nav-links {
     gap: 16px;
@@ -231,6 +237,11 @@ html.lenis body {
   }
   .ld-nav[data-open="true"] .ld-nav-links {
     display: flex;
+    box-shadow: 0 12px 24px -12px rgb(31 27 20 / 0.35);
+  }
+  /* While the menu is open the page under it dims, and a tap on it closes the menu. */
+  .ld-nav[data-open="true"] .ld-nav-scrim {
+    display: block;
   }
   .ld-nav-links li + li {
     border-top: 1px solid var(--rule);
@@ -1116,6 +1127,31 @@ html.lenis body {
     margin-top: 0;
   }
 }
+/* On a phone the long paragraph opens on request (feature-entry.tsx), so the list stays short. */
+.ld-entry-toggle {
+  display: none;
+}
+@media (max-width: 640px) {
+  .ld-entry-toggle {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    margin-bottom: -10px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--moss);
+    font: inherit;
+    font-size: var(--fs-2);
+    font-weight: 600;
+    text-decoration: underline;
+    text-underline-offset: 4px;
+    cursor: pointer;
+  }
+  .ld-entry[data-open="false"] .ld-entry-long {
+    display: none;
+  }
+}
 
 /* ---------- The name, and who it is for ---------- */
 .ld-aud-line {
@@ -1126,6 +1162,9 @@ html.lenis body {
 }
 .ld-name-art {
   grid-column: 1 / span 5;
+  justify-self: center;
+  width: 300px;
+  max-width: 100%;
 }
 .ld-name-stool {
   max-width: 300px;
@@ -1152,6 +1191,8 @@ html.lenis body {
     grid-column: 1 / -1;
   }
   .ld-name-art {
+    justify-self: start;
+    width: 220px;
     margin-bottom: 20px;
   }
   .ld-name-stool {
@@ -1434,6 +1475,9 @@ html.lenis body {
 }
 .ld-final-art {
   grid-column: 1 / span 5;
+  justify-self: center;
+  width: 300px;
+  max-width: 100%;
 }
 .ld-final-stool {
   max-width: 300px;
@@ -1510,6 +1554,8 @@ html.lenis body {
     grid-column: 1 / -1;
   }
   .ld-final-art {
+    justify-self: start;
+    width: 220px;
     margin-bottom: 20px;
   }
   .ld-final-stool {
@@ -1765,8 +1811,14 @@ html.lenis body {
   gap: 12px;
 }
 .ld-demo-title {
-  font-size: var(--fs-2);
-  font-weight: 600;
+  font-family: var(--font-display);
+  font-size: var(--fs-3);
+  font-weight: 400;
+}
+@media (max-width: 640px) {
+  .ld-demo {
+    width: calc(100vw - 16px);
+  }
 }
 .ld-demo-video {
   display: block;
