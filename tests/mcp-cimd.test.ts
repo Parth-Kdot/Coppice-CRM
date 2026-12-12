@@ -3081,13 +3081,13 @@ describe("the wait after a refused or failed fetch", () => {
     expect(withRetryAfter(oauth("/api/auth/sign-in/social"), tooMany()).headers.get("retry-after")).toBeNull();
     expect(withRetryAfter(oauth("/api/auth/oauth2"), tooMany()).headers.get("retry-after")).toBeNull();
 
-    // A real 429 outside the OAuth paths: Better Auth's own limit on sign-in attempts from one address.
+    // A real 429 outside the OAuth paths: the limit on sign-in starts from one address (60 a minute, lib/auth.ts).
     const { POST } = await route();
     const ip = fromNewIp();
     const attempt = () =>
       POST(appRequest("/api/auth/sign-in/social", { method: "POST", headers: { ...ip, "content-type": "application/json" }, body: JSON.stringify({ provider: "google", callbackURL: "/" }) }));
     let limited: Response | null = null;
-    for (let i = 0; i < 6 && !limited; i++) {
+    for (let i = 0; i < 62 && !limited; i++) {
       const answer = await attempt();
       if (answer.status === 429) limited = answer;
     }

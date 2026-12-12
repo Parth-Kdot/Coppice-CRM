@@ -185,16 +185,18 @@ describe("rate limiting on /api/auth (stored in the database)", () => {
     await prisma.$disconnect();
   });
 
-  it("allows 3 sign-in attempts per 10 seconds, then answers 429", async () => {
+  // Was 3 per 10 seconds (Better Auth's default), which locked out a campus sharing one address.
+  it("allows 60 sign-in starts per minute from one address, then answers 429", async () => {
     const attacker = ip();
     const statuses = [];
-    for (let i = 0; i < 5; i++) statuses.push((await signIn(attacker)).status);
-    expect(statuses).toEqual([200, 200, 200, 429, 429]);
+    for (let i = 0; i < 62; i++) statuses.push((await signIn(attacker)).status);
+    expect(statuses.slice(0, 60).every((status) => status === 200)).toBe(true);
+    expect(statuses.slice(60)).toEqual([429, 429]);
   });
 
   it("counts each client separately", async () => {
     const attacker = ip();
-    for (let i = 0; i < 4; i++) await signIn(attacker);
+    for (let i = 0; i < 61; i++) await signIn(attacker);
     expect((await signIn(ip())).status).toBe(200);
   });
 
