@@ -5,7 +5,7 @@ import { FOOTER } from "./copy";
 
 // The frame for the two plain pages anyone can read signed out: Privacy and Terms. A header bar
 // like the landing page's, one readable column, and the same small print as the landing footer.
-export const LEGAL_UPDATED = "December 1, 2026";
+export const LEGAL_UPDATED = "December 12, 2026";
 
 const link = "text-moss underline decoration-1 underline-offset-4 hover:decoration-2";
 const footLink = `${link} inline-flex min-h-11 items-center`;
