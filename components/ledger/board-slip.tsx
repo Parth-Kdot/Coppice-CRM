@@ -124,7 +124,7 @@ export const Slip = memo(function Slip({ workspaceId, card, flashing, menuOpen, 
         <StageGlyph stage={card.stage} size={16} />
         {/* Shown under the glyph on touch screens, where there is no hover label. */}
         <span className="lg-slip-move-word" aria-hidden="true">
-          Move
+          {free ? "Move or claim" : "Move"}
         </span>
       </button>
       <span className="lg-slip-claim">

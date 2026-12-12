@@ -35,12 +35,12 @@ function overlaps(a: DOMRect, b: DOMRect): boolean {
 // phone stage strip (Add a company, ⋯, the stage buttons).
 const TOP_CONTROLS = ".lg-head, .lg-btop, .lg-bstrip";
 
-// Where the lane sits: always at the foot of the page column (bottom left; on a phone across the
-// width, above the tab bar), so a note turns up in the same place on every page and never covers
-// the header or a page's toolbar. Only when a note there would lie over what the person is working
+// Where the lane sits: always at the foot of the page (bottom right; on a phone centred just above
+// the tab bar), so a note turns up in the same place on every page and never covers the header,
+// the headings or a page's toolbar. Only when a note there would lie over what the person is working
 // on (the focused control, or what the caller asked to keep clear, like the slip that just moved):
-//   1. on a wide screen it moves to the other end of the foot (bottom right);
-//   2. if that is in the way too (or on a phone, where the lane is full width), it rises to sit just
+//   1. data-at="end" (bottom right, where it already sits; kept for pages that move the lane);
+//   2. if that is in the way too (or on a phone), it rises to sit just
 //      above that control, as long as it stays below the page's top controls;
 //   3. otherwise it stays at the foot.
 // Measured, so it holds on any page.
