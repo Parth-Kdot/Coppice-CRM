@@ -113,7 +113,7 @@ export default async function ConsentPage({ searchParams }: PageProps<"/oauth/co
   return (
     <div className="lg-auth">
       <a className="lg-skip" href="#main">
-        Skip to the page
+        Skip to content
       </a>
       <div className="lg-auth-art" aria-hidden="true">
         <Stool shoots={SHOOTS_THREE} className="lg-auth-stool" />

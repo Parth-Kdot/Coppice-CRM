@@ -30,7 +30,7 @@ export function LandingNav({ signedIn }: { signedIn: boolean }) {
   return (
     <header className="ld-nav" data-open={open}>
       <a className="lg-skip" href="#top-of-page">
-        Skip to the page
+        Skip to content
       </a>
       <div className="ld-nav-in">
         <Link href="/" className="ld-nav-logo" aria-label="Coppice, home">

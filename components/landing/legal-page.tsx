@@ -17,7 +17,7 @@ export function LegalPage({ title, intro, current, children }: { title: string; 
         href="#main"
         className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-3 focus:z-10 focus:rounded-[3px] focus:bg-ink focus:px-3 focus:py-2 focus:text-paper"
       >
-        Skip to the page
+        Skip to content
       </a>
       {/* The same bar as the landing page: full width, a hairline under it, the mark and word on
           the left and the green sign-in button on the right. */}

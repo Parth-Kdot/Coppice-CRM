@@ -71,7 +71,7 @@ export default async function WorkspacesPage({ searchParams }: { searchParams: P
   return (
     <div className="lg-wslist">
       <a className="lg-skip" href="#main">
-        Skip to the page
+        Skip to content
       </a>
       <header className="lg-wshead">
         <Link href="/" className="lg-wslogo" aria-label="Coppice, home">
