@@ -7,7 +7,7 @@ import { TourGate } from "@/components/ledger/tour-gate";
 import { TourMenuItems } from "@/components/ledger/user-menu";
 import { isConfigured } from "@/lib/ai/client";
 import { roleLabel } from "@/lib/authz";
-import { isDemoWorkspace } from "@/lib/demo/create";
+import { DEMO_TTL_MS, isDemoWorkspace } from "@/lib/demo/create";
 import { features } from "@/lib/features";
 import { basicsDoneElsewhere, complete, getProgress } from "@/lib/onboarding";
 import { basicsPending } from "@/lib/onboarding-steps";
@@ -47,8 +47,10 @@ export default async function WorkspaceLayout({ children, params }: LayoutProps<
   const basicsRole = progress?.basicsDoneAt ? progress.basicsRole : (elsewhere ?? progress?.basicsRole ?? null);
   // The owner's feature switches (lib/features.ts), read here on the server for the client shell.
   const flags = features();
-  // One of the try-it copies: the header shows a "Demo" mark beside the name.
+  // One of the try-it copies: a strip over every page says so, and the tour's first card explains it.
   const demo = await isDemoWorkspace(workspaceId);
+  const demoMinutes = Math.round(DEMO_TTL_MS / 60_000);
+  const demoLifetime = demoMinutes % 60 === 0 ? `${demoMinutes / 60} hours` : `${demoMinutes} minutes`;
   return (
     <WorkspaceShell
       workspaceId={workspaceId}
@@ -71,6 +73,7 @@ export default async function WorkspaceLayout({ children, params }: LayoutProps<
             pending={basicsPending(basicsDone ? { basicsDoneAt: true, basicsRole } : progress, membership.role)}
             workspaceId={workspaceId}
             workspaceName={workspace.name}
+            demoLifetime={demo ? demoLifetime : undefined}
             role={membership.role}
             empty={counts.companies === 0}
             aiConfigured={isConfigured()}
