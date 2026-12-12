@@ -40,6 +40,10 @@
     background: var(--moss);
     color: var(--paper);
   }
+  .lg-step-no .lg-tick-still path {
+    stroke-dasharray: none;
+    stroke-dashoffset: 0;
+  }
   .lg-step[data-state="done"] .lg-step-no,
   .lg-step[data-state="set"] .lg-step-no {
     border-color: var(--moss);
@@ -792,9 +796,6 @@
     }
     .lg-impsteps .lg-step-body {
       padding-left: 0;
-    }
-    .lg-importbar-long {
-      display: none;
     }
     .lg-dropzone {
       padding: 28px 14px;

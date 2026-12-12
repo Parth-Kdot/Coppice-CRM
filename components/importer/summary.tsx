@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { formatCount } from "@/lib/format";
 
 // The importer's summary, stuck at the top while the review scrolls: one line saying what the
@@ -13,6 +13,7 @@ import { formatCount } from "@/lib/format";
 export function ImportSummary({
   importing,
   skipping,
+  skippingDuplicates = false,
   toReview,
   undecidedSkips,
   errored,
@@ -25,6 +26,8 @@ export function ImportSummary({
 }: {
   importing: number;
   skipping: number;
+  // Every skipped row is a possible duplicate, so the line can say "skipped as duplicates".
+  skippingDuplicates?: boolean;
   toReview: number;
   // Rows in groups not decided yet that the suggested choice skips.
   undecidedSkips: number;
@@ -32,7 +35,7 @@ export function ImportSummary({
   // Why nothing can be imported, when importing is 0.
   zeroReason: string;
   // Something the person must do in the review before importing (tick the Committed and Declined line).
-  hold?: string | null;
+  hold?: ReactNode;
   onJump: (() => void) | null;
   onImport: () => void;
   disabled: boolean;
@@ -57,19 +60,19 @@ export function ImportSummary({
 
   const companies = importing === 1 ? "company" : "companies";
   const parts = [
-    `Importing ${formatCount(importing)}`,
-    ...(skipping > 0 ? [`Skipping ${formatCount(skipping)}`] : []),
-    ...(errored > 0 ? [`${formatCount(errored)} with problems`] : []),
+    `${formatCount(importing)} will be added`,
+    ...(skipping > 0 ? [`${formatCount(skipping)} skipped${skippingDuplicates ? " as duplicates" : ""}`] : []),
+    ...(errored > 0 ? [`${formatCount(errored)} can't be imported`] : []),
   ];
-  // Counted in groups, like the "Possible duplicates" heading below, so the two numbers always agree;
-  // the rows a group's suggestion skips are said after.
-  const groups = `${formatCount(toReview)} ${toReview === 1 ? "group" : "groups"} of possible duplicates`;
+  const line = parts.length === 1 ? `${parts[0]}.` : `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}.`;
+  // Counted in groups, like the "Possible duplicates" heading below, so the two numbers always agree.
+  const groups = `${formatCount(toReview)} possible ${toReview === 1 ? "duplicate" : "duplicates"}`;
   const undecided =
     toReview === 0
       ? null
       : undecidedSkips > 0
-        ? `${groups} not decided yet: we'll skip ${formatCount(undecidedSkips)} ${undecidedSkips === 1 ? "row" : "rows"} in ${toReview === 1 ? "it" : "them"} unless you choose to import.`
-        : `${groups} not confirmed yet: imported as shown.`;
+        ? `${groups} still ${toReview === 1 ? "needs" : "need"} a decision. Until you decide, those rows are skipped.`
+        : `${groups} not checked yet. Until you decide, they import as shown.`;
 
   return (
     <section className="lg-importbar" aria-label="Import summary" ref={bar}>
@@ -80,19 +83,18 @@ export function ImportSummary({
       ) : (
         <>
           <p className="lg-importbar-line" role="status">
-            {parts.join(" · ")}
+            {line}
           </p>
-          <button type="button" className="lg-btn lg-btn-primary lg-btn-sm" disabled={disabled || hold !== null} onClick={onImport} data-tour="import-submit">
+          <button type="button" className="lg-btn lg-btn-primary lg-btn-sm" disabled={disabled || Boolean(hold)} onClick={onImport} data-tour="import-submit">
             {pending ? (
               "Working..."
             ) : (
               <span>
-                Import {formatCount(importing)}
-                <span className="lg-importbar-long"> {companies}</span>
+                Import {formatCount(importing)} {companies}
               </span>
             )}
           </button>
-          {hold && <p className="lg-importbar-undecided">{hold}</p>}
+          {hold ? <p className="lg-importbar-undecided">{hold}</p> : null}
           {undecided && (
             <p className="lg-importbar-undecided">
               <span>{undecided}</span>{" "}
