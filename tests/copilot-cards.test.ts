@@ -104,8 +104,8 @@ describe("a card says exactly what will happen, and whether it can", () => {
 
   test.for<[string, string, "CONTACTED" | "COMMITTED" | "DECLINED", string | null, string]>([
     ["a plain step forward", "acme", "CONTACTED", null, "Move Acme Tech to Contacted."],
-    ["into Committed, which closes the pitch", "acme", "COMMITTED", "closes", "Move Acme Tech to Committed. This closes the pitch and releases any claim."],
-    ["into Declined, which closes the pitch", "acme", "DECLINED", "closes", "Move Acme Tech to Declined. This closes the pitch and releases any claim."],
+    ["into Committed, which closes the pitch", "acme", "COMMITTED", "closes", "Move Acme Tech to Committed. It leaves the queue and your claim ends."],
+    ["into Declined, which closes the pitch", "acme", "DECLINED", "closes", "Move Acme Tech to Declined. It leaves the queue and your claim ends."],
     ["backwards", "globex", "CONTACTED", "back", "Move Globex back from Replied to Contacted."],
     ["reopening a closed one", "hooli", "CONTACTED", "reopens", "Reopen Hooli as Contacted."],
   ])("MOVE_STAGE, %s", async ([, key, to, confirm, text]) => {

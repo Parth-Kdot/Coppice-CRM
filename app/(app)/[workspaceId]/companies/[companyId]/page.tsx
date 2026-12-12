@@ -177,6 +177,13 @@ export default async function CompanyPage({ params, searchParams }: PageProps<"/
       {STAGE_LABELS[company.stage]}
       {outcome ? ` ${day(outcome.changedAt)}` : ""}
     </span>
+  ) : company.nextFollowUpAt && followDays !== null && followDays < 0 ? (
+    // Not due yet: one plain line, "Follow up Dec 16 (in 4 days)".
+    <span className="lg-cofollow">
+      <span>
+        Follow up {day(company.nextFollowUpAt)} ({followDays === -1 ? "tomorrow" : `in ${-followDays} days`})
+      </span>
+    </span>
   ) : company.nextFollowUpAt && followDays !== null ? (
     <span className="lg-cofollow">
       <span>Follow up {day(company.nextFollowUpAt)}</span>

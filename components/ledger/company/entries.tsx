@@ -113,7 +113,7 @@ function UnmarkReply({ unmark, outreachId, label }: { unmark: Unmark; outreachId
 
 // One ledger line: the date in the margin, then who, how and the note.
 function OutreachEntry({ o, label, turnover, unmark }: { o: OutreachData; label: string; turnover: ReactNode; unmark?: Unmark }) {
-  const by = [o.sender.name, CHANNEL_LABELS[o.channel], o.aiDraftId ? "from an AI draft" : null, o.template ? `template: ${o.template.name}` : null].filter(Boolean).join(" · ");
+  const by = [o.sender.name, CHANNEL_LABELS[o.channel], o.aiDraftId ? "from an AI draft" : null, o.template ? `used ${o.template.name}` : null].filter(Boolean).join(" · ");
   return (
     <li className="lg-entry" data-entry-id={o.id}>
       {turnover}
@@ -122,9 +122,13 @@ function OutreachEntry({ o, label, turnover, unmark }: { o: OutreachData; label:
           {label}
         </time>
         <div className="lg-entrybody">
-          <p className="lg-entryby lg-wrap-any">
-            {o.gotReply && <span className="lg-badge lg-replied">Got the reply</span>}
-            {o.gotReply && unmark && <UnmarkReply unmark={unmark} outreachId={o.id} label={label} />}
+          <p className="lg-entryby">
+            {o.gotReply && (
+              <span className="lg-entryflags">
+                <span className="lg-badge lg-replied">Got the reply</span>
+                {unmark && <UnmarkReply unmark={unmark} outreachId={o.id} label={label} />}
+              </span>
+            )}
             {by}
             {o.via === "ASSISTANT" && <span className="lg-via">via assistant</span>}
           </p>
