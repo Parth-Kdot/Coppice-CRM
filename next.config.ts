@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { canonicalHostRedirects } from "./lib/canonical-host";
 import { securityHeaders } from "./lib/security-headers";
 
 const nextConfig: NextConfig = {
@@ -8,6 +9,11 @@ const nextConfig: NextConfig = {
     // CSV import sends a file of up to 3 MB with each step (lib/validation.ts IMPORT_MAX_BYTES).
     // The default limit is 1 MB; Vercel's own request limit is 4.5 MB.
     serverActions: { bodySizeLimit: "4mb" },
+  },
+  // The old Vercel address sends everyone to the real domain once CANONICAL_HOST is set, so a
+  // Google sign-in always starts and ends on the same host (lib/canonical-host.ts).
+  async redirects() {
+    return canonicalHostRedirects(process.env.CANONICAL_HOST);
   },
   async headers() {
     // The Content-Security-Policy is set per request in proxy.ts (it needs a fresh nonce).

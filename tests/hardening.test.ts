@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { afterAll, beforeEach, describe, expect, it, test, vi } from "vitest";
 import nextConfig from "@/next.config";
+import { canonicalHostRedirects } from "@/lib/canonical-host";
 import { config as proxyConfig, proxy } from "@/proxy";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/db";
@@ -137,6 +138,29 @@ describe("headers on every response (next.config.ts)", () => {
     expect(policy).toContain("camera=()");
     expect(policy).toContain("microphone=()");
     expect(policy).toContain("geolocation=()");
+  });
+});
+
+describe("canonical host redirect (next.config.ts redirects)", () => {
+  it("does nothing while CANONICAL_HOST is unset", async () => {
+    expect(canonicalHostRedirects(undefined)).toEqual([]);
+    expect(canonicalHostRedirects("  ")).toEqual([]);
+    expect(canonicalHostRedirects("boilerpitch.vercel.app")).toEqual([]);
+    if (!process.env.CANONICAL_HOST) expect(await nextConfig.redirects!()).toEqual([]);
+  });
+
+  it("sends every path on the old Vercel host to the same path on the real domain, keeping the method", () => {
+    const [rule, ...rest] = canonicalHostRedirects("coppicecrm.com");
+    expect(rest).toEqual([]);
+    expect(rule).toMatchObject({ source: "/:path*", destination: "https://coppicecrm.com/:path*", permanent: false });
+    // Next.js matches a host value as an anchored regular expression.
+    const host = rule.has?.[0];
+    expect(host?.type).toBe("host");
+    const matches = (name: string) => new RegExp(`^${host?.value}$`).test(name);
+    expect(matches("boilerpitch.vercel.app")).toBe(true);
+    expect(matches("boilerpitchxvercel.app")).toBe(false);
+    expect(matches("coppicecrm.com")).toBe(false);
+    expect(matches("evil-boilerpitch.vercel.app")).toBe(false);
   });
 });
 
