@@ -44,6 +44,9 @@ const stored = (form: FormData): CompanyValues => {
   return { name: text("name"), industry: text("industry"), website: text("website"), notes: text("notes") };
 };
 
+// What the duplicate check looks at: the name and the website.
+const matchKey = (v: CompanyValues) => `${v.name.trim().toLowerCase()}\n${v.website.trim().toLowerCase()}`;
+
 const reason = (matchedOn: ("name" | "website")[]) => (matchedOn.length === 2 ? "same name and website" : `same ${matchedOn[0]}`);
 
 // Add and edit form for a company. The boxes are controlled (kept in React state) so nothing
@@ -61,9 +64,13 @@ export function CompanyForm(props: Props) {
   const id = useId();
   // A first contact, on Add company only: most trackers keep the email in the company's row.
   const [contact, setContact] = useState({ name: "", email: "" });
+  // The name and website the duplicate check last ran on. While they are unchanged the form's own
+  // button would only find the same matches, so the warning's buttons are the way on.
+  const [checked, setChecked] = useState<string | null>(null);
 
   const [state, formAction, pending] = useActionState<ActionResult<SaveResult> | null, FormData>(async (prev, form) => {
     const result = await props.save(prev, form);
+    if (result.ok && result.data.status === "possible-duplicates") setChecked(matchKey(stored(form)));
     if (result.ok && result.data.status === "conflict") {
       // Base the next save on what's there now, so saving again is a deliberate replace.
       const theirs = Object.fromEntries(result.data.conflicts.map((c) => [c.field, c.theirs ?? ""]));
@@ -98,6 +105,7 @@ export function CompanyForm(props: Props) {
   }, [result, props.mode, notify, editor]);
 
   const set = (field: keyof CompanyValues) => (value: string) => setValues((v) => ({ ...v, [field]: value }));
+  const asking = result?.status === "possible-duplicates" && checked === matchKey(values);
 
   return (
     <form action={formAction} className={props.mode === "create" ? "lg-newform" : "lg-detailsform"} aria-label={props.mode === "create" ? "Add a company" : "Company details"}>
@@ -114,7 +122,7 @@ export function CompanyForm(props: Props) {
 
       <div>
         <label className="lg-label" htmlFor={`${id}-name`}>
-          Name
+          Name <span className="lg-muted">(required)</span>
         </label>
         <input
           id={`${id}-name`}
@@ -149,7 +157,7 @@ export function CompanyForm(props: Props) {
         <div className="lg-row2">
           <div>
             <label className="lg-label" htmlFor={`${id}-cname`}>
-              Contact name <span className="lg-muted">(optional)</span>
+              Contact name
             </label>
             <input
               id={`${id}-cname`}
@@ -163,7 +171,7 @@ export function CompanyForm(props: Props) {
           </div>
           <div>
             <label className="lg-label" htmlFor={`${id}-cemail`}>
-              Contact email <span className="lg-muted">(optional)</span>
+              Contact email
             </label>
             <input
               id={`${id}-cemail`}
@@ -190,7 +198,7 @@ export function CompanyForm(props: Props) {
         <div role="alert" className="lg-warn-box">
           <p className="lg-warn-title">
             <DuplicateIcon size={18} />
-            This looks like a company already in the workspace:
+            This might already be on your board:
           </p>
           <ul className="lg-matches">
             {result.matches.map((match) => (
@@ -203,13 +211,13 @@ export function CompanyForm(props: Props) {
                 {match.archived && <span className="lg-badge lg-badge-stale ml-2">archived</span>}
                 <div className="lg-matchacts">
                   {props.mode === "create" && match.archived && (
-                    <button type="submit" className="lg-btn lg-btn-sm" formAction={runFromDialog(props.unarchive, "companyId", match.id)}>
-                      Same company: unarchive it instead
+                    <button type="submit" className="lg-btn lg-btn-primary lg-btn-sm" formAction={runFromDialog(props.unarchive, "companyId", match.id)}>
+                      Bring back {match.name}
                     </button>
                   )}
                   {props.mode === "create" && !match.archived && (
-                    <Link href={`/${props.workspaceId}/companies/${match.id}`} className="lg-btn lg-btn-sm">
-                      Same company: open it
+                    <Link href={`/${props.workspaceId}/companies/${match.id}`} className="lg-btn lg-btn-primary lg-btn-sm">
+                      Open {match.name}
                     </Link>
                   )}
                   {props.mode === "edit" && !match.archived && (
@@ -229,7 +237,7 @@ export function CompanyForm(props: Props) {
           <ErrorLine>{dialogError}</ErrorLine>
           <div className="mt-3">
             <button type="submit" name="separateFrom" value={result.matches.map((m) => m.id).join(",")} disabled={pending} className="lg-btn lg-btn-sm">
-              Separate entries: save anyway
+              {props.mode === "create" ? "Add as a new company anyway" : "Keep them as separate companies"}
             </button>
           </div>
         </div>
@@ -260,10 +268,13 @@ export function CompanyForm(props: Props) {
       )}
 
       <div className="lg-actions">
-        <button type="submit" disabled={pending} className="lg-btn lg-btn-primary">
-          {/* While a look-alike waits for a choice above, this button only checks the edited fields again. */}
-          {pending ? "Saving..." : result?.status === "possible-duplicates" ? "Check again" : props.mode === "create" ? "Add company" : "Save changes"}
-        </button>
+        {/* While a possible duplicate waits for a choice above and nothing was changed, the warning's
+            buttons are the way on. After an edit to the name or website, saving checks again. */}
+        {!asking && (
+          <button type="submit" disabled={pending} className="lg-btn lg-btn-primary">
+            {pending ? "Saving..." : props.mode === "create" ? "Add company" : "Save changes"}
+          </button>
+        )}
         {props.mode === "edit" && editor && (
           <button type="button" className="lg-btn" onClick={() => editor.close(false)}>
             Cancel
