@@ -57,7 +57,7 @@ const until = (row: ClaimRow) => day(row.claimExpiresAt as Date);
 // A live claim by someone else blocks this person, unless they're an owner.
 function blockedBy(row: ClaimRow, actor: Membership): string | null {
   if (!row.live || row.claimedById === actor.userId || actor.role === "owner") return null;
-  return `${row.holderName} holds this company until ${until(row)}. Ask them, or an owner.`;
+  return `${row.holderName} has claimed this company until ${until(row)}. Ask them, or an owner.`;
 }
 
 // The database's clock, read once per request: the time (for "held until", "expired") and today's
@@ -136,7 +136,7 @@ export function claimCompany(actor: Tenant, companyId: string, via: Via = "APP")
     // no test can time reliably, so coverage skips it.
     /* v8 ignore next */
     if (!row.live) return { ok: false, error: "The claim on this company just changed. Try again." };
-    return { ok: false, error: `${row.holderName} claimed this first and holds it until ${until(row)}.` };
+    return { ok: false, error: `${row.holderName} claimed this first. It's theirs until ${until(row)}.` };
   });
 }
 
@@ -147,7 +147,7 @@ export function releaseClaim(actor: Tenant, companyId: string): Promise<ActionRe
       where: { id: companyId, workspaceId: actor.workspaceId, claimedById: actor.userId },
       data: { claimedById: null, claimExpiresAt: null },
     });
-    return count === 1 ? { ok: true, data: undefined } : { ok: false, error: "You don't hold this company." };
+    return count === 1 ? { ok: true, data: undefined } : { ok: false, error: "You haven't claimed this company." };
   });
 }
 
@@ -159,7 +159,7 @@ export function forceRelease(actor: Membership, companyId: string): Promise<Acti
       where: { id: companyId, workspaceId: actor.workspaceId, claimedById: { not: null } },
       data: { claimedById: null, claimExpiresAt: null },
     });
-    return count === 1 ? { ok: true, data: undefined } : { ok: false, error: "Nobody holds this company." };
+    return count === 1 ? { ok: true, data: undefined } : { ok: false, error: "Nobody has claimed this company." };
   });
 }
 
@@ -318,7 +318,7 @@ export function logOutreach(actor: Tenant, companyId: string, input: OutreachInp
       const row = await readClaim(tx, actor.workspaceId, companyId);
       if (!row || row.archived) return NOT_FOUND;
       if (TERMINAL_STAGES.includes(row.stage)) return { ok: false, error: `This company is ${STAGE_LABELS[row.stage]}. Nothing was saved.` };
-      if (row.live) return { ok: false, error: `${row.holderName} holds this company now, until ${until(row)}. Nothing was saved.` };
+      if (row.live) return { ok: false, error: `${row.holderName} has claimed this company until ${until(row)}. Nothing was saved.` };
       return { ok: false, error: "Claim this company before logging outreach. Nothing was saved." };
     }
 

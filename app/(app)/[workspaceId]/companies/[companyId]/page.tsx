@@ -312,14 +312,14 @@ export default async function CompanyPage({ params, searchParams }: PageProps<"/
   const outreachHint =
     archived || closed ? null : canLog ? (
       <>
-        You hold it.{" "}
+        It&apos;s yours.{" "}
         <a href="#log-outreach" className="lg-link">
           Log your first email or call
         </a>{" "}
-        once you have sent it.
+        after you send it.
       </>
     ) : claim === "theirs" ? (
-      `${company.claimedBy?.name ?? "Someone else"} holds it${company.claimExpiresAt ? ` until ${day(company.claimExpiresAt)}` : ""} and logs the outreach here.`
+      `Claimed by ${company.claimedBy?.name ?? "someone else"}${company.claimExpiresAt ? ` until ${day(company.claimExpiresAt)}` : ""}. They log the outreach here.`
     ) : (
       "Claim it, then log your first email or call."
     );

@@ -151,7 +151,7 @@ const SUGGESTED = ["yours", "board", "new"];
 function pageItems(workspaceId: string, query: string, askOn: boolean, scoutOn: boolean): PageItem[] {
   const base = `/${workspaceId}`;
   const pages: PageItem[] = [
-    { kind: "page", key: "yours", label: "My follow-ups", hint: "Due companies you hold", href: `${base}#yours`, words: "my mine yours follow-ups due claimed queue", icon: <QueueIcon size={18} /> },
+    { kind: "page", key: "yours", label: "My follow-ups", hint: "Due companies you claimed", href: `${base}#yours`, words: "my mine yours follow-ups due claimed queue", icon: <QueueIcon size={18} /> },
     { kind: "page", key: "board", label: "Board", hint: "Companies by stage", href: `${base}/board`, words: "board stages companies pipeline", icon: <BoardIcon size={18} /> },
     { kind: "page", key: "new", label: "Add a company", hint: "New company", href: `${base}/companies/new`, words: "add new create company", icon: <PlusIcon size={18} /> },
     { kind: "page", key: "queue", label: "Queue", hint: "Follow-ups that are due", href: base, words: "queue home due follow-ups today", icon: <QueueIcon size={18} /> },

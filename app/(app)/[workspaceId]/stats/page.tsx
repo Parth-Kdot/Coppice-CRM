@@ -154,7 +154,7 @@ export default async function StatsPage({ params, searchParams }: PageProps<"/[w
   const more =
     role === "owner" ? (
       <OverflowMenu
-        label="More actions for template stats"
+        label="More actions for stats"
         items={[{ key: "manage", label: "Manage templates", href: `/${workspaceId}/settings#templates` }]}
       />
     ) : undefined;

@@ -247,7 +247,7 @@ export default async function QueuePage({ params, searchParams }: PageProps<"/[w
 
         {home.heldByOthers.count > 0 && (
           <HeldByOthers count={home.heldByOthers.count} ids={home.heldByOthers.rows.map((r) => r.id)}>
-            <ul className="lg-qlist" aria-label="Held by others">
+            <ul className="lg-qlist" aria-label="Claimed by others">
               {home.heldByOthers.rows.map((row) => (
                 <QueueRow key={row.id} workspaceId={workspaceId} row={toRow(row)} variant="held" />
               ))}

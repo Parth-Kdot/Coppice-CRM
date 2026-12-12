@@ -101,7 +101,7 @@ export function Handoff({
         {current.key === "playbook" && (
           <div>
             <h3 className="lg-cap-steph">The playbook</h3>
-            <p className="lg-muted lg-cap-stepsub">One page of what worked this year, made from the numbers in Template stats and the year&apos;s outreach. No AI wrote it. It goes into the capsule as it is.</p>
+            <p className="lg-muted lg-cap-stepsub">One page of what worked this year, made from the numbers in Stats and the year&apos;s outreach. No AI wrote it. It goes into the capsule as it is.</p>
             {playbook}
           </div>
         )}

@@ -308,7 +308,7 @@ describe("readable validation messages", () => {
   it("more than 20 look-alikes kept apart reads as a sentence", () => {
     const ids = Array.from({ length: 21 }, (_, i) => `c${i}`).join(",");
     expect(message(createCompanySchema.safeParse({ workspaceId: "a", name: "Acme", industry: null, website: null, notes: null, separateFrom: ids }))).toBe(
-      "Too many look-alikes to keep apart at once; save again.",
+      "Too many possible duplicates to keep apart at once. Save again.",
     );
   });
 

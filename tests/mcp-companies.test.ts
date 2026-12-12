@@ -1041,7 +1041,7 @@ describe("release_claim", () => {
     const id = await company("Acme");
     await claimCompany(OWNER_A, id);
     const refused = await callAs("officerA", "release_claim", { companyId: id });
-    expect(resultText(refused)).toContain("You don't hold this company.");
+    expect(resultText(refused)).toContain("You haven't claimed this company.");
     expect((await getCompanyDetail(OWNER_A, id))?.claimedById).toBe("ownerA");
     expect(await activityRows("a")).toEqual([]);
   });

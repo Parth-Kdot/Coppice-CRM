@@ -57,8 +57,8 @@ export function TemplateInputs({ idPrefix, name = "", body = "", bodyLocked = fa
         </p>
         {checking && (
           <div id={`${idPrefix}-check`} className="lg-tplcheck">
-            <p className="lg-tplcheck-title">Things to check before you save</p>
-            {findings.length > 0 ? <FindingList findings={findings} /> : <p className="lg-hint">No unverified number, link or past-relationship line.</p>}
+            <p className="lg-tplcheck-title">Before you save</p>
+            {findings.length > 0 ? <FindingList findings={findings} /> : <p className="lg-hint">Nothing to fix. No numbers, links or &ldquo;we worked together before&rdquo; lines that your fact sheet can&apos;t back up.</p>}
           </div>
         )}
       </div>

@@ -63,7 +63,7 @@ describe("a card says exactly what will happen, and whether it can", () => {
   it("CLAIM under someone else's live claim is disabled with the app's own words", async () => {
     const result = await card(OFFICER, { companyId: p.id.globex, type: "CLAIM" });
     expect(result.legal).toBe(false);
-    expect(result.reason).toMatch(/^ownerA claimed this first and holds it until [A-Z][a-z]{2} \d{1,2}\.$/);
+    expect(result.reason).toMatch(/^ownerA claimed this first. It's theirs until [A-Z][a-z]{2} \d{1,2}\.$/);
   });
 
   it("CLAIM on a closed company is disabled", async () => {
@@ -99,7 +99,7 @@ describe("a card says exactly what will happen, and whether it can", () => {
     });
     expect(await card(OFFICER, { companyId: p.id.acme, type: "LOG" })).toMatchObject({ legal: false, reason: "Claim this company before logging outreach." });
     expect(await card(OWNER, { companyId: p.id.bramble, type: "LOG" })).toMatchObject({ legal: false });
-    expect((await card(OWNER, { companyId: p.id.bramble, type: "LOG" })).reason).toMatch(/^officerA holds this company now, until .+\.$/);
+    expect((await card(OWNER, { companyId: p.id.bramble, type: "LOG" })).reason).toMatch(/^officerA has claimed this company until .+\.$/);
   });
 
   test.for<[string, string, "CONTACTED" | "COMMITTED" | "DECLINED", string | null, string]>([
@@ -116,7 +116,7 @@ describe("a card says exactly what will happen, and whether it can", () => {
   it("MOVE_STAGE under someone else's live claim: disabled for an officer, open to an owner", async () => {
     const officer = await card(OFFICER, { companyId: p.id.globex, type: "MOVE_STAGE", stage: "IN_CONVERSATION" });
     expect(officer.legal).toBe(false);
-    expect(officer.reason).toMatch(/^ownerA holds this company until .+\. Ask them, or an owner\.$/);
+    expect(officer.reason).toMatch(/^ownerA has claimed this company until .+\. Ask them, or an owner\.$/);
     expect(await card(OWNER, { companyId: p.id.bramble, type: "MOVE_STAGE", stage: "REPLIED" })).toMatchObject({ legal: true });
   });
 
@@ -144,8 +144,8 @@ describe("a card says exactly what will happen, and whether it can", () => {
   it("SET_FOLLOW_UP: disabled under someone's live claim (an owner too) and on a closed company", async () => {
     const on = addDays(p.today, 3);
     // Globex is held by ownerA, Bramblewick by officerA: nobody but the holder changes the date.
-    expect(await card(OFFICER, { companyId: p.id.globex, type: "SET_FOLLOW_UP", followUpOn: on })).toMatchObject({ legal: false, reason: expect.stringMatching(/^ownerA holds this company until /) });
-    expect(await card(OWNER, { companyId: p.id.bramble, type: "SET_FOLLOW_UP", followUpOn: on })).toMatchObject({ legal: false, reason: expect.stringMatching(/^officerA holds this company until /) });
+    expect(await card(OFFICER, { companyId: p.id.globex, type: "SET_FOLLOW_UP", followUpOn: on })).toMatchObject({ legal: false, reason: expect.stringMatching(/^ownerA has claimed this company until /) });
+    expect(await card(OWNER, { companyId: p.id.bramble, type: "SET_FOLLOW_UP", followUpOn: on })).toMatchObject({ legal: false, reason: expect.stringMatching(/^officerA has claimed this company until /) });
     expect(await card(OFFICER, { companyId: p.id.hooli, type: "SET_FOLLOW_UP", followUpOn: on })).toMatchObject({ legal: false, reason: followUpClosed("COMMITTED") });
   });
 
@@ -167,8 +167,8 @@ describe("a card says exactly what will happen, and whether it can", () => {
 
   it("claimTaken and stageHeld are the app's words", () => {
     // The wordings the cards share with lib/claims.ts (tests/copilot-moves.test.ts checks them against the real actions).
-    expect(claimTaken("Sam", new Date("2026-11-20T12:00:00Z"))).toBe("Sam claimed this first and holds it until Nov 20.");
-    expect(stageHeld("Sam", new Date("2026-11-20T12:00:00Z"))).toBe("Sam holds this company until Nov 20. Ask them, or an owner.");
+    expect(claimTaken("Sam", new Date("2026-11-20T12:00:00Z"))).toBe("Sam claimed this first. It's theirs until Nov 20.");
+    expect(stageHeld("Sam", new Date("2026-11-20T12:00:00Z"))).toBe("Sam has claimed this company until Nov 20. Ask them, or an owner.");
   });
 });
 
@@ -233,7 +233,7 @@ describe("a confirm still goes through the existing actions, which check again",
     expect((await card(OFFICER, { companyId: p.id.acme, type: "SET_FOLLOW_UP", followUpOn: on })).legal).toBe(true);
     await asUser("ownerA", () => claimAction(null, ref("a", p.id.acme)));
     const refused = await asUser("officerA", () => setFollowUpAction(null, ref("a", p.id.acme, { followUpOn: on })));
-    expect(refused).toMatchObject({ ok: false, error: expect.stringContaining("ownerA holds this company until") });
+    expect(refused).toMatchObject({ ok: false, error: expect.stringContaining("ownerA has claimed this company until") });
     expect((await company(p.id.acme)).nextFollowUpAt).toBeNull();
   });
 });

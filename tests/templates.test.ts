@@ -470,7 +470,7 @@ describe("which outreach got the reply", () => {
   it("follows the claim rule: someone else's live claim blocks an officer, not an owner", async () => {
     await move("REPLIED");
     await withTenant(OWNER, (tx) => tx.$executeRaw`UPDATE "Company" SET "claimedById" = 'ownerA' WHERE id = ${acme}`);
-    expect(await markReply(OFFICER, acme, first)).toEqual({ ok: false, error: expect.stringMatching(/^ownerA holds this company until .*Ask them, or an owner\.$/) });
+    expect(await markReply(OFFICER, acme, first)).toEqual({ ok: false, error: expect.stringMatching(/^ownerA has claimed this company until .*Ask them, or an owner\.$/) });
     expect(await markReply(OWNER, acme, first)).toEqual(OK);
   });
 
@@ -536,7 +536,7 @@ describe("taking a reply mark off", () => {
 
   it("follows the claim rule: someone else's live claim blocks an officer, not an owner", async () => {
     await withTenant(OWNER, (tx) => tx.$executeRaw`UPDATE "Company" SET "claimedById" = 'ownerA' WHERE id = ${acme}`);
-    expect(await unmarkReply(OFFICER, acme, first)).toEqual({ ok: false, error: expect.stringMatching(/^ownerA holds this company until .*Ask them, or an owner\.$/) });
+    expect(await unmarkReply(OFFICER, acme, first)).toEqual({ ok: false, error: expect.stringMatching(/^ownerA has claimed this company until .*Ask them, or an owner\.$/) });
     expect(await replies()).toEqual([true, false]);
     expect(await unmarkReply(OWNER, acme, first)).toEqual(OK);
     expect(await replies()).toEqual([false, false]);

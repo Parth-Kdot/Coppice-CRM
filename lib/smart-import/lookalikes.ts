@@ -69,7 +69,7 @@ Rules:
 
 type Item = LookalikeItem & { row: CheckedRow | null; existing: ExistingMatch | null };
 
-export const LOOKALIKES_UNAVAILABLE = "The AI look-alike check is unavailable right now. Exact matches and shared names are still flagged.";
+export const LOOKALIKES_UNAVAILABLE = "The AI duplicate check isn't working right now. Exact matches and shared names are still flagged.";
 
 async function itemsOf(tenant: Tenant, valid: CheckedRow[]): Promise<Item[]> {
   const companies = await withTenant(tenant, (tx) =>
@@ -96,7 +96,7 @@ async function itemsOf(tenant: Tenant, valid: CheckedRow[]): Promise<Item[]> {
 // The AI's suggested pairs, or why there are none.
 async function suggestPairs(tenant: Tenant, items: Item[]): Promise<{ pairs: z.output<typeof SuggestedPairs>["pairs"]; note: string | null }> {
   if (items.length > LOOKALIKE_MAX_NAMES) {
-    return { pairs: [], note: `The AI look-alike check is skipped for more than ${LOOKALIKE_MAX_NAMES} names; exact matches and shared names are still flagged.` };
+    return { pairs: [], note: `The AI duplicate check is skipped for more than ${LOOKALIKE_MAX_NAMES} names. Exact matches and shared names are still flagged.` };
   }
   // Each name as the column step would send it: a note-like cell cut to the name before the note,
   // or left out (lib/smart-import/columns.ts promptName), so no person named in a company cell

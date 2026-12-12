@@ -57,7 +57,7 @@ export function StatsLines({ stats }: { stats: NonNullable<CopilotAnswer["stats"
       </ul>
       <p>
         <Link href={stats.href} className="lg-link">
-          Open template stats
+          Open Stats
         </Link>
       </p>
     </div>
