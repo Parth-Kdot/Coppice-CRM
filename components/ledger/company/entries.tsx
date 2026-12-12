@@ -349,7 +349,7 @@ function FollowUpMoves({ changes, total, thisYear, olderHref, older }: { changes
   );
 }
 
-// "History", collapsed at the bottom with its count: the stage moves, the follow-up date moves
+// "Stage changes", collapsed at the bottom with its count: the stage moves, the follow-up date moves
 // (`followUps`, a section only once there is one), and for an archived company the outreach log too
 // (`outreach`), since nothing else on its page is in play. The count adds up everything it can list.
 export function HistoryBlock({
@@ -373,7 +373,7 @@ export function HistoryBlock({
   const count = total + followUpTotal + (outreach?.total ?? 0);
   const withFollowUps = followUps !== undefined && followUps.list.length > 0;
   return (
-    <Disclosure summary="History" count={count} id="history" defaultOpen={defaultOpen} className="lg-codisc">
+    <Disclosure summary="Stage changes" count={count} id="history" defaultOpen={defaultOpen} className="lg-codisc">
       {outreach && (
         <>
           <h3 className="lg-h3 lg-subhead">Outreach</h3>
