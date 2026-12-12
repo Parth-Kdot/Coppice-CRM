@@ -1216,6 +1216,9 @@ html.lenis body {
 .ld-trust-list p {
   color: var(--ink-2);
 }
+.ld-trust-list p + p {
+  margin-top: 10px;
+}
 .ld-priv-wrap {
   margin-top: clamp(40px, 5vw, 64px);
   border-top: 1px solid var(--edge);
