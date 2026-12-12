@@ -217,7 +217,7 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
                           <EmailText email={invite.email} />
                         </p>
                         <p className="lg-hint">
-                          {roleLabel(toRole(invite.role ?? "member"))} · pending until {day(invite.expiresAt)}
+                          {roleLabel(toRole(invite.role ?? "member"))} · not joined yet · expires {day(invite.expiresAt)}
                         </p>
                       </div>
                       <div className="lg-invite-acts">

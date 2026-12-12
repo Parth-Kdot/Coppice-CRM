@@ -65,8 +65,8 @@ export function CopyInviteButton({ email, role, until, workspaceName }: { email:
     return () => window.clearTimeout(t);
   }, [copied]);
   return (
-    <button type="button" className="lg-btn lg-btn-sm" aria-label={`Copy invite message for ${email}`} onClick={async () => setCopied(await copy({ email, role, until }))}>
-      {copied ? "Copied" : "Copy invite"}
+    <button type="button" className="lg-btn lg-btn-primary lg-btn-sm" aria-label={`Copy invite message for ${email}`} onClick={async () => setCopied(await copy({ email, role, until }))}>
+      {copied ? "Copied" : "Copy invite message"}
     </button>
   );
 }
@@ -82,8 +82,8 @@ export function InviteForm({ workspaceId, action }: { workspaceId: string; works
     if (result.ok) {
       notify(
         result.data.renewed
-          ? `Already invited; renewed until ${result.data.until}. Use Copy invite to send it.`
-          : `Invited ${result.data.email}. Coppice sends no email: use Copy invite to send it.`,
+          ? `${result.data.email} was already invited. The invite now runs until ${result.data.until}. Copy the message and send it to them.`
+          : `Invite created for ${result.data.email}. Copy the message and send it to them.`,
       );
     }
     return result;
@@ -106,7 +106,7 @@ export function InviteForm({ workspaceId, action }: { workspaceId: string; works
         <input type="hidden" name="workspaceId" value={workspaceId} />
         <div>
           <label className="lg-label" htmlFor={`${id}-email`}>
-            Invite by Google email
+            Their Google email
           </label>
           <input
             id={`${id}-email`}
@@ -117,7 +117,11 @@ export function InviteForm({ workspaceId, action }: { workspaceId: string; works
             placeholder="officer@school.edu"
             autoComplete="off"
             className="lg-input"
+            aria-describedby={`${id}-help`}
           />
+          <p id={`${id}-help`} className="lg-hint">
+            Coppice doesn&apos;t email invites. Create one, then copy the message and send it yourself.
+          </p>
         </div>
         {/* A segmented control, so the chosen role never looks like a second Invite button. */}
         <ChipGroup
@@ -132,7 +136,7 @@ export function InviteForm({ workspaceId, action }: { workspaceId: string; works
           ]}
         />
         <button type="submit" className="lg-btn lg-btn-primary" aria-disabled={pending || undefined}>
-          {pending ? "Working..." : "Invite"}
+          {pending ? "Creating..." : "Create invite"}
         </button>
         {state && !state.ok && (
           <div className="lg-inviteform-error">
@@ -223,14 +227,14 @@ export function MemberList({
       m.role === "owner"
         ? {
             key: "officer",
-            label: "Make Officer",
+            label: "Make an officer",
             action: actions.changeRole,
             fields: { ...fields, role: "member" },
             successMessage: `${m.name} is now an Officer.`,
           }
         : {
             key: "owner",
-            label: "Make Owner",
+            label: "Make an owner",
             action: actions.changeRole,
             fields: { ...fields, role: "owner" },
             confirmMessage: `Make ${first} an Owner? Owners can invite and remove people and change AI settings.`,
