@@ -22,6 +22,14 @@
     font-weight: 400;
     line-height: 1.2;
   }
+  /* The brief and the collapsed lists hang their chevrons in the left margin, so every heading on
+     the queue starts on one edge with Yours and Up for grabs. A phone has no margin to hang into. */
+  @media (min-width: 761px) {
+    .lg-wbrief > .lg-disc-summary,
+    .lg-qsection > .lg-disc-summary {
+      margin-left: -24px;
+    }
+  }
   .lg-qgroup-n {
     color: var(--ink-2);
     font-size: var(--fs-3);
@@ -304,8 +312,14 @@
     grid-template-columns: 32px minmax(0, 1fr) auto;
     align-items: center;
     gap: 14px;
-    padding: 14px 4px;
+    padding: 14px 0;
     border-bottom: 1px solid var(--rule);
+  }
+  /* One width for the three step buttons, so their left edges line up. */
+  .lg-firstrun-step > .lg-btn {
+    min-width: 150px;
+    justify-content: center;
+    text-align: center;
   }
   .lg-firstrun-n {
     display: inline-flex;
@@ -334,7 +348,7 @@
   /* The tour, offered under the steps instead of opening by itself. */
   .lg-firstrun-tour {
     margin-top: 14px;
-    padding-left: 4px;
+    padding-left: 0;
     color: var(--ink-2);
     font-size: var(--fs-2);
   }
