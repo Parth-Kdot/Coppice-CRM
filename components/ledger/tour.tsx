@@ -1,7 +1,8 @@
 "use client";
 
 import { usePathname, useRouter } from "next/navigation";
-import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { createPortal } from "react-dom";
 import { loadTourCompany, saveTourProgress } from "@/app/(app)/[workspaceId]/onboarding-actions";
 import {
   aiSteps,
@@ -491,16 +492,21 @@ export function Tour(props: TourProps) {
     skipRef.current = hide;
   });
 
+  const pillSlot = usePillSlot();
+
   if (!run || !step || view === "closed" || view === "waiting") return null;
 
   if (view === "pill") {
     const label =
       step.kind === "welcome" ? "Basics · Start" : step.kind === "done" ? `${run.tour === "ai" ? "AI tour" : "Basics"} · Finish` : `${run.tour === "ai" ? "AI tour" : "Basics"} ${coachNumber} of ${coachTotal} · Resume`;
-    return (
+    const pill = (
       <button type="button" className="lg-tour-pill" onClick={resume} aria-keyshortcuts="Alt+T">
         {label}
       </button>
     );
+    // On a wide screen the pill sits in the header beside the board year, so it never covers the
+    // page; on a phone it floats above the tab bar and the page gets room under it (tour.css).
+    return pillSlot ? createPortal(pill, pillSlot) : pill;
   }
 
   if (step.kind === "welcome") {
@@ -678,5 +684,20 @@ export function Tour(props: TourProps) {
         )}
       </div>
     </div>
+  );
+}
+
+// The header's slot for the Resume pill (shell.tsx), or null on a phone, where the header line is
+// hidden and the pill floats instead.
+function subscribePhone(onChange: () => void) {
+  const query = window.matchMedia(PHONE);
+  query.addEventListener("change", onChange);
+  return () => query.removeEventListener("change", onChange);
+}
+function usePillSlot(): HTMLElement | null {
+  return useSyncExternalStore(
+    subscribePhone,
+    () => (matches(PHONE) ? null : document.getElementById("lg-tour-slot")),
+    () => null,
   );
 }

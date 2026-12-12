@@ -87,7 +87,7 @@ export default async function WorkspacesPage({ searchParams }: { searchParams: P
       </header>
       <div className="lg-double-rule" />
 
-      <main id="main" tabIndex={-1} className="lg-wsmain lg-page-enter">
+      <main id="main" tabIndex={-1} className={`lg-wsmain lg-page-enter${nothingHere ? " max-w-[880px]" : ""}`}>
         <h1 className="lg-h1">{nothingHere ? "Welcome to Coppice" : "Your workspaces"}</h1>
 
         {memberships.length > 0 && (
@@ -160,7 +160,9 @@ export default async function WorkspacesPage({ searchParams }: { searchParams: P
                 <h2 className="lg-h3">Joining your club&apos;s team?</h2>
                 <p>
                   Ask your president or workspace owner to invite the Google email you just used:{" "}
-                  <strong className="break-words">
+                  {/* Whole on one line where there is room; on a phone it may break once, after the @. */}
+                  <strong className="hidden whitespace-nowrap sm:inline">{user.email}</strong>
+                  <strong className="break-words sm:hidden">
                     <EmailText email={user.email} />
                   </strong>. Their invite shows up here with a Join button. Coppice doesn&apos;t email you, so check back once they say it&apos;s sent.
                 </p>

@@ -849,7 +849,7 @@
   /* One line: bold name and title, the email with a copy button, the ⋯ menu. */
   .lg-contact-line {
     display: grid;
-    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr) auto auto;
     align-items: center;
     gap: 4px 12px;
     min-height: 44px;
@@ -869,6 +869,7 @@
     align-items: center;
     gap: 2px;
     min-width: 0;
+    max-width: 320px;
     font-size: var(--fs-2);
   }
   .lg-copybtn {
@@ -1440,6 +1441,21 @@
     }
     .lg-send-label {
       flex-basis: 100%;
+    }
+  }
+
+  /* Narrow phones: the log form's chips in even columns, so no chip is left alone on a row. */
+  @media (max-width: 520px) {
+    .lg-chipset-even .lg-chips {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .lg-chipset-four .lg-chips {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+    .lg-chipset-even .lg-chipx span {
+      width: 100%;
+      padding: 0 6px;
     }
   }
 
