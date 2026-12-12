@@ -136,6 +136,23 @@ describe("discovery", () => {
     },
   );
 
+  it.each([
+    ["GET", "/list-sessions"],
+    ["GET", "/list-accounts"],
+    ["POST", "/revoke-session"],
+    ["POST", "/revoke-sessions"],
+    ["POST", "/revoke-other-sessions"],
+  ])("the unused session endpoint %s %s is switched off", async (method, path) => {
+    const response = await auth.handler(
+      new Request(new URL(`/api/auth${path}`, appUrl()), {
+        method,
+        headers: { ...Object.fromEntries(await signedInHeaders("ownerA")), "content-type": "application/json", origin: new URL(appUrl()).origin },
+        body: method === "POST" ? JSON.stringify({ token: "x" }) : undefined,
+      }),
+    );
+    expect(response.status).toBe(404);
+  });
+
   it("a member can't rename themselves through Better Auth", async () => {
     const before = await prisma.user.findUniqueOrThrow({ where: { id: "ownerA" }, select: { name: true } });
     await auth.handler(

@@ -67,7 +67,9 @@ const workspaceHttpPaths = Object.values(workspaces.endpoints)
 // Google, so a person can't rename themselves here: /update-user would let any member set their
 // display name to "Owner", a teammate's name or a long block of text, and that name is shown to the
 // whole workspace and sent to Groq. The rest change or remove accounts and linked logins, which
-// Coppice doesn't offer either.
+// Coppice doesn't offer either. The session and account lists are off too: nothing in the app
+// lists or revokes sessions (sign-out uses /sign-out), and each would show a stolen session every
+// other device and linked login of its owner.
 const unusedAccountPaths = [
   "/update-user",
   "/change-email",
@@ -76,6 +78,11 @@ const unusedAccountPaths = [
   "/link-social",
   "/unlink-account",
   "/update-session",
+  "/list-sessions",
+  "/revoke-session",
+  "/revoke-sessions",
+  "/revoke-other-sessions",
+  "/list-accounts",
 ];
 
 // The MCP server (app/api/mcp): outside AI assistants sign in here with OAuth and get a short-lived
