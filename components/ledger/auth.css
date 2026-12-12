@@ -94,6 +94,15 @@
     font-size: var(--fs-2);
     color: var(--ink-2);
   }
+  /* "Try the demo workspace first": a form button that reads as a link. */
+  .lg-auth-try {
+    padding-inline: 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+  }
   /* Phones: a small picture on top (about 140 px), the way in straight under it, the button the
      full width, so "Sign in with Google" is on screen without scrolling. */
   @media (max-width: 860px) {
