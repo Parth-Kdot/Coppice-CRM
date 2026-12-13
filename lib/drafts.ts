@@ -8,6 +8,7 @@ import { aiCheck, readCheck, saveChecks, type DraftCheck } from "@/lib/claim-che
 import { claimCompany, dbNow } from "@/lib/claims";
 import { day } from "@/lib/dates";
 import { withTenant, type Tenant } from "@/lib/db";
+import { scriptedDrafts } from "@/lib/demo/scripts/draft";
 import { verifiedFacts } from "@/lib/facts";
 import { notFound } from "@/lib/messages";
 import { fill, greetingName, PLACEHOLDERS, unfill } from "@/lib/placeholders";
@@ -135,7 +136,7 @@ export async function draftEmail(tenant: Tenant, companyId: string, request: Dra
 
   // The call is reserved (counted) before the claim is taken, so a call refused by a limit never
   // leaves a claim behind, and a claim that is refused gives the reserved call back.
-  const reserved = await reserveAi(tenant, "DRAFT");
+  const reserved = await reserveAi(tenant, "DRAFT", { scripted: true });
   if (!reserved.ok) return reserved;
   const claim = await claimCompany(tenant, companyId);
   if (!claim.ok) {
@@ -209,6 +210,14 @@ export async function draftEmail(tenant: Tenant, companyId: string, request: Dra
       reservation: reserved.data,
       accept: (data) => (usableVariants(data).length > 0 ? null : "broke_rules"),
       messages: { broke_rules: DRAFT_RULES_BROKEN, blocked: "The AI declined to answer that. Try rewording your note." },
+      demo: () =>
+        scriptedDrafts({
+          kind: request.kind,
+          company,
+          replied: context.earlier.some((o) => o.gotReply),
+          declined: context.earlier.some((o) => o.gotReply && context.lastDecline !== null && context.lastDecline.changedAt >= o.sentAt),
+          template: template?.body ?? null,
+        }),
     },
   );
   if (!result.ok) return result;

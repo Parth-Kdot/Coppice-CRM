@@ -423,7 +423,7 @@ describe("runAi (the gate every AI call goes through)", () => {
     expect((await runAi(A, request)).ok).toBe(true);
     expect(await runAi(A, request)).toEqual({
       ok: false,
-      error: "This workspace has used its 3 AI calls for the last 30 days. An owner can raise the limit in Settings.",
+      error: "This workspace has used its 3 AI credits for the last 30 days. An owner can raise the limit in Settings.",
     });
     expect(await aiUsage(A)).toEqual({ enabled: true, limit: 3, used: 3 });
   });
@@ -662,7 +662,7 @@ describe("runAi: reserving each call before it is made", () => {
     const people: Tenant[] = [A, OFFICER_A, { userId: "ownerB", workspaceId: "a" }];
     const results = await Promise.all(people.map((t) => runAi(t, request)));
     expect(results.filter((r) => r.ok)).toHaveLength(1);
-    for (const r of results.filter((r) => !r.ok)) expect(r).toEqual({ ok: false, error: expect.stringContaining("has used its 5 AI calls") });
+    for (const r of results.filter((r) => !r.ok)) expect(r).toEqual({ ok: false, error: expect.stringContaining("has used its 5 AI credits") });
     expect(calls).toHaveLength(1);
     expect((await aiUsage(A)).used).toBe(5);
   });
@@ -727,7 +727,7 @@ describe("runAi: reserving each call before it is made", () => {
   it("knows which failures are worth trying again", () => {
     for (const code of ["rate_limited", "timeout", "unavailable", "truncated", "invalid_output"] as const) expect(isRetryableAiError(AI_ERROR_MESSAGES[code])).toBe(true);
     for (const code of ["bad_key", "rejected", "not_configured", "blocked"] as const) expect(isRetryableAiError(AI_ERROR_MESSAGES[code])).toBe(false);
-    expect(isRetryableAiError("This workspace has used its 300 AI calls for the last 30 days. An owner can raise the limit in Settings.")).toBe(false);
+    expect(isRetryableAiError("This workspace has used its 300 AI credits for the last 30 days. An owner can raise the limit in Settings.")).toBe(false);
   });
 });
 
@@ -753,7 +753,7 @@ describe("telling a reply the token cap cut off from one that is whole but wrong
 describe("runAi: only calls that reached the model count", () => {
   const turnOn = (limit = 300) => prisma.workspace.update({ where: { id: "a" }, data: { aiEnabled: true, aiMonthlyLimit: limit } });
   const claimCheck = { ...request, feature: "CLAIM_CHECK" as const };
-  const LIMIT_1 = "This workspace has used its 1 AI calls for the last 30 days. An owner can raise the limit in Settings.";
+  const LIMIT_1 = "This workspace has used its 1 AI credits for the last 30 days. An owner can raise the limit in Settings.";
   const fetchFailed = () => new TypeError("fetch failed");
 
   it("a call that couldn't connect to the AI service doesn't count", async () => {

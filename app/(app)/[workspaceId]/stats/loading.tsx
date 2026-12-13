@@ -1,6 +1,6 @@
-import { RowsSkeleton } from "@/components/ledger/skeleton";
+import { StatsSkeleton } from "@/components/ledger/skeleton";
 
-// Shown at once while template stats load: the heading with its sub line, then three boxed sections.
+// Shown at once while stats load: the pipeline's stage tiles, Best and worst, then the templates table.
 export default function StatsLoading() {
-  return <RowsSkeleton title sub panels={3} />;
+  return <StatsSkeleton />;
 }

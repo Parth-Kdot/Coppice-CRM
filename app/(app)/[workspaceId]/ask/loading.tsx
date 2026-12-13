@@ -1,6 +1,6 @@
-import { RowsSkeleton } from "@/components/ledger/skeleton";
+import { AskSkeleton } from "@/components/ledger/skeleton";
 
-// Shown at once while Ask Coppice loads: the heading with its sub line, then a few ruled rows.
+// Shown at once while Ask Coppice loads: the heading, the starter chips and the question box at the foot.
 export default function AskLoading() {
-  return <RowsSkeleton title sub rows={4} />;
+  return <AskSkeleton />;
 }

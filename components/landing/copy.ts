@@ -192,7 +192,7 @@ export const AI = {
     { title: "Draft two emails", body: "An officer picks first email or follow-up. The AI writes two versions from verified facts only, with placeholders for names that Coppice fills in afterwards." },
     { title: "Check the claims", body: "As you type, Coppice underlines any number your fact sheet doesn't back up, any link, and lines like \"thanks for sponsoring us before\". An AI check reads the rest." },
   ],
-  optional: "AI is optional. An owner switches it on for the workspace and sets how many calls it may make in 30 days.",
+  optional: "AI is optional. An owner switches it on for the workspace and sets how many AI credits it may use in 30 days.",
   mock: {
     label: "Example, made-up packet and company",
     fact: {
@@ -317,7 +317,7 @@ export const FEATURES = {
       icon: "ask",
       title: "Ask Coppice",
       short: "Ask about your pipeline in plain words and get the matching companies, read from your workspace.",
-      detail: "One short AI call turns your question into a filter. Coppice then reads the answer from your own workspace, so every row, date and number on screen comes from your data. Anything it suggests changing waits as a card for you to confirm.",
+      detail: "One short AI request (one AI credit) turns your question into a filter. Coppice then reads the answer from your own workspace, so every row, date and number on screen comes from your data. Anything it suggests changing waits as a card for you to confirm.",
     },
     {
       icon: "capsule",
@@ -355,7 +355,7 @@ export const TRUST = {
   // The short notes shown on the landing page. Each one is a summary of the full notes in `privacy`
   // below, which the Privacy page prints in full under "Every detail, by feature".
   privacyShort: [
-    { title: "AI is optional", body: "An owner turns it on for the whole workspace and sets how many AI calls it may make in 30 days. With AI off, nothing is sent to an AI provider." },
+    { title: "AI is optional", body: "An owner turns it on for the whole workspace and sets how many AI credits it may use in 30 days. With AI off, nothing is sent to an AI provider." },
     { title: "Names are held back", body: "Drafts are written with placeholders for names, and email addresses and phone numbers are masked. A name typed into a note, a packet or a template can still reach the provider, so leave those out." },
     { title: "Two AI providers", body: "Most AI features use Google's Gemini, which may use what it receives to improve its products. Text most likely to hold names goes to Groq, which says it doesn't keep it by default, apart from logs it may hold for up to 30 days. When Google's free daily quota runs out, the shorter Gemini features go to Groq instead, with the same text." },
     { title: "Assistants you connect are separate", body: "Whatever a connected assistant reads goes to the company behind it. Assistants have their own switch in Settings, off by default." },
@@ -368,7 +368,7 @@ export const TRUST = {
   // The full notes, one per subject. Printed on the Privacy page (app/privacy/page.tsx). Every
   // sentence here is a fact someone relied on, so add to these and never drop one.
   privacy: [
-    { title: "AI is optional", body: "The owner turns it on or off for the whole workspace and sets how many AI calls the workspace may make in a 30-day period. With AI off, none of the text below is sent anywhere." },
+    { title: "AI is optional", body: "The owner turns it on or off for the whole workspace and sets how many AI credits the workspace may use in a 30-day period. With AI off, none of the text below is sent anywhere." },
     { title: "What is kept from the AI", body: "Google's free Gemini tier may use what it receives to improve Google's products. So a draft is written with placeholders for first name, sender name and organization name, and Coppice fills in the real names after it comes back. Email addresses and phone numbers in US or international (+) format are masked in drafts, packets and claim checks. Other names can't be caught that way: a name in your packet, in a note, or typed into a draft you check again does reach the provider, so leave those out. The same goes for a template you base a draft on, so keep names out of templates. Smart import, if you turn it on for a CSV import, sends Gemini the sheet's headers only when they are plain spreadsheet words (like “Last contacted”), and otherwise their shape (like “2 words”), the company names and industries from columns plainly labeled as such (like “Company” or “Industry”), and, for up to 15 sample rows, only the shape of its other cells (like “6 words, has a date”). To spot look-alikes it also sends Gemini the sheet's company names and the names of the companies already saved in this workspace, archived ones included, each cut before any note (“Acme (ask Dana)” is sent as “Acme”) or left out if it is only a note; with more than 600 names in all, that check is skipped. It sends its free-text cells, which can include names, to Groq instead, with email addresses and phone numbers in US or international (+) format masked; Groq says it doesn't keep what it's sent by default, apart from logs it may hold for up to 30 days to look into errors or abuse. A research brief sends Gemini only the public text and addresses of pages an owner approved, with email addresses and phone numbers masked (numbers of 7 or more digits written in groups with spaces, dashes, dots, slashes or brackets, as in most countries, and numbers of 10 or more digits written in one run, in any script's digits, fullwidth ones included; a date, or a run of dates and years, standing on its own is left alone), plus the company's name and website and your verified facts that name a sponsorship tier or price, so the brief can suggest which tier to ask for, never your notes or contacts. Prospect Scout sends Gemini only the public text of pages an owner marked for Scout, image descriptions included, with email addresses and phone numbers masked the same way, never your companies, notes or contacts. An AI assistant you connect to Coppice yourself is different: whatever it reads, including contact names and emails, notes, the values a change replaced in the last hour and outreach, members' names, facts, templates, stats and handoff cards, goes to the company behind that assistant, whether or not Coppice's own AI is on. Assistants have their own switch in Settings, off by default." },
     { title: "The Time Capsule and Ask the Archive", body: CAPSULE_PRIVACY },
     { title: "The Monday brief", body: WEEKLY_BRIEF_PRIVACY },
@@ -416,7 +416,7 @@ export const FAQ = [
   },
   {
     q: "What are the AI limits?",
-    a: "AI is off until an owner turns it on. It works as soon as it is on. Each person can own one workspace with AI on. A workspace then gets 300 AI calls in every 30 days unless the owner changes that number, and each person has a daily limit on drafts, research briefs and questions. Everything else in Coppice works with AI off.",
+    a: "AI is off until an owner turns it on. It works as soon as it is on. Each person can own one workspace with AI on. A workspace then gets 300 AI credits in every 30 days unless the owner changes that number, and each person has a daily limit on drafts, research briefs and questions. Everything else in Coppice works with AI off.",
   },
   {
     q: "Can we leave, and what happens to our data?",

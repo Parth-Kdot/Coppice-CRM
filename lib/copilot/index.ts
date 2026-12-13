@@ -4,6 +4,8 @@ import { isConfigured } from "@/lib/ai/client";
 import { dbNow, dbToday } from "@/lib/claims";
 import { listIndustries } from "@/lib/companies";
 import { prisma } from "@/lib/db";
+import { isDemoWorkspace } from "@/lib/demo/create";
+import { scriptedCopilot } from "@/lib/demo/scripts/copilot";
 import { buildView, type BuiltView, type CopilotView, type ViewParts } from "@/lib/copilot/answer";
 import { filterChips, type FilterChip } from "@/lib/copilot/chips";
 import { GUIDE_IDS, guideIndex } from "@/lib/copilot/guide";
@@ -76,7 +78,9 @@ export async function copilotStatus(member: Membership): Promise<CopilotStatus> 
     prisma.workspace.findUniqueOrThrow({ where: { id: member.workspaceId }, select: { aiEnabled: true } }),
     copilotToday(member),
   ]);
-  return { aiOn: workspace.aiEnabled, groqConfigured: isConfigured("groq"), askedToday, dailyLimit: DAILY_COPILOT_PER_PERSON };
+  // The try-it workspace answers from a script (lib/demo/scripts/copilot.ts), so it needs no key.
+  const configured = isConfigured("groq") || (await isDemoWorkspace(member.workspaceId));
+  return { aiOn: workspace.aiEnabled, groqConfigured: configured, askedToday, dailyLimit: DAILY_COPILOT_PER_PERSON };
 }
 
 async function aiTurnedOff(member: Membership): Promise<boolean> {
@@ -120,8 +124,8 @@ export async function askCopilot(member: Membership, input: AskInput): Promise<C
   const question = input.question.trim();
   // Refused before anything is written: AI off, no key, the workspace's limit, this person's 50 a day.
   if (await aiTurnedOff(member)) return failure(AI_OFF_MESSAGE);
-  if (!isConfigured("groq")) return failure(COPILOT_NOT_CONFIGURED);
-  const gate = await aiGate(member, "COPILOT");
+  if (!isConfigured("groq") && !(await isDemoWorkspace(member.workspaceId))) return failure(COPILOT_NOT_CONFIGURED);
+  const gate = await aiGate(member, "COPILOT", { scripted: true });
   if (!gate.ok) return failure(gate.error);
 
   const now = await dbNow();
@@ -150,7 +154,7 @@ export async function askCopilot(member: Membership, input: AskInput): Promise<C
 
   // The call is reserved (counted) first, in its own transaction under the workspace lock, then made
   // here, outside any transaction: nothing holds a database connection while Groq answers.
-  const reserved = await reserveAi(member, "COPILOT");
+  const reserved = await reserveAi(member, "COPILOT", { scripted: true });
   if (!reserved.ok) return failure(reserved.error);
   let brokeRules = false;
   const result = await runAi(
@@ -164,6 +168,7 @@ export async function askCopilot(member: Membership, input: AskInput): Promise<C
         return "broke_rules";
       },
       messages: { rate_limited: COPILOT_RATE_LIMITED },
+      demo: () => scriptedCopilot({ question, industries, shown, guideIds: GUIDE_IDS }),
     },
   );
 

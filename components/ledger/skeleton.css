@@ -1,0 +1,534 @@
+/* Loading skeletons (components/ledger/skeleton.tsx): each page's own shape, drawn in the shell, so
+   a slow page change shows where things will land instead of an empty page.
+
+   The fill is a warm tint a clear step darker than the paper, with a soft light sweeping across it
+   once every 1.6 s. Under reduced motion the sweep is off and the tint stays. The older bar
+   classes in ledger.css (.lg-skel-bar, .lg-skel-title and the rest) get the same fill here. */
+
+@keyframes lg-skel-sweep {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: 0 0;
+  }
+}
+
+@layer components {
+  :root {
+    --skel: color-mix(in oklab, var(--rule) 82%, var(--paper));
+    --skel-light: rgb(255 255 255 / 0.5);
+  }
+
+  :is(.lg-skel, .lg-skel-board, .lg-shellskel)
+    :is(.lg-skel-title, .lg-skel-sub, .lg-skel-back, .lg-skel-bar, .lg-skel-box, .lg-skel-tool, .lg-sk):not(.lg-skel-sthead):not([data-kind="chip"]) {
+    background-color: var(--skel);
+    background-image: linear-gradient(100deg, transparent 35%, var(--skel-light) 50%, transparent 65%);
+    background-size: 250% 100%;
+    background-repeat: no-repeat;
+    animation: lg-skel-sweep 1600ms ease-in-out infinite;
+  }
+
+  /* ---------- Building blocks ---------- */
+  /* A bar keeps its width but gives way on a narrow screen instead of running under its neighbours. */
+  .lg-sk {
+    display: block;
+    flex: 0 1 auto;
+    min-width: 0;
+    height: 12px;
+    max-width: 100%;
+    border-radius: 2px;
+  }
+  /* Text-sized bars: a line of body text, a small hint, a heading, a big number. */
+  .lg-sk[data-size="hint"] {
+    height: 10px;
+  }
+  .lg-sk[data-size="h3"] {
+    height: calc(var(--fs-3) * 1.3);
+  }
+  .lg-sk[data-size="h2"] {
+    height: calc(var(--fs-4) * 1.2);
+  }
+  .lg-sk[data-size="num"] {
+    height: 28px;
+  }
+  .lg-sk[data-size="control"] {
+    height: 40px;
+    border-radius: 3px;
+  }
+  .lg-sk[data-size="circle"] {
+    width: 22px;
+    height: 22px;
+    border-radius: 999px;
+  }
+  /* An outlined control (an input, a menu button, a chip): paper with a rule, no fill. */
+  .lg-sk-outline {
+    display: block;
+    flex: none;
+    height: 40px;
+    border: 1px solid var(--rule);
+    border-radius: 3px;
+    background: var(--sheet);
+  }
+  .lg-sk-kebab {
+    width: 38px;
+    height: 38px;
+  }
+
+  /* ---------- A page: its width, its title, its sub line ---------- */
+  .lg-sk-page {
+    max-width: var(--lg-page-content, 1136px);
+    min-width: 0;
+  }
+  .lg-sk-page[data-width="form"] {
+    max-width: 760px;
+  }
+  .lg-sk-titlerow {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 16px;
+  }
+  .lg-sk-titlerow .lg-skel-title {
+    margin-bottom: 0;
+  }
+  .lg-sk-titlerow[data-ruled] {
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--rule);
+  }
+  .lg-sk-lines {
+    display: grid;
+    gap: 10px;
+    margin-top: 10px;
+  }
+  .lg-sk-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+  }
+  .lg-sk-row[data-between] {
+    justify-content: space-between;
+  }
+  .lg-sk-stack {
+    display: grid;
+    gap: 8px;
+    min-width: 0;
+  }
+  .lg-sk-chev {
+    display: block;
+    flex: none;
+    width: 8px;
+    height: 8px;
+    border-right: 1.5px solid var(--edge);
+    border-bottom: 1.5px solid var(--edge);
+    transform: rotate(-45deg);
+  }
+
+  /* A boxed section: paper card, an optional head band over its body. */
+  .lg-sk-card {
+    margin-top: 20px;
+    border: 1px solid var(--edge);
+    background: var(--sheet);
+  }
+  .lg-sk-cardhead {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    min-height: 52px;
+    padding: 10px 20px;
+    border-bottom: 1px solid var(--edge);
+  }
+  .lg-sk-cardbody {
+    display: grid;
+    gap: 14px;
+    padding: 18px 20px;
+  }
+
+  /* A section heading over a ruled list (the queue's Yours, Up for grabs). */
+  .lg-sk-section {
+    margin-top: 28px;
+  }
+  .lg-sk-sectionhead {
+    display: flex;
+    align-items: flex-end;
+    gap: 10px;
+    padding-bottom: 8px;
+    border-bottom: 2px solid var(--ink-2);
+  }
+  .lg-sk-list {
+    display: grid;
+  }
+  .lg-sk-list > * {
+    border-bottom: 1px solid var(--rule);
+  }
+  /* A disclosure line that opens a section (Settings, the queue's Monday brief). */
+  .lg-sk-fold {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    height: var(--pitch);
+    border-top: 1px solid var(--rule);
+  }
+  .lg-sk-fold:last-child {
+    border-bottom: 1px solid var(--rule);
+  }
+
+  /* ---------- The queue ---------- */
+  .lg-sk-qrow {
+    display: grid;
+    grid-template-columns: 140px minmax(0, 1fr) minmax(0, 1.6fr) 100px;
+    align-items: center;
+    gap: 20px;
+    min-height: 45px;
+  }
+  .lg-sk-qrow[data-quiet] {
+    grid-template-columns: minmax(0, 1fr) 150px 90px;
+    padding-left: 26px;
+  }
+  .lg-sk-sublabel {
+    padding: 14px 0 10px 26px;
+  }
+
+  /* ---------- Stats ---------- */
+  .lg-sk-tiles {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .lg-sk-tile {
+    display: grid;
+    gap: 10px;
+    align-content: center;
+    min-height: 72px;
+    padding: 10px;
+    border: 1px solid var(--edge);
+  }
+  .lg-sk-table {
+    border: 1px solid var(--rule);
+  }
+  .lg-sk-trow {
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1.5fr);
+    align-items: center;
+    gap: 16px;
+    min-height: 56px;
+    padding: 0 12px;
+    border-bottom: 1px solid var(--rule);
+  }
+  .lg-sk-trow[data-head] {
+    min-height: 38px;
+    background: var(--paper-2);
+    border-bottom-color: var(--edge);
+  }
+  .lg-sk-trow:last-child {
+    border-bottom: 0;
+  }
+
+  /* ---------- Ask Coppice: the starter chips, then the question box at the foot ---------- */
+  .lg-sk-ask {
+    display: flex;
+    flex-direction: column;
+    max-width: 880px;
+    min-height: calc(100dvh - 176px);
+  }
+  .lg-sk-ask-rule {
+    margin-top: 22px;
+    border-top: 1px solid var(--ink-2);
+  }
+  .lg-sk-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 14px;
+  }
+  .lg-sk-chips .lg-sk-outline {
+    height: 44px;
+  }
+  .lg-sk-askfoot {
+    display: flex;
+    gap: 8px;
+    margin-top: auto;
+    padding-top: 12px;
+    border-top: 1px solid var(--edge);
+  }
+  .lg-sk-askfoot .lg-sk-outline {
+    flex: 1;
+    height: 46px;
+  }
+
+  /* ---------- Time Capsule ---------- */
+  .lg-sk-year {
+    display: grid;
+    grid-template-columns: 146px minmax(0, 1fr);
+  }
+  .lg-sk-yearside {
+    display: grid;
+    place-items: center;
+    border-right: 1px solid var(--rule);
+    background: repeating-linear-gradient(var(--sheet) 0 43px, var(--rule) 43px 44px);
+  }
+  .lg-sk-seal {
+    width: 104px;
+    height: 104px;
+    border: 2px solid var(--rule);
+    border-radius: 999px;
+    background: var(--sheet);
+  }
+  .lg-sk-yearbody {
+    display: grid;
+    gap: 12px;
+    padding: 24px 12px 20px;
+  }
+  .lg-sk-steps {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    border: 1px solid var(--edge);
+  }
+  .lg-sk-steps > span {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    height: 44px;
+    border-left: 1px solid var(--rule);
+  }
+  .lg-sk-steps > span:first-child {
+    border-left: 0;
+  }
+  .lg-sk-check {
+    display: block;
+    flex: none;
+    width: 18px;
+    height: 18px;
+    border: 1.5px solid var(--edge);
+    border-radius: 3px;
+  }
+
+  /* ---------- Fact sheet ---------- */
+  .lg-sk-fact {
+    display: grid;
+    grid-template-columns: 22px minmax(0, 1fr) auto;
+    align-items: start;
+    gap: 12px;
+    padding: 12px 0;
+  }
+
+  /* ---------- Settings ---------- */
+  .lg-sk-member {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 38px;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 0;
+  }
+  .lg-sk-invite {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) 157px 120px;
+    align-items: end;
+    gap: 12px;
+    max-width: 700px;
+    margin: 24px 0 28px;
+  }
+
+  /* ---------- Find prospects ---------- */
+  .lg-sk-split {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 32px;
+    margin-top: 36px;
+  }
+
+  /* ---------- Import: the drop box ---------- */
+  .lg-sk-drop {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    min-height: 186px;
+    margin-top: 22px;
+    padding: 24px;
+    border: 1px dashed var(--edge);
+    background: var(--sheet);
+  }
+
+  /* ---------- Add a company: the form box ---------- */
+  .lg-sk-form {
+    display: grid;
+    gap: 18px;
+    margin-top: 22px;
+    padding: 22px;
+    border: 1px solid var(--edge);
+    background: var(--sheet);
+  }
+  .lg-sk-pair {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 12px;
+  }
+  .lg-sk-field {
+    display: grid;
+    gap: 10px;
+  }
+
+  /* ---------- A company page: two pages side by side, the outreach under both ---------- */
+  .lg-sk-sheet {
+    max-width: var(--lg-page-content, 1136px);
+    border: 1px solid var(--edge);
+    background: var(--sheet);
+  }
+  .lg-sk-sheetpages {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .lg-sk-sheetpage {
+    display: grid;
+    align-content: start;
+    gap: 14px;
+    padding: 18px 26px 24px;
+  }
+  .lg-sk-sheetpage[data-side] {
+    border-left: 1px solid var(--edge);
+  }
+  .lg-sk-claim {
+    height: 84px;
+    border: 1px solid var(--edge);
+    background: var(--paper-2);
+  }
+  .lg-sk-track {
+    display: flex;
+    align-items: center;
+    padding: 18px 8px 8px;
+  }
+  .lg-sk-track > span {
+    flex: none;
+    width: 16px;
+    height: 16px;
+    border: 1.5px solid var(--edge);
+    border-radius: 999px;
+    background: var(--sheet);
+  }
+  .lg-sk-track > i {
+    flex: 1;
+    border-top: 1.5px dashed var(--rule);
+  }
+  .lg-sk-sheetfoot {
+    display: grid;
+    gap: 14px;
+    padding: 22px 26px 30px;
+    border-top: 1px solid var(--edge);
+  }
+  .lg-sk-backline {
+    margin: 10px 0 12px;
+  }
+
+  /* ---------- The shell while a workspace itself loads ((app)/loading.tsx) ---------- */
+  .lg-shellskel .lg-sk-tab {
+    display: block;
+    height: 48px;
+    margin: 0 4px;
+    border: 1px solid var(--rule);
+    border-radius: 3px;
+  }
+  .lg-shellskel .lg-sk-avatar {
+    display: block;
+    width: 38px;
+    height: 38px;
+    margin: 0 auto;
+    border-radius: 999px;
+  }
+  .lg-shellskel .lg-tabbar-skel {
+    display: none;
+  }
+
+  /* ---------- Phones and narrow windows ---------- */
+  @media (max-width: 1100px) {
+    .lg-sk-sheetpages {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .lg-sk-sheetpage[data-side] {
+      border-left: 0;
+      border-top: 1px solid var(--edge);
+    }
+  }
+  @media (max-width: 900px) {
+    .lg-sk-tiles {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    .lg-sk-steps {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    .lg-sk-steps > span:nth-child(n + 4) {
+      display: none;
+    }
+  }
+  @media (max-width: 760px) {
+    .lg-sk-qrow {
+      grid-template-columns: minmax(0, 1fr) 84px;
+    }
+    .lg-sk-qrow > :nth-child(1),
+    .lg-sk-qrow > :nth-child(3) {
+      display: none;
+    }
+    .lg-sk-qrow[data-quiet] {
+      grid-template-columns: minmax(0, 1fr) 84px;
+      padding-left: 12px;
+    }
+    .lg-sk-qrow[data-quiet] > :nth-child(1) {
+      display: block;
+    }
+    .lg-sk-qrow[data-quiet] > :nth-child(3) {
+      display: none;
+    }
+    .lg-sk-trow {
+      grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+    }
+    .lg-sk-trow > :nth-child(n + 3) {
+      display: none;
+    }
+    .lg-sk-year {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .lg-sk-yearside {
+      display: none;
+    }
+    .lg-sk-yearbody {
+      padding: 18px;
+    }
+    .lg-sk-invite,
+    .lg-sk-split,
+    .lg-sk-pair {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .lg-sk-ask {
+      min-height: calc(100dvh - 150px);
+    }
+    .lg-shellskel .lg-tabbar-skel {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 6px;
+      position: fixed;
+      z-index: 40;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 60px;
+      padding: 8px 10px calc(8px + env(safe-area-inset-bottom));
+      background: var(--paper-2);
+      border-top: 1px solid var(--edge);
+    }
+    .lg-shellskel .lg-tabbar-skel .lg-sk {
+      height: 100%;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :is(.lg-skel, .lg-skel-board, .lg-shellskel)
+    :is(.lg-skel-title, .lg-skel-sub, .lg-skel-back, .lg-skel-bar, .lg-skel-box, .lg-skel-tool, .lg-sk):not(.lg-skel-sthead):not([data-kind="chip"]) {
+    animation: none;
+    background-image: none;
+  }
+}

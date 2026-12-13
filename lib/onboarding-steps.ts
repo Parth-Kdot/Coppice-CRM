@@ -29,6 +29,19 @@ export type TourRoute = "queue" | "board" | "company" | "import" | "facts" | "as
 
 export type Illustration = "queue" | "claim" | "log" | "board" | "check" | "draft" | "brief";
 
+// What "Show me" acts out on the real page (components/ledger/tour-demo.ts). Every one of them
+// moves a pointer to the control, pulses it and puts the page back the way it was: nothing is
+// submitted, saved or claimed, and anything typed is cleared again.
+//   press   points at the button the card is about (inside the highlighted control).
+//   claim   points at a Claim button in Fresh leads.
+//   log     picks another follow-up date and types a note, then puts both back.
+//   board   opens a card's stage menu, then closes it.
+//   add     opens the Add menu, then closes it.
+//   search  opens search and types "Ask Coppice", then closes it.
+//   invite  types an example address into the invite field, then clears it.
+//   ask     types an example question into Ask Coppice, then clears it.
+export type TourDemo = "press" | "claim" | "log" | "board" | "add" | "search" | "invite" | "ask";
+
 export type TourStep = {
   key: string;
   kind: "welcome" | "coach" | "done";
@@ -45,8 +58,13 @@ export type TourStep = {
   // stands in for the log form until the company is claimed).
   anchorBody?: { anchor: string; body: string };
   illustration?: Illustration;
-  // The label of the button that moves focus to the highlighted control.
-  tryLabel?: string;
+  // What "Show me" acts out (above). Without one it pulses the highlighted control.
+  demo?: TourDemo;
+  // Where the pointer goes inside (or near) the highlighted control, in order of preference: the
+  // one button the card is about. Anchors written the same way.
+  spot?: string[];
+  // A short faint line under the body: what to try yourself after "Show me".
+  tip?: string;
   // The data-tour of a collapsed disclosure to open when the card shows (the company page's AI tools).
   open?: string;
   // A link inside the card, for a card that sends you somewhere else (AI off: Settings).
@@ -104,6 +122,8 @@ const inviteStep: TourStep = {
   body: "Invite your officers by their Google email, then send them the copied invite message.",
   route: "settings",
   anchors: ["invite", "settings-members", '[aria-labelledby="set-invites"]', '[aria-labelledby="set-members"]'],
+  demo: "invite",
+  tip: "Officers claim companies and log outreach. Owners can also change Settings and hand the year on to the next board.",
 };
 
 export function basicsSteps({ role, empty, basicsRole, claimWindowDays = 14, aiCards, aiConfigured = true, aiOn = true }: BasicsContext): TourStep[] {
@@ -129,6 +149,13 @@ export function basicsSteps({ role, empty, basicsRole, claimWindowDays = 14, aiC
       route: "queue",
       anchors: empty ? ["firstrun"] : ["queue-list"],
       illustration: "queue",
+      ...(empty
+        ? {}
+        : {
+            demo: "press" as const,
+            spot: [".lg-qlog"],
+            tip: "Overdue follow-ups sit at the top. After you email one, press Log outreach on its row.",
+          }),
     },
     {
       key: "claim",
@@ -137,11 +164,19 @@ export function basicsSteps({ role, empty, basicsRole, claimWindowDays = 14, aiC
       // An empty workspace has no Claim button yet: the card says where it will be.
       body: empty
         ? `Each company you add gets a Claim button. Claim before you email so nobody double-pitches. A claim lasts ${days(claimWindowDays)}.`
-        : `Claim a company before you email so nobody double-pitches. A claim lasts ${days(claimWindowDays)}.`,
+        : `Fresh leads are companies nobody holds yet. Claim one before you email so nobody double-pitches. A claim lasts ${days(claimWindowDays)}.`,
       route: "queue",
-      anchors: empty ? [] : ["queue-claim"],
+      // Fresh leads, opened for you, with its Claim buttons; with no fresh leads, any Claim button.
+      anchors: empty ? [] : ["#fresh", "queue-claim"],
+      open: empty ? undefined : "#fresh",
       illustration: "claim",
-      tryLabel: "Try it",
+      ...(empty
+        ? {}
+        : {
+            demo: "claim" as const,
+            spot: ['#fresh [data-tour="queue-claim"]', "queue-claim"],
+            tip: "Press Claim on any fresh lead. It moves up to Yours, and your teammates see it's taken.",
+          }),
     },
     {
       key: "log",
@@ -155,6 +190,12 @@ export function basicsSteps({ role, empty, basicsRole, claimWindowDays = 14, aiC
       anchors: empty ? [] : ["log-outreach", "log-followup", "company-claim"],
       anchorBody: { anchor: "company-claim", body: "Claim it, then log your email here and pick a follow-up date. It comes back to your queue that day." },
       illustration: "log",
+      ...(empty
+        ? {}
+        : {
+            demo: "log" as const,
+            tip: "Pick when to check back, add a short note, then press Log outreach. The stage moves to Contacted for you.",
+          }),
     },
     {
       key: "board",
@@ -167,6 +208,12 @@ export function basicsSteps({ role, empty, basicsRole, claimWindowDays = 14, aiC
       route: empty ? null : "board",
       anchors: empty ? [] : ["slip-move", "board-columns"],
       illustration: "board",
+      ...(empty
+        ? {}
+        : {
+            demo: "board" as const,
+            tip: "Drag a card to another column, or press its stage mark and pick where it goes.",
+          }),
     },
     {
       key: "add",
@@ -178,6 +225,8 @@ export function basicsSteps({ role, empty, basicsRole, claimWindowDays = 14, aiC
       // so it never covers "Add a company" while it describes it.
       anchors: empty ? (role === "owner" ? ["firstrun-steps", "firstrun-import"] : ["firstrun-add"]) : ["add-menu"],
       phoneAnchors: empty ? undefined : ["tab-add"],
+      demo: empty ? "press" : "add",
+      tip: "Import takes a CSV straight from Google Sheets or Excel, and duplicates wait for you to decide.",
     },
     {
       key: "search",
@@ -188,6 +237,8 @@ export function basicsSteps({ role, empty, basicsRole, claimWindowDays = 14, aiC
       route: null,
       anchors: ["search"],
       phoneAnchors: ["search-tab"],
+      demo: "search",
+      tip: 'Search for a company name, or for "Ask Coppice" to jump to the chatbot.',
     },
   ];
   if (role === "owner") steps.push(inviteStep);
@@ -226,6 +277,14 @@ export function aiSteps({ role, aiConfigured, aiOn, mcpOn, empty = false, resear
         : "Drafts only state facts an owner verified; owners upload the packet and verify each fact here.",
       route: "facts",
       anchors: owner ? (aiWorks ? ["facts-upload", "facts-verify-all", "facts-add"] : ["facts-add", "facts-verify-all"]) : [],
+      ...(owner
+        ? {
+            demo: "press" as const,
+            tip: aiWorks
+              ? "Choose your packet PDF, then press Upload and read. Each fact AI finds waits here until you verify it, and drafts use only verified facts."
+              : "Add a fact like your team's member count or a sponsor tier, then verify it.",
+          }
+        : {}),
     },
   ];
 
@@ -244,6 +303,8 @@ export function aiSteps({ role, aiConfigured, aiOn, mcpOn, empty = false, resear
         body: "Messy notes column? Smart import reads stages and dates out of it.",
         route: "import",
         anchors: ["smart-switch", "import-drop"],
+        demo: "press",
+        tip: "Choose your tracker file as it is. Smart import then offers to read messy notes and status columns, and you check every row before anything is added.",
       },
       onCompany({
         key: "drafter",
@@ -253,15 +314,19 @@ export function aiSteps({ role, aiConfigured, aiOn, mcpOn, empty = false, resear
         anchors: ["#draft-email", "ai-tools"],
         open: "ai-tools",
         illustration: "draft",
+        demo: "press",
+        tip: "Press Draft two emails. Two versions appear, written from your fact sheet, ready to copy into your own email.",
       }),
       onCompany({
         key: "checker",
         title: "Fact check",
         body: "Every draft is checked; anything not backed by a verified fact is flagged.",
         emptyBody: "Every draft is checked; anything not backed by a verified fact is flagged.",
-        anchors: [".lg-claimcheck"],
+        anchors: [".lg-claimcheck", "#draft-email", "ai-tools"],
         open: "ai-tools",
         illustration: "check",
+        demo: "press",
+        tip: "Draft an email first. Anything underlined in the draft isn't backed by a verified fact, so fix it or cut it.",
       }),
       ...(researchOn
         ? [
@@ -273,6 +338,8 @@ export function aiSteps({ role, aiConfigured, aiOn, mcpOn, empty = false, resear
               anchors: ["research-brief", "ai-tools"],
               open: "ai-tools",
               illustration: "brief",
+              demo: "press",
+              tip: "Tick the pages to read and press Research who to contact. You choose which lines go into the company's notes.",
             }),
           ]
         : []),
@@ -283,14 +350,18 @@ export function aiSteps({ role, aiConfigured, aiOn, mcpOn, empty = false, resear
         body: "Ask about your pipeline in plain words. Anything it proposes waits for you to confirm.",
         route: "ask",
         anchors: ["ask-coppice"],
+        demo: "ask",
+        tip: 'Try "Who\'s overdue?", "Which companies replied but have no follow-up?" or "Plan my 30 minutes".',
       },
       {
         key: "stats",
         kind: "coach",
         title: "Explain these numbers",
-        body: "Your stats in plain words. It uses one AI call, only when you press the button.",
+        body: "Your stats in plain words. It uses one AI credit, only when you press the button.",
         route: "stats",
         anchors: ["explain-stats", "stats-verdict"],
+        demo: "press",
+        tip: "Press Explain these numbers for a short read on which templates get replies and what to try next.",
       },
     );
   } else if (!aiConfigured) {
@@ -325,7 +396,9 @@ export function aiSteps({ role, aiConfigured, aiOn, mcpOn, empty = false, resear
         ? "At turnover, hand the year on: AI reads notes into cards, and you approve each before officers see it."
         : "At turnover, hand the year on with cards made from facts. With AI on, it also reads your notes.",
       route: "capsule",
-      anchors: ["capsule-handoff", "capsule-recap"],
+      anchors: ["#handoff", "capsule-handoff", "capsule-recap"],
+      demo: "press",
+      tip: "Start with Who is leaving, then let Coppice make a card for each sponsor. Open your year shows the recap.",
     });
   }
 
@@ -343,6 +416,7 @@ export function aiSteps({ role, aiConfigured, aiOn, mcpOn, empty = false, resear
     route: "settings",
     // Inside the collapsed section: pointing at it opens it, so the switch (or the steps) shows.
     anchors: owner ? [".lg-mcpset", ".lg-set-mcp", "mcp"] : [".lg-set-mcp", "mcp"],
+    tip: "Works with Claude, ChatGPT, Cursor and other assistants that support MCP.",
   });
 
   if (aiWorks) {
@@ -350,9 +424,10 @@ export function aiSteps({ role, aiConfigured, aiOn, mcpOn, empty = false, resear
       key: "usage",
       kind: "coach",
       title: "AI usage",
-      body: "Calls that reach the AI count toward the limit for the last 30 days. A Draft uses 2; busy or timed-out calls are free.",
+      body: "Each AI request uses one credit; a draft uses 2. They count for the last 30 days. Busy or timed-out requests are free.",
       route: "settings",
       anchors: [".lg-usage", "ai-usage"],
+      tip: "Owners can raise or lower the limit here. Each person also has a daily cap, so one busy officer can't use it all.",
     });
   }
 

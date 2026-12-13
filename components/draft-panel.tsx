@@ -130,7 +130,7 @@ export function DraftPanel(props: Props) {
           Draft an email
         </h2>
         <p className="lg-hint">
-          Two drafts built only from verified facts, opened in your own mail. Uses 2 of your workspace&apos;s AI calls ({props.usage.used} of{" "}
+          Two drafts built only from verified facts, opened in your own mail. Uses 2 of your workspace&apos;s AI credits ({props.usage.used} of{" "}
           {props.usage.limit} used this month).
         </p>
       </div>
@@ -216,7 +216,7 @@ export function DraftPanel(props: Props) {
         {limitReached && (
           <div className="lg-draftlimit">
             <ErrorLine>
-              This workspace has used its {props.usage.limit} AI calls for the last 30 days. An owner can raise the limit in{" "}
+              This workspace has used its {props.usage.limit} AI credits for the last 30 days. An owner can raise the limit in{" "}
               <Link href={`/${props.workspaceId}/settings`} className="lg-link">
                 Settings
               </Link>
@@ -225,7 +225,7 @@ export function DraftPanel(props: Props) {
           </div>
         )}
         {/* A refusal for the limit a line above already states isn't said twice. */}
-        {state && !state.ok && !(limitReached && /AI calls for the last/.test(state.error)) && !(dailyReached && /drafts in the last 24 hours/.test(state.error)) && (
+        {state && !state.ok && !(limitReached && /AI (?:calls|credits) for the last/.test(state.error)) && !(dailyReached && /drafts in the last 24 hours/.test(state.error)) && (
           <div className="lg-draftlimit">
             <ErrorLine>{state.error}</ErrorLine>
           </div>

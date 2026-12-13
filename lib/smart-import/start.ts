@@ -67,7 +67,7 @@ export async function startSmartRead(
     const left = Math.max(0, usage.limit - usage.used);
     return {
       ok: false,
-      error: `Reading this sheet takes ${needed} AI calls, and this workspace has ${left} left for the last 30 days. Untick some columns, import without Smart import, or ask an owner to raise the limit in Settings.`,
+      error: `Reading this sheet takes ${needed} AI credits, and this workspace has ${left} left for the last 30 days. Untick some columns, import without Smart import, or ask an owner to raise the limit in Settings.`,
     };
   }
 

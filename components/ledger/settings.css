@@ -88,9 +88,15 @@
     max-width: 700px;
     margin-top: 16px;
   }
+  /* Under the email box only, then the note about copying the invite on its own row. */
+  .lg-inviteform-any {
+    grid-column: 1;
+    grid-row: 2;
+    margin-top: -6px;
+  }
   .lg-inviteform-hint {
     grid-column: 1 / -1;
-    grid-row: 2;
+    grid-row: 3;
     margin-top: -4px;
   }
   .lg-inviteform .lg-chipset {

@@ -337,7 +337,7 @@ describe("error codes", () => {
   it("maps runAi's messages back to codes, and anything else to refused", () => {
     expect(codeOfError("weekly:rate_limited")).toBe("rate_limited");
     expect(codeOfError("weekly:broke_rules")).toBe("broke_rules");
-    expect(codeOfError("This workspace has used its 300 AI calls")).toBe("refused");
+    expect(codeOfError("This workspace has used its 300 AI credits")).toBe("refused");
     expect(codeOfError("weekly:made_up")).toBe("refused");
     expect(WEEKLY_ERROR_CODES).toHaveLength(11);
   });

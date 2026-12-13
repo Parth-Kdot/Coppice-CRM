@@ -50,7 +50,9 @@ describe("basicsSteps", () => {
     const steps = basicsSteps({ role: "owner", empty: false, basicsRole: null });
     const by = (key: string) => steps.find((s) => s.key === key)!;
     expect(by("queue").anchors).toEqual(["queue-list"]);
-    expect(by("claim").anchors).toEqual(["queue-claim"]);
+    // Fresh leads, opened by the card, so its Claim buttons are in view; any Claim button otherwise.
+    expect(by("claim").anchors).toEqual(["#fresh", "queue-claim"]);
+    expect(by("claim").open).toBe("#fresh");
     expect(by("log").anchors).toEqual(["log-outreach", "log-followup", "company-claim"]);
     expect(by("log").route).toBe("company");
     expect(by("board").route).toBe("board");
@@ -125,7 +127,8 @@ describe("aiSteps", () => {
     const on = aiSteps({ role: "owner", aiConfigured: true, aiOn: true, mcpOn: false }).find((s) => s.key === "capsule")!;
     const off = aiSteps({ role: "owner", aiConfigured: true, aiOn: false, mcpOn: false }).find((s) => s.key === "capsule")!;
     expect(on.route).toBe("capsule");
-    expect(on.anchors[0]).toBe("capsule-handoff");
+    // The whole Hand off panel, so the ring sits outside its border; the step list is the fallback.
+    expect(on.anchors.slice(0, 2)).toEqual(["#handoff", "capsule-handoff"]);
     expect(on.body).toMatch(/AI reads notes into cards/);
     expect(off.body).toMatch(/cards made from facts/);
     for (const ai of [true, false]) expect(aiSteps({ role: "member", aiConfigured: true, aiOn: ai, mcpOn: false }).some((s) => s.key === "capsule")).toBe(false);
@@ -207,7 +210,7 @@ describe("aiSteps", () => {
       const card = aiSteps({ role, aiConfigured: true, aiOn: true, mcpOn: false }).find((s) => s.key === "stats")!;
       expect(card).toMatchObject({ kind: "coach", route: "stats", title: "Explain these numbers" });
       expect(card.anchors[0]).toBe("explain-stats");
-      expect(card.body).toMatch(/one AI call/);
+      expect(card.body).toMatch(/one AI credit/);
     }
   });
 
@@ -332,5 +335,55 @@ describe("never interrupting", () => {
     ["never above the page", { top: -50, height: 40, scrollY: 20, viewTop: 8, viewBottom: 408 }, 0],
   ])("scrolling: %s", (_, input, expected) => {
     expect(scrollTarget(input)).toBe(expected);
+  });
+});
+
+describe("Show me", () => {
+  const basics = basicsSteps({ role: "owner", empty: false, basicsRole: null });
+  const ai = aiSteps({ role: "owner", aiConfigured: true, aiOn: true, mcpOn: true });
+  const by = (steps: ReturnType<typeof basicsSteps>, key: string) => steps.find((s) => s.key === key)!;
+
+  it("every basics card with a control acts something out and leaves a tip to try", () => {
+    expect(Object.fromEntries(basics.filter((s) => s.kind === "coach").map((s) => [s.key, s.demo]))).toEqual({
+      queue: "press",
+      claim: "claim",
+      log: "log",
+      board: "board",
+      add: "add",
+      search: "search",
+      invite: "invite",
+    });
+    for (const step of basics.filter((s) => s.kind === "coach")) expect(step.tip, step.key).toMatch(/\S/);
+  });
+
+  it("the claim card points at a Claim button in Fresh leads, and never swaps itself for a drawing there", () => {
+    const claim = by(basics, "claim");
+    expect(claim.spot?.[0]).toBe('#fresh [data-tour="queue-claim"]');
+    expect(claim.tip).toMatch(/^Press Claim/);
+  });
+
+  it("Ask Coppice types a question and its tip offers ones it can answer", () => {
+    const ask = by(ai, "ask");
+    expect(ask.demo).toBe("ask");
+    expect(ask.tip).toContain("Who's overdue?");
+    expect(ask.tip).toContain("Plan my 30 minutes");
+  });
+
+  it("every AI tour card with a control has a tip, and the wording is credits, not calls", () => {
+    for (const step of ai.filter((s) => s.kind === "coach")) {
+      expect(step.tip, step.key).toMatch(/\S/);
+      expect(`${step.body} ${step.tip}`, step.key).not.toMatch(/\bcalls?\b/i);
+    }
+    expect(by(ai, "usage").body).toMatch(/credit/);
+    expect(by(ai, "stats").body).toMatch(/one AI credit/);
+  });
+
+  it("an empty workspace's cards act nothing out on a page that has nothing to show", () => {
+    const empty = basicsSteps({ role: "owner", empty: true, basicsRole: null });
+    for (const key of ["queue", "claim", "log", "board"]) expect(by(empty, key).demo, key).toBeUndefined();
+  });
+
+  it("no card text uses an em dash or an arrow", () => {
+    for (const step of [...basics, ...ai]) expect(`${step.title} ${step.body} ${step.tip ?? ""}`, step.key).not.toMatch(/[\u2014\u2190-\u21ff]/);
   });
 });

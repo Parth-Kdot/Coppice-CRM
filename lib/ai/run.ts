@@ -11,7 +11,7 @@ import { SCOUT_RUNS_PER_DAY } from "@/lib/limits";
 import type { ActionResult } from "@/lib/validation";
 import { workspaceRow } from "@/lib/workspaces";
 import { isDemoWorkspace } from "@/lib/demo/create";
-import { DEMO_AI_MESSAGE, SCRIPTED_MODEL, scriptedReply } from "@/lib/demo/scripted-ai";
+import { DEMO_AI_MESSAGE, hasStaticScript, scriptedPause, SCRIPTED_MODEL, scriptedReply } from "@/lib/demo/scripted-ai";
 
 // Every AI call in the app goes through runAi(). In order, it:
 // 1. refuses if the server has no API key for the feature's provider, or the workspace has AI
@@ -48,7 +48,7 @@ export const DAILY_SCOUT_RUNS_PER_PERSON = SCOUT_RUNS_PER_DAY;
 // report reads its first 60 companies four to a call (15 calls).
 export const DAILY_FEATURE_CAPS: Partial<Record<AiFeature, { limit: number; what: string }>> = {
   CLAIM_CHECK: { limit: 100, what: "claim checks" },
-  TEMPLATE_LAB: { limit: 20, what: "Template Lab calls" },
+  TEMPLATE_LAB: { limit: 20, what: "Template Lab runs" },
   FACT_EXTRACTION: { limit: 20, what: "fact sheet reads" },
   IMPORT_MAPPING: { limit: 20, what: "Smart import column suggestions" },
   IMPORT_LOOKALIKES: { limit: 20, what: "Smart import look-alike checks" },
@@ -190,12 +190,12 @@ async function refusalIn(tx: Prisma.TransactionClient, tenant: Tenant, feature: 
   if (!workspace.aiEnabled) return { message: AI_OFF_MESSAGE, hit: null };
   const used = await tx.aiRun.count({ where: countedSince(tenant.workspaceId, new Date(now.getTime() - AI_WINDOW_DAYS * DAY_MS)) });
   if (used >= workspace.aiMonthlyLimit) {
-    const message = `This workspace has used its ${workspace.aiMonthlyLimit} AI calls for the last ${AI_WINDOW_DAYS} days. An owner can raise the limit in Settings.`;
+    const message = `This workspace has used its ${workspace.aiMonthlyLimit} AI credits for the last ${AI_WINDOW_DAYS} days. An owner can raise the limit in Settings.`;
     // The Monday brief writes itself, so its refusal is not a person running out.
     return { message, hit: feature === "WEEKLY_BRIEF" ? null : "WORKSPACE_LIMIT" };
   }
   if (feature === "WEEKLY_BRIEF" && used >= workspace.aiMonthlyLimit - WEEKLY_BRIEF_MIN_LEFT) {
-    return { message: `The Monday brief waits until more than ${WEEKLY_BRIEF_MIN_LEFT} of this workspace's AI calls are left.`, hit: null };
+    return { message: `The Monday brief waits until more than ${WEEKLY_BRIEF_MIN_LEFT} of this workspace's AI credits are left.`, hit: null };
   }
   const since = new Date(now.getTime() - DAY_MS);
   const mine = { workspaceId: tenant.workspaceId, userId: tenant.userId, createdAt: { gte: since } };
@@ -242,13 +242,21 @@ async function refusalIn(tx: Prisma.TransactionClient, tenant: Tenant, feature: 
   return null;
 }
 
+// How a call site tells the gate it has a demo reply of its own: it passes `demo` to runAi
+// (RunOptions), built from the call's own inputs, so the try-it workspace can answer it.
+export type GateOptions = { scripted?: boolean };
+
+// Whether the try-it workspace can answer this feature without a model: the call site has its own
+// scripted reply, or lib/demo/scripted-ai.ts has a fixed one.
+const demoAnswers = (feature: AiFeature, options: GateOptions) => options.scripted === true || hasStaticScript(feature);
+
 // The check alone, for a feature that wants to refuse early, before work that makes no AI call
 // (Smart import's session, a brief's page fetches). It reserves nothing: runAi checks again.
-export async function aiGate(tenant: Tenant, feature: AiFeature): Promise<ActionResult> {
-  // The try-it workspace never reaches a model: features without a script stop here, before any
-  // page fetch or upload work they would do first.
+export async function aiGate(tenant: Tenant, feature: AiFeature, options: GateOptions = {}): Promise<ActionResult> {
+  // The try-it workspace never reaches a model: a feature it can't answer stops here, before any
+  // page fetch or upload work it would do first.
   if (await isDemoWorkspace(tenant.workspaceId)) {
-    return scriptedReply(feature) === undefined ? { ok: false, error: DEMO_AI_MESSAGE } : { ok: true, data: undefined };
+    return demoAnswers(feature, options) ? { ok: true, data: undefined } : { ok: false, error: DEMO_AI_MESSAGE };
   }
   const config = configProblem(feature);
   if (config) return { ok: false, error: config };
@@ -264,9 +272,9 @@ export type AiReservation = { id: string; feature: AiFeature };
 // workspace's advisory lock, so parallel calls are counted one after another. A feature that has
 // a side effect before its AI call (the drafter claims the company) reserves first, then passes
 // the reservation to runAi, and releases it if the side effect is refused.
-export async function reserveAi(tenant: Tenant, feature: AiFeature): Promise<ActionResult<AiReservation>> {
+export async function reserveAi(tenant: Tenant, feature: AiFeature, options: GateOptions = {}): Promise<ActionResult<AiReservation>> {
   const demo = await isDemoWorkspace(tenant.workspaceId);
-  if (demo && scriptedReply(feature) === undefined) return { ok: false, error: DEMO_AI_MESSAGE };
+  if (demo && !demoAnswers(feature, options)) return { ok: false, error: DEMO_AI_MESSAGE };
   const config = demo ? null : configProblem(feature);
   if (config) return { ok: false, error: config };
   const now = await dbNow();
@@ -315,6 +323,11 @@ export type RunOptions<T> = {
   accept?: (data: T) => AiRunError | null;
   // What this feature tells people instead of the default message for a code.
   messages?: Partial<Record<AiRunError, string>>;
+  // The try-it workspace's reply (lib/demo), built from this call's own inputs so it can name the
+  // real companies, facts and rows in the prompt. Only called there, never with a real workspace,
+  // and checked by the schema and `accept` like a model's reply. A call site that passes one also
+  // passes { scripted: true } to aiGate and reserveAi.
+  demo?: () => unknown;
 };
 
 export async function runAi<S extends z.ZodType>(
@@ -368,9 +381,14 @@ export async function runAiReached<S extends z.ZodType>(
 // scripted reply goes through the request's schema and the caller's own checks, like a real one.
 // A reservation the caller already made is closed so it never stays RUNNING.
 async function runScripted<S extends z.ZodType>(tenant: Tenant, request: GenerateRequest<S>, options: RunOptions<z.output<S>>): Promise<AiResult<z.output<S>>> {
-  const parsed = request.schema.safeParse(scriptedReply(request.feature));
+  const started = performance.now();
+  const reply = options.demo ? options.demo() : scriptedReply(request.feature);
+  // A short pause, so the screen's loading state shows as it would with a real call.
+  if (reply !== undefined) await scriptedPause();
+  const parsed = request.schema.safeParse(reply);
   const error: AiRunError | null = parsed.success ? (options.accept?.(parsed.data) ?? null) : "invalid_output";
-  if (options.reservation) await finish(tenant, options.reservation.id, { model: SCRIPTED_MODEL, error, usage: null, latencyMs: 0 });
+  if (reply === undefined || !parsed.success || error) console.warn(`demo: no usable scripted reply for ${request.feature}`);
+  if (options.reservation) await finish(tenant, options.reservation.id, { model: SCRIPTED_MODEL, error, usage: null, latencyMs: Math.round(performance.now() - started) });
   if (parsed.success && error === null) return { ok: true, data: parsed.data, model: SCRIPTED_MODEL };
   return { ok: false, error: DEMO_AI_MESSAGE };
 }

@@ -102,7 +102,7 @@ describe("checkRows", () => {
     const byRow = new Map(rows.map((r) => [r.row, r]));
     expect(byRow.get(5)).toEqual({
       row: 5,
-      company: { name: "Globex", industry: "Energy", website: "globex.com", notes: "trailing spaces everywhere" },
+      company: { name: "Globex", industry: "Energy", website: "https://globex.com", notes: "trailing spaces everywhere" },
       contact: { name: "Hank Scorpio", email: "hank@globex.com", title: null },
       errors: [],
       warnings: [],
@@ -152,7 +152,7 @@ describe("previewImport", () => {
     expect(preview.labels).toEqual([
       { row: 2, name: "Acme Corp", website: "https://www.acme.com/" },
       { row: 4, name: "ACME, Inc.", website: null },
-      { row: 11, name: "Initech", website: "initech.com" },
+      { row: 11, name: "Initech", website: "https://initech.com" },
     ]);
   });
 
@@ -230,8 +230,8 @@ describe("previewImport: names inside other names", () => {
     expect(preview.contained).toEqual([
       {
         rows: [
-          { row: 2, name: "Avum", website: "avum.example.com" },
-          { row: 3, name: "Avum Space", website: "avumspace.example.com" },
+          { row: 2, name: "Avum", website: "https://avum.example.com" },
+          { row: 3, name: "Avum Space", website: "https://avumspace.example.com" },
         ],
         existing: [],
         why: "One name contains the other",
@@ -254,7 +254,7 @@ describe("previewImport: names inside other names", () => {
     const text = "Name,Website\nInitech Labs,initechlabs.com\nGlobex Energy,\nHooli XYZ,\n";
     const preview = ok(await previewImport(OWNER, text, nameSite));
     expect(preview.contained).toEqual([
-      { rows: [{ row: 2, name: "Initech Labs", website: "initechlabs.com" }], existing: [{ id: initechId, name: "Initech", website: "initech.com", archived: false }], why: "One name contains the other" },
+      { rows: [{ row: 2, name: "Initech Labs", website: "https://initechlabs.com" }], existing: [{ id: initechId, name: "Initech", website: "initech.com", archived: false }], why: "One name contains the other" },
       { rows: [{ row: 4, name: "Hooli XYZ", website: null }], existing: [{ id: archived.companyId, name: "Hooli", website: null, archived: true }], why: "One name contains the other" },
     ]);
     // Not exact matches, so the import's own check of `seen` doesn't change.
@@ -309,8 +309,8 @@ describe("runImport", () => {
     expect(all).toHaveLength(37); // Initech already there, plus 36
     expect(all.filter((c) => c.name === "Initech")).toHaveLength(1);
     expect(await company("ACME, Inc.")).toBeUndefined();
-    expect(await company("Smith, Jones & Co")).toMatchObject({ industry: "Consulting", website: "smithjones.com" });
-    expect(await company("Globex")).toMatchObject({ industry: "Energy", website: "globex.com", notes: "trailing spaces everywhere" });
+    expect(await company("Smith, Jones & Co")).toMatchObject({ industry: "Consulting", website: "https://smithjones.com" });
+    expect(await company("Globex")).toMatchObject({ industry: "Energy", website: "https://globex.com", notes: "trailing spaces everywhere" });
     expect(await company("Café Nero")).toBeDefined();
     expect((await company("Multiline Co"))?.notes).toBe("Line one\nLine two");
     // Fresh leads: Not contacted, no follow-up, nobody holding them.

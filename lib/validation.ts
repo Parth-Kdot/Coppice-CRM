@@ -1,7 +1,6 @@
 import { z } from "zod";
 import { Channel, DraftKind, ProspectLane, Stage } from "@/generated/prisma/enums";
 import { clamped, keptItems } from "@/lib/ai/schema";
-import { domainKey } from "@/lib/duplicates";
 import { STATUS_VALUE_MAX, STATUS_VALUES_MAX } from "@/lib/import-stage";
 import { placeholderProblem } from "@/lib/placeholders";
 import { parseSourceUrl, SKIP_MESSAGES, SOURCE_URL_MAX } from "@/lib/research/urls";
@@ -178,20 +177,46 @@ export type ActionResult<T = undefined> = { ok: true; data: T } | { ok: false; e
 
 // ----- Companies and contacts -----
 
-// A website is a bare domain ("acme.com") or an http(s) address. Anything with another scheme
-// (javascript:, data:, mailto:, ftp://) is refused, so a stored website can never become a
-// dangerous link. A port after a bare domain ("acme.com:8080") isn't mistaken for a scheme.
+// A website is a bare domain ("acme.com", "www.acme.org", "acme.co.uk/sponsors") or an http(s)
+// address. Anything with another scheme (javascript:, data:, mailto:, ftp://) is refused, so a
+// stored website can never become a dangerous link. A port after a bare domain ("acme.com:8080")
+// isn't mistaken for a scheme. The host needs a dot and a real top-level domain, and every part of
+// it may use only letters, digits, hyphens and underscores, so "hello", "http://" and "acme .com"
+// are refused. A user name before the host ("google.com@evil.example") is refused too, because the
+// link would open the second site while reading like the first.
+// This is its own check, not domainKey (lib/duplicates.ts): that key is null for a bare shared
+// host like "google.com" or "github.com", which is still a fine website to save.
+const HOST_LABEL = /^[a-z0-9_](?:[a-z0-9_-]{0,61}[a-z0-9_])?$/;
+const TOP_LEVEL = /^(?:[a-z]{2,63}|xn--[a-z0-9-]{1,59})$/;
 export function isWebAddress(value: string): boolean {
   if (/\s/.test(value)) return false;
   const scheme = /^([a-z][a-z0-9+.-]*):(?!\d)/i.exec(value)?.[1].toLowerCase();
   if (scheme && scheme !== "http" && scheme !== "https") return false;
-  return domainKey(value) !== null;
+  if (scheme && !/^https?:\/\/[^/]/i.test(value)) return false;
+  let url: URL;
+  try {
+    url = new URL(scheme ? value : `https://${value}`);
+  } catch {
+    return false;
+  }
+  if (url.username || url.password) return false;
+  const labels = url.hostname.toLowerCase().replace(/\.$/, "").split(".");
+  if (labels.length < 2 || !labels.every((label) => HOST_LABEL.test(label))) return false;
+  return TOP_LEVEL.test(labels[labels.length - 1]);
+}
+
+// How a website is saved: trimmed, and a bare domain gets "https://" in front, so "google.com" is
+// stored as "https://google.com". An address that already says http:// or https:// is kept as typed.
+// Only call it on a value isWebAddress accepts.
+export function normalizeWebsite(value: string): string {
+  const trimmed = value.trim();
+  return /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
 }
 
 // The link to render for a stored website, or null to show it as plain text.
 export function websiteHref(website: string | null): string | null {
   if (!website || !isWebAddress(website)) return null;
-  return /^https?:\/\//i.test(website) ? website : `https://${website}`;
+  return normalizeWebsite(website);
 }
 
 // Plain LF line breaks. Browsers send form text with CRLF, while "Add to notes" and the assistant
@@ -216,9 +241,13 @@ export const companyFieldsSchema = z.object({
     .max(COMPANY_LIMITS.name, `Name can be at most ${COMPANY_LIMITS.name} characters.`)
     .refine(hasNoNul, NUL_MESSAGE),
   industry: optionalText(COMPANY_LIMITS.industry, "Industry"),
-  website: optionalText(COMPANY_LIMITS.website, "Website").refine((v) => v === null || isWebAddress(v), {
-    message: "Enter a website like acme.com or https://acme.com.",
-  }),
+  // Saved with "https://" in front of a bare domain, and capped as saved, so the edit form can load it.
+  website: optionalText(COMPANY_LIMITS.website, "Website")
+    .refine((v) => v === null || isWebAddress(v), {
+      message: "Enter a website like acme.com or https://acme.com.",
+    })
+    .transform((v) => (v === null ? null : normalizeWebsite(v)))
+    .refine((v) => v === null || v.length <= COMPANY_LIMITS.website, `Website can be at most ${COMPANY_LIMITS.website} characters.`),
   notes: optionalText(COMPANY_LIMITS.notes, "Notes").transform((v) => (v === null ? null : lf(v))),
 });
 
@@ -253,13 +282,21 @@ const originalText = z
   .nullable()
   .transform((v) => (v ? lf(v) : null));
 
-export const updateCompanySchema = z.object({
-  workspaceId: id,
-  companyId: id,
-  separateFrom,
-  changes: companyFieldsSchema,
-  original: z.object({ name: z.string().max(COMPANY_LIMITS.notes), industry: originalText, website: originalText, notes: originalText }),
-});
+export const updateCompanySchema = z
+  .object({
+    workspaceId: id,
+    companyId: id,
+    separateFrom,
+    changes: companyFieldsSchema,
+    original: z.object({ name: z.string().max(COMPANY_LIMITS.notes), industry: originalText, website: originalText, notes: originalText }),
+  })
+  // A website saved before bare domains got "https://" ("acme.com") and left as it was in the form
+  // is not a change: keep the stored text, so saving another field doesn't rewrite it.
+  .transform((v) => {
+    const before = v.original.website;
+    const unchanged = before !== null && v.changes.website !== null && isWebAddress(before.trim()) && normalizeWebsite(before) === v.changes.website;
+    return unchanged ? { ...v, changes: { ...v.changes, website: before } } : v;
+  });
 
 export const companyRefSchema = z.object({ workspaceId: id, companyId: id });
 

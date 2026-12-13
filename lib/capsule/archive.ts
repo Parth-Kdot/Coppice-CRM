@@ -2,6 +2,7 @@ import { dayString } from "@/lib/dates";
 import { runAi } from "@/lib/ai/run";
 import { AI_OFF_MESSAGE } from "@/lib/ai/run";
 import { withTenant, type Tenant } from "@/lib/db";
+import { scriptedArchive } from "@/lib/demo/scripts/capsule";
 import { plantedInstruction } from "@/lib/smart-import/check";
 import type { ActionResult } from "@/lib/validation";
 import { ArchiveRead, checkSentences } from "./check";
@@ -161,7 +162,7 @@ export async function askArchive(tenant: Tenant, question: string): Promise<Acti
     system: SYSTEM,
     prompt: `<question>${maskedNote(question)}</question>\n\n<notes>\n${notesXml}\n</notes>`,
     schema: ArchiveRead,
-  });
+  }, { demo: () => scriptedArchive(terms, sent) });
   if (!read.ok) return { ok: false, error: read.error };
 
   const byId = new Map(sent.map((n) => [n.id, n]));

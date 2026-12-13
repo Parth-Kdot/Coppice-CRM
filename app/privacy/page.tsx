@@ -69,7 +69,7 @@ export default function PrivacyPage() {
 
       <LegalSection title="AI is off until an owner turns it on">
         <p>
-          AI is off by default for every workspace. The workspace owner decides whether to turn it on and how many AI calls the team may
+          AI is off by default for every workspace. The workspace owner decides whether to turn it on and how many AI credits the team may
           make in 30 days. With AI off, nothing is sent to an AI provider.
         </p>
         <p>

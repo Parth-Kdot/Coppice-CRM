@@ -147,7 +147,7 @@ describe("numbers come from the constants the code uses", () => {
   });
 
   it("AI limits: the workspace's default and range, and the window", () => {
-    expect(text("ai-limits")).toContain(`${DEFAULT_AI_LIMIT} AI calls in ${AI_WINDOW_DAYS} days`);
+    expect(text("ai-limits")).toContain(`${DEFAULT_AI_LIMIT} AI credits in ${AI_WINDOW_DAYS} days`);
     expect(text("ai-limits")).toContain(`from 0 to ${AI_LIMIT_MAX}`);
   });
 

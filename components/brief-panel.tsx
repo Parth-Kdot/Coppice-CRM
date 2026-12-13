@@ -86,7 +86,7 @@ export function BriefPanel(props: Props) {
         </h2>
         <p className="lg-hint">
           A brief on the company&apos;s official doors, read only from pages an owner approved. Every line quotes its page. {props.usage.used} of{" "}
-          {props.usage.limit} AI calls used in the last 30 days.
+          {props.usage.limit} AI credits used in the last 30 days.
         </p>
       </div>
 
@@ -147,12 +147,12 @@ export function BriefPanel(props: Props) {
             </button>
             <p className="lg-hint">
               Coppice fetches only the ticked pages, skips any whose robots.txt says no, and masks emails and phone numbers before
-              Google&apos;s AI reads them. Two AI calls.
+              Google&apos;s AI reads them. Uses two AI credits.
             </p>
           </div>
           {limitLeft < 2 && (
             <ErrorLine>
-              A brief takes two AI calls and this workspace has {Math.max(0, limitLeft)} left for the last 30 days. An owner can raise the limit in{" "}
+              A brief takes two AI credits and this workspace has {Math.max(0, limitLeft)} left for the last 30 days. An owner can raise the limit in{" "}
               <Link href={`/${props.workspaceId}/settings`} className="lg-link">
                 Settings
               </Link>

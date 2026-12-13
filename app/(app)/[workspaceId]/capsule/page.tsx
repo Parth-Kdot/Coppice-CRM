@@ -13,6 +13,7 @@ import { YearMenu } from "@/components/ledger/capsule/year-menu";
 import { plural } from "@/components/ledger/capsule/format";
 import { PageHead } from "@/components/ledger/shared";
 import { isConfigured } from "@/lib/ai/client";
+import { isDemoWorkspace } from "@/lib/demo/create";
 import { aiUsage, DAILY_ARCHIVE_QUESTIONS_PER_PERSON } from "@/lib/ai/run";
 import { requireMembershipOr404 } from "@/lib/authz";
 import { currentBoardYear, listMembers, listYears, loadCalendar, loadPlaybook, loadRecap, memberView, ownerView, PAST_YEARS, yearWindow } from "@/lib/capsule";
@@ -56,7 +57,8 @@ export default async function CapsulePage({ params, searchParams }: PageProps<"/
   const [current, today] = [await currentBoardYear(), await dbToday()];
   const recap = await loadRecap(member, current);
   const usage = await aiUsage(member);
-  const archiveOn = usage.enabled && isConfigured("groq");
+  // The try-it workspace answers from a script, so it needs no key.
+  const archiveOn = usage.enabled && (isConfigured("groq") || (await isDemoWorkspace(member.workspaceId)));
   const years = await listYears(member);
 
   // The board year the capsule section shows. An owner may open this year or one of the last few;

@@ -3,6 +3,7 @@ import { aiUsage } from "@/lib/ai/run";
 import type { Membership } from "@/lib/authz";
 import { withTenant } from "@/lib/db";
 import { isConfigured } from "@/lib/ai/client";
+import { isDemoWorkspace } from "@/lib/demo/create";
 import { planReading } from "./select";
 import { fail, handoffCompanies, isOwner, OWNER_ONLY, type Done } from "./shared";
 import { cardBody, type CardBullet, type CardFacts } from "./types";
@@ -156,7 +157,8 @@ export async function ownerView(actor: Membership, boardYearStart: number): Prom
         hidden: cards.filter((c) => c.hidden).length,
         pending: cards.filter((c) => !c.approved && !c.hidden).length,
       },
-      ai: { on: usage.enabled, configured: isConfigured("groq") },
+      // The try-it workspace needs no key: its cards are scripted (lib/demo/scripts/capsule.ts).
+      ai: { on: usage.enabled, configured: isConfigured("groq") || (await isDemoWorkspace(actor.workspaceId)) },
     },
   };
 }

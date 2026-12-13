@@ -339,7 +339,7 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
           {state !== "unavailable" && (
             <div className="lg-usage">
               <p className="lg-usage-line">
-                {ai.used} of {ai.limit} AI {ai.limit === 1 ? "request" : "requests"} used in the last {AI_WINDOW_DAYS} days.
+                {ai.used} of {ai.limit} AI {ai.limit === 1 ? "credit" : "credits"} used in the last {AI_WINDOW_DAYS} days.
               </p>
               <Meter value={ai.used} max={ai.limit} full={atLimit} />
               {atLimit && ai.limit > 0 && <p className="lg-error">Limit reached. {isOwner ? "Raise it below." : "Ask an owner to raise it."}</p>}
@@ -347,7 +347,7 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
                 <Disclosure variant="inline" summary="See what used them">
                   <p className="lg-usage-detail">
                     That is {describeAiUsage(ai.breakdown)} {describeAiFailures(ai.breakdown.failed)} {NOT_COUNTED_NOTE} Everyone in the workspace is
-                    counted. One Draft click uses two requests: one to write, one to check.
+                    counted. One Draft click uses two credits: one to write, one to check.
                   </p>
                 </Disclosure>
               )}
@@ -360,18 +360,18 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
               </p>
               {needMore.answer ? (
                 <p className="mt-1">
-                  You answered {NEED_MORE_LABEL[needMore.answer].toLowerCase()} to paying for more AI requests. Thanks, that helps decide what to build.
+                  You answered {NEED_MORE_LABEL[needMore.answer].toLowerCase()} to paying for more AI credits. Thanks, that helps decide what to build.
                 </p>
               ) : (
                 <>
-                  <p className="mt-1">Would your club pay a few dollars a month for more AI requests?</p>
+                  <p className="mt-1">Would your club pay a few dollars a month for more AI credits?</p>
                   <div className="mt-2 flex flex-wrap items-center gap-2">
                     {NEED_MORE_ANSWERS.map((answer) => (
                       <ActionForm
                         key={answer}
                         action={answerNeedMore}
                         submitLabel={NEED_MORE_LABEL[answer]}
-                        submitAriaLabel={`${NEED_MORE_LABEL[answer]}, about paying for more AI requests`}
+                        submitAriaLabel={`${NEED_MORE_LABEL[answer]}, about paying for more AI credits`}
                         successMessage="Thanks. Your answer is saved."
                         small
                       >
@@ -389,7 +389,7 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
             <ActionForm
               action={updateAiSettings}
               submitLabel="Save limit"
-              submitAriaLabel="Save AI request limit"
+              submitAriaLabel="Save AI credit limit"
               successMessage="Saved."
               savedNote
               className="lg-aiform lg-aiset"
@@ -400,8 +400,8 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
               {ai.enabled && <input type="hidden" name="enabled" value="on" />}
               <div className="lg-setrow">
                 <span className="lg-label !mb-0">Limit</span>
-                <Stepper name="limit" label={`AI requests allowed per ${AI_WINDOW_DAYS} days`} defaultValue={ai.limit} min={0} max={AI_LIMIT_MAX} step={10} />
-                <span>AI requests per {AI_WINDOW_DAYS} days</span>
+                <Stepper name="limit" label={`AI credits allowed per ${AI_WINDOW_DAYS} days`} defaultValue={ai.limit} min={0} max={AI_LIMIT_MAX} step={10} />
+                <span>AI credits per {AI_WINDOW_DAYS} days</span>
               </div>
             </ActionForm>
           )}

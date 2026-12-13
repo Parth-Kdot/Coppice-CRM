@@ -114,12 +114,16 @@ export function InviteForm({ workspaceId, action }: { workspaceId: string; works
             type="email"
             required
             maxLength={254}
-            placeholder="officer@school.edu"
+            placeholder="name@gmail.com"
             autoComplete="off"
             className="lg-input"
-            aria-describedby={`${id}-help`}
+            aria-describedby={`${id}-any ${id}-help`}
           />
         </div>
+        {/* Right under the email box, so nobody reads "Google email" as a school address only. */}
+        <p id={`${id}-any`} className="lg-hint lg-inviteform-any">
+          Any Google account works, including school accounts.
+        </p>
         {/* A segmented control, so the chosen role never looks like a second Invite button. */}
         <ChipGroup
           legend="Role"

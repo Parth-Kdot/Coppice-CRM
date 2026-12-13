@@ -2,6 +2,7 @@ import type { Prisma } from "@/generated/prisma/client";
 import { aiUsage, AI_ERROR_MESSAGES, AI_OFF_MESSAGE, isRetryableAiError, runAi } from "@/lib/ai/run";
 import type { Membership } from "@/lib/authz";
 import { withTenant } from "@/lib/db";
+import { scriptedCards } from "@/lib/demo/scripts/capsule";
 import { CardsRead, checkBullets, type DropReason } from "./check";
 import { loadFacts } from "./facts";
 import { CARD_AI_COMPANIES, OUTREACH_NOTES_PER_COMPANY } from "./limits";
@@ -214,7 +215,7 @@ export async function readCardChunk(actor: Membership, reportId: string, index: 
       system: SYSTEM,
       prompt: `Write a handoff card for each company. The notes are from the ${window.label} board year.\n\n<companies>\n${companiesXml(prompt.companies)}\n</companies>`,
       schema: CardsRead,
-    });
+    }, { demo: () => scriptedCards(prompt.companies, new Map(prompt.companies.flatMap((c) => c.notes).map((n) => [n.id, n]))) });
     if (!read.ok) {
       if (read.error === AI_ERROR_MESSAGES.rate_limited) return failed(RATE_LIMITED_MESSAGE, true);
       return failed(read.error, false, isRetryableAiError(read.error));

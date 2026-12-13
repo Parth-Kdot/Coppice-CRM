@@ -28,7 +28,7 @@ export function RecapReader({ pages, label, primary }: { pages: RecapPage[]; lab
     <>
       <button
         type="button"
-        className={`lg-btn ${primary ? "lg-btn-primary" : ""}`}
+        className={`lg-btn lg-cap-yearbtn ${primary ? "lg-btn-primary" : ""}`}
         aria-haspopup="dialog"
         data-tour="capsule-recap"
         onClick={() => {

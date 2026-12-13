@@ -6,6 +6,8 @@ import { AI_WINDOW_DAYS, aiGate, countedSince, DAILY_SCOUT_RUNS_PER_PERSON, runA
 import { keptItems } from "@/lib/ai/schema";
 import { dbNow } from "@/lib/claims";
 import { DAY_MS } from "@/lib/dates";
+import { isDemoWorkspace } from "@/lib/demo/create";
+import { demoScoutDeps, scriptedScout } from "@/lib/demo/scripts/research";
 import { isSerializationFailure, withTenant, type Tenant } from "@/lib/db";
 import { lookalikePairs } from "@/lib/duplicates";
 import { LANE_LABELS, SCOUT_PAGES_MAX } from "@/lib/limits";
@@ -79,7 +81,7 @@ const DAILY_LIMIT_ERROR = `You've run Prospect Scout ${DAILY_SCOUT_RUNS_PER_PERS
 export const SCOUT_STARTS_PER_DAY = DAILY_SCOUT_RUNS_PER_PERSON * 3;
 const STARTS_LIMIT_ERROR = `Prospect Scout has started ${SCOUT_STARTS_PER_DAY} times for you in the last 24 hours, mostly on pages it couldn't read. Check your Scout pages in Settings and try again tomorrow.`;
 const RUNNING_ERROR = "Your last Prospect Scout run is still going. Wait for it to finish, then run it again.";
-const WORKSPACE_LIMIT_ERROR = "This workspace has no AI calls left for the last 30 days. An owner can raise the limit in Settings.";
+const WORKSPACE_LIMIT_ERROR = "This workspace has no AI credits left for the last 30 days. An owner can raise the limit in Settings.";
 const BUSY_ERROR = "Too many runs were started at the same moment. Try again.";
 const STALE_SOURCE = "That page isn't on the approved list any more. Reload the page.";
 const NOT_SCOUT = "That page isn't marked for Prospect Scout. Give it a lane in Settings first.";
@@ -149,7 +151,7 @@ export async function startScout(owner: Membership, sourceIds: string[], fetchOp
   if (ids.length > SCOUT_PAGES_MAX) return { ok: false, error: `Pick at most ${SCOUT_PAGES_MAX} Scout pages.` };
 
   // Refused before any page is fetched: AI off, no key, workspace limit or this person's daily limit.
-  const gate = await aiGate(owner, "SCOUT_READ");
+  const gate = await aiGate(owner, "SCOUT_READ", { scripted: true });
   if (!gate.ok) return gate;
 
   const sources = await withTenant(owner, (tx) =>
@@ -171,7 +173,9 @@ export async function startScout(owner: Membership, sourceIds: string[], fetchOp
   let summary: ScoutSummary;
   let outcome: Outcome;
   try {
-    outcome = await buildRun(owner, chosen, approvedHosts, fetchOptions);
+    // The try-it workspace never reaches the web: it reads made-up sponsor pages (lib/demo/scripts/research.ts).
+    const options = (await isDemoWorkspace(owner.workspaceId)) ? { ...fetchOptions, deps: demoScoutDeps(chosen.map((c) => c.url)) } : fetchOptions;
+    outcome = await buildRun(owner, chosen, approvedHosts, options);
     summary = await finishRun(owner, runId, outcome);
   } catch (e) {
     await finishRun(owner, runId, { ok: false, error: "", pages: [], model: null });
@@ -200,7 +204,7 @@ async function buildRun(tenant: Tenant, chosen: Chosen[], approvedHosts: string[
   const counts = { found: 0, maybePerson: 0, dropped: 0 };
   if (read.length === 0) return { ok: true, status: "NO_PAGES", kept: [], counts, pages, model: null };
 
-  const { result: reply, reachedModel } = await runAiReached(tenant, { feature: "SCOUT_READ", system: SYSTEM, prompt: scoutPrompt(read), schema: ScoutOut }, { messages: { blocked: BLOCKED } });
+  const { result: reply, reachedModel } = await runAiReached(tenant, { feature: "SCOUT_READ", system: SYSTEM, prompt: scoutPrompt(read), schema: ScoutOut }, { messages: { blocked: BLOCKED }, demo: () => scriptedScout(read) });
   if (!reply.ok) return { ok: false, error: reply.error, pages, model: reachedModel };
 
   const checked: Map<number, ScoutPage> = new Map(

@@ -85,7 +85,7 @@ describe("the route and the usage line", () => {
     fakeGemini(groqAnswer(list()), groqAnswer(list()));
     ok(await askCopilot(OFFICER, { threadId: null, question: "one" }));
     ok(await askCopilot(OWNER, { threadId: null, question: "two" }));
-    expect(describeAiUsage(await aiBreakdown(OWNER))).toBe("2 Ask Coppice calls.");
+    expect(describeAiUsage(await aiBreakdown(OWNER))).toBe("2 Ask Coppice credits.");
   });
 });
 
@@ -526,7 +526,7 @@ describe("the limits", () => {
     await prisma.workspace.update({ where: { id: "a" }, data: { aiMonthlyLimit: 0 } });
     fakeGemini();
     const result = await ask();
-    expect(result).toMatchObject({ ok: false, error: expect.stringContaining("This workspace has used its 0 AI calls") });
+    expect(result).toMatchObject({ ok: false, error: expect.stringContaining("This workspace has used its 0 AI credits") });
     expect(calls).toHaveLength(0);
   });
 

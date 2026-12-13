@@ -18,9 +18,10 @@ import {
 } from "@/lib/onboarding-steps";
 import { focusSoon } from "./focus";
 import { Tick } from "./marks";
-import { celebrate, completeStamp } from "./motion-kit";
+import { celebrate, completeStamp, prefersReducedMotion } from "./motion-kit";
 import { useNotify } from "./providers";
 import { Drawing } from "./tour-art";
+import { runDemo, spotOf, spotsOf } from "./tour-demo";
 import { dropTourParam, FOCUSABLE, hasUnsavedInput, matches, PHONE, pickAnchor, scrollIntoBand } from "./tour-dom";
 import { autoOpenView, isEditable, placeCard } from "./tour-logic";
 import "./tour.css";
@@ -166,6 +167,14 @@ export function Tour(props: TourProps) {
   const stampPip = useRef<number | null>(null);
   const finished = useRef(false);
   const sealRef = useRef<HTMLSpanElement>(null);
+  // "Show me": the act-out running now (tour-demo.ts), stopped by anything the person does.
+  const demoRef = useRef<AbortController | null>(null);
+  const [demoing, setDemoing] = useState(false);
+  // The card whose Show me finished: its tip lights up as the "your turn" line.
+  const [shown, setShown] = useState("");
+  // The ring drawn around the highlighted control (a fixed box over the page, so its spacing is the
+  // same on every control and nothing it sits in can clip it).
+  const ringRef = useRef<HTMLDivElement | null>(null);
 
   const base = `/${workspaceId}`;
   const onRoute = useCallback(
@@ -384,11 +393,163 @@ export function Tour(props: TourProps) {
     return () => anchor.removeAttribute("data-tour-focus");
   }, [anchor]);
 
+  // A demo never outlives its card: moving on, hiding or closing stops it and puts the page back.
+  useEffect(() => {
+    return () => {
+      demoRef.current?.abort();
+      demoRef.current = null;
+      setDemoing(false);
+    };
+  }, [stepKey, view]);
+
+  // While a demo plays, any click or key press of the person's own stops it (the demo's own
+  // clicks and keys are not trusted events, so they don't).
+  useEffect(() => {
+    if (!demoing) return;
+    const stop = (event: Event) => {
+      if (event.isTrusted) demoRef.current?.abort();
+    };
+    document.addEventListener("pointerdown", stop, true);
+    document.addEventListener("keydown", stop, true);
+    document.addEventListener("wheel", stop, { capture: true, passive: true });
+    return () => {
+      document.removeEventListener("pointerdown", stop, true);
+      document.removeEventListener("keydown", stop, true);
+      document.removeEventListener("wheel", stop, true);
+    };
+  }, [demoing]);
+
+  // The ring around the control, and the lift that keeps the card (or the floating pill) clear of
+  // the notes that appear at the bottom right ("Claimed Lumen Circuits."). Both follow the page every
+  // frame while shown, so a section opening, a scroll or a note arriving moves them at once.
+  useEffect(() => {
+    if (view !== "card" && view !== "pill") return;
+    let ring = ringRef.current;
+    let ringShown = false;
+    let raf = 0;
+    let lastLift = -1;
+    let pad = 8;
+    let padTop = 8;
+    let padBottom = 8;
+    const follow = () => {
+      raf = requestAnimationFrame(follow);
+      // The ring.
+      if (anchor && anchor.isConnected && view === "card") {
+        if (!ring) {
+          ring = document.createElement("div");
+          ring.className = "lg-tour-ring";
+          ring.setAttribute("aria-hidden", "true");
+          document.body.appendChild(ring);
+          ringRef.current = ring;
+        }
+        const r = anchor.getBoundingClientRect();
+        // The same air around every control: a control with no padding of its own (a form whose
+        // fields start at its edge) gets more, so the ring never hugs its words.
+        // A panel with its own border gets a close ring just outside it. Above and below, the ring
+        // never reaches into the line next to it.
+        if (!ringShown) {
+          const css = getComputedStyle(anchor);
+          const bordered = (Number.parseFloat(css.borderLeftWidth) || 0) > 0 && css.borderLeftStyle !== "none";
+          pad = bordered ? 6 : Math.max(6, 14 - (Number.parseFloat(css.paddingLeft) || 0));
+          const room = (sibling: Element | null, above: boolean) => {
+            if (!(sibling instanceof HTMLElement)) return pad;
+            const b = sibling.getBoundingClientRect();
+            if (b.height === 0) return pad;
+            const gap = above ? r.top - b.bottom : b.top - r.bottom;
+            return gap < 0 ? pad : Math.min(pad, Math.max(3, gap - 3));
+          };
+          padTop = room(anchor.previousElementSibling, true);
+          padBottom = room(anchor.nextElementSibling, false);
+        }
+        const PAD = pad;
+        if (!ringShown) {
+          // A new control: the ring arrives there, rather than sliding over from the last page.
+          ring.dataset.jump = "";
+          ring.removeAttribute("data-on");
+        }
+        ring.style.setProperty("left", `${Math.round(r.left - PAD)}px`);
+        ring.style.setProperty("top", `${Math.round(r.top - padTop)}px`);
+        ring.style.setProperty("width", `${Math.round(r.width + PAD * 2)}px`);
+        ring.style.setProperty("height", `${Math.round(r.height + padTop + padBottom)}px`);
+        if (!ringShown) {
+          void ring.offsetWidth;
+          delete ring.dataset.jump;
+          ring.dataset.on = "";
+          ringShown = true;
+        }
+      } else if (ring && ringShown) {
+        ring.removeAttribute("data-on");
+        ringShown = false;
+      }
+      // The lift over the notes.
+      const target =
+        view === "card" ? cardRef.current : document.querySelector<HTMLElement>(".lg-tour-pill:not(.lg-tour-slot .lg-tour-pill)");
+      if (!target) return;
+      let lift = 0;
+      const box = target.getBoundingClientRect();
+      const current = Number.parseFloat(target.style.getPropertyValue("--lg-tour-lift")) || 0;
+      const top = box.top + current;
+      const bottom = box.bottom + current;
+      for (const lane of document.querySelectorAll<HTMLElement>(".lg-notes-lane, .lg-notes")) {
+        if (lane.childElementCount === 0) continue;
+        for (const note of lane.children) {
+          const n = note.getBoundingClientRect();
+          if (n.width === 0 || n.height === 0) continue;
+          const across = n.left < box.right && box.left < n.right;
+          if (across && bottom > n.top - 12 && top < n.bottom) lift = Math.max(lift, bottom - (n.top - 12));
+        }
+      }
+      // Never lifted off the top of the window.
+      lift = Math.max(0, Math.min(lift, top - 8));
+      if (Math.abs(lift - lastLift) > 0.5) {
+        lastLift = lift;
+        if (lift > 0) target.style.setProperty("--lg-tour-lift", `${Math.round(lift)}px`);
+        else target.style.removeProperty("--lg-tour-lift");
+      }
+    };
+    raf = requestAnimationFrame(follow);
+    return () => {
+      cancelAnimationFrame(raf);
+      ring?.removeAttribute("data-on");
+    };
+  }, [view, anchor]);
+
+  // The ring goes with the tour.
+  useEffect(
+    () => () => {
+      ringRef.current?.remove();
+      ringRef.current = null;
+    },
+    [],
+  );
+
   // Bring the control into view once per card (and again if it is redrawn as a new element).
+  // A control that grows just after (a section the card opened, loading its rows) is brought into
+  // view again once, while the person hasn't scrolled away themselves.
   useEffect(() => {
     if (!anchor) return;
     const raf = requestAnimationFrame(() => scrollIntoBand(anchor, cardRef.current));
-    return () => cancelAnimationFrame(raf);
+    let height = anchor.getBoundingClientRect().height;
+    let settled = false;
+    const grow = new ResizeObserver(() => {
+      const now = anchor.getBoundingClientRect().height;
+      if (!settled && now > height + 40) scrollIntoBand(anchor, cardRef.current);
+      height = now;
+    });
+    grow.observe(anchor);
+    const stop = (event: Event) => {
+      if (event.isTrusted) settled = true;
+    };
+    const timer = window.setTimeout(() => (settled = true), 2500);
+    window.addEventListener("wheel", stop, { passive: true });
+    window.addEventListener("touchmove", stop, { passive: true });
+    return () => {
+      cancelAnimationFrame(raf);
+      grow.disconnect();
+      window.clearTimeout(timer);
+      window.removeEventListener("wheel", stop);
+      window.removeEventListener("touchmove", stop);
+    };
   }, [anchor, stepKey]);
 
   // Place the coach card beside its control (desktop), through the CSSOM (the style policy allows it).
@@ -396,14 +557,49 @@ export function Tour(props: TourProps) {
     const card = cardRef.current;
     if (!card || view !== "card" || !step || step.kind === "welcome") return;
     const place = () => {
-      const r = anchor && step.kind === "coach" ? anchor.getBoundingClientRect() : null;
-      const at = placeCard({
-        anchor: r ? { top: r.top, left: r.left, width: r.width, height: r.height } : null,
-        card: { width: card.offsetWidth, height: card.offsetHeight },
-        viewport: { width: window.innerWidth, height: window.innerHeight },
-        phone: matches(PHONE),
-      });
+      let r = anchor && step.kind === "coach" ? anchor.getBoundingClientRect() : null;
+      const size = { width: card.offsetWidth, height: card.offsetHeight };
+      const viewport = { width: window.innerWidth, height: window.innerHeight };
+      const phone = matches(PHONE);
+      let at = placeCard({ anchor: r ? { top: r.top, left: r.left, width: r.width, height: r.height } : null, card: size, viewport, phone });
+      // A big control docks the card in the corner. When the button the card is about sits under
+      // that corner (Claim, at the right of Fresh leads), the card goes beside that button instead.
+      if (at.place === "dock" && anchor && step.kind === "coach" && step.spot) {
+        const spot = spotOf(step, anchor);
+        const s = spot.getBoundingClientRect();
+        const dock = { left: viewport.width - 24 - size.width, top: viewport.height - 24 - size.height };
+        const covered = spot !== anchor && s.right > dock.left && s.bottom > dock.top && s.top < viewport.height - 24;
+        if (covered) {
+          const near = placeCard({ anchor: { top: s.top, left: s.left, width: s.width, height: s.height }, card: size, viewport, phone });
+          if (near.place === "beside") {
+            at = near;
+            r = s;
+          }
+        }
+      }
       card.dataset.place = at.place;
+      // Docked: the bottom corner that covers less of the control (a tall form on the right of a
+      // company page gets the card at the bottom left, over the company's details instead).
+      delete card.dataset.dock;
+      if (at.place === "dock" && r) {
+        const spine = document.querySelector(".lg-spine")?.getBoundingClientRect().right ?? 0;
+        const top = viewport.height - 24 - size.height;
+        const over = (box: DOMRect, left: number) => {
+          const w = Math.max(0, Math.min(left + size.width, box.right) - Math.max(left, box.left));
+          const h = Math.max(0, Math.min(viewport.height - 24, box.bottom) - Math.max(top, box.top));
+          return w * h;
+        };
+        // The button the card is about matters most; then how much of the control is covered, by a
+        // clear margin, since the right corner is where people expect the card.
+        // Every button like it counts (all the Claim buttons down Fresh leads), not only the first.
+        const spots = step.kind === "coach" && anchor ? spotsOf(step, anchor).map((el) => el.getBoundingClientRect()) : [];
+        const leftX = spine + 24;
+        const rightX = viewport.width - 24 - size.width;
+        const spotLeft = spots.reduce((n, box) => n + over(box, leftX), 0);
+        const spotRight = spots.reduce((n, box) => n + over(box, rightX), 0);
+        const goLeft = spotLeft !== spotRight ? spotLeft < spotRight : over(r, leftX) < over(r, rightX) * 0.6;
+        if (goLeft) card.dataset.dock = "left";
+      }
       // The bottom sheet covers the end of the page: the page gets that much room after its end
       // (tour.css), so a control near the bottom of a short page can still scroll above the sheet.
       const root = document.documentElement;
@@ -414,12 +610,17 @@ export function Tour(props: TourProps) {
         delete root.dataset.tourSheet;
         root.style.removeProperty("--lg-tour-sheet");
       }
-      if (at.place === "beside") {
+      if (at.place === "beside" && r) {
         card.style.setProperty("left", `${Math.round(at.left)}px`);
         card.style.setProperty("top", `${Math.round(at.top)}px`);
+        // The small notch on the card's edge that points at the control.
+        card.dataset.arrow = at.top >= r.top + r.height ? "up" : "down";
+        const x = Math.min(Math.max(r.left + Math.min(r.width / 2, 48) - at.left, 22), card.offsetWidth - 22);
+        card.style.setProperty("--lg-tour-arrow-x", `${Math.round(x)}px`);
       } else {
         card.style.removeProperty("left");
         card.style.removeProperty("top");
+        delete card.dataset.arrow;
       }
     };
     place();
@@ -435,6 +636,8 @@ export function Tour(props: TourProps) {
     window.addEventListener("resize", replace);
     const resize = new ResizeObserver(replace);
     resize.observe(card);
+    // The control can grow after the card is placed (Fresh leads loading its rows).
+    if (anchor) resize.observe(anchor);
     return () => {
       cancelAnimationFrame(raf);
       window.removeEventListener("scroll", replace, { capture: true });
@@ -570,10 +773,47 @@ export function Tour(props: TourProps) {
           : step.body;
   // Draw the control when it can't be shown: not on this page, or no company page to go to.
   const drawing = step.kind === "coach" && !anchor && step.illustration;
+  // "Show me": the ring pulses, the control comes into view, and the card's demo plays on the real
+  // page (tour-demo.ts), then puts everything back. Pressed while playing, it stops.
   const showMe = () => {
     if (!anchor) return;
-    const target = anchor.matches(FOCUSABLE) ? anchor : anchor.querySelector<HTMLElement>(FOCUSABLE);
-    focusSoon(target ?? anchor);
+    if (demoRef.current) {
+      demoRef.current.abort();
+      demoRef.current = null;
+      setDemoing(false);
+      return;
+    }
+    const ring = ringRef.current;
+    if (ring) {
+      ring.removeAttribute("data-pulse");
+      void ring.offsetWidth;
+      ring.dataset.pulse = "";
+    }
+    scrollIntoBand(anchor, cardRef.current);
+    const controller = new AbortController();
+    demoRef.current = controller;
+    setDemoing(true);
+    const key = stepKey;
+    const from = cardRef.current?.querySelector<HTMLElement>("[data-show-me]") ?? null;
+    const reduced = prefersReducedMotion();
+    void (async () => {
+      let target: HTMLElement | null = null;
+      try {
+        // Let a scroll into view settle before the pointer sets off.
+        await new Promise((resolve) => window.setTimeout(resolve, reduced ? 0 : 380));
+        if (!controller.signal.aborted) target = await runDemo({ step, anchor, from, signal: controller.signal, reduced });
+      } finally {
+        if (demoRef.current === controller) {
+          demoRef.current = null;
+          setDemoing(false);
+        }
+      }
+      if (!target || controller.signal.aborted) return;
+      setShown(key);
+      // Your turn: focus goes to the control the card is about.
+      const focusable = target.matches(FOCUSABLE) ? target : target.querySelector<HTMLElement>(FOCUSABLE);
+      if (focusable) focusable.focus({ preventScroll: true });
+    })();
   };
 
   return (
@@ -634,8 +874,11 @@ export function Tour(props: TourProps) {
               {ROUTE_LABELS[step.route as TourRoute]}
             </button>
           ) : anchor ? (
-            <button type="button" className="lg-linkbtn" onClick={showMe}>
-              {step.tryLabel ?? "Show me"}
+            <button type="button" className="lg-btn lg-btn-sm lg-tour-showme" onClick={showMe} data-show-me="" aria-pressed={demoing}>
+              <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" className="lg-tour-showme-icon">
+                {demoing ? <rect x="2.5" y="2.5" width="7" height="7" rx="1" fill="currentColor" /> : <path d="M3 1.8v8.4L10 6 3 1.8Z" fill="currentColor" />}
+              </svg>
+              {demoing ? "Stop" : shown === stepKey ? "Show me again" : "Show me"}
             </button>
           ) : null}
           {step.link && hrefOf(step.link.route) && (
@@ -643,6 +886,13 @@ export function Tour(props: TourProps) {
               {step.link.label}
             </button>
           )}
+        </p>
+      )}
+      {step.kind === "coach" && step.tip && anchor && (
+        // The faint line of what to try: it lights up once Show me has played ("your turn").
+        <p className="lg-tour-tip" data-fresh={shown === stepKey || undefined}>
+          <span className="lg-tour-tip-lead">{shown === stepKey ? "Your turn. " : "Tip: "}</span>
+          {step.tip}
         </p>
       )}
       <div className="lg-tour-actions">

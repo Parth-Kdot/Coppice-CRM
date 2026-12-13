@@ -780,7 +780,7 @@ describe("2b: reading a chunk of cards (recorded Groq replies)", () => {
     await prisma.workspace.update({ where: { id: "a" }, data: { aiMonthlyLimit: 0 } });
     fakeGemini();
     const started = await startOk();
-    expect(await chunk(started.reportId, 0)).toMatchObject({ ok: false, error: expect.stringContaining("has used its 0 AI calls"), rateLimited: false });
+    expect(await chunk(started.reportId, 0)).toMatchObject({ ok: false, error: expect.stringContaining("has used its 0 AI credits"), rateLimited: false });
     expect(calls).toHaveLength(0);
   });
 
@@ -1567,7 +1567,7 @@ describe("the Time Capsule shows up in the AI usage", () => {
     ok(await ask2("career fair"));
     const { aiBreakdown } = await import("@/lib/ai/run");
     const breakdown = await aiBreakdown(OWNER);
-    expect(breakdown.parts.map((p) => p.label)).toEqual(["2 Time Capsule calls"]);
+    expect(breakdown.parts.map((p) => p.label)).toEqual(["2 Time Capsule credits"]);
     expect(breakdown.total).toBe(2);
   });
 });

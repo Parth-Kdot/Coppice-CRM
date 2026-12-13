@@ -5,6 +5,8 @@ import { AI_WINDOW_DAYS, aiGate, countedSince, DAILY_BRIEFS_PER_PERSON, runAi } 
 import { promptSafe } from "@/lib/ai/text";
 import { dbNow } from "@/lib/claims";
 import { DAY_MS } from "@/lib/dates";
+import { isDemoWorkspace } from "@/lib/demo/create";
+import { demoBriefDeps, scriptedBrief, scriptedPassages } from "@/lib/demo/scripts/research";
 import { isStale, verifiedFacts } from "@/lib/facts";
 import { isSerializationFailure, withTenant, type Tenant } from "@/lib/db";
 import { domainKey } from "@/lib/duplicates";
@@ -78,7 +80,7 @@ const RESERVE_ATTEMPTS = 5;
 
 const DAILY_LIMIT_ERROR = `You've asked for ${DAILY_BRIEFS_PER_PERSON} research briefs in the last 24 hours. Try again tomorrow.`;
 const RUNNING_ERROR = "Your last brief is still being prepared. Wait for it to finish, then ask again.";
-const WORKSPACE_LIMIT_ERROR = "A brief takes two AI calls, and this workspace has fewer left for the last 30 days. An owner can raise the limit in Settings.";
+const WORKSPACE_LIMIT_ERROR = "A brief takes two AI credits, and this workspace has fewer left for the last 30 days. An owner can raise the limit in Settings.";
 const BUSY_ERROR = "Too many briefs were asked for at the same moment. Try again.";
 
 // Takes this person's slot before anything is fetched: in one serializable transaction, count
@@ -125,7 +127,7 @@ async function reserveBrief(tenant: Tenant, companyId: string): Promise<ActionRe
 
 export async function requestBrief(tenant: Tenant, companyId: string, sourceIds: string[], fetchOptions: FetchOptions = {}): Promise<ActionResult<BriefView>> {
   // Refused before any page is fetched: AI off, no key, workspace limit or this person's daily limit.
-  const gate = await aiGate(tenant, "RESEARCH_READ");
+  const gate = await aiGate(tenant, "RESEARCH_READ", { scripted: true });
   if (!gate.ok) return gate;
 
   const { company, sources } = await withTenant(tenant, async (tx) => ({
@@ -148,7 +150,9 @@ export async function requestBrief(tenant: Tenant, companyId: string, sourceIds:
     // The verified facts that name a tier or price, read outside any transaction, for the
     // suggested ask. Only their text reaches the writing call.
     const tiers = tierFacts(await verifiedFacts(tenant), await dbNow());
-    const outcome = await buildBrief(tenant, company, chosen.map((s) => (s as { url: string }).url), approvedHosts, tiers, fetchOptions);
+    // The try-it workspace never reaches the web: it reads made-up sample pages (lib/demo/scripts/research.ts).
+    const options = (await isDemoWorkspace(tenant.workspaceId)) ? { ...fetchOptions, deps: demoBriefDeps(company.name) } : fetchOptions;
+    const outcome = await buildBrief(tenant, company, chosen.map((s) => (s as { url: string }).url), approvedHosts, tiers, options);
     await finishBrief(tenant, briefId, outcome);
     if (!outcome.ok) return { ok: false, error: outcome.error };
   } catch (e) {
@@ -191,7 +195,7 @@ async function buildBrief(
     system: READ_SYSTEM,
     prompt: `<company>\nName: ${promptSafe(company.name)}\nWebsite: ${promptSafe(company.website ?? "unknown")}\n</company>\n\n${document}\n\nList the passages about the company's official channels.`,
     schema: Passages,
-  }, { messages: { blocked: BLOCKED } });
+  }, { messages: { blocked: BLOCKED }, demo: () => scriptedPassages(read, company.name) });
   if (!reading.ok) return { ok: false, error: reading.error, records };
   const passages = checkPassages(reading.data.passages, pages, company.name);
   if (passages.length === 0) return { ok: true, status: "READY", sections: NOTHING, records, model: reading.model };
@@ -201,7 +205,7 @@ async function buildBrief(
     system: WRITE_SYSTEM,
     prompt: writingPrompt(company.name, passages, tiers),
     schema: BriefOut,
-  }, { messages: { blocked: BLOCKED } });
+  }, { messages: { blocked: BLOCKED }, demo: () => scriptedBrief(passages, company.name, tiers.length) });
   if (!writing.ok) return { ok: false, error: writing.error, records };
   const out = writing.data;
   const context = { passages, pages, company: company.name };

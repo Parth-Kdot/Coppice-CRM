@@ -4,6 +4,7 @@ import { runAi, type AiRunError } from "@/lib/ai/run";
 import { maskContactDetails } from "@/lib/ai/text";
 import { mixedScriptWords, numberWordIn, RANKING } from "@/lib/ai/words";
 import { dbNow } from "@/lib/claims";
+import { scriptedScorecard } from "@/lib/demo/scripts/narrative";
 import { withTenant, type Tenant } from "@/lib/db";
 import { buildFactTable, factKeys, hasOutreach, TOO_EARLY, type Fact, type FactTable } from "@/lib/scorecard/facts";
 import { factsHash } from "@/lib/scorecard/hash";
@@ -327,7 +328,7 @@ export async function explainScorecard(member: Membership): Promise<ActionResult
   const result = await runAi(
     member,
     { feature: "SCORECARD_EXPLAIN", system: SCORECARD_SYSTEM, prompt: scorecardPrompt(table), schema: scorecardReplySchema },
-    { accept: acceptNarrative(table) },
+    { accept: acceptNarrative(table), demo: () => scriptedScorecard(table) },
   );
   if (!result.ok) return result;
 

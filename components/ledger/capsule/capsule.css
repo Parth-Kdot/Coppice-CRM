@@ -1,3 +1,13 @@
+/* "Open your year" (recap-reader.tsx): a border of color that flows around the button, the one
+   bright thing on the page, since what it opens is the year's celebration. The fill stays the
+   button's own; the color is a conic gradient behind it, turned by an animated angle. Under reduced
+   motion it holds still. */
+@property --lg-yearspin {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+
 /* ==========================================================================================
    Ledger, the Time Capsule. Built on the panels, tables and buttons of pages.css and ledger.css.
    The recap is a run of story cards in the ledger's inks, each with a big serif figure, a line and a
@@ -1406,5 +1416,58 @@
   .lg-cap-stepbtn,
   .lg-cap-close {
     min-height: 44px;
+  }
+}
+
+@layer components {
+  .lg-btn.lg-cap-yearbtn {
+    --lg-yearfill: var(--sheet);
+    position: relative;
+    isolation: isolate;
+    border: 2px solid transparent;
+    background:
+      linear-gradient(var(--lg-yearfill), var(--lg-yearfill)) padding-box,
+      conic-gradient(from var(--lg-yearspin), #e0565b, #e8a33d, #d9cf45, #5fb36b, #3fa4c4, #6f6fd8, #b65fc8, #e0565b) border-box;
+    animation: lg-yearspin 3.2s linear infinite;
+  }
+  .lg-cap-yearbtn.lg-btn-primary {
+    --lg-yearfill: var(--moss);
+  }
+  /* A soft glow of the same colors behind the button. */
+  .lg-cap-yearbtn::after {
+    content: "";
+    position: absolute;
+    inset: -3px;
+    z-index: -1;
+    border-radius: 6px;
+    background: conic-gradient(from var(--lg-yearspin), #e0565b, #e8a33d, #d9cf45, #5fb36b, #3fa4c4, #6f6fd8, #b65fc8, #e0565b);
+    filter: blur(8px);
+    opacity: 0.35;
+    animation: lg-yearspin 3.2s linear infinite;
+    transition: opacity 200ms ease;
+  }
+  .lg-cap-yearbtn:hover:not(:disabled) {
+    border-color: transparent !important;
+    background:
+      linear-gradient(var(--lg-yearfill), var(--lg-yearfill)) padding-box,
+      conic-gradient(from var(--lg-yearspin), #e0565b, #e8a33d, #d9cf45, #5fb36b, #3fa4c4, #6f6fd8, #b65fc8, #e0565b) border-box !important;
+  }
+  .lg-cap-yearbtn.lg-btn-primary:hover:not(:disabled) {
+    --lg-yearfill: var(--moss-2);
+  }
+  .lg-cap-yearbtn:hover::after {
+    opacity: 0.6;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .lg-cap-yearbtn,
+    .lg-cap-yearbtn::after {
+      animation: none;
+    }
+  }
+}
+
+@keyframes lg-yearspin {
+  to {
+    --lg-yearspin: 360deg;
   }
 }

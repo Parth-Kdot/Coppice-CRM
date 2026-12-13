@@ -199,7 +199,7 @@ export function StepReading({ workspaceId, year, view, locked }: { workspaceId: 
         {plural(view.report.companies, "company", "companies")} with outreach in {view.report.label} {view.report.companies === 1 ? "is" : "are"} in this handoff.
         {outsideLine(view.outside)}
         {canRead ? ` AI reads the notes for up to ${CARD_AI_COMPANIES} companies. The rest, and any company with no notes, get facts only.` : " Every card is made from facts only."}
-        {started && started.callsLeft !== null && started.callsLeft < total && ` The workspace has ${started.callsLeft} AI requests left in its 30 days, fewer than the ${total} this takes.`}
+        {started && started.callsLeft !== null && started.callsLeft < total && ` The workspace has ${plural(started.callsLeft, "AI credit", "AI credits")} left in its 30 days, fewer than the ${total} this takes.`}
       </p>
 
       {/* Progress only means something while AI can read: with AI off there is nothing to count. */}

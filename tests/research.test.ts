@@ -408,7 +408,7 @@ describe("requestBrief", () => {
   it("needs two AI calls left in the workspace's limit", async () => {
     await prisma.workspace.update({ where: { id: "a" }, data: { aiMonthlyLimit: 1 } });
     const net = web();
-    expect(await ask(OWNER, [careersId], net)).toMatchObject({ ok: false, error: expect.stringContaining("two AI calls") });
+    expect(await ask(OWNER, [careersId], net)).toMatchObject({ ok: false, error: expect.stringContaining("two AI credits") });
     expect(net.requests).toEqual([]);
   });
 

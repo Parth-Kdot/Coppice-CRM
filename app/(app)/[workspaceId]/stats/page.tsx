@@ -225,7 +225,7 @@ export default async function StatsPage({ params, searchParams }: PageProps<"/[w
           changed={explained.changed}
           dropped={explained.narrative?.dropped ?? 0}
           canAsk={aiOn}
-          limitLine={aiOn && usage.used >= usage.limit ? `This workspace has used its ${usage.limit} AI requests for the last ${AI_WINDOW_DAYS} days.` : null}
+          limitLine={aiOn && usage.used >= usage.limit ? `This workspace has used its ${usage.limit} AI credits for the last ${AI_WINDOW_DAYS} days.` : null}
         />
       )}
 
