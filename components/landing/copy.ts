@@ -217,7 +217,7 @@ export const AI = {
 
 // Your agents: connecting Claude, ChatGPT, Cursor or another assistant over MCP, then the design
 // philosophy from the launch talk. The tool count and the size figures were measured from
-// Code Mode's numbers match the Settings page, measured in lib/agent/code-mode.ts (about 14,200 tokens for every tool, about 350 for Code Mode's two).
+// Code Mode's numbers match the Settings page, measured in lib/agent/code-mode.ts (about 14,000 tokens for every tool, about 350 for Code Mode's two).
 export const AGENTS = {
   eyebrow: "Connect your agents",
   headline: "Your agent gets the same doors you do.",

@@ -33,7 +33,7 @@ export function codeModeCost(): CodeModeCost {
   const codeRaw = listed(all.filter((tool) => CODE_MODE_TOOLS.has(tool.name)));
   cached = {
     tools: all.length,
-    allTokens: roundTo(allRaw, 100),
+    allTokens: roundTo(allRaw, 1000),
     codeModeTokens: roundTo(codeRaw, 50),
     percentSaved: Math.floor((1 - codeRaw / allRaw) * 100),
   };
