@@ -24,6 +24,7 @@ import {
   mcpListMembersSchema,
   mcpListMyClaimsSchema,
   mcpListTemplatesSchema,
+  mcpListResearchSourcesSchema,
   mcpLogOutreachSchema,
   mcpMarkReplySchema,
   mcpUnmarkReplySchema,
@@ -67,6 +68,9 @@ const INSTRUCTIONS = [
   "Only change things the person asked for. Ask before moving a company to COMMITTED or DECLINED.",
   "Ask the person before anything marked destructive or that needs confirm: true, and send confirm: true only after they agree.",
   "Coppice sends no email itself: logging outreach records what the person did.",
+  "Follow-up dates are days in the club's time zone: read nextFollowUpOn (YYYY-MM-DD), not the UTC timestamp.",
+  "When a refusal has a nextStep, that is Coppice's own advice for what to do next.",
+  "Member invites, roles, the claim window and the AI and assistant switches are owner settings in the Coppice app; assistants can read them but not change them, and no tool calls an AI model.",
   "To save context, search_tools finds the tools for a task and call_tool runs one by name, with the same rules.",
   tools.UNTRUSTED_NOTICE,
 ].join(" ");
@@ -313,7 +317,7 @@ function registerCompanyTools(server: ToolRegistry, principal: McpPrincipal) {
     "get_follow_up_queue",
     {
       title: "Follow-up queue",
-      description: "Open companies whose follow-up date has arrived, most overdue first, optionally with never-contacted leads. Use cursor for more.",
+      description: "Open companies whose follow-up date has arrived (today included), most overdue first, optionally with never-contacted leads, plus needsAnOwner: Replied or In conversation companies nobody holds. Use cursor for more.",
       inputSchema: mcpQueueSchema,
       annotations: READ,
     },
@@ -541,8 +545,8 @@ function registerKnowledgeTools(server: ToolRegistry, principal: McpPrincipal) {
     "list_research_sources",
     {
       title: "List research sources",
-      description: "The approved pages that research briefs may read. Owners always see them; officers only while AI is on.",
-      inputSchema: mcpWorkspaceSchema,
+      description: "The approved pages that research briefs may read, with the ones marked for Prospect Scout. Owners always see them; officers only while AI is on. Use cursor for more.",
+      inputSchema: mcpListResearchSourcesSchema,
       annotations: READ,
     },
     (args) => tools.guarded(() => tools.listResearchSourcesTool(principal, args)),

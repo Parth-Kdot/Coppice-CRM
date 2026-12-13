@@ -1,6 +1,7 @@
 import type { z } from "zod";
 import { AuthzError, checkMembership, type Membership } from "@/lib/authz";
 import { claimState } from "@/lib/claims";
+import { dayString } from "@/lib/dates";
 import { prisma, withTenant } from "@/lib/db";
 import { COMPANY_ARCHIVED, notFoundMessage, OWNERS_ONLY } from "@/lib/messages";
 import { WRITE_SCOPE } from "@/lib/mcp/config";
@@ -34,6 +35,11 @@ export const untrusted = (value: string | null | undefined): Untrusted => (value
 
 export const iso = (date: Date | null) => date?.toISOString() ?? null;
 
+// A follow-up date as the app means it: a day in the club's time zone (lib/dates.ts), stored as
+// local midnight. The timestamp alone reads as the day before for anyone west of it, and its UTC
+// hour moves with daylight saving time, so every answer also gives the plain day.
+export const followUpFields = (date: Date | null) => ({ nextFollowUpOn: date ? dayString(date) : null, nextFollowUpAt: iso(date) });
+
 export function ok(payload: Record<string, unknown>): ToolResult {
   return { content: [{ type: "text", text: JSON.stringify({ notice: UNTRUSTED_NOTICE, ...payload }, null, 2) }] };
 }
@@ -44,9 +50,42 @@ export function fail(message: string): ToolResult {
 
 // A refusal from lib/claims.ts can name people ("Sam has claimed this company until ..."), and a member
 // chooses their own display name, so the message is wrapped as untrusted like any other text.
-export function refusedBy(error: string): ToolResult {
-  return { content: [{ type: "text", text: JSON.stringify({ notice: UNTRUSTED_NOTICE, error: untrusted(error) }, null, 2) }], isError: true };
+//
+// Because the whole message is wrapped, an assistant may rightly ignore any advice inside it, and
+// some of that advice is worded for the web app ("Tick that those are right"). So known refusals
+// also get `nextStep`: Coppice's own words, never quoting member text, naming the MCP way forward.
+const NEXT_STEPS: [RegExp, string][] = [
+  [/^Claim this company before logging outreach\./, "Call claim_company first, then log_outreach again with the same arguments."],
+  [
+    / claimed this first\. It's theirs until | has claimed this company until /,
+    "Another member holds this company. Ask the person to check with them. An owner can call release_claim with force: true (and confirm: true after the person agrees) to give it back.",
+  ],
+  [
+    /^You haven't claimed this company\.$/,
+    "release_claim without force only gives back your own claim; get_company shows who holds it. An owner can send force: true, with confirm: true after the person agrees.",
+  ],
+  [/^End the experiment first\.$/, "Call end_experiment with confirm: true after the person picks the template to keep (get_stats shows the running experiment), then try again."],
+  [
+    /^Some rows would import as Committed or Declined\./,
+    "Show the person which rows the preview puts in Committed or Declined. If they agree, call run_import again with mapping.closedConfirmed: true.",
+  ],
+  [/^The column choices don't match this file\./, "Call preview_import again and send its mapping and seen to run_import unchanged."],
+  [/^This company is archived\./, "If the person wants it back, call set_company_archived with archived: false first."],
+  [/^This clientKey was already used/, "Make a new clientKey (a fresh UUID) for each new outreach entry."],
+];
+
+export function nextStepFor(error: string): string | null {
+  return NEXT_STEPS.find(([pattern]) => pattern.test(error))?.[1] ?? null;
 }
+
+export function refusedBy(error: string): ToolResult {
+  const nextStep = nextStepFor(error);
+  const body = { notice: UNTRUSTED_NOTICE, error: untrusted(error), ...(nextStep ? { nextStep } : {}) };
+  return { content: [{ type: "text", text: JSON.stringify(body, null, 2) }], isError: true };
+}
+
+export const CLIENT_KEY_REUSED =
+  "This clientKey was already used for an outreach entry on another company, so nothing was saved. Make a new clientKey (a fresh UUID) for each new entry.";
 
 // A lib function's answer as a tool result: its refusal wrapped, or what `onSuccess` makes of its
 // data (which may record the activity row first, so it can be async).
@@ -221,3 +260,7 @@ export function claimInfo(claim: Claim, now: Date, userId: string) {
   if (state === "free" || state === "expired") return { state: "free" };
   return { state: state === "mine" ? "held by you" : "held by someone else", holder: untrusted(claim.claimedBy?.name), until: iso(claim.claimExpiresAt) };
 }
+
+// What assistants can read but never change (a standing decision: owner settings stay in the app).
+export const SETTINGS_NOTE =
+  "Inviting or removing members, roles, the claim window, and turning AI or assistants on or off are done by an owner in Coppice under Settings. Assistants can read them but not change them.";

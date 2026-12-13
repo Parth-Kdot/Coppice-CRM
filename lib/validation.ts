@@ -890,6 +890,7 @@ export const mcpSetFactVerifiedSchema = z.object({
 });
 
 export const mcpListTemplatesSchema = z.object({ workspaceId: mcpWorkspace, cursor: mcpCursor });
+export const mcpListResearchSourcesSchema = z.object({ workspaceId: mcpWorkspace, cursor: mcpCursor });
 
 export const mcpSaveTemplateSchema = z.object({
   workspaceId: mcpWorkspace,

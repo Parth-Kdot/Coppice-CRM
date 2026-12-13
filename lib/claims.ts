@@ -489,3 +489,16 @@ export async function releaseForArchive(tx: Tx, actor: Membership, companyId: st
   }
   return null;
 }
+
+// How many live claims each member holds (a claim that ran out is not counted), for list_members.
+export async function liveClaimCounts(tenant: Tenant): Promise<Map<string, number>> {
+  const now = await dbNow();
+  const rows = await withTenant(tenant, (tx) =>
+    tx.company.groupBy({
+      by: ["claimedById"],
+      where: { workspaceId: tenant.workspaceId, archivedAt: null, claimedById: { not: null }, claimExpiresAt: { gt: now } },
+      _count: { _all: true },
+    }),
+  );
+  return new Map(rows.map((r) => [r.claimedById as string, r._count._all]));
+}

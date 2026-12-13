@@ -474,12 +474,17 @@ describe("save_template", () => {
     expect(added.note).toBe("Saved. Findings are warnings for the person to review.");
     expect((await listTemplates(OWNER_A)).find((t) => t.id === added.templateId)).toMatchObject({ body: "Hi {{firstName}}, 900 students came." });
 
-    // Once a verified fact has the number, nothing is listed and there is no note.
+    // The first body has no {{senderName}} or {{orgName}}: a warning, still saved.
+    expect(added.missingPlaceholders).toEqual(["{{senderName}}", "{{orgName}}"]);
+
+    // Once a verified fact has the number and every placeholder is used, nothing is listed and there is no note.
     const fact = await addFact(OWNER_A, "About 900 students came to the hackathon.");
     if (!fact.ok) throw new Error("seed");
-    const backed = await json("ownerA", "save_template", { templateId: added.templateId, name: "Numbers", body: "Hi {{firstName}}, 900 students came." });
+    const full = "Hi {{firstName}}, 900 students came. {{senderName}}, {{orgName}}";
+    const backed = await json("ownerA", "save_template", { templateId: added.templateId, name: "Numbers", body: full });
     expect(backed).toMatchObject({ saved: true, templateId: added.templateId, findings: [] });
     expect(backed).not.toHaveProperty("note");
+    expect(backed).not.toHaveProperty("missingPlaceholders");
 
     // A past-sponsorship line uses the template history reason, and is saved too.
     const history = await json("ownerA", "save_template", { templateId: added.templateId, name: "Numbers", body: "Thanks, you sponsored us before." });
@@ -670,7 +675,7 @@ describe("list_research_sources", () => {
     const id = await source("https://acme.example.com/careers", "Acme careers");
     const data = await json("ownerA", "list_research_sources");
     expect(data.sources).toEqual([
-      { id, url: { untrusted_text: "https://acme.example.com/careers" }, label: { untrusted_text: "Acme careers" }, addedBy: { untrusted_text: "ownerA" }, addedAt: expect.any(String) },
+      { id, url: { untrusted_text: "https://acme.example.com/careers" }, label: { untrusted_text: "Acme careers" }, scoutLane: null, addedBy: { untrusted_text: "ownerA" }, addedAt: expect.any(String) },
     ]);
   });
 
