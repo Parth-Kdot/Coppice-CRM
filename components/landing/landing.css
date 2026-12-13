@@ -1011,6 +1011,250 @@ html.lenis body {
   }
 }
 
+/* ---------- Your agents: MCP beside an example exchange, then the design philosophy ---------- */
+.ld-agents-grid {
+  align-items: start;
+}
+.ld-agents-copy {
+  grid-column: 1 / span 6;
+}
+.ld-agents-copy .ld-h2 {
+  margin-top: 10px;
+}
+.ld-agents-copy .ld-sub {
+  margin-top: 16px;
+  color: var(--ink);
+}
+.ld-agents-points {
+  list-style: none;
+  margin-top: 26px;
+  border-bottom: 1px solid var(--edge);
+}
+.ld-agents-points li {
+  padding: 14px 0;
+  border-top: 1px solid var(--edge);
+}
+.ld-agents-points .ld-h4 {
+  font-family: var(--font-sans);
+  font-weight: 600;
+  font-size: var(--fs-3);
+}
+.ld-agents-points p {
+  margin-top: 2px;
+  color: var(--ink-2);
+  font-size: var(--fs-2);
+}
+.ld-agents-more {
+  border-bottom: 1px solid var(--edge);
+}
+.ld-agents-more summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 48px;
+  padding: 12px 0;
+  cursor: pointer;
+  list-style: none;
+  font-weight: 600;
+  color: var(--moss);
+}
+.ld-agents-more summary::-webkit-details-marker {
+  display: none;
+}
+.ld-agents-more summary:hover {
+  color: var(--ink);
+}
+.ld-agents-more summary:focus-visible {
+  outline: 2px solid var(--moss);
+  outline-offset: 3px;
+}
+.ld-agents-more[open] .ld-more-chevron {
+  transform: rotate(180deg);
+}
+.ld-agents-more dl {
+  display: grid;
+  gap: 14px;
+  padding: 4px 0 20px;
+}
+.ld-agents-more dl > div {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr);
+  column-gap: 16px;
+}
+.ld-agents-more dt {
+  font-weight: 600;
+  font-size: var(--fs-2);
+}
+.ld-agents-more dd {
+  color: var(--ink-2);
+  font-size: var(--fs-2);
+}
+.ld-agents-link {
+  margin-top: 24px;
+}
+.ld-agents-mock {
+  grid-column: 8 / -1;
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  margin-top: 8px;
+  position: sticky;
+  top: 96px;
+  align-self: start;
+}
+.ld-chat {
+  display: grid;
+  gap: 14px;
+}
+.ld-chat-you {
+  justify-self: end;
+  max-width: 88%;
+  padding: 10px 14px;
+  border-radius: 14px 14px 4px 14px;
+  background: var(--paper-2);
+  border: 1px solid var(--rule);
+  font-size: var(--fs-2);
+}
+.ld-chat-calls {
+  list-style: none;
+  display: grid;
+  gap: 6px;
+}
+.ld-chat-calls li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  padding: 8px 12px;
+  border-left: 2px solid var(--moss);
+  background: var(--paper);
+  font-size: var(--fs-1);
+  color: var(--ink-2);
+}
+.ld-chat-calls code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: var(--fs-1);
+  font-weight: 600;
+  color: var(--moss);
+}
+.ld-chat-reply p {
+  margin-top: 6px;
+  font-size: var(--fs-2);
+}
+.ld-chat-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--fs-1);
+  font-weight: 600;
+  color: var(--ink-2);
+}
+.ld-chat-mark svg {
+  fill: currentColor;
+}
+.ld-chat-rowline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+}
+.ld-chat-name {
+  font-weight: 600;
+  font-size: var(--fs-3);
+  margin-right: auto;
+}
+.ld-chat-stage {
+  color: var(--ink-2);
+}
+.ld-chat-via {
+  padding: 2px 8px;
+  border: 1px solid var(--moss);
+  border-radius: 999px;
+  background: var(--moss-wash);
+  color: var(--moss);
+  font-size: var(--fs-1);
+  font-weight: 500;
+}
+/* The example plays in order once the panel is reached: the request, each call, the reply, the row. */
+.ld-chat-calls li.is-in:nth-child(1) {
+  transition-delay: 220ms;
+}
+.ld-chat-calls li.is-in:nth-child(2) {
+  transition-delay: 440ms;
+}
+.ld-chat-reply.is-in {
+  transition-delay: 680ms;
+}
+.ld-chat-row.is-in {
+  transition-delay: 880ms;
+}
+
+.ld-philo {
+  margin-top: clamp(56px, 7vw, 96px);
+  padding-top: clamp(32px, 4vw, 48px);
+  border-top: 1.5px dotted var(--moss-2);
+}
+.ld-philo-title {
+  margin-top: 10px;
+  max-width: 18em;
+}
+.ld-philo-title span {
+  display: block;
+}
+.ld-philo-tenets {
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 40px;
+  margin-top: clamp(32px, 4vw, 56px);
+}
+.ld-philo-num {
+  display: block;
+  margin-bottom: 14px;
+  color: var(--moss);
+  font-size: var(--fs-2);
+  font-weight: 600;
+  letter-spacing: 0.12em;
+}
+.ld-philo-tenets .ld-h3 {
+  text-wrap: pretty;
+}
+.ld-philo-tenets p {
+  margin-top: 12px;
+  color: var(--ink-2);
+  font-size: var(--fs-2);
+  text-wrap: pretty;
+}
+.ld-philo-tenets li.is-in:nth-child(2) {
+  transition-delay: 140ms;
+}
+.ld-philo-tenets li.is-in:nth-child(3) {
+  transition-delay: 280ms;
+}
+@media (max-width: 960px) {
+  .ld-agents-copy,
+  .ld-agents-mock {
+    grid-column: 1 / -1;
+  }
+  .ld-agents-mock {
+    position: static;
+    margin-top: 36px;
+  }
+  .ld-philo-tenets {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 28px;
+  }
+}
+@media (max-width: 520px) {
+  .ld-agents-more dl > div {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ld-agents-more dd {
+    margin-top: 2px;
+  }
+}
+
 /* ---------- Features: one ruled column, the label in the margin ---------- */
 .ld-features-head {
   margin-bottom: 28px;

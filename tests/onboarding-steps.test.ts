@@ -8,22 +8,22 @@ const keys = (steps: { key: string }[]) => steps.map((s) => s.key);
 
 describe("basicsSteps", () => {
   test.each<[string, BasicsContext, string[]]>([
-    ["an officer", { role: "member", empty: false, basicsRole: null }, ["welcome", "queue", "claim", "log", "board", "add", "search", "done"]],
-    ["an owner", { role: "owner", empty: false, basicsRole: null }, ["welcome", "queue", "claim", "log", "board", "add", "search", "invite", "done"]],
-    ["an officer, empty workspace", { role: "member", empty: true, basicsRole: null }, ["welcome", "queue", "claim", "log", "board", "add", "search", "done"]],
-    ["an owner, empty workspace", { role: "owner", empty: true, basicsRole: null }, ["welcome", "queue", "claim", "log", "board", "add", "search", "invite", "done"]],
-    ["an officer who finished them, replaying", { role: "member", empty: false, basicsRole: "member" }, ["welcome", "queue", "claim", "log", "board", "add", "search", "done"]],
-    ["an owner who finished them as an owner", { role: "owner", empty: false, basicsRole: "owner" }, ["welcome", "queue", "claim", "log", "board", "add", "search", "invite", "done"]],
+    ["an officer", { role: "member", empty: false, basicsRole: null }, ["welcome", "queue", "claim", "log", "board", "add", "search", "agents", "done"]],
+    ["an owner", { role: "owner", empty: false, basicsRole: null }, ["welcome", "queue", "claim", "log", "board", "add", "search", "agents", "invite", "done"]],
+    ["an officer, empty workspace", { role: "member", empty: true, basicsRole: null }, ["welcome", "queue", "claim", "log", "board", "add", "search", "agents", "done"]],
+    ["an owner, empty workspace", { role: "owner", empty: true, basicsRole: null }, ["welcome", "queue", "claim", "log", "board", "add", "search", "agents", "invite", "done"]],
+    ["an officer who finished them, replaying", { role: "member", empty: false, basicsRole: "member" }, ["welcome", "queue", "claim", "log", "board", "add", "search", "agents", "done"]],
+    ["an owner who finished them as an owner", { role: "owner", empty: false, basicsRole: "owner" }, ["welcome", "queue", "claim", "log", "board", "add", "search", "agents", "invite", "done"]],
     ["an officer made owner after finishing", { role: "owner", empty: false, basicsRole: "member" }, ["invite"]],
-    ["an owner made officer after finishing", { role: "member", empty: false, basicsRole: "owner" }, ["welcome", "queue", "claim", "log", "board", "add", "search", "done"]],
+    ["an owner made officer after finishing", { role: "member", empty: false, basicsRole: "owner" }, ["welcome", "queue", "claim", "log", "board", "add", "search", "agents", "done"]],
   ])("%s", (_, ctx, expected) => {
     expect(keys(basicsSteps(ctx))).toEqual(expected);
   });
 
-  it("officers get 8 cards and owners 9; the first is the welcome and the last the done card", () => {
+  it("officers get 9 cards and owners 10; the first is the welcome and the last the done card", () => {
     const officer = basicsSteps({ role: "member", empty: false, basicsRole: null });
     const owner = basicsSteps({ role: "owner", empty: false, basicsRole: null });
-    expect([officer.length, owner.length]).toEqual([8, 9]);
+    expect([officer.length, owner.length]).toEqual([9, 10]);
     for (const steps of [officer, owner]) {
       expect(steps[0].kind).toBe("welcome");
       expect(steps.at(-1)?.kind).toBe("done");
@@ -152,10 +152,10 @@ describe("aiSteps", () => {
   });
 
   test.each<[string, AiContext, RegExp]>([
-    ["owner, MCP off", { role: "owner", aiConfigured: true, aiOn: true, mcpOn: false }, /Switch it on here\./],
+    ["owner, MCP off", { role: "owner", aiConfigured: true, aiOn: true, mcpOn: false }, /Switch them on so members can connect/],
     ["owner, MCP on", { role: "owner", aiConfigured: true, aiOn: true, mcpOn: true }, /are allowed here/],
-    ["officer, MCP off", { role: "member", aiConfigured: true, aiOn: true, mcpOn: false }, /once an owner switches it on/],
-    ["officer, MCP on", { role: "member", aiConfigured: true, aiOn: true, mcpOn: true }, /You can connect/],
+    ["officer, MCP off", { role: "member", aiConfigured: true, aiOn: true, mcpOn: false }, /until an owner switches them on/],
+    ["officer, MCP on", { role: "member", aiConfigured: true, aiOn: true, mcpOn: true }, /Disconnect yours here/],
   ])("the assistants card for %s", (_, ctx, wording) => {
     const mcp = aiSteps(ctx).find((s) => s.key === "mcp")!;
     expect(mcp.body).toMatch(wording);
@@ -228,15 +228,42 @@ describe("aiSteps", () => {
   });
 });
 
+describe("connect your agents and the principles", () => {
+  it("every member, officer or owner, gets the Connect your agents card right after search, in Settings", () => {
+    for (const role of ["member", "owner"] as const) {
+      const steps = basicsSteps({ role, empty: false, basicsRole: null });
+      const at = steps.findIndex((s) => s.key === "agents");
+      expect(steps[at - 1].key).toBe("search");
+      expect(steps[at]).toMatchObject({ kind: "coach", route: "settings", anchors: ["connect-agents"], demo: "agents" });
+      expect(steps[at].tip).toMatch(/custom connector/);
+    }
+  });
+
+  it("the basics' done card closes on the three principles, word for word", () => {
+    const done = basicsSteps({ role: "member", empty: false, basicsRole: null }).at(-1)!;
+    expect(done.principles).toEqual({
+      title: "Built for agents. Answerable to people.",
+      lines: ["Every door a person has, an agent has too.", "The model writes the words. Code writes the facts.", "AI proposes. A person commits."],
+    });
+  });
+
+  it("the AI tour's assistant card is about access, and doesn't repeat the connecting steps", () => {
+    const officer = aiSteps({ role: "member", aiConfigured: true, aiOn: true, mcpOn: true }).find((s) => s.key === "mcp")!;
+    expect(officer.title).toBe("Assistant access");
+    expect(officer.anchors[0]).toBe("#set-mcp-changes");
+    expect(officer.tip).toMatch(/Connect your agents/);
+  });
+});
+
 describe("resuming and gating", () => {
   const steps = basicsSteps({ role: "member", empty: false, basicsRole: null });
   test.each([
     [0, 0],
     [3, 3],
-    [6, 6],
-    // The done card (7) is never resumed onto: reaching it is what finishes the tour.
-    [7, 6],
-    [12, 6],
+    [7, 7],
+    // The done card (8) is never resumed onto: reaching it is what finishes the tour.
+    [8, 7],
+    [12, 7],
     [-2, 0],
     [2.7, 2],
   ])("saved step %s opens card %s", (saved, expected) => {
@@ -351,6 +378,7 @@ describe("Show me", () => {
       board: "board",
       add: "add",
       search: "search",
+      agents: "agents",
       invite: "invite",
     });
     for (const step of basics.filter((s) => s.kind === "coach")) expect(step.tip, step.key).toMatch(/\S/);

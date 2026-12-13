@@ -262,6 +262,28 @@ export async function runDemo({ step, anchor, from, signal, reduced }: DemoRun):
         await type(field, "Ask Coppice", signal);
         await wait(1800, signal);
       }
+    } else if (demo === "agents") {
+      // The copy button gets the tap (nothing is copied), then the deeper part opens for a moment
+      // and folds away again.
+      const copy = firstVisible(["agents-copy"], anchor);
+      if (copy) {
+        await point(copy);
+        await wait(900, signal);
+      }
+      const more = anchor.querySelector<HTMLDetailsElement>("details[data-tour='agents-more']");
+      const summary = more?.querySelector<HTMLElement>("summary");
+      if (more && summary) {
+        const wasOpen = more.open;
+        await point(summary);
+        more.open = true;
+        if (!wasOpen) undo.push(() => (more.open = false));
+        await wait(450, signal);
+        const facts = more.querySelector<HTMLElement>(".lg-agents-facts");
+        if (facts) {
+          scrollIntoBand(facts, card);
+          await wait(2800, signal);
+        }
+      }
     } else if (demo === "invite" || demo === "ask") {
       const field = spot.matches("input, textarea")
         ? (spot as HTMLInputElement)

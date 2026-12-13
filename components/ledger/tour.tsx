@@ -865,6 +865,20 @@ export function Tour(props: TourProps) {
       <p id={bodyId} className="lg-tour-body">
         {body}
       </p>
+      {step.kind === "done" && step.principles && (
+        // The basics end on the idea the features come from, as three short numbered lines.
+        <div className="lg-tour-principles">
+          <p className="lg-tour-principles-title">{step.principles.title}</p>
+          <ol>
+            {step.principles.lines.map((line, i) => (
+              <li key={line}>
+                <span aria-hidden="true">{String(i + 1).padStart(2, "0")}</span>
+                {line}
+              </li>
+            ))}
+          </ol>
+        </div>
+      )}
       {drawing && <Drawing kind={step.illustration!} />}
       {step.kind === "coach" && noCompany && <p className="lg-tour-note">You&apos;ll see this on a company page you hold or can claim.</p>}
       {step.kind === "coach" && (goHref || anchor || step.link) && (

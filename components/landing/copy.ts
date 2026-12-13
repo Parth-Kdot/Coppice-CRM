@@ -7,6 +7,7 @@ import { WEEKLY_BRIEF_PRIVACY } from "@/lib/weekly-brief/privacy";
 export const NAV_LINKS = [
   { href: "#how", label: "How it works" },
   { href: "#ai", label: "AI drafting" },
+  { href: "#agents", label: "Your agents" },
   { href: "#features", label: "Features" },
   { href: "#faq", label: "FAQ" },
 ];
@@ -212,6 +213,60 @@ export const AI = {
     checkLine: "Checked as you type. Press Check again with AI for a second read.",
     compose: ["Open in Gmail", "Open in Outlook", "Copy"],
   },
+};
+
+// Your agents: connecting Claude, ChatGPT, Cursor or another assistant over MCP, then the design
+// philosophy from the launch talk. The tool count and the size figures were measured from
+// Code Mode's numbers match the Settings page, measured in lib/agent/code-mode.ts (about 14,200 tokens for every tool, about 350 for Code Mode's two).
+export const AGENTS = {
+  eyebrow: "Connect your agents",
+  headline: "Your agent gets the same doors you do.",
+  body: "Officers already work in Claude, ChatGPT and Cursor, so Coppice meets them there. Its MCP server gives an assistant the 52 tools an officer has: claim a company, log the email you just sent, set the follow-up, read the queue, build the handoff.",
+  points: [
+    { title: "Same rules as a person", body: "An assistant claims before it logs, and a company someone else holds stays blocked for it too." },
+    { title: "Marked and listed", body: "Its changes carry a via assistant stamp, and Settings lists each one with the assistant and the person it worked for." },
+    { title: "Off until an owner says so", body: "An owner switches assistants on for the workspace. Each member picks read only, or read and change as them." },
+  ],
+  link: { href: "/agent", label: "See agent mode" },
+  more: {
+    summary: "How it stays light on your agent",
+    items: [
+      { title: "Agent mode", body: "The whole site as a list of tools, at /agent, /agent.json and /llms.txt. An agent reads one page and knows how to connect and what each tool takes." },
+      { title: "Code Mode", body: "Two tools, search_tools and call_tool, reach all 52 with the same checks. Loading every tool definition costs an agent about 14,000 tokens before it does anything. The two Code Mode tools cost about 350, roughly 97% less." },
+      { title: "Skills", body: "Four downloadable skills teach an agent the club's habits: claim first, log after sending, ask before marking a sponsor committed or declined." },
+      { title: "Short answers", body: "Lists come back 50 at a time with a cursor for the rest, so one call never floods the agent's context." },
+    ],
+  },
+  mock: {
+    label: "Example, made-up company",
+    assistant: "Claude",
+    ask: "I just emailed Dunmore Engineering about the race car. Log it and remind me in a week.",
+    calls: [
+      { tool: "claim_company", detail: "Dunmore Engineering" },
+      { tool: "log_outreach", detail: "Email, follow up in 7 days" },
+    ],
+    reply: "Done. You hold Dunmore Engineering for 14 days, and it comes back to your queue in a week.",
+    row: { name: "Dunmore Engineering", stage: "Contacted", via: "via assistant" },
+  },
+};
+
+export const PHILOSOPHY = {
+  eyebrow: "Our design philosophy",
+  headline: ["Built for agents.", "Answerable to people."],
+  tenets: [
+    {
+      line: "Every door a person has, an agent has too.",
+      body: "Whatever an officer can do in the app, their assistant can do over MCP, under the same claim rules. Members, roles and the AI budget stay with people.",
+    },
+    {
+      line: "The model writes the words. Code writes the facts.",
+      body: "In Ask Coppice, the Monday brief and the stats explainer, every count, date and company on screen is read from your workspace. The AI only writes the sentence around them.",
+    },
+    {
+      line: "AI proposes. A person commits.",
+      body: "Drafts open in your own mail, and suggestions wait as cards for your yes. Coppice never sends an email, and AI stays off until an owner switches it on.",
+    },
+  ],
 };
 
 export const FEATURES = {

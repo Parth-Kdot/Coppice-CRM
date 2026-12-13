@@ -4,6 +4,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ActionForm } from "@/components/action-form";
 import { AssistantActivityList } from "@/components/ledger/assistant-activity";
+import { ConnectAgents } from "@/components/ledger/connect-agents";
 import { Disclosure } from "@/components/ledger/disclosure";
 import { LockIcon, WarningIcon } from "@/components/ledger/icons";
 import { CopyInviteButton, DeleteWorkspaceForm, InviteForm, MemberList, OpenFromHash, type MemberRow } from "@/components/ledger/invite-form";
@@ -147,7 +148,8 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
   const [experiment, facts, progress, needMore] = await Promise.all([getExperimentView(me), verifiedFacts(me), getProgress(me), isOwner ? needMoreState(me) : null]);
   const state = aiState(ai.enabled);
   // A try-it copy says plainly that AI is off there, so it never reads as a broken product.
-  const demo = state === "unavailable" && (await isDemoWorkspace(workspaceId));
+  const inDemo = await isDemoWorkspace(workspaceId);
+  const demo = state === "unavailable" && inDemo;
   const aiOn = state === "on";
   // The owner's feature switches (lib/features.ts). Research pages only feed the brief and Scout,
   // so with both off their section is not shown (saved pages stay saved).
@@ -170,19 +172,9 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
   const ownerCount = rows.filter((r) => r.role === "owner").length;
 
   const ids = <input type="hidden" name="workspaceId" value={workspaceId} />;
-  const connectSteps = (
-    <ol className="lg-mcp-steps">
-      <li>
-        In your assistant&apos;s settings, add a connector with this address: <span className="lg-hint">(MCP server)</span>
-        <code className="lg-mcp-url">{mcpResourceUrl()}</code>
-      </li>
-      <li>Sign in with Google, with the same account you use for Coppice.</li>
-      <li>Coppice shows what the assistant asks for. Allow it, or deny it.</li>
-    </ol>
-  );
   const atLimit = ai.used >= ai.limit;
   const claimLine = `Claims last ${workspace.claimWindowDays} ${workspace.claimWindowDays === 1 ? "day" : "days"}`;
-  const aiSummary = demo ? "Off in the demo" : state === "unavailable" ? AI_STATE_LABEL[state] : `${AI_STATE_LABEL[state]} · ${ai.used} of ${ai.limit} requests`;
+  const aiSummary = demo ? "Off in the demo" : state === "unavailable" ? AI_STATE_LABEL[state] : `${AI_STATE_LABEL[state]} · ${ai.used} of ${ai.limit} credits`;
 
   return (
     <div className="lg-page-settings lg-settings">
@@ -253,6 +245,8 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
           </>
         )}
       </section>
+
+      <ConnectAgents address={mcpResourceUrl()} status={inDemo ? "demo" : workspace.mcpEnabled ? "on" : "off"} isOwner={isOwner} />
 
       <div className="lg-set-more">
         <TemplatesSection
@@ -550,17 +544,9 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
                 assistants also get members&apos; emails and unverified facts. Coppice&apos;s own masking does not apply.
               </p>
             </Disclosure>
-            {/* The address and steps only help once assistants are allowed: folded away while it is off. */}
-            {workspace.mcpEnabled ? (
-              <>
-                <h3 className="lg-h3 mt-4">How to connect</h3>
-                {connectSteps}
-              </>
-            ) : (
-              <Disclosure variant="inline" summary={isOwner ? "How to connect, once you allow assistants" : "How to connect, once an owner allows assistants"}>
-                {connectSteps}
-              </Disclosure>
-            )}
+            <p className="mt-3 max-w-[66ch]">
+              The address and the steps for each assistant are in <a href="#agents">Connect your agents</a>, near the top of this page.
+            </p>
             <h3 className="lg-h3 mt-4" id="set-mcp-mine">
               Your connected assistants
             </h3>

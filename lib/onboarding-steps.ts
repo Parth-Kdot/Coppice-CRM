@@ -5,12 +5,13 @@
 //   basicsSteps(ctx)  The basics, taken once on the first visit (someone who finished them in another
 //                     workspace skips them; everyone else, existing members included, takes them once):
 //                     welcome, queue, claim, log with a follow-up, board, add or import, search,
-//                     (owners) invite, done. Officers get 8 cards, owners 9. An officer who finished
+//                     connect your agents, (owners) invite, done. Officers get 9 cards, owners 10.
+//                     The done card closes on the design philosophy (PRINCIPLES). An officer who finished
 //                     them and is now an owner gets only the invite card.
 //   aiSteps(ctx)      The optional AI tour, offered after the basics when AI works here (otherwise
 //                     in Settings once an owner switches AI on, and always in the account menu), grouped by page so it moves as
 //                     little as it can: fact sheet, Smart import, Pitch Drafter, Claim Checker, Who to
-//                     contact (one company page), Ask Coppice, Explain these numbers (template stats), AI assistants,
+//                     contact (one company page), Ask Coppice, Explain these numbers (template stats), assistant access,
 //                     AI usage (Settings), done. With AI
 //                     unavailable or off, the AI-only cards collapse into one card that says so. With
 //                     no company yet, the company-page cards show a drawing instead of a page.
@@ -40,7 +41,9 @@ export type Illustration = "queue" | "claim" | "log" | "board" | "check" | "draf
 //   search  opens search and types "Ask Coppice", then closes it.
 //   invite  types an example address into the invite field, then clears it.
 //   ask     types an example question into Ask Coppice, then clears it.
-export type TourDemo = "press" | "claim" | "log" | "board" | "add" | "search" | "invite" | "ask";
+//   agents  taps the connector address's Copy button (nothing is copied), opens "How it works
+//           under the hood" for a moment, then folds it away again.
+export type TourDemo = "press" | "claim" | "log" | "board" | "add" | "search" | "invite" | "ask" | "agents";
 
 export type TourStep = {
   key: string;
@@ -69,6 +72,27 @@ export type TourStep = {
   open?: string;
   // A link inside the card, for a card that sends you somewhere else (AI off: Settings).
   link?: { route: TourRoute; label: string };
+  // A done card's short closing list: the ideas Coppice is built on (PRINCIPLES).
+  principles?: { title: string; lines: readonly string[] };
+};
+
+// The design philosophy, as the basics' done card states it: the one idea the features come from.
+export const PRINCIPLES = {
+  title: "Built for agents. Answerable to people.",
+  lines: ["Every door a person has, an agent has too.", "The model writes the words. Code writes the facts.", "AI proposes. A person commits."],
+} as const;
+
+// Connect your agents: for everyone, right after search. It points at the block under Members in
+// Settings, which every member sees (a try-it copy shows it too, with connecting switched off).
+const agentsStep: TourStep = {
+  key: "agents",
+  kind: "coach",
+  title: "Connect your agents",
+  body: "Use Coppice from Claude, ChatGPT or Cursor. Your assistant follows your rules, and its changes show its name.",
+  route: "settings",
+  anchors: ["connect-agents"],
+  demo: "agents",
+  tip: "In your own workspace, copy the address and add it to your assistant as a custom connector. Then ask it something like \"What's due this week?\"",
 };
 
 export type BasicsContext = {
@@ -240,6 +264,7 @@ export function basicsSteps({ role, empty, basicsRole, claimWindowDays = 14, aiC
       demo: "search",
       tip: 'Search for a company name, or for "Ask Coppice" to jump to the chatbot.',
     },
+    agentsStep,
   ];
   if (role === "owner") steps.push(inviteStep);
   steps.push({
@@ -258,6 +283,7 @@ export function basicsSteps({ role, empty, basicsRole, claimWindowDays = 14, aiC
     // finishing never takes away what you were just doing.
     route: null,
     anchors: [],
+    principles: PRINCIPLES,
   });
   return steps;
 }
@@ -402,21 +428,23 @@ export function aiSteps({ role, aiConfigured, aiOn, mcpOn, empty = false, resear
     });
   }
 
+  // Connecting is the basics' card; this one is about access: the owner's switch, and the list of
+  // what assistants changed, which every member sees.
   steps.push({
     key: "mcp",
     kind: "coach",
-    title: "AI assistants",
+    title: "Assistant access",
     body: owner
       ? mcpOn
-        ? "AI assistants are allowed here: each person connects their own to work in Coppice from chat."
-        : "Connect an AI assistant to work in Coppice from chat. Switch it on here."
+        ? "Assistants are allowed here. Every change one makes is listed with its name, and you can switch them off for everyone."
+        : "Assistants are off here. Switch them on so members can connect Claude, ChatGPT or Cursor."
       : mcpOn
-        ? "You can connect an AI assistant to work in Coppice from chat; this section shows how."
-        : "An AI assistant can work in Coppice from chat once an owner switches it on here.",
+        ? "Every change an assistant makes is listed here with its name. Disconnect yours here any time."
+        : "Assistants are off here until an owner switches them on. Then connect yours from Connect your agents.",
     route: "settings",
-    // Inside the collapsed section: pointing at it opens it, so the switch (or the steps) shows.
-    anchors: owner ? [".lg-mcpset", ".lg-set-mcp", "mcp"] : [".lg-set-mcp", "mcp"],
-    tip: "Works with Claude, ChatGPT, Cursor and other assistants that support MCP.",
+    // Inside the collapsed section: pointing at it opens it, so the switch (or the list) shows.
+    anchors: owner ? [".lg-mcpset", ".lg-set-mcp", "mcp"] : ["#set-mcp-changes", ".lg-set-mcp", "mcp"],
+    tip: "The address and the steps for each assistant are in Connect your agents, near the top of Settings.",
   });
 
   if (aiWorks) {
