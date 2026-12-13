@@ -1,14 +1,15 @@
 import type { z } from "zod";
 import { Stage } from "@/generated/prisma/enums";
-import { dbNow } from "@/lib/claims";
+import { dbNow, liveClaimCounts } from "@/lib/claims";
 import { listMembers as listOwnerMembers } from "@/lib/capsule/members";
 import { aiUsage } from "@/lib/ai/run";
 import { listIndustries } from "@/lib/companies";
 import { prisma, withTenant } from "@/lib/db";
+import { dayString } from "@/lib/dates";
 import { roleLabel, toRole } from "@/lib/roles";
 import { listMyWorkspaces, workspaceRow } from "@/lib/workspaces";
 import { MCP_LIST_LIMIT, type mcpListMembersSchema, type mcpWorkspaceSchema } from "@/lib/validation";
-import { BAD_CURSOR, decodeCursor, fail, iso, limited, moreFields, ok, openWorkspace, untrusted, type McpPrincipal, type ToolResult } from "./shared";
+import { BAD_CURSOR, decodeCursor, fail, iso, limited, moreFields, ok, openWorkspace, SETTINGS_NOTE, untrusted, type McpPrincipal, type ToolResult } from "./shared";
 
 // Group W, the workspace itself. Everything here is read only: members, roles, invitations, the
 // claim window, the AI switch and its limit and the assistants switch can be looked at, never
@@ -63,6 +64,8 @@ export async function getWorkspace(principal: McpPrincipal, args: z.infer<typeof
       industries: industries.map((i) => untrusted(i)),
       activeTemplateCount: counts.templates,
     },
+    today: dayString(await dbNow()),
+    settingsNote: SETTINGS_NOTE,
   });
 }
 
@@ -87,6 +90,10 @@ export async function listMembers(principal: McpPrincipal, args: z.infer<typeof 
   const page = rows.slice(0, MCP_LIST_LIMIT);
   const owner = isOwner ? await listOwnerMembers(member) : null;
   const extra = new Map((owner?.ok ? owner.data : []).map((m) => [m.userId, m]));
+  // claimsHeld counts every company still in someone's name, as Time Capsule and
+  // release_departing_claims do; a claim that ran out still counts there (its holder renews it by
+  // logging). liveClaims counts only the ones that still block everybody else.
+  const liveClaims = isOwner ? await liveClaimCounts(member) : new Map<string, number>();
   const invitations = isOwner
     ? await prisma.invitation.findMany({
         where: { workspaceId: member.workspaceId, status: "pending", expiresAt: { gt: await dbNow() } },
@@ -103,11 +110,15 @@ export async function listMembers(principal: McpPrincipal, args: z.infer<typeof 
         name: untrusted(m.user.name),
         role: roleLabel(toRole(m.role)),
         joinedAt: iso(m.createdAt),
-        ...(isOwner ? { email: untrusted(more?.email), leaving: more?.departingAt != null, leavingSince: more?.departingAt ?? null, claimsHeld: more?.claims ?? 0 } : {}),
+        ...(isOwner ? { email: untrusted(more?.email), leaving: more?.departingAt != null, leavingSince: more?.departingAt ?? null, claimsHeld: more?.claims ?? 0, liveClaims: liveClaims.get(m.userId) ?? 0 } : {}),
       };
     }),
     ...(isOwner
-      ? { invitations: invitations.map((i) => ({ email: untrusted(i.email), role: roleLabel(toRole(i.role ?? "member")), expiresAt: iso(i.expiresAt) })) }
+      ? {
+          claimsNote: "claimsHeld counts companies still in each person's name, including claims that ran out; liveClaims counts only claims that still block others.",
+          settingsNote: SETTINGS_NOTE,
+          invitations: invitations.map((i) => ({ email: untrusted(i.email), role: roleLabel(toRole(i.role ?? "member")), expiresAt: iso(i.expiresAt) })),
+        }
       : {}),
     ...moreFields(rows.length > MCP_LIST_LIMIT, offset, MCP_LIST_LIMIT, "Members are listed oldest first."),
   });
