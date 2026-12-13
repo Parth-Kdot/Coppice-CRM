@@ -1,5 +1,6 @@
 import type { z } from "zod";
 import { aiUsage } from "@/lib/ai/run";
+import { maskContactDetails } from "@/lib/ai/text";
 import { checkRules, checkTemplateRules, factNumbers, HISTORY_REASON, ruleSupport } from "@/lib/claim-rules";
 import { claimSupport } from "@/lib/claim-support";
 import { claimState, dbNow, dbToday } from "@/lib/claims";
@@ -35,7 +36,7 @@ import {
   type mcpSetFactVerifiedSchema,
   type mcpSetResearchSourceArchivedSchema,
   type mcpSetTemplateArchivedSchema,
-  type mcpWorkspaceSchema,
+  type mcpListResearchSourcesSchema,
 } from "@/lib/validation";
 import {
   BAD_CURSOR,
@@ -103,9 +104,15 @@ export async function listFactsTool(principal: McpPrincipal, args: z.infer<typeo
   });
 }
 
+export const FACT_HAS_CONTACT =
+  "Facts saved by an assistant can't hold an email address or a phone number, because a verified fact can go into an email to a sponsor. Leave the contact detail out, or the owner can add it in Coppice. Nothing was saved.";
+
 export async function saveFactTool(principal: McpPrincipal, args: z.infer<typeof mcpSaveFactSchema>): Promise<ToolResult> {
   const text = formCheck(factTextSchema, args.text);
   if (text.refused) return text.refused;
+  // A verified fact can reach a sponsor in a draft, so an assistant may not put an email address or
+  // a phone number in one (the input schema says so). The app's own form leaves that to the owner.
+  if (maskContactDetails(text.data) !== text.data) return fail(FACT_HAS_CONTACT);
   const gate = await openWorkspace(principal, args.workspaceId, "action", { owner: true });
   if (gate.refused) return gate.refused;
   const { member } = gate;
@@ -177,7 +184,11 @@ export async function listTemplatesTool(principal: McpPrincipal, args: z.infer<t
 async function templateFindings(member: Tenant, body: string) {
   const facts = await verifiedFacts(member);
   const findings = checkTemplateRules(body, factNumbers(facts)).map((f) => ({ kind: f.kind, quote: untrusted(f.quote), reason: TEMPLATE_FINDING_REASONS[f.kind] }));
-  return { findings, ...(findings.length > 0 ? { note: "Saved. Findings are warnings for the person to review." } : {}) };
+  // A template with no {{firstName}} greets nobody by name; the app allows it, so it is a warning.
+  const missing = ["{{firstName}}", "{{senderName}}", "{{orgName}}"].filter((p) => !body.includes(p));
+  const placeholderNote =
+    missing.length > 0 ? { missingPlaceholders: missing, placeholderNote: `This template doesn't use ${missing.join(", ")}, so every email from it reads the same for each sponsor. Check that is what the person wants.` } : {};
+  return { findings, ...placeholderNote, ...(findings.length > 0 || missing.length > 0 ? { note: "Saved. Findings are warnings for the person to review." } : {}) };
 }
 
 export async function saveTemplateTool(principal: McpPrincipal, args: z.infer<typeof mcpSaveTemplateSchema>): Promise<ToolResult> {
@@ -264,6 +275,7 @@ export async function prepareEmailTool(principal: McpPrincipal, args: z.infer<ty
     ? await withTenant(member, (tx) => tx.contact.findFirst({ where: { id: args.contactId, companyId: args.companyId, workspaceId: member.workspaceId }, select: { name: true, email: true } }))
     : null;
   if (args.contactId && !contact) return fail(notFoundMessage("Contact"));
+  const contactCount = args.contactId ? 0 : await withTenant(member, (tx) => tx.contact.count({ where: { companyId: args.companyId, workspaceId: member.workspaceId } }));
   const sender = await prisma.user.findUnique({ where: { id: member.userId }, select: { name: true } });
   const workspace = await workspaceRow(member.workspaceId);
   // A first name that is only the mailbox ("mail" from mail@acme.com) greets "there" instead, and
@@ -284,6 +296,9 @@ export async function prepareEmailTool(principal: McpPrincipal, args: z.infer<ty
       quote: untrusted(f.quote),
       reason: f.kind === "history" && f.reason !== HISTORY_REASON ? f.reason : FINDING_REASONS[f.kind],
     })),
+    ...(contactCount > 0
+      ? { contactHint: "No contactId was sent, so the greeting says \"there\". get_company lists this company's contacts; send one's id to greet them by first name." }
+      : {}),
     ...(mailboxName && {
       contactWarning:
         "The contact's name looks like the start of their email address, not a real name, so the greeting says \"there\". Ask the person for the real name and fix it with save_contact.",
@@ -294,7 +309,9 @@ export async function prepareEmailTool(principal: McpPrincipal, args: z.infer<ty
 
 // ----- Research sources -----
 
-export async function listResearchSourcesTool(principal: McpPrincipal, args: z.infer<typeof mcpWorkspaceSchema>): Promise<ToolResult> {
+export async function listResearchSourcesTool(principal: McpPrincipal, args: z.infer<typeof mcpListResearchSourcesSchema>): Promise<ToolResult> {
+  const offset = decodeCursor(args.cursor);
+  if (offset === null) return fail(BAD_CURSOR);
   const gate = await openWorkspace(principal, args.workspaceId, "read");
   if (gate.refused) return gate.refused;
   const { member } = gate;
@@ -304,7 +321,10 @@ export async function listResearchSourcesTool(principal: McpPrincipal, args: z.i
   }
   const sources = await listSources(member);
   return ok({
-    sources: sources.slice(0, MCP_LIST_LIMIT).map((s) => ({ id: s.id, url: untrusted(s.url), label: untrusted(s.label), addedBy: untrusted(s.addedBy.name), addedAt: iso(s.createdAt) })),
+    sources: sources
+      .slice(offset, offset + MCP_LIST_LIMIT)
+      .map((s) => ({ id: s.id, url: untrusted(s.url), label: untrusted(s.label), scoutLane: s.scoutLane, addedBy: untrusted(s.addedBy.name), addedAt: iso(s.createdAt) })),
+    ...moreFields(sources.length > offset + MCP_LIST_LIMIT, offset, MCP_LIST_LIMIT, "Sources are listed by label."),
   });
 }
 
