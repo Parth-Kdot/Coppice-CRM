@@ -500,6 +500,9 @@ export const importMappingSchema = z
     stageValues: stageValues.optional(),
     // Ticked by the person when any value maps to Committed or Declined.
     closedConfirmed: z.boolean().optional(),
+    // Companies that come in mid-conversation (Contacted, Replied, In conversation) with no
+    // follow-up date come back to the queue this many days after the import. 0 or left out: no date.
+    followUpDays: z.number().int().min(0).max(60).optional(),
   })
   .refine(eachColumnOnce, EACH_COLUMN_ONCE);
 export type ImportMapping = z.infer<typeof importMappingSchema>;

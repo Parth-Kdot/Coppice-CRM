@@ -701,7 +701,7 @@
      the stub behind for a moment. A half circle is cut out at each end of the perforation. Yours is
      a moss ticket with the gilt ribbon hanging from the stub. */
   .lg-ticket {
-    --stub: 70px;
+    --stub: 78px;
     --t-paper: var(--paper-2);
     --t-edge: var(--edge);
     position: relative;
@@ -752,10 +752,12 @@
     flex: none;
   }
   .lg-ticket-word {
+    max-width: 100%;
     font-size: var(--fs-1);
     font-weight: 700;
-    letter-spacing: 0.06em;
+    letter-spacing: 0.05em;
     text-transform: uppercase;
+    white-space: nowrap;
   }
   .lg-ticket-body {
     display: flex;
@@ -968,6 +970,15 @@
     font-weight: 600;
     font-variant-numeric: tabular-nums;
     line-height: 1.35;
+  }
+  .lg-entryday,
+  .lg-entrytime {
+    display: block;
+  }
+  .lg-entrytime {
+    font-size: var(--fs-1);
+    font-weight: 400;
+    color: var(--ink-2);
   }
   .lg-entrybody {
     min-width: 0;

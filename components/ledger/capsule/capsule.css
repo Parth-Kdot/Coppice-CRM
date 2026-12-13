@@ -1029,6 +1029,18 @@
   .lg-cap-factsonly {
     margin-top: 8px;
   }
+  .lg-cap-notes {
+    margin-top: 8px;
+  }
+  .lg-cap-notes-label {
+    color: var(--ink-2);
+    font-size: var(--fs-1);
+  }
+  .lg-cap-notes-body {
+    margin-top: 2px;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
   .lg-cap-bullets {
     list-style: none;
     margin: 8px 0 0;

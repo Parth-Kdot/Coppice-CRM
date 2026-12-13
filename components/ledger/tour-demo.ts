@@ -181,12 +181,15 @@ export async function runDemo({ step, anchor, from, signal, reduced }: DemoRun):
   const hand = new Pointer(start);
   undo.push(() => hand.remove());
   const card = from?.closest<HTMLElement>("[data-tour-card]") ?? null;
-  const point = async (el: HTMLElement, tap = true) => {
+  // `nudge`: scroll only as far as it takes to show the control at the edge of the view, so what
+  // sits above it stays in view (Ask Coppice's suggested questions above its box).
+  const point = async (el: HTMLElement, tap = true, nudge = false) => {
     // Into view first, above the card when the card is a sheet over the page's foot (a phone).
     const r = el.getBoundingClientRect();
     const bottom = card && matches(PHONE) ? card.getBoundingClientRect().top - 8 : window.innerHeight - 8;
     if (r.top < 60 || r.bottom > bottom) {
-      scrollIntoBand(el, card);
+      if (nudge && r.bottom > bottom && r.height < bottom - 60) window.scrollBy({ top: r.bottom - bottom + 12, behavior: "smooth" });
+      else scrollIntoBand(el, card);
       await wait(380, signal);
     }
     // The ring already marks the whole control; a part of it gets its own glow.
@@ -252,6 +255,10 @@ export async function runDemo({ step, anchor, from, signal, reduced }: DemoRun):
     } else if (demo === "search") {
       const bar = spot.matches("button") ? spot : (spot.querySelector<HTMLElement>("button") ?? spot);
       await point(bar);
+      // Search opens over everything: the card steps aside while it is open, so its words don't
+      // show through behind the search box.
+      card?.setAttribute("data-away", "");
+      undo.push(() => card?.removeAttribute("data-away"));
       bar.click();
       undo.push(() => {
         document.querySelector<HTMLElement>("dialog.lg-pal[open] .lg-pal-close, dialog.lg-pal[open] .lg-pal-cancel")?.click();
@@ -284,12 +291,31 @@ export async function runDemo({ step, anchor, from, signal, reduced }: DemoRun):
           await wait(2800, signal);
         }
       }
+    } else if (demo === "check") {
+      // A draft's own check when there is one; otherwise the card's drawing of a flagged line.
+      const art = card?.querySelector<HTMLElement>('.lg-tour-art[data-art="check"]') ?? null;
+      const inDraft = anchor.matches(".lg-claimcheck") ? firstVisible(["mark", "[data-flag]", "li", "p"], anchor) : null;
+      const flag = inDraft ?? art?.querySelector<HTMLElement>(".lg-tour-art-flag") ?? null;
+      if (flag) {
+        await point(flag, false);
+        if (art && !inDraft) {
+          art.removeAttribute("data-live");
+          void art.offsetWidth;
+          art.setAttribute("data-live", "");
+          undo.push(() => art.removeAttribute("data-live"));
+        } else hot(flag, true);
+        undo.push(() => hot(flag, false));
+        await wait(2600, signal);
+      } else {
+        await point(spot);
+        await wait(700, signal);
+      }
     } else if (demo === "invite" || demo === "ask") {
       const field = spot.matches("input, textarea")
         ? (spot as HTMLInputElement)
         : (anchor.querySelector<HTMLInputElement>('input[type="email"], input[type="text"], textarea') ?? null);
       if (field && !field.value && !field.readOnly) {
-        await point(field, false);
+        await point(field, false, true);
         undo.push(() => setValue(field, ""));
         await type(field, demo === "invite" ? "alex.rivera@gmail.com" : "Which companies replied but have no follow-up?", signal);
         await wait(1500, signal);

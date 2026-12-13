@@ -202,6 +202,9 @@ html.lenis body {
 .ld-nav-menu-btn {
   display: none;
 }
+.ld-nav-try {
+  display: none;
+}
 .ld-nav-scrim {
   display: none;
   position: fixed;
@@ -250,6 +253,15 @@ html.lenis body {
     width: 100%;
     min-height: 48px;
     font-size: var(--fs-3);
+  }
+  .ld-nav-links .ld-nav-try {
+    display: block;
+    padding: 12px 0 4px;
+  }
+  .ld-nav-try .lg-btn {
+    width: 100%;
+    min-height: 44px;
+    justify-content: center;
   }
 }
 @media (max-width: 520px) {
@@ -351,7 +363,7 @@ html.lenis body {
   color: var(--moss);
 }
 .ld-hero-stool {
-  width: 84px;
+  width: 96px;
   max-width: 100%;
   margin: 0 0 12px -6px;
 }
@@ -1091,7 +1103,15 @@ html.lenis body {
   font-size: var(--fs-2);
 }
 .ld-agents-link {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
   margin-top: 24px;
+}
+.ld-agents-link-hint {
+  color: var(--ink-2);
+  font-size: var(--fs-2);
 }
 .ld-agents-mock {
   grid-column: 8 / -1;
@@ -1239,7 +1259,10 @@ html.lenis body {
   }
   .ld-agents-mock {
     position: static;
-    margin-top: 36px;
+    margin-top: 32px;
+  }
+  .ld-philo {
+    margin-top: 40px;
   }
   .ld-philo-tenets {
     grid-template-columns: minmax(0, 1fr);

@@ -235,7 +235,7 @@ export function recapPages(recap: Recap): RecapPage[] {
     viz: {
       type: "tiles",
       tiles: [
-        { label: "companies", value: n(team.companiesContacted) },
+        { label: team.companiesContacted === 1 ? "company" : "companies", value: n(team.companiesContacted) },
         { label: "outreach", value: n(team.outreachLogged) },
         { label: "reply rate", value: `${rate}%` },
         { label: "committed", value: n(team.companiesCommitted) },

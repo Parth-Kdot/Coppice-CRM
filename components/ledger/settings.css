@@ -94,10 +94,27 @@
     grid-row: 2;
     margin-top: -6px;
   }
+  .lg-inviteform-any .lg-error {
+    margin: 0 0 4px;
+  }
   .lg-inviteform-hint {
     grid-column: 1 / -1;
     grid-row: 3;
     margin-top: -4px;
+  }
+  /* A demo copy: the note says invites are off before anyone types, with the way to a real workspace. */
+  .lg-inviteform-demo {
+    grid-column: 1 / -1;
+    grid-row: 3;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 14px;
+    margin-top: -2px;
+  }
+  .lg-inviteform-demo .lg-hint {
+    flex: 1 1 260px;
+    margin: 0;
   }
   .lg-inviteform .lg-chipset {
     min-width: 0;
@@ -448,21 +465,36 @@
     text-decoration: underline;
     text-underline-offset: 3px;
   }
+  /* The three steps read top to bottom, each a full row, joined by a thin rule down the numbers,
+     so nothing sits alone in a half-empty column. */
   .lg-agents-grid {
     display: grid;
-    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
-    gap: 18px 32px;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+    max-width: 760px;
     margin-top: 18px;
-  }
-  /* The address gets the whole first row, so it never breaks in the middle of a word. */
-  .lg-agents-step:first-child {
-    grid-column: 1 / -1;
   }
   .lg-agents-step:first-child .lg-copyfield {
     width: fit-content;
   }
   .lg-agents-step {
+    position: relative;
     min-width: 0;
+    padding-left: 32px;
+  }
+  .lg-agents-step + .lg-agents-step::before {
+    content: "";
+    position: absolute;
+    top: -16px;
+    left: 10px;
+    height: 12px;
+    border-left: 1px solid var(--rule);
+  }
+  .lg-agents-step .lg-agents-steplabel {
+    margin-left: -32px;
+  }
+  .lg-agents-step .lg-agents-num {
+    margin-right: 2px;
   }
   .lg-agents-steplabel {
     display: flex;
@@ -526,14 +558,16 @@
   }
   .lg-agents-cmd {
     display: block;
-    margin-top: 4px;
-    padding: 4px 8px;
+    margin-top: 6px;
+  }
+  /* A command stays on one line and scrolls sideways inside its box, with Copy beside it. */
+  .lg-copyfield[data-code] .lg-copyfield-value {
+    overflow-x: auto;
+    overflow-wrap: normal;
+    white-space: pre;
     background: var(--paper-2);
     color: var(--ink);
-    font-family: ui-monospace, "SFMono-Regular", Menlo, monospace;
     font-size: var(--fs-1);
-    overflow-wrap: anywhere;
-    user-select: all;
   }
   .lg-agents-more {
     margin-top: 18px;

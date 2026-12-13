@@ -6,7 +6,10 @@ import { readCardChunk, startReport } from "@/lib/capsule/report";
 import { currentBoardYear } from "@/lib/capsule/year";
 import { askCopilot } from "@/lib/copilot";
 import { prisma, withTenant } from "@/lib/db";
-import { createDemoWorkspace, DEMO_EMAIL_DOMAIN, DEMO_SLUG_PREFIX } from "@/lib/demo/create";
+import { createDemoWorkspace, DEMO_ASSISTANTS, DEMO_EMAIL_DOMAIN, DEMO_SLUG_PREFIX } from "@/lib/demo/create";
+import { DEMO_FACTS } from "@/lib/demo/sponsors";
+import { PLANTED_CLAIM } from "@/lib/demo/scripts/draft";
+import { listActivity } from "@/lib/mcp/activity-list";
 import { DEMO_AI_MESSAGE, SCRIPTED_MODEL } from "@/lib/demo/scripted-ai";
 import { scriptedCopilot } from "@/lib/demo/scripts/copilot";
 import { scriptedScorecard, scriptedWeeklyBrief } from "@/lib/demo/scripts/narrative";
@@ -156,6 +159,48 @@ describe("scripted AI in the demo workspace", () => {
     expect(result.data.status).toBe("answered");
   });
 
+  it("finds the companies that replied but have no follow-up date", async () => {
+    const result = await askCopilot(owner, { threadId: null, question: "Which companies replied but have no follow-up?" });
+    if (!result.ok) throw new Error(result.error);
+    expect(result.data.filter?.due).toBe("no_date");
+    expect(result.data.filter?.stages).toEqual(expect.arrayContaining(["REPLIED"]));
+    expect(result.data.total).toBeGreaterThan(0);
+    const input = { industries: [], shown: [], guideIds: [] };
+    for (const question of ["Who's overdue?", "What's due this week?", "Plan my 30 minutes", "Which companies replied but have no follow-up?"]) {
+      expect(scriptedCopilot({ ...input, question }).view).not.toBe("none");
+    }
+  });
+
+  it("weaves verified facts into first touches and plants one claim the check flags", async () => {
+    const target = await company("Voltline Motors");
+    const first = await draftEmail(owner, target.id, { kind: "FIRST_TOUCH", contactId: target.contacts[0]?.id ?? null, note: null });
+    if (!first.ok) throw new Error(first.error);
+    const facts: readonly string[] = DEMO_FACTS;
+    expect(first.data.every((d) => facts.some((f) => d.body.toLowerCase().includes(f.replace(/\.$/, "").toLowerCase())))).toBe(true);
+    expect(first.data[0].body).not.toContain(PLANTED_CLAIM);
+    expect(first.data[1].body).toContain(PLANTED_CLAIM);
+    expect(first.data[0].check?.ai ?? []).toHaveLength(0);
+    expect(first.data[1].check?.ai.some((f) => f.quote.includes("podium"))).toBe(true);
+    expect(calls).toHaveLength(0);
+  });
+
+  it("answers who the contact was at one company from that company's notes only", async () => {
+    const result = await askArchive(owner, "Who was our contact at Voltline Motors?");
+    if (!result.ok) throw new Error(result.error);
+    if (result.data.status !== "answered") throw new Error(result.data.status);
+    expect(result.data.footnotes.length).toBeGreaterThan(0);
+    expect(result.data.footnotes.every((f) => f.companyName === "Voltline Motors")).toBe(true);
+    expect(result.data.sentences[0].text).toContain("Voltline Motors");
+  });
+
+  it("shows a few recent changes made by named assistants", async () => {
+    const items = await listActivity(owner, { aiOn: true });
+    expect(items.length).toBeGreaterThan(0);
+    const names: string[] = DEMO_ASSISTANTS.map((a) => a.name);
+    expect(items.every((i) => i.assistant !== null && names.includes(i.assistant))).toBe(true);
+    expect(items.some((i) => i.verb.length > 0 && i.label?.kind === "name")).toBe(true);
+  });
+
   it("writes research briefs and Scout runs from sample pages, without fetching", async () => {
     const target = await company();
     const [brief, scout] = await withTenant(owner, (tx) =>
@@ -198,6 +243,43 @@ describe("scripted narratives", () => {
       { key: "gaps.noTemplate", value: 0, text: "0", what: "" },
     ],
   };
+
+  it("names the winning template with its rate and sends, compares the others, and says what to try", () => {
+    const rated: FactTable = {
+      names: { t1: "Career fair thank-you", t2: "Cold intro", t3: "Alumni ask" },
+      facts: [
+        { key: "rule.minSends", value: 20, text: "20", what: "" },
+        { key: "rule.maturityDays", value: 14, text: "14", what: "" },
+        { key: "verdict.best", value: "Career fair thank-you", text: "Career fair thank-you", what: "" },
+        { key: "verdict.rated", value: 3, text: "3", what: "" },
+        ...(
+          [
+            ["t1", "Career fair thank-you", 27, 24, "63%"],
+            ["t2", "Cold intro", 40, 36, "11%"],
+            ["t3", "Alumni ask", 25, 22, "27%"],
+          ] as const
+        ).flatMap(([t, name, sent, counted, rate]) => [
+          { key: `${t}.name`, value: name, text: name, what: "" },
+          { key: `${t}.sent`, value: sent, text: String(sent), what: "" },
+          { key: `${t}.counted`, value: counted, text: String(counted), what: "" },
+          { key: `${t}.rate`, value: rate, text: rate, what: "" },
+          { key: `${t}.status`, value: "rated", text: "rated", what: "" },
+          { key: `${t}.inUse`, value: "in use", text: "in use", what: "" },
+        ]),
+        { key: "noTemplate.sent", value: 0, text: "0", what: "" },
+        { key: "gaps.maturing", value: 0, text: "0", what: "" },
+        { key: "gaps.repliedUnmarked", value: 0, text: "0", what: "" },
+        { key: "gaps.noTemplate", value: 0, text: "0", what: "" },
+      ],
+    };
+    const checked = filterNarrative(scriptedScorecard(rated), rated);
+    if (!checked.ok) throw new Error("rejected");
+    expect(checked.dropped).toBe(0);
+    const segments = checked.paragraphs.flatMap((p) => p.segments);
+    const keys = segments.flatMap((s) => (s.fact ? [s.fact] : []));
+    expect(keys).toEqual(expect.arrayContaining(["t1.rate", "t1.counted", "t2.rate", "t3.rate"]));
+    expect(segments.some((s) => s.text !== null && /try next/i.test(s.text))).toBe(true);
+  });
 
   it("pass the checks a model's reply must pass, with nothing left out", () => {
     const checked = filterNarrative(scriptedScorecard(table), table);

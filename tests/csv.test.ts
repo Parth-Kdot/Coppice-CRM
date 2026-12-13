@@ -114,7 +114,7 @@ describe("checkRows", () => {
     expect(byRow.get(9)).toMatchObject({ errors: [], contact: { name: "Pat Lee", email: null, title: null }, warnings: ["Contact email left out: not a valid address."] });
   });
 
-  it("names an email-only contact from the email's first part, with a warning", () => {
+  it("names an email-only contact from its address, with a warning", () => {
     const rows = ok(checkRows(ok(parseCsv("Name,Email\nAcme,a@acme.com")), { ...MAPPING, industry: null, website: null, notes: null, contactName: null, contactEmail: 1 }));
     expect(rows[0]).toMatchObject({ errors: [], contact: { name: "a", email: "a@acme.com", title: null }, warnings: ['Contact named "a" from their email.'] });
   });
@@ -515,7 +515,7 @@ describe("reading files in other encodings", () => {
 describe("contacts never sink a company", () => {
   const twoColumns: ImportMapping = { name: 0, industry: null, website: null, notes: null, contactName: null, contactEmail: 1 };
   test.for([
-    ["an email and no name", "Orbit Labs,hello@orbitlabs.com", { name: "hello", email: "hello@orbitlabs.com", title: null }, ['Contact named "hello" from their email.']],
+    ["an email and no name", "Orbit Labs,hello@orbitlabs.com", { name: "Hello inbox", email: "hello@orbitlabs.com", title: null }, ['Contact named "Hello inbox" from their email.']],
     ["a bad email and no name", "Nova Foods,not-an-email", null, ["Contact left out: no valid email."]],
     ["nothing", "Plain Co,", null, []],
   ] as const)("a row with %s imports the company", async ([, line, contact, warnings]) => {

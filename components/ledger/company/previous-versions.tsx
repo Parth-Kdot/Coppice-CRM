@@ -53,7 +53,7 @@ function PreviousRow({ item, age, ids, restore }: { item: PreviousItem; age: num
         </span>
       </p>
       {item.value === null ? (
-        <p className="lg-prev-value lg-muted">Empty</p>
+        <p className="lg-prev-value lg-muted">Empty before this change. Restore clears it again.</p>
       ) : item.long ? (
         <Disclosure summary={`Show the previous ${item.label.toLowerCase()}`} variant="inline" className="lg-prev-more">
           <p className="lg-prev-value lg-prev-long">{item.value}</p>
@@ -92,8 +92,8 @@ function PreviousList({ items, elapsed, ids, restore }: { items: PreviousItem[];
   );
 }
 
-// boxed: the company's own list, inside "Previous versions" (open for anyone who made one of these
-// changes, closed for everyone else). Unboxed: a contact's few rows, straight under the contact.
+// boxed: the company's own list, inside "Previous versions", closed until someone opens it (an edit
+// that just saved shows its "Saved" note, not a list of what it replaced). Unboxed: a contact's few rows, straight under the contact.
 export function PreviousVersions({
   items,
   ids,

@@ -11,7 +11,7 @@
     z-index: 65;
     box-sizing: border-box;
     border: 2.5px solid var(--moss);
-    border-radius: 10px;
+    border-radius: var(--lg-tour-ring-r, 10px);
     pointer-events: none;
     opacity: 0;
     transition:
@@ -104,6 +104,34 @@
   .lg-tour-card[data-place="beside"] {
     transform: none;
   }
+  /* Over a big control: wherever it covers least (tour.tsx), gliding there when it moves. */
+  .lg-tour-card[data-place="free"] {
+    transform: none;
+    transition:
+      left 260ms var(--ease-out),
+      top 260ms var(--ease-out),
+      translate 240ms var(--ease-out),
+      opacity 200ms ease;
+  }
+  /* Nowhere clear: the tip waits for Show me, so the card covers less. */
+  .lg-tour-card[data-compact] {
+    width: min(300px, calc(100vw - 32px));
+  }
+  .lg-tour-card[data-compact] .lg-tour-tip:not([data-fresh]) {
+    display: none;
+  }
+  /* Hidden while it waits for its page to arrive after a move, or while Show me has search open. */
+  .lg-tour-card[data-wait],
+  .lg-tour-card[data-away] {
+    opacity: 0;
+    pointer-events: none;
+    /* The entrance animation would otherwise show it for a frame. */
+    animation: none;
+  }
+  /* Focus returned to the page's heading when the tour closes: announced, not outlined. */
+  #main h1[tabindex="-1"]:focus {
+    outline: none;
+  }
   /* A tall control (the queue, the board): the card waits in the corner. */
   .lg-tour-card[data-place="dock"] {
     left: auto;
@@ -120,7 +148,9 @@
   .lg-tour-card,
   .lg-tour-pill {
     translate: 0 calc(var(--lg-tour-lift, 0px) * -1);
-    transition: translate 240ms var(--ease-out);
+    transition:
+      translate 240ms var(--ease-out),
+      opacity 200ms ease;
   }
   /* The notch that points at the control, on the edge nearest it. */
   .lg-tour-card[data-arrow] {
@@ -453,6 +483,22 @@
   .lg-tour-art-flag {
     text-decoration: underline wavy var(--rust);
     text-underline-offset: 3px;
+    border-radius: 2px;
+  }
+  .lg-tour-art-line {
+    color: var(--ink);
+    line-height: 1.5;
+  }
+  .lg-tour-art-note {
+    color: var(--rust);
+    font-weight: 600;
+  }
+  /* Show me on the Fact check card: the flagged words light up and the note arrives again. */
+  .lg-tour-art[data-live] .lg-tour-art-flag {
+    animation: lg-tour-flag 1.2s var(--ease-out) 2;
+  }
+  .lg-tour-art[data-live] .lg-tour-art-note {
+    animation: lg-tour-tip 500ms var(--ease-out) 300ms both;
   }
 
   /* ---------- Phone: the card is a sheet docked above the tab bar ---------- */
@@ -464,16 +510,74 @@
     height: var(--lg-tour-sheet, 0px);
   }
   @media (max-width: 760px) {
+    /* The sheet is kept small, about a third of the screen: a short count instead of the pips,
+       a smaller title, the tip only once Show me has played, and Show me on the same row as Next. */
     .lg-tour-card,
     .lg-tour-card[data-place] {
-      left: 16px;
-      right: 16px;
+      left: 12px;
+      right: 12px;
       top: auto;
-      bottom: calc(68px + env(safe-area-inset-bottom));
+      bottom: calc(66px + env(safe-area-inset-bottom));
       width: auto;
-      max-width: calc(100vw - 32px);
-      max-height: 45vh;
+      max-width: calc(100vw - 24px);
+      max-height: 38vh;
+      padding: 10px 14px 10px;
       transform: none;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      column-gap: 8px;
+    }
+    .lg-tour-card > * {
+      flex: 1 0 100%;
+    }
+    .lg-tour-card .lg-tour-pips {
+      display: none;
+    }
+    .lg-tour-card .lg-tour-title {
+      font-size: var(--fs-3);
+    }
+    .lg-tour-card .lg-tour-body {
+      margin-top: 2px;
+      font-size: var(--fs-1);
+      line-height: 1.4;
+    }
+    .lg-tour-card .lg-tour-tip:not([data-fresh]) {
+      display: none;
+    }
+    .lg-tour-card .lg-tour-tip {
+      margin-top: 6px;
+    }
+    /* Its control is pinned near the bottom (the Ask box, the tab bar) or can't scroll clear of
+       the sheet: the sheet goes to the top of the screen instead, under the header. */
+    .lg-tour-card[data-place][data-dock="top"] {
+      top: calc(64px + env(safe-area-inset-top));
+      bottom: auto;
+    }
+    /* A drawing in the sheet: tighter, and without its small heading. */
+    .lg-tour-card .lg-tour-art {
+      margin-top: 6px;
+      padding: 6px 8px;
+      gap: 3px;
+      line-height: 1.35;
+    }
+    .lg-tour-card .lg-tour-art-label {
+      display: none;
+    }
+    .lg-tour-card[data-kind="coach"] .lg-tour-go {
+      flex: 0 0 auto;
+      order: 5;
+      margin-top: 8px;
+    }
+    .lg-tour-card[data-kind="coach"] .lg-tour-actions {
+      flex: 1 1 0;
+      order: 6;
+      flex-wrap: nowrap;
+      margin-top: 8px;
+      gap: 6px;
+    }
+    .lg-tour-card .lg-tour-tip {
+      order: 7;
     }
     .lg-tour-card .lg-btn,
     .lg-tour-card .lg-linkbtn,
@@ -553,6 +657,15 @@
   }
   100% {
     box-shadow: 0 0 0 0 rgb(47 82 51 / 0);
+  }
+}
+@keyframes lg-tour-flag {
+  0%,
+  100% {
+    background: transparent;
+  }
+  40% {
+    background: var(--rust-wash);
   }
 }
 @keyframes lg-tour-tap {

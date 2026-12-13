@@ -1,5 +1,5 @@
 import { describe, expect, it, test } from "vitest";
-import { autoOpenView, isEditable, placeCard, scrollTarget } from "@/components/ledger/tour-logic";
+import { autoOpenView, bestPlace, isEditable, placeCard, scrollTarget } from "@/components/ledger/tour-logic";
 import { aiSteps, anchorSelector, basicsPending, basicsSteps, resumeIndex, type AiContext, type BasicsContext } from "@/lib/onboarding-steps";
 
 // The tours' card lists and the coach card's placement rules, without a database or a browser.
@@ -137,7 +137,7 @@ describe("aiSteps", () => {
   it("with AI off, owners are sent to Settings and officers told everything else works", () => {
     const owner = aiSteps({ role: "owner", aiConfigured: true, aiOn: false, mcpOn: false }).find((s) => s.key === "ai-off")!;
     const officer = aiSteps({ role: "member", aiConfigured: true, aiOn: false, mcpOn: false }).find((s) => s.key === "ai-off")!;
-    expect(owner.body).toBe("AI is off for this workspace. Turn it on in Settings, under AI.");
+    expect(owner.body).toBe("AI is off for this workspace. Turn it on in Settings, under AI features.");
     expect(owner.link?.route).toBe("settings");
     expect(officer.body).toBe("AI is off for this workspace. Everything else works as usual. An owner can turn it on in Settings.");
     expect(officer.link).toBeUndefined();
@@ -222,7 +222,9 @@ describe("aiSteps", () => {
 
   it("the assistants and usage cards point inside their sections, so the section opens", () => {
     const owner = aiSteps({ role: "owner", aiConfigured: true, aiOn: true, mcpOn: false });
-    expect(owner.find((s) => s.key === "mcp")?.anchors[0]).toBe(".lg-mcpset");
+    // The whole assistants subsection is outlined; the owner's switch is the part brought into view.
+    expect(owner.find((s) => s.key === "mcp")?.anchors[0]).toBe(".lg-set-mcp");
+    expect(owner.find((s) => s.key === "mcp")?.spot).toEqual([".lg-mcpset"]);
     expect(owner.find((s) => s.key === "usage")?.anchors[0]).toBe(".lg-usage");
     expect(owner.find((s) => s.key === "usage")?.body).toMatch(/last 30 days/);
   });
@@ -247,10 +249,21 @@ describe("connect your agents and the principles", () => {
     });
   });
 
+  it("the tips match the workspace: demo connecting is off, and search only points at Ask Coppice when AI works", () => {
+    const find = (ctx: BasicsContext, key: string) => basicsSteps(ctx).find((s) => s.key === key)!;
+    const base = { role: "member", empty: false, basicsRole: null } as const;
+    expect(find({ ...base, demo: true }, "agents").tip).toMatch(/off in the demo/);
+    expect(find({ ...base, demo: false }, "agents").tip).not.toMatch(/demo/);
+    expect(find({ ...base, aiConfigured: true, aiOn: true }, "search").tip).toMatch(/Ask Coppice/);
+    expect(find({ ...base, aiConfigured: true, aiOn: false }, "search").tip).not.toMatch(/Ask Coppice/);
+    expect(find({ ...base, aiConfigured: false, aiOn: true }, "search").tip).not.toMatch(/Ask Coppice/);
+  });
+
   it("the AI tour's assistant card is about access, and doesn't repeat the connecting steps", () => {
     const officer = aiSteps({ role: "member", aiConfigured: true, aiOn: true, mcpOn: true }).find((s) => s.key === "mcp")!;
     expect(officer.title).toBe("Assistant access");
-    expect(officer.anchors[0]).toBe("#set-mcp-changes");
+    // The ring goes round the whole subsection, not one control inside it.
+    expect(officer.anchors[0]).toBe(".lg-set-mcp");
     expect(officer.tip).toMatch(/Connect your agents/);
   });
 });
@@ -321,6 +334,28 @@ describe("the coach card's placement", () => {
 
   it("no room on either side: docked in the corner rather than covering the control", () => {
     expect(placeCard({ anchor: { top: 300, left: 100, width: 200, height: 300 }, card: { width: 340, height: 320 }, viewport, phone: false }).place).toBe("dock");
+  });
+
+  it("a tall control: the free card finds the empty corner instead of covering its rows", () => {
+    // Rows fill the left 900px of the page; the right column is empty.
+    const rows = { box: { top: 120, left: 100, width: 800, height: 700 }, weight: 6 };
+    const at = bestPlace({ bounds: { left: 100, top: 80, right: 1264, bottom: 884 }, card, obstacles: [rows], near: rows.box });
+    expect(at.covered).toBe(0);
+    expect(at.left).toBeGreaterThanOrEqual(900);
+  });
+
+  it("no free space at all: reports how much it covers, so the card can go compact", () => {
+    const wall = { box: { top: 0, left: 0, width: 1280, height: 900 }, weight: 6 };
+    const at = bestPlace({ bounds: { left: 16, top: 16, right: 1264, bottom: 884 }, card, obstacles: [wall], near: null });
+    expect(at.covered).toBe(card.width * card.height);
+  });
+
+  it("doesn't hop to a spot that is only a little better", () => {
+    const text = { box: { top: 400, left: 300, width: 400, height: 40 }, weight: 1 };
+    const bounds = { left: 16, top: 16, right: 1264, bottom: 884 };
+    const first = bestPlace({ bounds, card, obstacles: [text], near: text.box });
+    const again = bestPlace({ bounds, card, obstacles: [text], near: text.box, current: { left: first.left + 24, top: first.top } });
+    expect(again.left).toBe(first.left + 24);
   });
 
   it("is always the bottom sheet on a phone", () => {

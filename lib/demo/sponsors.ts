@@ -388,7 +388,7 @@ const SPECS: Spec[] = [
     stage: "IN_CONVERSATION",
     owner: "R",
     ask: 1500,
-    followUp: "2026-12-18",
+    // Talking, but nobody set the next step (no follow-up): what "replied but no follow-up" finds.
     notes:
       "Sponsored $1,000 last season. Paul hinted at $1,500 this year if we add their name to the trailer. Needs the request in writing before their January budget meeting.",
     lastYear: { touches: ["2025-09-24 R fair | Met Paul at last fall's career fair", "2025-09-26 R thanks* | Paul replied, open to $1,000"], committed: "2025-12-02" },
@@ -574,7 +574,7 @@ const SPECS: Spec[] = [
     stage: "REPLIED",
     owner: "J",
     ask: 750,
-    followUp: "2026-12-20",
+    // Replied, but nobody set the next step yet (no follow-up).
     notes: "Ask $750. Gregory is a club alumnus and wants an invite to the season reveal. Prefers a formal letter by email.",
     touches: [
       "2026-09-10 J first | First email",
@@ -996,7 +996,7 @@ const SPECS: Spec[] = [
     stage: "NOT_CONTACTED",
     owner: "T",
     ask: 5000,
-    notes: "Possible duplicate of Brightcell Batteries",
+    notes: "Added from the Industry Night sign-up sheet. Same website as Brightcell Batteries, so Coppice flagged it as a possible duplicate for someone to decide.",
   },
   {
     name: "Wexley Automation",

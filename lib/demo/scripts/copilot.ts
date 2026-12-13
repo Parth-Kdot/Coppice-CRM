@@ -101,7 +101,7 @@ export function scriptedCopilot(input: CopilotScriptInput): CopilotIntent {
   } else if (/this week|due soon|coming up|upcoming/.test(q)) {
     filter.due = "due_this_week";
     matched = true;
-  } else if (/no (?:follow-?up )?date|without a (?:follow-?up|date)/.test(q)) {
+  } else if (/\bno (?:follow-?ups?|(?:follow-?up )?dates?|next step)\b|without (?:a |any )?(?:follow-?ups?|(?:follow-?up )?dates?)|nothing (?:scheduled|planned)|(?:aren'?t|not) scheduled/.test(q)) {
     filter.due = "no_date";
     matched = true;
   }

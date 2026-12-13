@@ -122,9 +122,10 @@ export const Slip = memo(function Slip({ workspaceId, card, flashing, menuOpen, 
         onClick={(event) => onOpenMenu(card.id, event.currentTarget)}
       >
         <StageGlyph stage={card.stage} size={16} />
-        {/* Shown under the glyph on touch screens, where there is no hover label. */}
+        {/* Shown under the glyph on touch screens, where there is no hover label. One short word on
+            every slip, so the buttons match; Claim is in the menu it opens. */}
         <span className="lg-slip-move-word" aria-hidden="true">
-          {free ? "Move or claim" : "Move"}
+          Move
         </span>
       </button>
       <span className="lg-slip-claim">

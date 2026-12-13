@@ -53,6 +53,7 @@ export function AgentsSection() {
             <Link href={AGENTS.link.href} className="lg-btn">
               {AGENTS.link.label}
             </Link>
+            <span className="ld-agents-link-hint">{AGENTS.link.hint}</span>
           </p>
         </div>
 

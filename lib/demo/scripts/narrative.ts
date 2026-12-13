@@ -45,35 +45,44 @@ const count = (table: FactTable, key: string) => {
 };
 const f = (fact: string) => ({ fact });
 
-// "Explain these numbers": each of the two templates with the most sends and its reply rate (or what
-// it still needs to be rated), the verdict, then what is still moving under the numbers.
+// "Explain these numbers": the template the verdict names with its own rate and sends, how the
+// other rated templates in use compare, then what to try next (or, when it is too early to name a
+// template, what each has so far and what the rating waits for), and what is still moving.
 export function scriptedScorecard(table: FactTable): ScorecardReply {
-  const templates = Object.keys(table.names).sort((a, b) => Number(a.slice(1)) - Number(b.slice(1))).slice(0, 2);
-  const about = templates.map((t): Piece[] =>
-    value(table, `${t}.rate`) !== undefined
-      ? [f(`${t}.name`), " got a reply rate of ", f(`${t}.rate`), " across ", f(`${t}.counted`), " counted sends."]
-      : [f(`${t}.name`), " has ", f(`${t}.sent`), " sends so far, and a template needs ", f("rule.minSends"), " counted sends before it is rated."],
-  );
-  if (value(table, "noTemplate.sent") !== 0) about.push(["Sends logged with no template add ", f("noTemplate.sent"), " to the total."]);
+  const templates = Object.keys(table.names).sort((a, b) => Number(a.slice(1)) - Number(b.slice(1)));
+  const named = value(table, "verdict.best");
+  const early = named === TOO_EARLY || named === undefined;
+  const winner = early ? undefined : templates.find((t) => value(table, `${t}.name`) === named);
+  const rated = templates.filter((t) => t !== winner && value(table, `${t}.rate`) !== undefined && value(table, `${t}.inUse`) !== "retired");
 
-  const early = value(table, "verdict.best") === TOO_EARLY;
-  const verdict: Piece[][] = early
-    ? [
-        ["For now the verdict is ", f("verdict.best"), ", because the likely ranges still overlap."],
-        ["A send counts once it is ", f("rule.maturityDays"), " days old, so keep logging replies as they come in."],
-      ]
-    : [
-        ["The verdict on the page names ", f("verdict.best"), ", and its likely range sits apart from the others in use."],
-        ["Templates that are rated so far: ", f("verdict.rated"), "."],
-      ];
+  const lead: Piece[][] = [];
+  const others: Piece[][] = [];
+  const next: Piece[][] = [];
+  if (winner && value(table, `${winner}.rate`) !== undefined) {
+    lead.push(["The verdict names ", f("verdict.best"), ": ", f(`${winner}.rate`), " of its ", f(`${winner}.counted`), " counted sends got a reply."]);
+    for (const t of rated.slice(0, 2)) others.push([f(`${t}.name`), " sits at ", f(`${t}.rate`), " across ", f(`${t}.counted`), " counted sends."]);
+    next.push(["To try next, carry what ", f("verdict.best"), " does into your cold emails: name where you met or what they care about in the opening line."]);
+    next.push(["Then try a change in the Template Lab while keeping the rest of the email as it was, so you can tell what moved the rate."]);
+  } else {
+    for (const t of templates.slice(0, 2)) {
+      lead.push(
+        value(table, `${t}.rate`) !== undefined
+          ? [f(`${t}.name`), " got a reply rate of ", f(`${t}.rate`), " across ", f(`${t}.counted`), " counted sends."]
+          : [f(`${t}.name`), " has ", f(`${t}.sent`), " sends so far, and a template needs ", f("rule.minSends"), " counted sends before it is rated."],
+      );
+    }
+    next.push(["For now the verdict is ", f("verdict.best"), ", because the likely ranges still overlap."]);
+    next.push(["A send counts once it is ", f("rule.maturityDays"), " days old, so keep logging replies as they come in."]);
+  }
 
   const moving: Piece[][] = [];
   if (count(table, "gaps.maturing") > 0) moving.push(["Still too young to count: ", f("gaps.maturing"), " sends, so these rates will move as they age."]);
   if (count(table, "gaps.repliedUnmarked") > 0) {
     moving.push(["Companies that replied with no reply marked on a send: ", f("gaps.repliedUnmarked"), ". Marking those replies keeps the rates honest."]);
   }
-  if (moving.length === 0) moving.push(["Every send that is old enough is already counted, and ", f("gaps.noTemplate"), " sends were logged with no template."]);
-  return build(table, [about, verdict, moving]);
+  // Three paragraphs at most (each has a cap on chips, so the comparison gets its own): the gaps go
+  // with the advice.
+  return build(table, [lead, others, [...next, ...moving]]);
 }
 
 // The Monday brief: last week's work, then what is waiting this week, then the claims that end.

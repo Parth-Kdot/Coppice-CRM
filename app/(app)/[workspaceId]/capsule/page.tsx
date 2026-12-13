@@ -125,7 +125,7 @@ export default async function CapsulePage({ params, searchParams }: PageProps<"/
           {!recap.empty && (
             <dl className="lg-cap-teaser">
               <div>
-                <dt>companies</dt>
+                <dt>{team.companiesContacted === 1 ? "company" : "companies"}</dt>
                 <dd className="lg-num">{team.companiesContacted.toLocaleString("en-US")}</dd>
               </div>
               <div>

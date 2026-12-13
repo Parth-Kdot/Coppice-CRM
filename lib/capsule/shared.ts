@@ -3,7 +3,6 @@ import { aiUsage } from "@/lib/ai/run";
 import type { Membership } from "@/lib/authz";
 import type { Tenant } from "@/lib/db";
 import type { ActionResult } from "@/lib/validation";
-import { TERMINAL_STAGES } from "@/lib/stages";
 
 // What the Time Capsule's steps share (lib/capsule/): messages, the owner check and the AI switch.
 // The actions in app/(app)/[workspaceId]/capsule/actions.ts check membership first (requireOwner for
@@ -34,11 +33,12 @@ export function findReport(tx: Tx, workspaceId: string, reportId: string) {
 }
 
 // The companies a handoff covers: not archived, and either written to in the board year or, for
-// this year's handoff, already Committed or Declined. A club that imported its tracker has no
-// outreach logged in Coppice, but its sponsors are exactly what the next board needs to know about,
-// so a closed company gets a card whatever was logged. Past years stay outreach only: a company's
-// stage is today's, not that year's.
+// this year's handoff, anywhere on the board past Not contacted. A club that imported its tracker
+// has no outreach logged in Coppice, yet its Contacted, Replied, In conversation, Committed and
+// Declined companies are exactly what the next board needs to know about, so they get a card
+// whatever was logged, the same set the board shows outside its first column. Past years stay
+// outreach only: a company's stage is today's, not that year's.
 export function handoffCompanies(workspaceId: string, window: { from: Date; to: Date }, thisYear: boolean): Prisma.CompanyWhereInput {
   const inYear = { outreach: { some: { sentAt: { gte: window.from, lt: window.to } } } };
-  return { workspaceId, archivedAt: null, ...(thisYear ? { OR: [inYear, { stage: { in: TERMINAL_STAGES } }] } : inYear) };
+  return { workspaceId, archivedAt: null, ...(thisYear ? { OR: [inYear, { stage: { not: "NOT_CONTACTED" as const } }] } : inYear) };
 }

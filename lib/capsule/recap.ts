@@ -33,7 +33,8 @@ export type YearData = {
   now: Date;
   window: YearWindow;
   outreach: RecapOutreach[];
-  // This year's moves into Replied or Committed.
+  // This year's moves into Replied or Committed, plus companies added this year already at
+  // Committed (changedById "" since nobody moved them).
   changes: RecapStageChange[];
   companies: Map<string, string>;
   templates: TemplateInfo[];
@@ -61,14 +62,30 @@ export async function loadYearData(tenant: Tenant, start: number): Promise<YearD
       where: { workspaceId, toStage: { in: MOVES_READ }, changedAt: inYear },
       select: { companyId: true, changedById: true, toStage: true, changedAt: true },
     });
+    // Companies added this year already at Committed (an import of a tracker that had the yes
+    // written down) have no move to read, yet the board shows them as Committed. They count from the
+    // day they were added, with nobody as the mover, so the team's total matches the board and no
+    // officer is credited with a move they didn't make.
+    const committedOnArrival = await tx.company.findMany({
+      where: { workspaceId, archivedAt: null, stage: "COMMITTED", createdAt: inYear, stageChanges: { none: { toStage: "COMMITTED" } } },
+      select: { id: true, createdAt: true },
+    });
     const companies = await tx.company.findMany({
-      where: { workspaceId, OR: [{ outreach: { some: { sentAt: inYear } } }, { stageChanges: { some: { toStage: { in: MOVES_READ }, changedAt: inYear } } }] },
+      where: {
+        workspaceId,
+        OR: [
+          { outreach: { some: { sentAt: inYear } } },
+          { stageChanges: { some: { toStage: { in: MOVES_READ }, changedAt: inYear } } },
+          { id: { in: committedOnArrival.map((c) => c.id) } },
+        ],
+      },
       select: { id: true, name: true },
     });
     const templates = await tx.template.findMany({ where: { workspaceId }, select: { id: true, name: true, archivedAt: true }, orderBy: [{ name: "asc" }, { id: "asc" }] });
     const held = await tx.company.count({ where: { workspaceId, archivedAt: null, ...heldBy(tenant.userId, now) } });
     const open = await tx.company.count({ where: { workspaceId, archivedAt: null, stage: { in: OPEN_STAGES } } });
-    return { outreach, changes, companies, templates, held, open };
+    const arrived = committedOnArrival.map((c) => ({ companyId: c.id, changedById: "", toStage: "COMMITTED" as Stage, changedAt: c.createdAt }));
+    return { outreach, changes: [...changes, ...arrived], companies, templates, held, open };
   });
   return {
     now,

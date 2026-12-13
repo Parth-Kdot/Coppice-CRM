@@ -39,6 +39,9 @@ export type CardView = {
   model: string | null;
   facts: CardFacts;
   bullets: BulletView[];
+  // The company's own notes, as written, for a card with no bullets: a card made from facts alone
+  // shows them in place of bullets, so a tracker's notes still reach the next board.
+  notes: string | null;
   hidden: boolean;
   approved: boolean;
   approvedAt: string | null;
@@ -80,7 +83,7 @@ type CardRow = {
   bullets: unknown;
   approvedAt: Date | null;
   recontactOn: string | null;
-  company: { name: string };
+  company: { name: string; notes: string | null };
   redactions: { bulletIndex: number | null }[];
 };
 
@@ -92,7 +95,7 @@ const CARD_SELECT = {
   bullets: true,
   approvedAt: true,
   recontactOn: true,
-  company: { select: { name: true } },
+  company: { select: { name: true, notes: true } },
   redactions: { select: { bulletIndex: true } },
 } as const;
 
@@ -107,6 +110,7 @@ function cardView(row: CardRow): CardView {
     model: row.model,
     facts: body.facts,
     bullets: body.bullets.map((b, index) => ({ ...b, index, hidden: hidden.has(index) })),
+    notes: body.bullets.length === 0 ? row.company.notes?.trim() || null : null,
     hidden: hidden.has(null),
     approved: row.approvedAt !== null,
     approvedAt: row.approvedAt?.toISOString() ?? null,
@@ -172,6 +176,8 @@ export type MemberCard = {
   facts: CardFacts;
   // Only the bullets an owner left visible.
   bullets: CardBullet[];
+  // The company's notes as written, on a card that never had bullets.
+  notes: string | null;
   recontactOn: string | null;
 };
 
@@ -207,6 +213,7 @@ export async function memberView(actor: Membership, boardYearStart: number): Pro
       stage: c.facts.stage,
       facts: c.facts,
       bullets: c.bullets.filter((b) => !b.hidden).map(toMemberBullet),
+      notes: c.notes,
       recontactOn: c.recontactOn,
     }));
   return { report: reportInfo(data.report), cards };

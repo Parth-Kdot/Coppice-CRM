@@ -3,8 +3,10 @@ import type { DraftKind, Stage } from "@/generated/prisma/enums";
 // The try-it workspace's Pitch Drafter (lib/drafts.ts). Pure: two variants written for the company
 // in the request, by its name and industry, as a first touch or a follow-up that knows whether the
 // company replied. Like a model's drafts, they greet and sign off through {{firstName}},
-// {{senderName}} and {{orgName}}, which code fills in, and say nothing about the organization
-// beyond what any sponsorship email says, so the Claim Checker has nothing to flag.
+// {{senderName}} and {{orgName}}, which code fills in. Each variant works in one or two of the
+// workspace's verified facts, and one variant also makes a claim no fact backs (PLANTED_CLAIM), so
+// the demo's Claim Checker (scriptedClaimCheck) has something real to flag, the way a model's
+// draft sometimes would.
 
 export type DraftScriptInput = {
   kind: DraftKind;
@@ -14,7 +16,48 @@ export type DraftScriptInput = {
   declined: boolean;
   // The template the officer picked, as stored (with its placeholders), if any.
   template: string | null;
+  // The workspace's verified facts, in order.
+  facts?: readonly string[];
 };
+
+// A boast none of the demo's facts back, put in one draft so the fact check has something to show.
+export const PLANTED_CLAIM = "Last season our car finished on the podium at every race";
+const PLANTED_PROBLEM = "No verified fact says the car finished on the podium at every race.";
+
+// "the club has 34 student members ...", ready to follow "A bit about us:".
+const asClause = (fact: string) => {
+  const t = fact.trim().replace(/\.+$/, "");
+  return /^(?:The|Our|We)\b/.test(t) ? t.charAt(0).toLowerCase() + t.slice(1) : t;
+};
+
+// One or two facts for each variant: who the club is, then what a sponsor gets.
+function factLines(facts: readonly string[]): [string, string] | null {
+  if (facts.length === 0) return null;
+  const about = facts.find((f) => /\bmembers?\b|designs|builds|races/i.test(f)) ?? facts[0];
+  const offer = facts.find((f) => f !== about && /\$|tier|sponsor|logo|resume/i.test(f)) ?? facts.find((f) => f !== about) ?? about;
+  return [`A bit about us: ${asClause(about)}.`, `For a sense of scale: ${asClause(offer)}.`];
+}
+
+// Adds the facts (and, to the second variant, the planted claim) after the greeting's first paragraph.
+function withFacts(variants: Variant[], facts: readonly string[] | undefined, plant: boolean): Variant[] {
+  const lines = factLines(facts ?? []);
+  if (!lines) return variants;
+  return variants.map((v, i) => {
+    const extra = i === 0 ? lines[0] : `${lines[1]}${plant ? ` ${PLANTED_CLAIM}.` : ""}`;
+    const parts = v.body.split("\n\n");
+    // After "Hi {{firstName}}," and the opening paragraph.
+    const at = Math.min(2, parts.length - 1);
+    return { ...v, body: [...parts.slice(0, at), extra, ...parts.slice(at)].join("\n\n") };
+  });
+}
+
+// The demo's Claim Checker: flags the planted claim wherever it appears in the masked emails, the
+// way a model reading the facts would, and nothing else (the rule checks still run in the browser).
+export function scriptedClaimCheck(emails: readonly string[]): { issues: { email: number; quote: string; problem: string }[] } {
+  return {
+    issues: emails.flatMap((text, i) => (text.includes(PLANTED_CLAIM) ? [{ email: i + 1, quote: PLANTED_CLAIM, problem: PLANTED_PROBLEM }] : [])),
+  };
+}
 
 type Variant = { angle: string; subject: string; body: string };
 
@@ -92,5 +135,11 @@ export function scriptedDrafts(input: DraftScriptInput): { variants: Variant[] }
   const replied = input.replied || input.company.stage === "REPLIED" || input.company.stage === "IN_CONVERSATION" || input.company.stage === "COMMITTED";
   const declined = input.declined || input.company.stage === "DECLINED";
   const base = input.kind === "FIRST_TOUCH" ? firstTouch(name, input.company.industry) : followUp(name, replied, declined);
-  return { variants: input.template ? fromTemplate(input.template, name, input.kind, base) : base };
+  // A template is the club's own wording, so it is kept as written; the facts go in the other variant.
+  if (input.template) {
+    const [fromT, other] = fromTemplate(input.template, name, input.kind, base);
+    return { variants: [fromT, ...withFacts([other], input.facts, false)] };
+  }
+  // A thank-you to a company that said no gets no boast.
+  return { variants: withFacts(base, input.facts, !declined) };
 }

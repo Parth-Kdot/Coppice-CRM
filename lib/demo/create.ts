@@ -119,6 +119,24 @@ export async function takeDemoSlot(ip: string, now: Date): Promise<boolean> {
 
 const HOUR_MS = 60 * 60 * 1000;
 
+// The assistants named in a copy's "What assistants changed" list. They are OAuth clients only so
+// the list can show their names: shared by every copy, made once, disabled, with no secret, no
+// redirect address and no grant types, so nothing can ever sign in through them. A copy never
+// switches assistants on (mcpEnabled stays false), so no real assistant can reach a copy either.
+export const DEMO_ASSISTANTS = [
+  { clientId: "coppice-demo-claude", name: "Claude" },
+  { clientId: "coppice-demo-chatgpt", name: "ChatGPT" },
+  { clientId: "coppice-demo-cursor", name: "Cursor" },
+] as const;
+
+// What a demo member's email looks like on screen. The stored address ends with DEMO_EMAIL_DOMAIN,
+// which is how copies are found and deleted, but "visitor-x7k2@demo.coppice.invalid" looks broken
+// to a visitor; this is a made-up club address in its place (example.edu can never receive mail).
+export function demoDisplayEmail(name: string): string {
+  const parts = name.trim().toLowerCase().replace(/[^a-z\s]/g, "").split(/\s+/).filter(Boolean);
+  return `${parts.join(".") || "member"}@northfield.example.edu`;
+}
+
 type Rows = {
   workspaceCreatedAt: Date;
   templates: Prisma.TemplateCreateManyInput[];
@@ -127,6 +145,8 @@ type Rows = {
   stageChanges: Prisma.StageChangeCreateManyInput[];
   outreach: Prisma.OutreachCreateManyInput[];
   facts: Prisma.FactSheetItemCreateManyInput[];
+  // "What assistants changed" in Settings: a few recent changes made through connected assistants.
+  activity: Prisma.AssistantActivityCreateManyInput[];
   // Companies each person holds when the copy is made, claimed through lib/claims.ts.
   claims: Map<string, string[]>;
 };
@@ -153,6 +173,8 @@ export function demoRows(workspaceId: string, people: Record<DemoPerson, string>
   const stageChanges: Prisma.StageChangeCreateManyInput[] = [];
   const outreach: Prisma.OutreachCreateManyInput[] = [];
   const claims = new Map<string, string[]>(DEMO_PEOPLE.map((p) => [people[p], []]));
+  // This board year's entries, for the assistant activity below.
+  const logged: { companyId: string; by: string; when: Date; claimed: boolean }[] = [];
 
   for (const [ci, sponsor] of DEMO_SPONSORS.entries()) {
     const companyId = id();
@@ -202,6 +224,7 @@ export function demoRows(workspaceId: string, people: Record<DemoPerson, string>
     }
 
     const sent = log(sponsor.touches, before.length);
+    for (const s of sent) logged.push({ companyId, by: people[s.touch.by], when: s.when, claimed: !!sponsor.claim });
     if (sent.length > 0) {
       move("CONTACTED", sent[0].when.getTime(), people[sent[0].touch.by]);
       const reply = sent.find((s) => s.touch.reply);
@@ -249,7 +272,28 @@ export function demoRows(workspaceId: string, people: Record<DemoPerson, string>
     verifiedById: people.T,
   }));
 
-  return { workspaceCreatedAt, templates, companies, contacts, stageChanges, outreach, facts, claims };
+  // The latest entries of the last two weeks, as an assistant would have logged them: each person's
+  // assistant logs the email they just sent, and on a company they hold sets the follow-up too.
+  // Rows of the same vocabulary the MCP tools write (lib/mcp/activity.ts), so Settings shows them.
+  const recent = logged
+    .filter((l) => l.when.getTime() > today - 14 * DAY_MS && l.when.getTime() < today + DAY_MS)
+    .sort((a, b) => b.when.getTime() - a.when.getTime())
+    .slice(0, 5);
+  const activity: Prisma.AssistantActivityCreateManyInput[] = recent.flatMap((l, i) => {
+    const clientId = DEMO_ASSISTANTS[i % DEMO_ASSISTANTS.length].clientId;
+    const row = (tool: string, action: string, minutes: number): Prisma.AssistantActivityCreateManyInput => ({
+      workspaceId,
+      userId: l.by,
+      clientId,
+      tool,
+      action,
+      companyId: l.companyId,
+      createdAt: new Date(l.when.getTime() + minutes * 60_000),
+    });
+    return l.claimed ? [row("log_outreach", "logged", 2), row("set_follow_up", "follow_up_set", 3)] : [row("log_outreach", "logged", 2)];
+  });
+
+  return { workspaceCreatedAt, templates, companies, contacts, stageChanges, outreach, facts, activity, claims };
 }
 
 // Makes one visitor's copy and returns the visitor's user id and the workspace id, or null when the
@@ -269,6 +313,23 @@ export async function createDemoWorkspace(): Promise<{ userId: string; workspace
   const today = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
   const rows = demoRows(workspaceId, { T: visitor.id, R: teammates[0].id, J: teammates[1].id }, today);
   const createdAt = rows.workspaceCreatedAt;
+
+  // The named assistants for the activity list, made once for every copy (see DEMO_ASSISTANTS).
+  await prisma.oauthClient.createMany({
+    data: DEMO_ASSISTANTS.map((a) => ({
+      id: a.clientId,
+      clientId: a.clientId,
+      name: a.name,
+      disabled: true,
+      scopes: [],
+      redirectUris: [],
+      postLogoutRedirectUris: [],
+      grantTypes: [],
+      responseTypes: [],
+      contacts: [],
+    })),
+    skipDuplicates: true,
+  });
 
   // Users, the workspace and memberships are not tenant tables, so they are written outside
   // withTenant, the same way prisma/seed-demo.ts writes them.
@@ -291,6 +352,11 @@ export async function createDemoWorkspace(): Promise<{ userId: string; workspace
     await tx.outreach.createMany({ data: rows.outreach });
     await tx.factSheetItem.createMany({ data: rows.facts });
   });
+  // An assistant's row can only be written as the person it acted for (the table's insert policy),
+  // so each person's rows go in under their own tenant.
+  for (const userId of new Set(rows.activity.map((a) => a.userId))) {
+    await withTenant({ userId, workspaceId }, (tx) => tx.assistantActivity.createMany({ data: rows.activity.filter((a) => a.userId === userId) }));
+  }
 
   // Open companies are held by whoever is working them, the visitor included, through lib/claims.ts
   // like prisma/seed-demo.ts does (only that file writes a claim). Each claim is its own short

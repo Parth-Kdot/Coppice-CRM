@@ -581,9 +581,9 @@ describe("start_handoff and build_handoff_cards", () => {
       const result = await callAs("ownerA", "start_handoff", { boardYearStart });
       expect(result.isError, String(boardYearStart)).toBe(true);
     }
-    // The current year also covers closed companies with no outreach (Atlas and Fjord in the
-    // fixture), so they are reopened here to leave it with nothing.
-    await withTenant(OWNER, (tx) => tx.company.updateMany({ where: { workspaceId: "a", stage: { in: ["COMMITTED", "DECLINED"] } }, data: { stage: "REPLIED" } }));
+    // The current year also covers every company past Not contacted, outreach or not (it matches
+    // the board), so every company is moved back to Not contacted here to leave it with nothing.
+    await withTenant(OWNER, (tx) => tx.company.updateMany({ where: { workspaceId: "a" }, data: { stage: "NOT_CONTACTED" } }));
     const current = await callAs("ownerA", "start_handoff");
     expect(said(current)).toMatch(/nothing to hand off|Choose this board year/);
     expect(await withTenant(OWNER, (tx) => tx.handoffReport.count())).toBe(0);

@@ -22,8 +22,8 @@ import { celebrate, completeStamp, prefersReducedMotion } from "./motion-kit";
 import { useNotify } from "./providers";
 import { Drawing } from "./tour-art";
 import { runDemo, spotOf, spotsOf } from "./tour-demo";
-import { dropTourParam, FOCUSABLE, hasUnsavedInput, matches, PHONE, pickAnchor, scrollIntoBand } from "./tour-dom";
-import { autoOpenView, isEditable, placeCard } from "./tour-logic";
+import { bandTarget, FOCUSABLE, hasUnsavedInput, inkBoxes, matches, PHONE, pickAnchor, pinned, scrollIntoBand, withoutTourParam } from "./tour-dom";
+import { autoOpenView, bestPlace, isEditable, type Obstacle, placeCard } from "./tour-logic";
 import "./tour.css";
 
 // The onboarding tours, drawn over the real app (the card lists are lib/onboarding-steps.ts).
@@ -79,6 +79,8 @@ export type TourProps = {
   autoStart: boolean;
   // "Replay the basics" / "AI tour" from the account menu (?tour=), a new id each time.
   request: { tour: TourName; id: number } | null;
+  // The AI tour is still on offer from the basics' last card: it waits as the "AI tour · Start" pill.
+  offerAi?: boolean;
 };
 
 type Run = {
@@ -91,6 +93,8 @@ type Run = {
   // Started from the account menu (?tour=): the first move replaces that address instead of
   // adding to the history, so Back doesn't start the tour again.
   fromRequest?: boolean;
+  // Waiting as the offer pill: pressing it starts the tour (and goes to its first page).
+  offer?: boolean;
 };
 
 type View = "waiting" | "card" | "pill" | "closed";
@@ -115,14 +119,18 @@ export function Tour(props: TourProps) {
   const aiList = useMemo(() => aiSteps({ role, aiConfigured, aiOn, mcpOn, empty, researchOn }), [role, aiConfigured, aiOn, mcpOn, empty, researchOn]);
   const aiCards = aiList.filter((s) => s.kind === "coach").length;
   const basicsList = useMemo(
-    () => basicsSteps({ role, empty, basicsRole: progress.basicsDone ? progress.basicsRole : null, claimWindowDays, aiCards, aiConfigured, aiOn }),
-    [role, empty, progress.basicsDone, progress.basicsRole, claimWindowDays, aiCards, aiConfigured, aiOn],
+    () => basicsSteps({ role, empty, basicsRole: progress.basicsDone ? progress.basicsRole : null, claimWindowDays, aiCards, aiConfigured, aiOn, demo: !!demoLifetime }),
+    [role, empty, progress.basicsDone, progress.basicsRole, claimWindowDays, aiCards, aiConfigured, aiOn, demoLifetime],
   );
 
   const [run, setRun] = useState<Run | null>(() =>
-    autoStart ? { tour: "basics", index: resumeIndex(basicsList, upgrade ? 0 : progress.basicsStep), replay: false, nav: 0 } : null,
+    autoStart
+      ? { tour: "basics", index: resumeIndex(basicsList, upgrade ? 0 : progress.basicsStep), replay: false, nav: 0 }
+      : props.offerAi
+        ? { tour: "ai", index: resumeIndex(aiList, progress.aiStep), replay: false, nav: 0, offer: true }
+        : null,
   );
-  const [view, setView] = useState<View>(autoStart ? "waiting" : "closed");
+  const [view, setView] = useState<View>(autoStart ? "waiting" : props.offerAi ? "pill" : "closed");
   // The page the tour opened on by itself, when that was not the queue (a shared link): Start then
   // stays on it.
   const [deepLink] = useState(() => autoStart && pathname.slice(`/${workspaceId}`.length).replace(/\/+$/, "") !== "");
@@ -135,8 +143,10 @@ export function Tour(props: TourProps) {
     setHandled(request.id);
     if (request.tour === "basics") {
       const pending = basicsPending({ basicsDoneAt: progress.basicsDone || null, basicsRole: progress.basicsRole }, role);
+      // Asked for by name (the first-run "Take the 2-minute tour" link, the account menu): it starts
+      // at the first card, not at the welcome that asks the same question again.
       const firstCoach = Math.max(0, basicsList.findIndex((s) => s.kind === "coach"));
-      const index = pending ? resumeIndex(basicsList, upgrade ? 0 : progress.basicsStep) : firstCoach;
+      const index = pending ? Math.max(firstCoach, resumeIndex(basicsList, upgrade ? 0 : progress.basicsStep)) : firstCoach;
       setRun({ tour: "basics", index, replay: !pending, nav: -request.id, fromRequest: true });
     } else {
       setRun({ tour: "ai", index: progress.aiDone ? 0 : resumeIndex(aiList, progress.aiStep), replay: progress.aiDone, nav: -request.id, fromRequest: true });
@@ -239,6 +249,7 @@ export function Tour(props: TourProps) {
   };
 
   const resume = () => {
+    if (run?.offer) setRun({ ...run, offer: false, nav: nextNav() });
     if (run?.tour === "basics" && !run.replay && progress.basicsHidden) record("basics", index, "show");
     setView("card");
   };
@@ -347,8 +358,8 @@ export function Tour(props: TourProps) {
     const href = step.route && !onRoute(step.route) && !noCompany ? hrefOf(step.route) : null;
     const go = href && !hasUnsavedInput() ? href : null;
     if (run.fromRequest) {
-      if (go) router.replace(go, { scroll: false });
-      else dropTourParam();
+      const clean = go ?? withoutTourParam();
+      if (clean) router.replace(clean, { scroll: false });
     } else if (go) router.push(go, { scroll: false });
   }, [view, run, step, companyId, empty, noCompany, onRoute, hrefOf, router]);
 
@@ -385,6 +396,19 @@ export function Tour(props: TourProps) {
   }, [view, step, stepKey, onRoute]);
 
   const anchor = view === "card" && step?.kind === "coach" && found?.key === stepKey ? found.el : null;
+
+  // A card whose control lives on a page waits, hidden, while that page and its control arrive, so
+  // it appears once, in its place, instead of showing a stand-in drawing and then jumping. It waits
+  // up to 6 seconds for the page, then 1.2 more for the control once the page is there. A control
+  // that never shows (no company to open, AI off) is drawn after that.
+  const [waited, setWaited] = useState("");
+  const arrived = !!step && (!step.route || onRoute(step.route));
+  useEffect(() => {
+    if (view !== "card" || !step || step.kind !== "coach" || !step.route) return;
+    const timer = window.setTimeout(() => setWaited(stepKey), arrived ? 1200 : 6000);
+    return () => window.clearTimeout(timer);
+  }, [view, step, stepKey, arrived]);
+  const waiting = view === "card" && step?.kind === "coach" && !!step.route && !anchor && !noCompany && waited !== stepKey;
 
   // The highlight: an attribute the stylesheet draws as the moss outline.
   useEffect(() => {
@@ -443,23 +467,25 @@ export function Tour(props: TourProps) {
           ringRef.current = ring;
         }
         const r = anchor.getBoundingClientRect();
-        // The same air around every control: a control with no padding of its own (a form whose
-        // fields start at its edge) gets more, so the ring never hugs its words.
-        // A panel with its own border gets a close ring just outside it. Above and below, the ring
-        // never reaches into the line next to it.
+        // The same 8px of air around every control, so the ring never hugs its words. A panel with a
+        // border of its own gets the ring on that border instead, so there is one line, not two.
+        // Above and below, the ring never reaches into the line next to it, but keeps at least 5px.
         if (!ringShown) {
           const css = getComputedStyle(anchor);
-          const bordered = (Number.parseFloat(css.borderLeftWidth) || 0) > 0 && css.borderLeftStyle !== "none";
-          pad = bordered ? 6 : Math.max(6, 14 - (Number.parseFloat(css.paddingLeft) || 0));
+          const border = Number.parseFloat(css.borderTopWidth) || 0;
+          const bordered = border > 0 && css.borderTopStyle !== "none" && (Number.parseFloat(css.borderLeftWidth) || 0) > 0;
+          pad = bordered ? 1 : 8;
           const room = (sibling: Element | null, above: boolean) => {
-            if (!(sibling instanceof HTMLElement)) return pad;
+            if (bordered || !(sibling instanceof HTMLElement)) return pad;
             const b = sibling.getBoundingClientRect();
             if (b.height === 0) return pad;
             const gap = above ? r.top - b.bottom : b.top - r.bottom;
-            return gap < 0 ? pad : Math.min(pad, Math.max(3, gap - 3));
+            return gap < 0 ? pad : Math.min(pad, Math.max(5, gap - 2));
           };
           padTop = room(anchor.previousElementSibling, true);
           padBottom = room(anchor.nextElementSibling, false);
+          // Corners that follow the control's own, a little rounder for the air around it.
+          ring.style.setProperty("--lg-tour-ring-r", `${Math.round(Math.max(6, (Number.parseFloat(css.borderTopLeftRadius) || 0) + pad))}px`);
         }
         const PAD = pad;
         if (!ringShown) {
@@ -528,12 +554,13 @@ export function Tour(props: TourProps) {
   // view again once, while the person hasn't scrolled away themselves.
   useEffect(() => {
     if (!anchor) return;
-    const raf = requestAnimationFrame(() => scrollIntoBand(anchor, cardRef.current));
+    const into = () => scrollIntoBand(bandTarget(anchor, step?.kind === "coach" ? spotOf(step, anchor) : null, cardRef.current), cardRef.current);
+    const raf = requestAnimationFrame(into);
     let height = anchor.getBoundingClientRect().height;
     let settled = false;
     const grow = new ResizeObserver(() => {
       const now = anchor.getBoundingClientRect().height;
-      if (!settled && now > height + 40) scrollIntoBand(anchor, cardRef.current);
+      if (!settled && now > height + 40) into();
       height = now;
     });
     grow.observe(anchor);
@@ -550,98 +577,137 @@ export function Tour(props: TourProps) {
       window.removeEventListener("wheel", stop);
       window.removeEventListener("touchmove", stop);
     };
-  }, [anchor, stepKey]);
+  }, [anchor, stepKey, step]);
 
-  // Place the coach card beside its control (desktop), through the CSSOM (the style policy allows it).
+  // Place the coach card (desktop), through the CSSOM (the style policy allows it). A small control
+  // gets the card right beside it, with a notch pointing at it. A big one (the queue, a whole form,
+  // the agents block) gets the card wherever it covers the least: the empty corner of the block, or
+  // the side of the page with nothing on it (tour-logic.ts bestPlace). Nothing it is about is ever
+  // under it if there is anywhere else to go; when there isn't, the card goes compact. On a phone
+  // the card is the bottom sheet (tour.css).
+  const freeAt = useRef<{ key: string; left: number; top: number } | null>(null);
+  const compactKey = useRef("");
+  const dockKey = useRef("");
   useLayoutEffect(() => {
     const card = cardRef.current;
     if (!card || view !== "card" || !step || step.kind === "welcome") return;
-    const place = () => {
-      let r = anchor && step.kind === "coach" ? anchor.getBoundingClientRect() : null;
+    if (compactKey.current !== stepKey) delete card.dataset.compact;
+    if (dockKey.current !== stepKey) delete card.dataset.dock;
+    const place = (full: boolean) => {
+      const r = anchor && step.kind === "coach" ? anchor.getBoundingClientRect() : null;
       const size = { width: card.offsetWidth, height: card.offsetHeight };
       const viewport = { width: window.innerWidth, height: window.innerHeight };
       const phone = matches(PHONE);
-      let at = placeCard({ anchor: r ? { top: r.top, left: r.left, width: r.width, height: r.height } : null, card: size, viewport, phone });
-      // A big control docks the card in the corner. When the button the card is about sits under
-      // that corner (Claim, at the right of Fresh leads), the card goes beside that button instead.
-      if (at.place === "dock" && anchor && step.kind === "coach" && step.spot) {
-        const spot = spotOf(step, anchor);
-        const s = spot.getBoundingClientRect();
-        const dock = { left: viewport.width - 24 - size.width, top: viewport.height - 24 - size.height };
-        const covered = spot !== anchor && s.right > dock.left && s.bottom > dock.top && s.top < viewport.height - 24;
-        if (covered) {
-          const near = placeCard({ anchor: { top: s.top, left: s.left, width: s.width, height: s.height }, card: size, viewport, phone });
-          if (near.place === "beside") {
-            at = near;
-            r = s;
-          }
-        }
-      }
-      card.dataset.place = at.place;
-      // Docked: the bottom corner that covers less of the control (a tall form on the right of a
-      // company page gets the card at the bottom left, over the company's details instead).
-      delete card.dataset.dock;
-      if (at.place === "dock" && r) {
-        const spine = document.querySelector(".lg-spine")?.getBoundingClientRect().right ?? 0;
-        const top = viewport.height - 24 - size.height;
-        const over = (box: DOMRect, left: number) => {
-          const w = Math.max(0, Math.min(left + size.width, box.right) - Math.max(left, box.left));
-          const h = Math.max(0, Math.min(viewport.height - 24, box.bottom) - Math.max(top, box.top));
-          return w * h;
-        };
-        // The button the card is about matters most; then how much of the control is covered, by a
-        // clear margin, since the right corner is where people expect the card.
-        // Every button like it counts (all the Claim buttons down Fresh leads), not only the first.
-        const spots = step.kind === "coach" && anchor ? spotsOf(step, anchor).map((el) => el.getBoundingClientRect()) : [];
-        const leftX = spine + 24;
-        const rightX = viewport.width - 24 - size.width;
-        const spotLeft = spots.reduce((n, box) => n + over(box, leftX), 0);
-        const spotRight = spots.reduce((n, box) => n + over(box, rightX), 0);
-        const goLeft = spotLeft !== spotRight ? spotLeft < spotRight : over(r, leftX) < over(r, rightX) * 0.6;
-        if (goLeft) card.dataset.dock = "left";
-      }
-      // The bottom sheet covers the end of the page: the page gets that much room after its end
-      // (tour.css), so a control near the bottom of a short page can still scroll above the sheet.
+      const near = placeCard({ anchor: r ? { top: r.top, left: r.left, width: r.width, height: r.height } : null, card: size, viewport, phone });
       const root = document.documentElement;
-      if (at.place === "sheet") {
-        root.dataset.tourSheet = "";
-        root.style.setProperty("--lg-tour-sheet", `${Math.ceil(window.innerHeight - card.getBoundingClientRect().top)}px`);
-      } else {
-        delete root.dataset.tourSheet;
-        root.style.removeProperty("--lg-tour-sheet");
-      }
-      if (at.place === "beside" && r) {
-        card.style.setProperty("left", `${Math.round(at.left)}px`);
-        card.style.setProperty("top", `${Math.round(at.top)}px`);
-        // The small notch on the card's edge that points at the control.
-        card.dataset.arrow = at.top >= r.top + r.height ? "up" : "down";
-        const x = Math.min(Math.max(r.left + Math.min(r.width / 2, 48) - at.left, 22), card.offsetWidth - 22);
-        card.style.setProperty("--lg-tour-arrow-x", `${Math.round(x)}px`);
-      } else {
+      if (near.place === "sheet") {
+        card.dataset.place = "sheet";
         card.style.removeProperty("left");
         card.style.removeProperty("top");
         delete card.dataset.arrow;
+        // The bottom sheet covers the end of the page: the page gets that much room after its end
+        // (tour.css), so a control near the bottom of a short page can still scroll above the sheet.
+        // A control low on the screen that the page can't scroll clear of the sheet (pinned there,
+        // like the Ask box, or the page already at its end): the sheet goes to the top instead.
+        // Decided once per card, once the page has settled, so the sheet doesn't jump back and forth.
+        if (full && r && anchor && dockKey.current !== stepKey) {
+          const sheetTop = card.getBoundingClientRect().top;
+          const atEnd = window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2;
+          const low = r.bottom > sheetTop + 4 && r.top > window.innerHeight * 0.4 && r.height < sheetTop;
+          if (low && (pinned(anchor) || atEnd)) {
+            dockKey.current = stepKey;
+            card.dataset.dock = "top";
+          }
+        }
+        if (card.dataset.dock === "top") {
+          delete root.dataset.tourSheet;
+          root.style.removeProperty("--lg-tour-sheet");
+          return;
+        }
+        root.dataset.tourSheet = "";
+        root.style.setProperty("--lg-tour-sheet", `${Math.ceil(window.innerHeight - card.getBoundingClientRect().top)}px`);
+        return;
+      }
+      delete root.dataset.tourSheet;
+      root.style.removeProperty("--lg-tour-sheet");
+      if (near.place === "beside" && r) {
+        card.dataset.place = "beside";
+        freeAt.current = null;
+        card.style.setProperty("left", `${Math.round(near.left)}px`);
+        card.style.setProperty("top", `${Math.round(near.top)}px`);
+        // The small notch on the card's edge that points at the control.
+        card.dataset.arrow = near.top >= r.top + r.height ? "up" : "down";
+        const x = Math.min(Math.max(r.left + Math.min(r.width / 2, 48) - near.left, 22), card.offsetWidth - 22);
+        card.style.setProperty("--lg-tour-arrow-x", `${Math.round(x)}px`);
+        return;
+      }
+      // Free placement is measured from the page's text, so it is worked out again only when
+      // asked to (a new card, a resize, the page settling after a scroll), not on every frame.
+      const kept = freeAt.current?.key === stepKey ? freeAt.current : null;
+      if (!full && kept) return;
+      const spine = document.querySelector(".lg-spine")?.getBoundingClientRect().right ?? 0;
+      const head = document.querySelector<HTMLElement>(".lg-head");
+      const headPos = head ? getComputedStyle(head).position : "";
+      const headBottom = head && (headPos === "sticky" || headPos === "fixed") ? Math.max(0, head.getBoundingClientRect().bottom) : 0;
+      const bounds = { left: spine + 16, top: headBottom + 12, right: viewport.width - 16, bottom: viewport.height - 16 };
+      const obstacles: Obstacle[] = [];
+      if (anchor && step.kind === "coach" && r) {
+        // A control shorter than half the window: off its ring entirely, empty parts included, since
+        // the page has room around it. A taller one fills the page, so only what is on it counts.
+        const shown = Math.min(r.bottom, viewport.height) - Math.max(r.top, 0);
+        if (shown < viewport.height / 2) obstacles.push({ box: { top: r.top - 10, left: r.left - 10, width: r.width + 20, height: r.height + 20 }, weight: 0.5 });
+        for (const el of spotsOf(step, anchor)) obstacles.push({ box: el.getBoundingClientRect(), weight: 6 });
+        for (const box of inkBoxes(anchor, 900)) obstacles.push({ box, weight: 1 });
+      }
+      const main = document.getElementById("main");
+      if (main) for (const box of inkBoxes(main, 900)) obstacles.push({ box, weight: 0.2 });
+      // The header's search box and buttons stay usable.
+      if (head) for (const box of inkBoxes(head, 60)) obstacles.push({ box, weight: 1 });
+      const at = bestPlace({
+        bounds,
+        card: size,
+        obstacles,
+        near: r ? { top: r.top, left: r.left, width: r.width, height: r.height } : null,
+        current: kept,
+      });
+      freeAt.current = { key: stepKey, left: at.left, top: at.top };
+      card.dataset.place = "free";
+      delete card.dataset.arrow;
+      card.style.setProperty("left", `${Math.round(at.left)}px`);
+      card.style.setProperty("top", `${Math.round(at.top)}px`);
+      // Nowhere clear enough: the tip waits until Show me, so the card is smaller. Once per card,
+      // so the card doesn't grow and shrink as it moves.
+      if (at.covered > 1500 && anchor && compactKey.current !== stepKey) {
+        compactKey.current = stepKey;
+        card.dataset.compact = "";
       }
     };
-    place();
+    place(true);
     let raf = 0;
+    let settle = 0;
     const replace = () => {
       if (!raf)
         raf = requestAnimationFrame(() => {
           raf = 0;
-          place();
+          place(false);
         });
     };
-    window.addEventListener("scroll", replace, { passive: true, capture: true });
-    window.addEventListener("resize", replace);
-    const resize = new ResizeObserver(replace);
+    const again = () => {
+      replace();
+      window.clearTimeout(settle);
+      settle = window.setTimeout(() => place(true), 180);
+    };
+    window.addEventListener("scroll", again, { passive: true, capture: true });
+    window.addEventListener("resize", again);
+    const resize = new ResizeObserver(again);
     resize.observe(card);
     // The control can grow after the card is placed (Fresh leads loading its rows).
     if (anchor) resize.observe(anchor);
     return () => {
       cancelAnimationFrame(raf);
-      window.removeEventListener("scroll", replace, { capture: true });
-      window.removeEventListener("resize", replace);
+      window.clearTimeout(settle);
+      window.removeEventListener("scroll", again, { capture: true });
+      window.removeEventListener("resize", again);
       resize.disconnect();
       delete document.documentElement.dataset.tourSheet;
       document.documentElement.style.removeProperty("--lg-tour-sheet");
@@ -700,8 +766,9 @@ export function Tour(props: TourProps) {
   if (!run || !step || view === "closed" || view === "waiting") return null;
 
   if (view === "pill") {
-    const label =
-      step.kind === "welcome" ? "Basics · Start" : step.kind === "done" ? `${run.tour === "ai" ? "AI tour" : "Basics"} · Finish` : `${run.tour === "ai" ? "AI tour" : "Basics"} ${coachNumber} of ${coachTotal} · Resume`;
+    const label = run.offer
+      ? `AI tour · ${progress.aiStep > 0 ? "Resume" : "Start"}`
+      : step.kind === "welcome" ? "Basics · Start" : step.kind === "done" ? `${run.tour === "ai" ? "AI tour" : "Basics"} · Finish` : `${run.tour === "ai" ? "AI tour" : "Basics"} ${coachNumber} of ${coachTotal} · Resume`;
     const pill = (
       <button type="button" className="lg-tour-pill" onClick={resume} aria-keyshortcuts="Alt+T">
         {label}
@@ -764,7 +831,8 @@ export function Tour(props: TourProps) {
   const lastCoach = step.kind === "coach" && steps[index + 1]?.kind === "done";
   const phone = matches(PHONE);
   const body =
-    step.kind === "done" && run.tour === "basics" && progress.aiDone
+    // "Either" only while the account menu offers both (it leaves the AI tour out while AI is off).
+    step.kind === "done" && run.tour === "basics" && progress.aiDone && aiConfigured && aiOn
       ? "Replay either tour from the account menu."
       : step.anchorBody && anchor?.matches(anchorSelector(step.anchorBody.anchor))
         ? step.anchorBody.body
@@ -772,7 +840,13 @@ export function Tour(props: TourProps) {
           ? step.phoneBody
           : step.body;
   // Draw the control when it can't be shown: not on this page, or no company page to go to.
-  const drawing = step.kind === "coach" && !anchor && step.illustration;
+  // A card waiting for its page after a move shows nothing in its place yet (no drawing flashing in
+  // and out): the page and its control are about to arrive.
+  const drawing =
+    step.kind === "coach" &&
+    !!step.illustration &&
+    !waiting &&
+    (!anchor || (!!step.drawUnless && !anchor.matches(anchorSelector(step.drawUnless))));
   // "Show me": the ring pulses, the control comes into view, and the card's demo plays on the real
   // page (tour-demo.ts), then puts everything back. Pressed while playing, it stops.
   const showMe = () => {
@@ -789,7 +863,7 @@ export function Tour(props: TourProps) {
       void ring.offsetWidth;
       ring.dataset.pulse = "";
     }
-    scrollIntoBand(anchor, cardRef.current);
+    scrollIntoBand(bandTarget(anchor, step.kind === "coach" ? spotOf(step, anchor) : null, cardRef.current), cardRef.current);
     const controller = new AbortController();
     demoRef.current = controller;
     setDemoing(true);
@@ -826,11 +900,23 @@ export function Tour(props: TourProps) {
       aria-keyshortcuts="Alt+T"
       className="lg-tour-card"
       data-kind={step.kind}
+      data-wait={waiting || undefined}
       data-tour-card=""
       onKeyDown={(event) => {
         if (event.key === "Escape") {
           event.stopPropagation();
           escape();
+          return;
+        }
+        // Tab past the card's last button goes to the control the card is about (the card sits at
+        // the end of the page, where Tab would otherwise fall off it), or back to the card's start.
+        if (event.key === "Tab" && !event.shiftKey) {
+          const items = [...event.currentTarget.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((el) => el.getClientRects().length > 0);
+          if (items.length && document.activeElement === items.at(-1)) {
+            const target = anchor ? (anchor.matches(FOCUSABLE) ? anchor : anchor.querySelector<HTMLElement>(FOCUSABLE)) : null;
+            event.preventDefault();
+            (target ?? items[0]).focus();
+          }
         }
       }}
     >

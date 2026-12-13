@@ -66,10 +66,11 @@ export function Drawing({ kind }: { kind: Illustration }) {
       )}
       {kind === "check" && (
         <>
-          <span className="lg-tour-art-label">Fact check: 1 line to check</span>
+          <span className="lg-tour-art-label">Draft 1, checked</span>
           <span className="lg-tour-art-line">
-            We have <span className="lg-tour-art-flag">40 members</span> and meet weekly.
+            Our team of <span className="lg-tour-art-flag">40 members</span> races at the spring Grand Prix.
           </span>
+          <span className="lg-tour-art-note">1 line to check: &quot;40 members&quot; isn&apos;t on your fact sheet.</span>
         </>
       )}
     </div>

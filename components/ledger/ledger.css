@@ -379,6 +379,13 @@
   }
 
   /* Messages that sit under the control that caused them. */
+  /* A box the last save refused: a rust edge, with the reason right under it (.lg-error). */
+  .lg-input[aria-invalid="true"],
+  .lg-select[aria-invalid="true"],
+  .lg-textarea[aria-invalid="true"] {
+    border-color: var(--rust);
+    box-shadow: 0 0 0 1px var(--rust);
+  }
   .lg-error {
     display: flex;
     align-items: flex-start;
@@ -387,6 +394,10 @@
     color: var(--rust);
     font-size: var(--fs-2);
     font-weight: 500;
+  }
+  .lg-input + .lg-error,
+  .lg-textarea + .lg-error {
+    margin-top: 6px;
   }
   .lg-error svg {
     flex: none;

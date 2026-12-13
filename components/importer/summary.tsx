@@ -19,6 +19,7 @@ export function ImportSummary({
   errored,
   zeroReason,
   hold = null,
+  onHold,
   onJump,
   onImport,
   disabled,
@@ -36,6 +37,8 @@ export function ImportSummary({
   zeroReason: string;
   // Something the person must do in the review before importing (tick the Committed and Declined line).
   hold?: ReactNode;
+  // Pressing Import while something holds it: bring that something into view instead of doing nothing.
+  onHold?: () => void;
   onJump: (() => void) | null;
   onImport: () => void;
   disabled: boolean;
@@ -72,7 +75,7 @@ export function ImportSummary({
       ? null
       : undecidedSkips > 0
         ? `${groups} still ${toReview === 1 ? "needs" : "need"} a decision. Until you decide, those rows are skipped.`
-        : `${groups} not checked yet. Until you decide, they import as shown.`;
+        : `${groups} not checked yet. Until you decide, ${toReview === 1 ? "it imports" : "they import"} as shown.`;
 
   return (
     <section className="lg-importbar" aria-label="Import summary" ref={bar}>
@@ -85,7 +88,16 @@ export function ImportSummary({
           <p className="lg-importbar-line" role="status">
             {line}
           </p>
-          <button type="button" className="lg-btn lg-btn-primary lg-btn-sm" disabled={disabled || Boolean(hold)} onClick={onImport} data-tour="import-submit">
+          <button
+            type="button"
+            className="lg-btn lg-btn-primary lg-btn-sm"
+            disabled={disabled}
+            // Held, the button stays pressable (it looks muted): a press shows what is holding it.
+            aria-disabled={hold ? true : undefined}
+            data-held={hold ? "" : undefined}
+            onClick={hold ? onHold : onImport}
+            data-tour="import-submit"
+          >
             {pending ? (
               "Working..."
             ) : (

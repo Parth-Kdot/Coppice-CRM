@@ -107,10 +107,17 @@
     white-space: nowrap;
   }
   /* The one selected state: a moss fill. */
-  .lg-tab[aria-current="page"] {
+  .lg-tab[aria-current="page"],
+  .lg-tab[data-lit] {
     background: var(--moss);
     border-color: var(--moss);
     color: var(--paper);
+  }
+  /* The tab being left, while the clicked one's page is on the way. */
+  .lg-tab[aria-current="page"][data-dim] {
+    background: var(--paper);
+    border-color: var(--edge);
+    color: var(--ink);
   }
   /* Inset a little, so the scrolling tab list never clips the focus ring. */
   .lg-tab:focus-visible {
@@ -397,37 +404,37 @@
     flex: none;
     color: var(--ink-2);
   }
-  .lg-wscard {
+  .lg-wspop {
     min-width: 240px;
   }
-  .lg-wscard ul {
+  .lg-wspop ul {
     list-style: none;
   }
-  .lg-wscard-head {
+  .lg-wspop-head {
     padding: 6px 14px 4px;
     color: var(--ink-2);
     font-size: var(--fs-1);
     font-weight: 600;
   }
-  .lg-wscard-row {
+  .lg-wspop-row {
     display: flex;
     align-items: center;
     gap: 6px;
     min-width: 0;
   }
-  .lg-wscard-tick {
+  .lg-wspop-tick {
     flex: none;
     display: inline-flex;
     width: 16px;
     color: var(--moss);
   }
-  .lg-wscard-role {
+  .lg-wspop-role {
     padding-left: 22px;
   }
-  .lg-wscard-item[aria-current="page"] {
+  .lg-wspop-item[aria-current="page"] {
     font-weight: 600;
   }
-  .lg-wscard-all {
+  .lg-wspop-all {
     margin-top: 4px;
     border-top: 1px solid var(--rule);
   }
@@ -440,15 +447,17 @@
   }
 
   /* ---------- The lane for margin notes: fixed at the foot of the page column, empty when idle ---------- */
-  /* Bottom right on a desktop, away from the headings and forms at the left of the page. */
+  /* Bottom left of the page column on a desktop, so a note never sits on the action column at the
+     right (the queue's and the board's Claim buttons). When it would cover what the person is
+     working on it steps to the bottom right (data-at="end") or rises above that control. */
   .lg-notes-lane {
     position: fixed;
     z-index: 60;
-    right: 32px;
+    left: calc(var(--spine-w) + 36px);
     bottom: 20px;
     display: flex;
     flex-direction: column;
-    align-items: flex-end;
+    align-items: flex-start;
     gap: 8px;
     width: min(360px, calc(100vw - var(--spine-w) - 56px));
     pointer-events: none;
@@ -485,6 +494,10 @@
     flex-wrap: wrap;
     align-items: center;
     gap: 8px;
+  }
+  /* A lone ⋯ button (Template stats) lines up with the title, not with the line under it. */
+  .lg-pagehead:has(> .lg-actions > .lg-omenu-icononly:only-child) > .lg-actions {
+    align-self: flex-start;
   }
   /* Phones: a page whose only action is a lone ⋯ button (Template stats) keeps it on the title's
      line, at the right, instead of on a line of its own. */
@@ -690,6 +703,17 @@
   .lg-pal-none {
     padding: 22px 16px;
     color: var(--ink-2);
+  }
+  /* Company results on the way: a short line under the rows already offered, breathing gently. */
+  .lg-pal-searching {
+    padding: 10px 16px 12px;
+    font-size: var(--fs-2);
+    animation: lg-skel-pulse 700ms ease-in-out infinite alternate;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .lg-pal-searching {
+      animation: none;
+    }
   }
   .lg-pal-foot {
     display: flex;

@@ -217,6 +217,7 @@ export async function draftEmail(tenant: Tenant, companyId: string, request: Dra
           replied: context.earlier.some((o) => o.gotReply),
           declined: context.earlier.some((o) => o.gotReply && context.lastDecline !== null && context.lastDecline.changedAt >= o.sentAt),
           template: template?.body ?? null,
+          facts: facts.map((f) => f.text),
         }),
     },
   );

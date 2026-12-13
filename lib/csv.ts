@@ -7,6 +7,9 @@ import { findContained, loadSavedNames, type NameLookalike } from "@/lib/csv-con
 import { STATUS_HEADER, statusKey, statusValues } from "@/lib/import-stage";
 import { COMPANY_LIMITS, type ImportField } from "@/lib/limits";
 import { domainKey, emailDomainTypo, groupLookAlikes, nameKey, orderedPair, type MatchReason } from "@/lib/duplicates";
+import { nameFromEmail } from "@/lib/placeholders";
+import { dbNow } from "@/lib/claims";
+import { addDays, dayString, localMidnight } from "@/lib/dates";
 import {
   companyFieldsSchema,
   contactFieldsSchema,
@@ -161,11 +164,22 @@ export function guessMapping(headers: string[], rows: { cells: string[] }[] = []
   // "Header: value" lines, so a tracker's Liaison, Type of request and Comments aren't dropped.
   if (rows.length > 0) {
     const taken = new Set([...IMPORT_FIELDS.map((f) => mapping[f]), mapping.stage ?? null].filter((c) => c !== null));
-    const more = headers.map((_, i) => i).filter((i) => !taken.has(i) && rows.some((r) => (r.cells[i] ?? "").trim() !== ""));
+    // A yes/no column ("Reached Out: TRUE") says little once stages are read, so it starts unticked.
+    const more = headers.map((_, i) => i).filter((i) => !taken.has(i) && rows.some((r) => (r.cells[i] ?? "").trim() !== "") && !yesNoColumn(rows, i));
     if (more.length > 0) mapping.moreNotes = more;
   }
   return mapping;
 }
+
+// A column whose filled cells are all yes/no words (TRUE, FALSE, yes, no, x).
+const YES_NO = /^(true|false|yes|no|y|n|x)$/i;
+function yesNoColumn(rows: { cells: string[] }[], column: number): boolean {
+  const filled = rows.map((r) => (r.cells[column] ?? "").trim()).filter(Boolean);
+  return filled.length > 0 && filled.every((v) => YES_NO.test(v));
+}
+
+// A spreadsheet's TRUE and FALSE read as Yes and No in the notes.
+const readable = (value: string) => (/^true$/i.test(value) ? "Yes" : /^false$/i.test(value) ? "No" : value);
 
 // The first column headed like a status whose values code can read as stages (lib/import-stage.ts).
 function stageColumn(normalized: string[], rows: { cells: string[] }[]): { column: number; values: Record<string, Stage> } | null {
@@ -201,8 +215,8 @@ export const namedFromEmail = (row: Pick<CheckedRow, "contact" | "warnings">) =>
   Boolean(row.contact?.email) && row.warnings.includes(namedFromEmailWarning(row.contact?.name ?? ""));
 
 // The contact a row brings, if any, and what was left out. A company is never refused over its
-// contact: with an email and no name, the name is the email's first part ("hello" for
-// hello@orbit.com); a bad email is left out (with the name kept, when there is one).
+// contact: with an email and no name, the name is read from the address (lib/placeholders.ts
+// nameFromEmail: "Hello inbox" for hello@orbit.com, "Tanya Stuart" for tanya.stuart@); a bad email is left out (with the name kept, when there is one).
 function checkContact(nameCell: string, emailCell: string): { contact: ContactFields | null; warnings: string[] } {
   const name = nameCell.trim();
   const email = emailCell.trim();
@@ -213,7 +227,7 @@ function checkContact(nameCell: string, emailCell: string): { contact: ContactFi
   if (email && !goodEmail) warnings.push(name ? "Contact email left out: not a valid address." : "Contact left out: no valid email.");
   let contactName = name;
   if (!contactName && goodEmail) {
-    contactName = goodEmail.split("@")[0];
+    contactName = nameFromEmail(goodEmail);
     warnings.push(namedFromEmailWarning(contactName));
   }
   if (!contactName) return { contact: null, warnings };
@@ -228,7 +242,7 @@ function extraLines(headers: string[], mapping: ImportMapping, at: (c: number) =
   const columns = [...(mapping.moreNotes ?? []), ...(mapping.stage === null || mapping.stage === undefined ? [] : [mapping.stage])];
   return columns.flatMap((c) => {
     const value = at(c).trim();
-    return value ? [`${headers[c] ?? `Column ${c + 1}`}: ${value}`] : [];
+    return value ? [`${headers[c] ?? `Column ${c + 1}`}: ${readable(value)}`] : [];
   });
 }
 
@@ -522,6 +536,8 @@ export async function runImport(
   const validRows = new Set(valid.map((r) => r.row));
   if (skip.some((row) => !validRows.has(row))) return { ok: false, error: "The import choices don't match this file. Review it again." };
   const skipped = new Set(skip);
+  const days = mapping.followUpDays ?? 0;
+  const comeBack = days > 0 ? localMidnight(addDays(dayString(await dbNow()), days)) : null;
 
   return withTenant(tenant, async (tx) => {
     // Two imports into one workspace go one after the other, so the second sees what the first
@@ -539,6 +555,14 @@ export async function runImport(
     const extras = smart ? await smart(tx, toImport) : null;
     if (extras && !extras.ok) return extras;
     const extra = (row: number) => extras?.data.rows.get(row);
+    // Companies that come in mid-conversation with no date of their own come back to the queue
+    // followUpDays after the import (the database's day), so a club's backlog isn't left dateless.
+    const dueOf = (r: CheckedRow): Date | undefined => {
+      const own = extra(r.row)?.nextFollowUpAt;
+      if (own || !comeBack) return own;
+      const stage = r.stage ?? extra(r.row)?.stage;
+      return stage && OPEN_STAGES.has(stage) ? comeBack : undefined;
+    };
 
     // Imported look-alikes were chosen on purpose: remember them as separate. A star, not every
     // pair: each imported row with each saved company it looked like, and with the group's first
@@ -570,6 +594,7 @@ export async function runImport(
         }),
         // A stage the person mapped from the status column wins over Smart import's reading.
         ...(r.stage && { stage: r.stage }),
+        ...(dueOf(r) && { nextFollowUpAt: dueOf(r) }),
         nameKey: nameKey(r.company.name),
         domainKey: domainKey(r.company.website),
       })),
@@ -592,6 +617,8 @@ export async function runImport(
     return { ok: true, data: { imported: toImport.length, skipped: skipped.size, errored } };
   });
 }
+
+const OPEN_STAGES = new Set<Stage>(["CONTACTED", "REPLIED", "IN_CONVERSATION"]);
 
 // At most this many look-alike pairs are remembered by one import.
 const IMPORT_MAX_PAIRS = 5000;

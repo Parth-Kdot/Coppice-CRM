@@ -1,6 +1,6 @@
 import { describe, expect, it, test } from "vitest";
 import { toGroqSchema } from "@/lib/ai/schema";
-import { archiveTerms, excerpt, rankCandidates, type Candidate } from "@/lib/capsule/archive";
+import { archiveTerms, excerpt, holdsWord, rankCandidates, type Candidate } from "@/lib/capsule/archive";
 import { dateProblem, nextFirstOf, proposeRecontact } from "@/lib/capsule/calendar";
 import { ArchiveRead, CardsRead, checkBullet, checkBullets, checkSentence, checkSentences, cleanText, textProblem, type BulletReadOutput } from "@/lib/capsule/check";
 import { cardFacts } from "@/lib/capsule/facts";
@@ -754,5 +754,29 @@ describe("a recorded reply shaped like the live one", () => {
     expect(dropped).toEqual({ month: 4, timing: 1, unsupported: 1, name: 1 });
     expect(kept).toEqual({ c1: 4, c2: 3, c3: 3, c4: 3 });
     expect(months).toBe(0);
+  });
+});
+
+describe("whole words in Ask the Archive", () => {
+  test.for([
+    ["Voltline Motors", "motors", true],
+    ["the Motorsport club", "motors", false],
+    ["two tests ran", "test", true],
+    ["a party", "art", false],
+    ["Art, mostly", "art", true],
+  ] as const)("%j holds %j: %j", ([text, term, held]) => {
+    expect(holdsWord(text, term)).toBe(held);
+  });
+
+  it("counts a company's name as part of its notes", () => {
+    const at = new Date(Date.UTC(2026, 2, 1));
+    const ranked = rankCandidates(
+      [
+        { id: "v", kind: "outreach", companyId: "c1", companyName: "Voltline Motors", text: "First email to Dana", at },
+        { id: "m", kind: "outreach", companyId: "c2", companyName: "Harbor Motorsport", text: "Our contact went quiet", at },
+      ],
+      ["contact", "voltline", "motors"],
+    );
+    expect(ranked.map((r) => r.id)).toEqual(["v", "m"]);
   });
 });

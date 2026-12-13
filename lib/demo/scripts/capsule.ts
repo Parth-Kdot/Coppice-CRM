@@ -1,3 +1,4 @@
+import { holdsWord, isDuplicateFlag } from "@/lib/capsule/words";
 import { checkBullet, checkSentence, type BulletReadOutput, type CardsReadOutput, type ArchiveReadOutput } from "@/lib/capsule/check";
 import { ARCHIVE_SENTENCES_MAX, BULLET_QUOTE_MIN, BULLET_TEXT_MAX, type Section } from "@/lib/capsule/limits";
 import type { PromptCompany, SentNote } from "@/lib/capsule/notes";
@@ -56,22 +57,50 @@ export function scriptedCards(companies: readonly PromptCompany[], sent: Readonl
   };
 }
 
-// The sentence of each note that holds the most of the question's words, at most five, each
-// citing its note and quoting itself. Nothing that passes means "the notes don't answer that".
+// A plain answer from the notes that best match the question's words, in the shape a model would
+// send. Words count only as whole words (plurals too), and a note's company name counts, so "our
+// contact at Voltline Motors" finds Voltline's notes and never "Motorsport". Only the best-matching
+// notes are used: when any note holds two or more of the words, notes holding just one are left
+// out, so a stray word ("contact", "test") can't pull in another company. It opens with one sentence
+// that says whose notes these are, then quotes the sentence of each note that holds the most of the
+// words. A note that only flags a possible duplicate is skipped. Nothing that passes means "the
+// notes don't answer that".
 export function scriptedArchive(terms: readonly string[], notes: readonly SentNote[]): ArchiveReadOutput {
   const byId = new Map(notes.map((n) => [n.id, n]));
-  const hits = (s: string) => terms.filter((t) => s.toLowerCase().includes(t)).length;
+  const textHits = (text: string) => terms.filter((t) => holdsWord(text, t)).length;
+  const scored = notes
+    .filter((note) => !isDuplicateFlag(note.text))
+    .map((note) => ({ note, score: terms.filter((t) => holdsWord(note.text, t) || holdsWord(note.companyName ?? "", t)).length }))
+    .filter((x) => x.score > 0);
+  const top = Math.max(0, ...scored.map((x) => x.score));
+  const best = scored.filter((x) => x.score >= Math.min(2, top)).sort((a, b) => b.score - a.score);
+
+  const picked: { note: SentNote; sentence: string }[] = [];
+  for (const { note } of best) {
+    if (picked.length >= ARCHIVE_SENTENCES_MAX - 1) break;
+    const options = sentencesOf(note.text, 200).filter((x) => x.length >= 20);
+    // The sentence holding most of the words; a note found by its company's name alone gives its
+    // first full sentence.
+    const sentence = options.map((x) => ({ x, n: textHits(x) })).sort((a, b) => b.n - a.n)[0]?.x;
+    if (sentence) picked.push({ note, sentence });
+  }
+
   const sentences: ArchiveReadOutput["sentences"] = [];
-  for (const note of notes) {
-    if (sentences.length >= ARCHIVE_SENTENCES_MAX) break;
-    const best = sentencesOf(note.text, 200)
-      .map((s) => ({ s, n: hits(s) }))
-      .filter((x) => x.n > 0)
-      .sort((a, b) => b.n - a.n)[0];
-    if (!best) continue;
+  const companies = [...new Set(picked.flatMap((p) => (p.note.companyName ? [p.note.companyName] : [])))];
+  if (picked.length > 0 && companies.length > 0) {
+    const named = companies.length === 1 ? companies[0] : companies.length === 2 ? `${companies[0]} and ${companies[1]}` : `${companies.slice(0, -1).join(", ")} and ${companies.at(-1)}`;
+    const lead = {
+      text: `The closest notes are about ${named}.`,
+      noteIds: picked.map((p) => p.note.id),
+      quote: picked[0].sentence,
+    };
+    if (checkSentence(lead, byId).ok) sentences.push(lead);
+  }
+  for (const { note, sentence } of picked) {
     // Named after its company when the checks allow it, as the bare note sentence otherwise.
-    const named = note.companyName ? `${note.companyName}: ${best.s}` : best.s;
-    const item = [named, best.s].map((text) => ({ text, noteIds: [note.id], quote: best.s })).find((x) => checkSentence(x, byId).ok);
+    const item = [note.companyName ? `${note.companyName}: ${sentence}` : sentence, sentence]
+      .map((text) => ({ text, noteIds: [note.id], quote: sentence }))
+      .find((x) => checkSentence(x, byId).ok);
     if (item) sentences.push(item);
   }
   return { found: sentences.length > 0, sentences };

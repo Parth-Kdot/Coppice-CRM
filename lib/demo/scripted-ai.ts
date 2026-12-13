@@ -13,8 +13,9 @@ import type { AiFeature } from "@/generated/prisma/enums";
 export const DEMO_AI_MESSAGE = "The demo workspace couldn't put together an answer for this one. Sign in with Google to try it with real AI.";
 
 const SCRIPTED: Partial<Record<AiFeature, unknown>> = {
-  // The scripted drafts make no claim about the organization, so the check finds nothing to flag.
-  // The rule checks (lib/claim-rules.ts) still run on whatever the visitor edits.
+  // A fallback only: the draft and template checks pass their own script (lib/demo/scripts/draft.ts
+  // scriptedClaimCheck), which flags the one claim the scripted drafts make without a fact. The
+  // rule checks (lib/claim-rules.ts) still run on whatever the visitor edits.
   CLAIM_CHECK: { issues: [] },
 };
 

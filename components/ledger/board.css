@@ -656,6 +656,16 @@
   .lg-slipcard:has(.lg-claimchip:not([data-kind="free"])) .lg-slip-link:has(> .lg-slip-due:empty) {
     grid-template-rows: minmax(26px, auto) 24px;
   }
+  /* So does a free slip with a mouse, where Claim appears on that line on hover: it never lands on
+     top of the name. */
+  @media (hover: hover) and (pointer: fine) {
+    .lg-slipcard:has(.lg-slip-claim form) .lg-slip-due:empty {
+      display: flex;
+    }
+    .lg-slipcard:has(.lg-slip-claim form) .lg-slip-link:has(> .lg-slip-due:empty) {
+      grid-template-rows: minmax(26px, auto) 24px;
+    }
+  }
   .lg-slip-claim:empty {
     display: none;
   }

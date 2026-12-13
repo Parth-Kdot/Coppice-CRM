@@ -42,7 +42,7 @@ export function Hero({ visitor, demoBusy = false, miniRows, children }: { visito
 
         // Three shoots, 120 ms apart, 900 ms each, leaves opening as the stem passes them.
         q(".lg-shoot").forEach((shoot, i) => {
-          const start = 0.5 + i * 0.12;
+          const start = 0.25 + i * 0.12;
           tl.fromTo(shoot.querySelectorAll(".lg-stem, .lg-stem-thin"), { strokeDashoffset: 1 }, { strokeDashoffset: 0, duration: 0.9, ease: "lgGrow" }, start);
           shoot.querySelectorAll<SVGGElement>(".lg-leaf").forEach((leaf) => {
             const t = Number(leaf.dataset.t ?? 1);

@@ -171,7 +171,7 @@ export function StepReading({ workspaceId, year, view, locked }: { workspaceId: 
       <div>
         <h3 className="lg-cap-steph">Relationship cards</h3>
         <p className="lg-muted lg-cap-stepsub">
-          Coppice picks every company that has outreach in {year.label}, Committed first, then In conversation, Replied, Contacted and Declined. Each card starts with facts from your records: stage, outreach,
+          Coppice picks every company that has outreach in {year.label} or, for this year, has moved past Not contacted on the board, Committed first, then In conversation, Replied, Contacted and Declined. Each card starts with facts from your records: stage, outreach,
           replies, who logged it and the contacts. {canRead ? `AI reads the notes for up to ${CARD_AI_COMPANIES} companies.` : "Cards are made from those facts alone."}
         </p>
         <div className="lg-cap-actionrow">
@@ -196,9 +196,9 @@ export function StepReading({ workspaceId, year, view, locked }: { workspaceId: 
     <div>
       <h3 className="lg-cap-steph">Relationship cards</h3>
       <p className="lg-muted lg-cap-stepsub">
-        {plural(view.report.companies, "company", "companies")} with outreach in {view.report.label} {view.report.companies === 1 ? "is" : "are"} in this handoff.
+        {plural(view.report.companies, "company", "companies")} from {view.report.label} {view.report.companies === 1 ? "is" : "are"} in this handoff.
         {outsideLine(view.outside)}
-        {canRead ? ` AI reads the notes for up to ${CARD_AI_COMPANIES} companies. The rest, and any company with no notes, get facts only.` : " Every card is made from facts only."}
+        {canRead ? ` AI reads the notes for up to ${CARD_AI_COMPANIES} companies. The rest get facts only, with the company's notes shown as written.` : " Every card is made from facts, with the company's notes shown as written."}
         {started && started.callsLeft !== null && started.callsLeft < total && ` The workspace has ${plural(started.callsLeft, "AI credit", "AI credits")} left in its 30 days, fewer than the ${total} this takes.`}
       </p>
 

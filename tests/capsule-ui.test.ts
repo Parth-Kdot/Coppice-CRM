@@ -1,5 +1,8 @@
 import { describe, expect, it, test } from "vitest";
-import { contactSpan, groupByStage, monthName, plural, spanWords } from "@/components/ledger/capsule/format";
+import { approveLabel, contactSpan, groupByStage, monthName, plural, spanWords } from "@/components/ledger/capsule/format";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { Bullets } from "@/components/ledger/capsule/card-parts";
 import { recapPages } from "@/components/ledger/capsule/recap-pages";
 import { firstStep, STEPS, unappliedDates } from "@/components/ledger/capsule/steps";
 import { swipeFor, turnFor } from "@/components/ledger/capsule/turn";
@@ -108,6 +111,8 @@ describe("recapPages", () => {
       { label: "you moved to Committed", value: "0" },
       { label: "company yours right now", value: "1" },
     ]);
+    const close = pages.at(-1);
+    expect(close?.viz?.type === "tiles" && close.viz.tiles[0]).toEqual({ label: "company", value: "1" });
   });
 
   it("is one page that says there is nothing to look back on in an empty year", () => {
@@ -232,5 +237,29 @@ describe("the stepper", () => {
         row({ stage: "DECLINED", closed: "DECLINED", date: "2027-03-01" }),
       ]),
     ).toBe(2);
+  });
+});
+
+describe("a card with no bullets", () => {
+  const draw = (notes: string | null) => renderToStaticMarkup(createElement(Bullets, { bullets: [], notes, workspaceId: "w", companyId: "c" }));
+
+  it("shows the company's own notes word for word", () => {
+    const html = draw("Gave $500 in 2024.\nAsk Priya about the spring fair.");
+    expect(html).toContain("From the company&#x27;s notes");
+    expect(html).toContain("Gave $500 in 2024.\nAsk Priya about the spring fair.");
+    expect(html).not.toMatch(/No notes were read/);
+  });
+
+  it("says plainly when the company has no notes", () => {
+    expect(draw(null)).toContain("No notes on this company yet.");
+  });
+});
+
+describe("approveLabel", () => {
+  it("says all when nothing is decided yet, and the rest once something is", () => {
+    expect(approveLabel({ approved: 0, hidden: 0, pending: 11 })).toBe("Approve all 11");
+    expect(approveLabel({ approved: 0, hidden: 0, pending: 1 })).toBe("Approve the card");
+    expect(approveLabel({ approved: 2, hidden: 0, pending: 9 })).toBe("Approve the rest (9)");
+    expect(approveLabel({ approved: 0, hidden: 1, pending: 10 })).toBe("Approve the rest (10)");
   });
 });

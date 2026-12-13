@@ -25,7 +25,7 @@ import * as capsule from "@/lib/capsule";
 import { findCandidates } from "@/lib/capsule/archive";
 import { nextFirstOf, proposeRecontact } from "@/lib/capsule/calendar";
 import { ARCHIVE_NO_MATCH, ARCHIVE_UNCLEAR, CAPSULE_PRIVACY } from "@/lib/capsule/limits";
-import { NO_CARD, NO_HANDOFF, OWNER_ONLY, PUBLISHED_LOCK } from "@/lib/capsule/shared";
+import { handoffCompanies, NO_CARD, NO_HANDOFF, OWNER_ONLY, PUBLISHED_LOCK } from "@/lib/capsule/shared";
 import { cardBody } from "@/lib/capsule/types";
 import { dbNow, dbToday } from "@/lib/claims";
 import { addDays } from "@/lib/dates";
@@ -473,6 +473,27 @@ describe("2b: starting a handoff and choosing the companies", () => {
     expect(view.outside).toEqual({ addedSince: 1, archived: 1 });
     // The recap counts every company with outreach in the year: the six, Gamma and the late one.
     expect((await capsule.loadRecap(OWNER, year)).team.companiesContacted).toBe(view.report.companies + view.outside.addedSince + view.outside.archived);
+  });
+
+  it("this year, covers every live company past Not contacted even with no outreach, the way the board shows an imported tracker", async () => {
+    await withTenant(OWNER, (tx) =>
+      tx.company.createMany({
+        data: [
+          { id: "imp-replied", workspaceId: "a", name: "Imported replied", nameKey: "imported replied", stage: "REPLIED" },
+          { id: "imp-contacted", workspaceId: "a", name: "Imported contacted", nameKey: "imported contacted", stage: "CONTACTED" },
+          { id: "imp-new", workspaceId: "a", name: "Imported new", nameKey: "imported new", stage: "NOT_CONTACTED" },
+          { id: "imp-gone", workspaceId: "a", name: "Imported gone", nameKey: "imported gone", stage: "COMMITTED", archivedAt: new Date() },
+        ],
+      }),
+    );
+    const window = { from: new Date(Date.UTC(2000, 6, 1)), to: new Date(Date.UTC(2001, 6, 1)) };
+    const picked = async (thisYear: boolean) =>
+      (await withTenant(OWNER, (tx) => tx.company.findMany({ where: { AND: [handoffCompanies("a", window, thisYear), { id: { startsWith: "imp-" } }] }, select: { id: true } })))
+        .map((c) => c.id)
+        .sort();
+    expect(await picked(true)).toEqual(["imp-contacted", "imp-replied"]);
+    // A past year goes by its outreach only: today's stage says nothing about that year.
+    expect(await picked(false)).toEqual([]);
   });
 
   it("starts nothing more than once per year: asking again returns the same handoff", async () => {

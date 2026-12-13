@@ -431,6 +431,25 @@ describe("loadYearData", () => {
     expect(d.templates.map((t) => t.name).sort()).toEqual(["Good", "Poor"]);
     expect(d.now.getTime()).toBeLessThanOrEqual((await dbNow()).getTime());
   });
+
+  it("counts a company added this year already at Committed (an imported tracker), with nobody as the mover", async () => {
+    await withTenant(OWNER, async (tx) => {
+      const company = (id: string, createdAt: Date) => ({ id, workspaceId: "a", name: id, nameKey: id, stage: "COMMITTED" as const, createdAt });
+      await tx.company.createMany({ data: [company("imported", inYear(year, 10, 1)), company("imported-before", inYear(year - 1, 10, 1))] });
+      // Moved on the board too: its own move counts, not a second one for arriving.
+      await tx.company.update({ where: { id: "g-0" }, data: { stage: "COMMITTED", createdAt: inYear(year, 8, 1) } });
+    });
+    const d = await loadYearData(OWNER, year);
+    expect(d.changes).toHaveLength(7);
+    expect(d.changes.filter((c) => c.companyId === "imported")).toEqual([{ companyId: "imported", changedById: "", toStage: "COMMITTED", changedAt: inYear(year, 10, 1) }]);
+    expect(d.companies.get("imported")).toBe("imported");
+    const r = recap(d, "ownerA");
+    expect(r.team.companiesCommitted).toBe(3);
+    expect(r.story.wins.map((w) => w.name)).toEqual(["g-0", "imported", "atlas"]);
+    // Nobody moved it, so no one is credited with it.
+    expect(r.you.committed).toBe(1);
+    expect(recap(d, "officerA").you.committed).toBe(2);
+  });
 });
 
 describe("median", () => {

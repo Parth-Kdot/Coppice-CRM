@@ -135,7 +135,7 @@ export default async function CompanyPage({ params, searchParams }: PageProps<"/
   );
   const previous =
     !archived && versions.company.length > 0 ? (
-      <PreviousVersions items={versions.company} ids={{ workspaceId, companyId: company.id }} restore={restorePreviousVersion} boxed drawnAt={now.getTime()} defaultOpen={versions.mine} />
+      <PreviousVersions items={versions.company} ids={{ workspaceId, companyId: company.id }} restore={restorePreviousVersion} boxed drawnAt={now.getTime()} />
     ) : null;
   const closed = TERMINAL_STAGES.includes(company.stage);
   const claim = claimView(company, now, userId);
@@ -252,10 +252,12 @@ export default async function CompanyPage({ params, searchParams }: PageProps<"/
   const aiOff = showAi && configured && !(ai?.enabled ?? (await workspaceRow(workspaceId)).aiEnabled);
   // A try-it copy shows no AI section when AI can't run, rather than a line that reads as broken.
   const demoAiOff = !configured && (await isDemoWorkspace(workspaceId));
+  // The "AI is off" line only stands under a log form (you hold the company and could draft): on
+  // a company you don't hold it would float under the ticket with nothing it explains.
   const aiTools = !(showAi && (canDraft || researchOn)) || demoAiOff ? null : !configured ? (
-    <AiOffNotice isOwner={isOwner} workspaceId={workspaceId} className="lg-hint lg-aitools-off" id="draft-email" />
+    canLog ? <AiOffNotice isOwner={isOwner} workspaceId={workspaceId} className="lg-hint lg-aitools-off" id="draft-email" /> : null
   ) : aiOff ? (
-    isOwner ? (
+    isOwner && canLog ? (
       <AiOffNotice isOwner workspaceId={workspaceId} lead="AI drafting is off for this workspace." className="lg-hint lg-aitools-off" id="draft-email" />
     ) : null
   ) : (

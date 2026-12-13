@@ -93,7 +93,9 @@ export function UnusedColumns({ view, read = [], smartOffered }: { view: ImportP
       Not imported: {names}.{" "}
       {smartOffered
         ? "Smart import below can read stages, dates and notes out of columns like these."
-        : "Choose one of them as Notes under Change, or keep them in the notes below."}
+        : unused.length === 1
+          ? "Choose it as Notes under Change, or tick it below to keep it in the notes."
+          : "Choose one of them as Notes under Change, or tick them below to keep them in the notes."}
     </p>
   );
 }

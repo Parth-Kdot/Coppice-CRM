@@ -20,39 +20,38 @@
   .lg-explain-text:focus-visible {
     outline-offset: 4px;
   }
-  /* A number the page's own facts hold: a button in the line of text. Pressing it says what it is. */
+  /* A number the page's own facts hold: a button in the line of text. Pressing it says what it is.
+     It reads as part of the sentence, a dotted underline and a little weight, so the paragraph
+     doesn't look like code. */
   .lg-fact {
     display: inline;
-    margin: 0 1px;
-    padding: 1px 4px;
+    margin: 0;
+    padding: 0 1px;
     border: 0;
     border-bottom: 1px dotted var(--moss);
     border-radius: 2px;
-    background: var(--moss-wash);
-    color: var(--ink);
+    background: none;
+    color: inherit;
     font: inherit;
     font-weight: 600;
-    font-variant-numeric: tabular-nums;
     cursor: pointer;
   }
   .lg-fact:hover {
-    background: var(--paper-2);
+    background: var(--moss-wash);
   }
   .lg-fact[aria-pressed="true"] {
     border-bottom-color: var(--moss);
-    background: var(--moss);
-    color: var(--paper);
+    background: var(--moss-wash);
+    color: var(--moss);
   }
-  /* A template's name reads as a name: the display serif, outlined, not filled. */
+  /* A template's name reads as a name: the display serif, same dotted line, no box. */
   .lg-fact[data-kind="name"] {
-    border: 1px solid var(--rule);
-    background: var(--paper);
     font-family: var(--font-display);
     font-weight: 400;
+    font-style: italic;
   }
   .lg-fact[data-kind="name"][aria-pressed="true"] {
-    border-color: var(--moss);
-    background: var(--moss);
+    color: var(--moss);
   }
   .lg-explain-what,
   .lg-explain-dropped,

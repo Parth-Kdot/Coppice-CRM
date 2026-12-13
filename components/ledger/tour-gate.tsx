@@ -12,7 +12,7 @@ import type { TourProps } from "./tour";
 // The ?tour= request is read here; the tour takes it off the address with its first move.
 const Tour = dynamic(() => import("./tour").then((m) => m.Tour), { ssr: false });
 
-export type TourGateProps = Omit<TourProps, "autoStart" | "request"> & {
+export type TourGateProps = Omit<TourProps, "autoStart" | "request" | "offerAi"> & {
   // The basics are due for this person in this workspace (lib/onboarding-steps.ts basicsPending).
   pending: boolean;
 };
@@ -26,6 +26,11 @@ export function TourGate({ pending, ...props }: TourGateProps) {
   // A workspace with no companies yet opens on its setup steps instead, which offer the tour as a
   // link; the basics then open by themselves on the first load after companies are in.
   const [autoStart] = useState(pending && !props.empty);
+  // The basics are finished but the AI tour, offered on their last card, was neither taken nor put
+  // off (the page was reloaded on that card): it stays on offer as the small pill until it is.
+  const [offerAi] = useState(
+    !pending && !props.empty && props.progress.basicsDone && !props.progress.aiDone && !props.progress.aiDismissed && props.aiConfigured && props.aiOn,
+  );
   const [request, setRequest] = useState<{ tour: TourName; id: number } | null>(null);
   const [seen, setSeen] = useState<TourName | null>(null);
   if (tour !== seen) {
@@ -33,6 +38,6 @@ export function TourGate({ pending, ...props }: TourGateProps) {
     if (tour) setRequest({ tour, id: (request?.id ?? 0) + 1 });
   }
 
-  if (!autoStart && !request) return null;
-  return <Tour {...props} autoStart={autoStart} request={request} />;
+  if (!autoStart && !request && !offerAi) return null;
+  return <Tour {...props} autoStart={autoStart} request={request} offerAi={offerAi} />;
 }

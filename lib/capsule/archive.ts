@@ -15,12 +15,17 @@ import {
   ARCHIVE_UNCLEAR,
 } from "./limits";
 import { maskedNote, promptName, type SentNote } from "./notes";
+import { holdsWord } from "./words";
+
+export { holdsWord } from "./words";
 import { aiOn } from "./shared";
 
 // Part 3: Ask the Archive. A question box for every member (AI on). Retrieval is code: the
 // question's words of three or more letters, minus a small stop list (at most six), are searched in
-// the workspace's outreach notes and company notes (case-insensitive contains, at most 300 rows,
-// newest first); notes are ranked by how many of the words they hold, then by date, and the top ten
+// the workspace's outreach notes, company notes and company names (case-insensitive contains, at
+// most 300 rows, newest first); notes are ranked by how many of the words they hold as whole words
+// (a plural counts, so "motors" never matches "motorsport"), their company's name included, then by
+// date, and the top ten
 // are the only thing the model sees (masked, wrapped as data, each with an id). No match means no
 // model call. The model's answer is checked sentence by sentence (lib/capsule/check.ts), and
 // nothing is stored.
@@ -45,15 +50,15 @@ export function archiveTerms(question: string): string[] {
 
 export type Candidate = { id: string; kind: "outreach" | "company"; companyId: string; companyName: string; text: string; at: Date };
 
-const matches = (text: string, terms: readonly string[]) => {
-  const lower = text.toLowerCase();
-  return terms.filter((t) => lower.includes(t)).length;
-};
+// How many of the terms a note holds, counting its company's name, so "our contact at Voltline"
+// finds Voltline's notes even when the note itself never says the name.
+const matches = (c: Pick<Candidate, "text" | "companyName">, terms: readonly string[]) =>
+  terms.filter((t) => holdsWord(c.text, t) || holdsWord(c.companyName, t)).length;
 
 // Most terms matched first, then newest, then id so ties are always the same.
 export function rankCandidates(candidates: readonly Candidate[], terms: readonly string[]): Candidate[] {
   return candidates
-    .map((c) => ({ c, hits: matches(c.text, terms) }))
+    .map((c) => ({ c, hits: matches(c, terms) }))
     .filter((x) => x.hits > 0)
     .sort((a, b) => b.hits - a.hits || b.c.at.getTime() - a.c.at.getTime() || a.c.id.localeCompare(b.c.id))
     .map((x) => x.c);
@@ -66,13 +71,19 @@ export async function findCandidates(tenant: Tenant, terms: readonly string[]): 
   const { workspaceId } = tenant;
   const rows = await withTenant(tenant, async (tx) => {
     const outreach = await tx.outreach.findMany({
-      where: { workspaceId, OR: terms.map((t) => ({ note: { contains: t, mode: "insensitive" as const } })) },
+      where: {
+        workspaceId,
+        OR: terms.flatMap((t) => [{ note: { contains: t, mode: "insensitive" as const } }, { company: { name: { contains: t, mode: "insensitive" as const } } }]),
+      },
       select: { id: true, note: true, sentAt: true, companyId: true, company: { select: { name: true } } },
       orderBy: [{ sentAt: "desc" }, { id: "desc" }],
       take: ARCHIVE_CANDIDATES_MAX,
     });
     const companies = await tx.company.findMany({
-      where: { workspaceId, OR: terms.map((t) => ({ notes: { contains: t, mode: "insensitive" as const } })) },
+      where: {
+        workspaceId,
+        OR: terms.flatMap((t) => [{ notes: { contains: t, mode: "insensitive" as const } }, { name: { contains: t, mode: "insensitive" as const } }]),
+      },
       select: { id: true, name: true, notes: true, updatedAt: true },
       orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
       take: ARCHIVE_CANDIDATES_MAX,

@@ -200,7 +200,8 @@
   }
   /* What the review scrolls to sits just under the bar, never behind it. */
   .lg-importerr,
-  .lg-groups-done {
+  .lg-groups-done,
+  .lg-impgridwrap {
     scroll-margin-top: calc(var(--importbar-top) + var(--importbar-room));
   }
   .lg-importerr:focus-visible {
@@ -571,6 +572,9 @@
   .lg-importbar-line {
     min-width: 0;
   }
+  .lg-importbar .lg-btn[data-held] {
+    opacity: 0.55;
+  }
   .lg-importbar .lg-btn {
     flex: none;
     white-space: nowrap;
@@ -744,6 +748,51 @@
   .lg-impconfirm {
     margin-top: 10px;
     max-width: 560px;
+  }
+  .lg-impnothing {
+    display: grid;
+    gap: 8px;
+    max-width: 640px;
+    padding: 20px 22px;
+    border: 1px solid var(--edge);
+    border-radius: 6px;
+    background: var(--paper);
+  }
+  .lg-impnothing-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 14px;
+    margin-top: 8px;
+  }
+  .lg-impfollow {
+    display: grid;
+    gap: 6px;
+    margin-top: 14px;
+    max-width: 560px;
+  }
+  /* The confirm box, brought into view from the summary bar: it glows once so the eye finds it. */
+  .lg-impconfirm[data-flash] {
+    border-radius: 6px;
+    animation: lg-impflash 1.4s var(--ease-out, ease-out) 1;
+  }
+  @keyframes lg-impflash {
+    0%,
+    40% {
+      box-shadow: 0 0 0 4px var(--moss-wash, #dfe8d6);
+      background: var(--moss-wash, #dfe8d6);
+    }
+    100% {
+      box-shadow: 0 0 0 4px transparent;
+      background: transparent;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .lg-impconfirm[data-flash] {
+      animation: none;
+      outline: 2px solid var(--moss);
+      outline-offset: 4px;
+    }
   }
 
   /* ---------- Phones ---------- */

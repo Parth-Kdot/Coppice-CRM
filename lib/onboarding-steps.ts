@@ -43,7 +43,9 @@ export type Illustration = "queue" | "claim" | "log" | "board" | "check" | "draf
 //   ask     types an example question into Ask Coppice, then clears it.
 //   agents  taps the connector address's Copy button (nothing is copied), opens "How it works
 //           under the hood" for a moment, then folds it away again.
-export type TourDemo = "press" | "claim" | "log" | "board" | "add" | "search" | "invite" | "ask" | "agents";
+//   check   (Fact check) points at a flagged line: in a draft's check when there is one, otherwise in
+//           the card's own drawing of one, which plays its flag.
+export type TourDemo = "press" | "claim" | "log" | "board" | "add" | "search" | "invite" | "ask" | "agents" | "check";
 
 export type TourStep = {
   key: string;
@@ -61,6 +63,9 @@ export type TourStep = {
   // stands in for the log form until the company is claimed).
   anchorBody?: { anchor: string; body: string };
   illustration?: Illustration;
+  // Show the illustration too when the control found is not this anchor (the Fact check card,
+  // pointing at Draft until there is a draft to check).
+  drawUnless?: string;
   // What "Show me" acts out (above). Without one it pulses the highlighted control.
   demo?: TourDemo;
   // Where the pointer goes inside (or near) the highlighted control, in order of preference: the
@@ -83,17 +88,21 @@ export const PRINCIPLES = {
 } as const;
 
 // Connect your agents: for everyone, right after search. It points at the block under Members in
-// Settings, which every member sees (a try-it copy shows it too, with connecting switched off).
-const agentsStep: TourStep = {
+// Settings, which every member sees (a try-it copy shows it too, with connecting switched off, so
+// its tip says where connecting works).
+const agentsStep = (demo: boolean): TourStep => ({
   key: "agents",
   kind: "coach",
   title: "Connect your agents",
   body: "Use Coppice from Claude, ChatGPT or Cursor. Your assistant follows your rules, and its changes show its name.",
   route: "settings",
   anchors: ["connect-agents"],
+  spot: ["agents-copy"],
   demo: "agents",
-  tip: "In your own workspace, copy the address and add it to your assistant as a custom connector. Then ask it something like \"What's due this week?\"",
-};
+  tip: demo
+    ? "Connecting is off in the demo. In your own workspace, copy the address, add it to your assistant as a custom connector, then ask it \"What's due this week?\""
+    : "Copy the address and add it to your assistant as a custom connector. Then ask it something like \"What's due this week?\"",
+});
 
 export type BasicsContext = {
   role: TourRole;
@@ -109,6 +118,8 @@ export type BasicsContext = {
   // that can't be used yet, so it is offered later instead (Settings, once AI is switched on).
   aiConfigured?: boolean;
   aiOn?: boolean;
+  // A try-it copy: tips say what only works in your own workspace.
+  demo?: boolean;
 };
 
 export type AiContext = {
@@ -150,7 +161,7 @@ const inviteStep: TourStep = {
   tip: "Officers claim companies and log outreach. Owners can also change Settings and hand the year on to the next board.",
 };
 
-export function basicsSteps({ role, empty, basicsRole, claimWindowDays = 14, aiCards, aiConfigured = true, aiOn = true }: BasicsContext): TourStep[] {
+export function basicsSteps({ role, empty, basicsRole, claimWindowDays = 14, aiCards, aiConfigured = true, aiOn = true, demo = false }: BasicsContext): TourStep[] {
   // Finished as an officer, an owner now: the one card they have not seen.
   if (basicsRole === "member" && role === "owner") return [inviteStep];
 
@@ -262,9 +273,13 @@ export function basicsSteps({ role, empty, basicsRole, claimWindowDays = 14, aiC
       anchors: ["search"],
       phoneAnchors: ["search-tab"],
       demo: "search",
-      tip: 'Search for a company name, or for "Ask Coppice" to jump to the chatbot.',
+      // Ask Coppice is only a page to jump to while AI works here.
+      tip:
+        aiConfigured && aiOn
+          ? 'Search for a company name, or for "Ask Coppice" to jump to the chatbot.'
+          : "Search for a company name, or for a page like Stats or Settings.",
     },
-    agentsStep,
+    agentsStep(demo),
   ];
   if (role === "owner") steps.push(inviteStep);
   steps.push({
@@ -351,8 +366,11 @@ export function aiSteps({ role, aiConfigured, aiOn, mcpOn, empty = false, resear
         anchors: [".lg-claimcheck", "#draft-email", "ai-tools"],
         open: "ai-tools",
         illustration: "check",
-        demo: "press",
-        tip: "Draft an email first. Anything underlined in the draft isn't backed by a verified fact, so fix it or cut it.",
+        // Until there is a draft to check, the card shows what a flagged line looks like, and Show
+        // me points at it there instead of pressing Draft again like the card before.
+        drawUnless: ".lg-claimcheck",
+        demo: "check",
+        tip: "After you draft, anything underlined isn't backed by a verified fact. Fix it or cut it before you send.",
       }),
       ...(researchOn
         ? [
@@ -404,7 +422,7 @@ export function aiSteps({ role, aiConfigured, aiOn, mcpOn, empty = false, resear
       key: "ai-off",
       kind: "coach",
       title: "AI is off",
-      body: owner ? "AI is off for this workspace. Turn it on in Settings, under AI." : "AI is off for this workspace. Everything else works as usual. An owner can turn it on in Settings.",
+      body: owner ? "AI is off for this workspace. Turn it on in Settings, under AI features." : "AI is off for this workspace. Everything else works as usual. An owner can turn it on in Settings.",
       route: null,
       anchors: [],
       link: owner ? { route: "settings", label: "Open Settings" } : undefined,
@@ -442,8 +460,10 @@ export function aiSteps({ role, aiConfigured, aiOn, mcpOn, empty = false, resear
         ? "Every change an assistant makes is listed here with its name. Disconnect yours here any time."
         : "Assistants are off here until an owner switches them on. Then connect yours from Connect your agents.",
     route: "settings",
-    // Inside the collapsed section: pointing at it opens it, so the switch (or the list) shows.
-    anchors: owner ? [".lg-mcpset", ".lg-set-mcp", "mcp"] : ["#set-mcp-changes", ".lg-set-mcp", "mcp"],
+    // The whole subsection, inside the collapsed section: pointing at it opens it. For an owner the
+    // switch is the part that matters: it is brought into view and the card stays off it.
+    anchors: [".lg-set-mcp", "mcp"],
+    ...(owner ? { spot: [".lg-mcpset"] } : {}),
     tip: "The address and the steps for each assistant are in Connect your agents, near the top of Settings.",
   });
 

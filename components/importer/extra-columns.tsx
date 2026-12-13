@@ -24,6 +24,7 @@ export function ExtraColumns({ view, disabled, apply }: { view: ImportPreview; d
   const notesCandidates = free.filter((i) => i !== mapping.stage);
   const stageColumn = mapping.stage ?? null;
   const closed = (view.stageCounts.COMMITTED ?? 0) + (view.stageCounts.DECLINED ?? 0);
+  const open = (view.stageCounts.CONTACTED ?? 0) + (view.stageCounts.REPLIED ?? 0) + (view.stageCounts.IN_CONVERSATION ?? 0);
 
   const setStageColumn = (value: string) => {
     const column = value === "" ? null : Number(value);
@@ -94,6 +95,22 @@ export function ExtraColumns({ view, disabled, apply }: { view: ImportPreview; d
                   </li>
                 ))}
               </ul>
+              {open > 0 && (
+                <div className="lg-impfollow">
+                  <p className="lg-maplabel" id="imp-follow">
+                    When {open.toLocaleString("en-US")} {open === 1 ? "company" : "companies"} in a conversation come back to the queue
+                  </p>
+                  <LedgerMenu
+                    block
+                    hideLabel
+                    label="When companies in a conversation come back to the queue"
+                    value={String(followUpDays(mapping))}
+                    options={FOLLOW_UP_CHOICES}
+                    onChange={(value) => !disabled && apply({ ...mapping, followUpDays: Number(value) })}
+                  />
+                  <p className="lg-hint">Contacted, Replied and In conversation rows get this follow-up date, so the backlog shows up in the queue instead of sitting undated.</p>
+                </div>
+              )}
               {closed > 0 && (
                 <label className="lg-impcheck lg-impconfirm">
                   <input id={CLOSED_CONFIRM_ID} type="checkbox" className="lg-check" disabled={disabled} checked={Boolean(mapping.closedConfirmed)} onChange={(e) => apply({ ...mapping, closedConfirmed: e.target.checked })} />
@@ -107,6 +124,17 @@ export function ExtraColumns({ view, disabled, apply }: { view: ImportPreview; d
     </div>
   );
 }
+
+// When companies imported mid-conversation come back: a week unless the person picks otherwise.
+export const DEFAULT_FOLLOW_UP_DAYS = 7;
+export const followUpDays = (mapping: ImportMapping) => mapping.followUpDays ?? DEFAULT_FOLLOW_UP_DAYS;
+const FOLLOW_UP_CHOICES = [
+  { value: "3", label: "In 3 days" },
+  { value: "7", label: "In a week" },
+  { value: "14", label: "In 2 weeks" },
+  { value: "30", label: "In a month" },
+  { value: "0", label: "Don't set a date" },
+];
 
 // The id of the "Yes, import ... as Declined" checkbox, so the summary bar's "below" can bring it into view.
 export const CLOSED_CONFIRM_ID = "imp-closed-confirm";

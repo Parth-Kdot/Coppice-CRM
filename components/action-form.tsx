@@ -70,6 +70,30 @@ type Props = {
   children?: ReactNode;
 };
 
+// The first box the browser would refuse (empty but required, not an email, too long), with the
+// reason in the app's own words. The form sets noValidate, so the browser's bubble never shows and
+// this says it under the form instead, with that box marked and focused.
+export function firstInvalid(form: HTMLFormElement): { el: HTMLElement; message: string } | null {
+  for (const el of form.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>("input, textarea, select")) {
+    if (el.type === "hidden" || el.disabled || el.checkValidity()) continue;
+    const label = el.id ? form.querySelector(`label[for="${CSS.escape(el.id)}"]`) : null;
+    const name = (label?.textContent ?? el.getAttribute("aria-label") ?? "this box").replace(/\(required\)/i, "").trim();
+    const what = name ? name.charAt(0).toLowerCase() + name.slice(1) : "this box";
+    const v = el.validity;
+    const message = v.valueMissing
+      ? `Fill in ${what} first.`
+      : v.typeMismatch && el.type === "email"
+        ? "That doesn't look like an email address. Check for a typo."
+        : v.typeMismatch && el.type === "url"
+          ? "Enter a web address like acme.com."
+          : v.tooLong
+            ? `That's longer than ${what} allows.`
+            : el.validationMessage;
+    return { el, message };
+  }
+  return null;
+}
+
 // The row after (else before) `li`, its first button: where focus goes when `li` leaves.
 function nextRowControl(li: Element | null | undefined): HTMLElement | null {
   const sibling = li?.nextElementSibling ?? li?.previousElementSibling;
@@ -148,12 +172,29 @@ export function ActionForm({
   const form = useRef<HTMLFormElement>(null);
   // Set once the person has said yes, so the submit that follows goes straight through.
   const confirmed = useRef(false);
+  // A box the browser would refuse, said in the app's words (firstInvalid), until it is edited.
+  const [invalid, setInvalid] = useState<{ el: HTMLElement; message: string } | null>(null);
+  useEffect(() => {
+    if (!invalid) return;
+    const { el } = invalid;
+    el.setAttribute("aria-invalid", "true");
+    return () => el.removeAttribute("aria-invalid");
+  }, [invalid]);
 
   return (
     <form
       ref={form}
       action={formAction}
+      noValidate
       onSubmit={(e) => {
+        const bad = firstInvalid(e.currentTarget);
+        if (bad) {
+          e.preventDefault();
+          setInvalid(bad);
+          focusSoon(bad.el);
+          return;
+        }
+        setInvalid(null);
         if (!confirmMessage) return;
         if (confirmed.current) {
           confirmed.current = false;
@@ -167,7 +208,14 @@ export function ActionForm({
           form.current?.requestSubmit(submitter);
         });
       }}
-      onInput={showSaved ? () => setSavedFor(null) : undefined}
+      onInput={
+        showSaved || invalid
+          ? (e) => {
+              if (showSaved) setSavedFor(null);
+              if (invalid && invalid.el === e.target) setInvalid(null);
+            }
+          : undefined
+      }
       className={className}
     >
       <ActionFormPending value={pending}>{children}</ActionFormPending>
@@ -191,7 +239,12 @@ export function ActionForm({
           )}
         </span>
       )}
-      {state && !state.ok && !quietError && (
+      {invalid && (
+        <div className="w-full">
+          <ErrorLine>{invalid.message}</ErrorLine>
+        </div>
+      )}
+      {!invalid && state && !state.ok && !quietError && (
         <div className="w-full">
           <ErrorLine>{state.error}</ErrorLine>
         </div>

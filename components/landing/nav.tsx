@@ -47,6 +47,16 @@ export function LandingNav({ signedIn }: { signedIn: boolean }) {
                 </a>
               </li>
             ))}
+            {/* In the phone menu only: the demo, one tap away without scrolling back to the hero. */}
+            {!signedIn && (
+              <li className="ld-nav-try">
+                <form action="/try" method="post">
+                  <button type="submit" className="lg-btn lg-btn-primary">
+                    Try the demo workspace
+                  </button>
+                </form>
+              </li>
+            )}
           </ul>
         </nav>
         <button ref={menuButton} type="button" className="lg-btn ld-nav-menu-btn" aria-expanded={open} aria-controls="ld-sections" onClick={() => setOpen((v) => !v)}>

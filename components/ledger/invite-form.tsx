@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useActionState, useEffect, useId, useMemo, useRef, useState } from "react";
 import { ChipGroup } from "@/components/ledger/chips";
 import { focusSoon } from "@/components/ledger/focus";
@@ -71,10 +72,18 @@ export function CopyInviteButton({ email, role, until, workspaceName }: { email:
   );
 }
 
-export function InviteForm({ workspaceId, action }: { workspaceId: string; workspaceName: string; action: Action<InviteResult> }) {
+// A plain shape check before anything is sent, in the app's own words (the browser's bubble is
+// turned off with noValidate). The server checks again.
+const EMAIL_SHAPE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const emailProblem = (value: string): string | null =>
+  !value.trim() ? "Enter their Google email address." : EMAIL_SHAPE.test(value.trim()) ? null : "That doesn't look like an email address. Check for a typo.";
+
+export function InviteForm({ workspaceId, action, demo = false }: { workspaceId: string; workspaceName: string; action: Action<InviteResult>; demo?: boolean }) {
   const id = useId();
   const notify = useNotify();
   const [role, setRole] = useState<InviteRole>("member");
+  // The typed address's problem, shown under the box after a press of Create invite, until it is edited.
+  const [problem, setProblem] = useState<string | null>(null);
   // One short note. The new invitation appears under Waiting to join, and its row's Copy invite is the
   // one place to copy the message from, so nothing here repeats it.
   const [state, formAction, pending] = useActionState(async (prev: ActionResult<InviteResult> | null, data: FormData) => {
@@ -98,9 +107,18 @@ export function InviteForm({ workspaceId, action }: { workspaceId: string; works
         // The tour can outline this form (it adds data-tour-focus) before this part of the page has
         // hydrated, when the Invite card is the one it resumes on. That attribute is expected.
         suppressHydrationWarning
+        noValidate
         onSubmit={(e) => {
           // A second press while the first is on its way does nothing (the button stays focusable).
-          if (pending) e.preventDefault();
+          // In a demo copy invites are off, which the note under the form says before any press.
+          if (pending || demo) return e.preventDefault();
+          const email = new FormData(e.currentTarget).get("email");
+          const bad = emailProblem(String(email ?? ""));
+          if (bad) {
+            e.preventDefault();
+            setProblem(bad);
+            focusSoon(`#${CSS.escape(`${id}-email`)}`);
+          }
         }}
       >
         <input type="hidden" name="workspaceId" value={workspaceId} />
@@ -117,13 +135,18 @@ export function InviteForm({ workspaceId, action }: { workspaceId: string; works
             placeholder="name@gmail.com"
             autoComplete="off"
             className="lg-input"
-            aria-describedby={`${id}-any ${id}-help`}
+            aria-describedby={`${problem ? `${id}-err ` : ""}${id}-any ${id}-help`}
+            aria-invalid={problem ? true : undefined}
+            onChange={() => problem && setProblem(null)}
           />
         </div>
         {/* Right under the email box, so nobody reads "Google email" as a school address only. */}
-        <p id={`${id}-any`} className="lg-hint lg-inviteform-any">
-          Any Google account works, including school accounts.
-        </p>
+        <div className="lg-inviteform-any">
+          <ErrorLine id={`${id}-err`}>{problem}</ErrorLine>
+          <p id={`${id}-any`} className="lg-hint">
+            Any Google account works, including school accounts.
+          </p>
+        </div>
         {/* A segmented control, so the chosen role never looks like a second Invite button. */}
         <ChipGroup
           legend="Role"
@@ -136,13 +159,22 @@ export function InviteForm({ workspaceId, action }: { workspaceId: string; works
             { value: "owner", label: "Owner" },
           ]}
         />
-        <button type="submit" className="lg-btn lg-btn-primary" aria-disabled={pending || undefined}>
+        <button type="submit" className="lg-btn lg-btn-primary" aria-disabled={pending || demo || undefined}>
           {pending ? "Creating..." : "Create invite"}
         </button>
         {/* Its own row under the controls, so Role and Create invite line up with the email box. */}
-        <p id={`${id}-help`} className="lg-hint lg-inviteform-hint">
-          Coppice doesn&apos;t email invites. Create one, then copy the message and send it yourself.
-        </p>
+        {demo ? (
+          <div id={`${id}-help`} className="lg-inviteform-demo">
+            <p className="lg-hint">Invites are off in the demo, since nothing here is kept. In your own workspace you invite each officer here.</p>
+            <Link href="/signin" className="lg-btn lg-btn-sm lg-btn-primary">
+              Sign in with Google to start yours
+            </Link>
+          </div>
+        ) : (
+          <p id={`${id}-help`} className="lg-hint lg-inviteform-hint">
+            Coppice doesn&apos;t email invites. Create one, then copy the message and send it yourself.
+          </p>
+        )}
         {state && !state.ok && (
           <div className="lg-inviteform-error">
             <ErrorLine>{state.error}</ErrorLine>

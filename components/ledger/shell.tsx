@@ -167,6 +167,12 @@ function TabPending() {
 
 // The spine: every group, the first without a heading (Queue and Board need no introduction).
 function SpineTabs({ workspaceId, groups, lit }: { workspaceId: string; groups: NavGroup[]; lit: Screen }) {
+  // The tab just clicked lights at once, before its page arrives, so the click is never silent and
+  // the spine agrees with the skeleton that shows. It holds only while the address is the one it was
+  // clicked on: once the new page's address lands, the real tab takes over.
+  const pathname = usePathname();
+  const [going, setGoing] = useState<{ key: string; from: string } | null>(null);
+  const shown = going && going.from === pathname ? going.key : lit;
   return (
     <div className="lg-tabs">
       {groups.map((group) => {
@@ -185,8 +191,14 @@ function SpineTabs({ workspaceId, groups, lit }: { workspaceId: string; groups: 
                     href={`/${workspaceId}${item.path}`}
                     className="lg-tab"
                     aria-current={lit === item.key ? "page" : undefined}
+                    data-lit={shown === item.key || undefined}
+                    data-dim={(shown !== lit && lit === item.key) || undefined}
                     aria-label={item.name === item.label ? undefined : item.name}
                     data-tour={item.tour}
+                    onClick={(event) => {
+                      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                      if (item.key !== lit) setGoing({ key: item.key, from: pathname });
+                    }}
                   >
                     {item.icon}
                     <span className="lg-tab-label">{item.label}</span>

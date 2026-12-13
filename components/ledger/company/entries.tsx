@@ -29,6 +29,21 @@ function dateLabel(date: Date, thisYear: number, withTime: boolean): string {
   const text = date.toLocaleDateString("en-US", { timeZone: TIME_ZONE, month: "short", day: "numeric", ...(year !== thisYear ? { year: "numeric" } : {}) });
   return withTime ? `${text}, ${date.toLocaleTimeString("en-US", { timeZone: TIME_ZONE, hour: "numeric", minute: "2-digit" })}` : text;
 }
+
+// The date column: the day on one line (never split between month and day) and, when two entries
+// share a day, the time on its own smaller line beneath it, so a narrow column never breaks mid-date.
+function DateCell({ label }: { label: string }) {
+  const at = label.search(/, \d{1,2}:\d{2}\s?[AP]M$/);
+  const day = (at < 0 ? label : label.slice(0, at)).replace(/ /g, "\u00a0");
+  return at < 0 ? (
+    <>{day}</>
+  ) : (
+    <>
+      <span className="lg-entryday">{day}</span>
+      <span className="lg-entrytime">{label.slice(at + 2).replace(/ /g, "\u00a0")}</span>
+    </>
+  );
+}
 const dayKey = (date: Date) => date.toLocaleDateString("en-CA", { timeZone: TIME_ZONE });
 function sharedDays(dates: Date[]): Set<string> {
   const seen = new Set<string>();
@@ -119,7 +134,7 @@ function OutreachEntry({ o, label, turnover, unmark }: { o: OutreachData; label:
       {turnover}
       <div className="lg-entryline">
         <time className="lg-entrydate" dateTime={o.sentAt.toISOString()}>
-          {label}
+          <DateCell label={label} />
         </time>
         <div className="lg-entrybody">
           <p className="lg-entryby">
@@ -284,7 +299,7 @@ function StageMoves({ changes, total, thisYear, olderHref, older }: { changes: C
             {turnoverBefore(s.changedAt, changes[i - 1]?.changedAt)}
             <div className="lg-entryline">
               <time className="lg-entrydate" dateTime={s.changedAt.toISOString()}>
-                {dateLabel(s.changedAt, thisYear, shared.has(dayKey(s.changedAt)))}
+                <DateCell label={dateLabel(s.changedAt, thisYear, shared.has(dayKey(s.changedAt)))} />
               </time>
               <p className="lg-entrybody">
                 {s.changedBy.name} moved it from {STAGE_LABELS[s.fromStage]} to {STAGE_LABELS[s.toStage]}
@@ -323,7 +338,7 @@ function FollowUpMoves({ changes, total, thisYear, olderHref, older }: { changes
             {turnoverBefore(f.changedAt, changes[i - 1]?.changedAt)}
             <div className="lg-entryline">
               <time className="lg-entrydate" dateTime={f.changedAt.toISOString()}>
-                {dateLabel(f.changedAt, thisYear, shared.has(dayKey(f.changedAt)))}
+                <DateCell label={dateLabel(f.changedAt, thisYear, shared.has(dayKey(f.changedAt)))} />
               </time>
               <p className="lg-entrybody">
                 {f.fromAt

@@ -216,25 +216,24 @@ export const AI = {
 };
 
 // Your agents: connecting Claude, ChatGPT, Cursor or another assistant over MCP, then the design
-// philosophy from the launch talk. The tool count and the size figures were measured from
-// Code Mode's numbers match the Settings page, measured in lib/agent/code-mode.ts (about 14,000 tokens for every tool, about 350 for Code Mode's two).
+// philosophy from the launch talk. The tool count is the one /agent shows, and Code Mode's numbers match the Settings page, measured in lib/agent/code-mode.ts (about 14,000 tokens for every tool, about 350 for Code Mode's two).
 export const AGENTS = {
   eyebrow: "Connect your agents",
   headline: "Your agent gets the same doors you do.",
-  body: "Officers already work in Claude, ChatGPT and Cursor, so Coppice meets them there. Its MCP server gives an assistant the 52 tools an officer has: claim a company, log the email you just sent, set the follow-up, read the queue, build the handoff.",
+  body: "Officers already work in Claude, ChatGPT and Cursor, so Coppice meets them there. Its MCP server gives an assistant 54 tools, everything an officer can do: claim a company, log the email you just sent, set the follow-up, read the queue, build the handoff.",
   points: [
     { title: "Same rules as a person", body: "An assistant claims before it logs, and a company someone else holds stays blocked for it too." },
     { title: "Marked and listed", body: "Its changes carry a via assistant stamp, and Settings lists each one with the assistant and the person it worked for." },
     { title: "Off until an owner says so", body: "An owner switches assistants on for the workspace. Each member picks read only, or read and change as them." },
   ],
-  link: { href: "/agent", label: "See agent mode" },
+  link: { href: "/agent", label: "See agent mode", hint: "The page your agent reads: every tool in plain text." },
   more: {
     summary: "How it stays light on your agent",
     items: [
       { title: "Agent mode", body: "The whole site as a list of tools, at /agent, /agent.json and /llms.txt. An agent reads one page and knows how to connect and what each tool takes." },
-      { title: "Code Mode", body: "Two tools, search_tools and call_tool, reach all 52 with the same checks. Loading every tool definition costs an agent about 14,000 tokens before it does anything. The two Code Mode tools cost about 350, roughly 97% less." },
+      { title: "Code Mode", body: "Two of the 54, search_tools and call_tool, reach all the others with the same checks. Loading every tool definition costs an agent about 14,000 tokens before it does anything. The two Code Mode tools cost about 350, roughly 97% less." },
       { title: "Skills", body: "Four downloadable skills teach an agent the club's habits: claim first, log after sending, ask before marking a sponsor committed or declined." },
-      { title: "Short answers", body: "Lists come back 50 at a time with a cursor for the rest, so one call never floods the agent's context." },
+      { title: "Short answers", body: "Lists come back 50 at a time with a cursor for the rest, so one answer never floods the agent's context." },
     ],
   },
   mock: {
@@ -516,8 +515,8 @@ export const PROOF = {
 /* The launch video behind the hero's video button. To ship a new cut, replace the
    file at public/video/coppice-launch.mp4 (and the poster) and keep these paths. */
 export const DEMO = {
-  label: "Watch the 78-second video",
-  title: "Coppice in 78 seconds",
+  label: "Watch the 77-second video",
+  title: "Coppice in 77 seconds",
   close: "Close",
   src: "/video/coppice-launch.mp4",
   poster: "/video/coppice-launch-poster.jpg",

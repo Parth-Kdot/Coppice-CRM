@@ -38,7 +38,7 @@ export function pickAnchor(step: TourStep): HTMLElement | null {
 }
 
 // Inside something fixed or sticky (the tab bar, the spine, the header): scrolling won't move it.
-function pinned(el: HTMLElement): boolean {
+export function pinned(el: HTMLElement): boolean {
   for (let node: HTMLElement | null = el; node && node !== document.body; node = node.parentElement) {
     const position = getComputedStyle(node).position;
     if (position === "fixed" || position === "sticky") return true;
@@ -46,15 +46,25 @@ function pinned(el: HTMLElement): boolean {
   return false;
 }
 
+// The part of the window the control can be shown in: above the phone's sheet, or below it when
+// the sheet is docked at the top; the whole window otherwise.
+function phoneBand(card: HTMLElement | null, viewTop: number): { viewTop: number; viewBottom: number } {
+  if (!matches(PHONE) || !card) return { viewTop, viewBottom: window.innerHeight - 8 };
+  const r = card.getBoundingClientRect();
+  if (card.dataset.dock === "top") return { viewTop: Math.max(viewTop, r.bottom + 8), viewBottom: window.innerHeight - 74 };
+  return { viewTop, viewBottom: r.top - 8 };
+}
+
 export function scrollIntoBand(el: HTMLElement, card: HTMLElement | null) {
   if (pinned(el)) return;
   const head = document.querySelector<HTMLElement>(".lg-head");
   const headPos = head ? getComputedStyle(head).position : "";
   const viewTop = (head && (headPos === "sticky" || headPos === "fixed") ? head.getBoundingClientRect().bottom : 0) + 8;
-  // On a phone the card is a sheet at the bottom: the control goes in the space above it.
-  const viewBottom = matches(PHONE) && card ? card.getBoundingClientRect().top - 8 : window.innerHeight - 8;
+  // On a phone the card is a sheet at the bottom: the control goes in the space above it (or below
+  // it, when the sheet is docked at the top).
+  const { viewTop: sheetTop, viewBottom } = phoneBand(card, viewTop);
   const r = el.getBoundingClientRect();
-  const top = scrollTarget({ top: r.top, height: r.height, scrollY: window.scrollY, viewTop, viewBottom });
+  const top = scrollTarget({ top: r.top, height: r.height, scrollY: window.scrollY, viewTop: sheetTop, viewBottom });
   if (top !== null) window.scrollTo({ top, behavior: prefersReducedMotion() ? "auto" : "smooth" });
 }
 
@@ -70,10 +80,54 @@ export function hasUnsavedInput(): boolean {
   return false;
 }
 
-// ?tour= off the address, without a round trip (Next keeps its router in step with replaceState).
-export function dropTourParam() {
+// The address without ?tour=, or null when it has none. The tour takes it off with the router
+// (router.replace, scroll: false). Taking it off with history.replaceState looked cheaper, but
+// Next then treated the next server action's reply (Fresh leads loading on the claim card) as a
+// change of page and scrolled to the top, leaving the card's ring below the fold.
+export function withoutTourParam(): string | null {
   const url = new URL(window.location.href);
-  if (!url.searchParams.has("tour")) return;
+  if (!url.searchParams.has("tour")) return null;
   url.searchParams.delete("tour");
-  window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
+  return `${url.pathname}${url.search}${url.hash}`;
+}
+
+type Ink = { top: number; left: number; width: number; height: number };
+
+// Where the page has something on it inside `root`: the boxes of its lines of text and of its
+// controls, in window coordinates, only those inside the window, at most `cap` of them. The coach
+// card uses these to find a place that covers as little as it can (tour-logic.ts bestPlace).
+export function inkBoxes(root: Element, cap = 1200): Ink[] {
+  const out: Ink[] = [];
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
+  const keep = (r: DOMRect) => {
+    if (r.width < 1 || r.height < 1 || r.bottom < 0 || r.top > vh || r.right < 0 || r.left > vw) return;
+    out.push({ top: r.top, left: r.left, width: r.width, height: r.height });
+  };
+  for (const el of root.querySelectorAll<HTMLElement>("button, input:not([type=hidden]), textarea, select, img, svg, code, pre, .lg-btn")) {
+    if (out.length >= cap) return out;
+    if (el.closest("[data-tour-card], .lg-tour-ring")) continue;
+    keep(el.getBoundingClientRect());
+  }
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+    acceptNode: (node) => (node.nodeValue && node.nodeValue.trim() ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT),
+  });
+  const range = document.createRange();
+  for (let node = walker.nextNode(); node && out.length < cap; node = walker.nextNode()) {
+    const parent = node.parentElement;
+    if (!parent || parent.closest("[data-tour-card], [hidden], script, style")) continue;
+    range.selectNodeContents(node);
+    for (const r of range.getClientRects()) keep(r);
+  }
+  return out;
+}
+
+// What to bring into view for a card: the control itself when it fits the visible band, otherwise
+// the part the card is about (a tall block's first step, Fresh leads' first Claim), so on a phone,
+// where the band is short, the part that matters is never left under the sheet.
+export function bandTarget(anchor: HTMLElement, spot: HTMLElement | null, card: HTMLElement | null): HTMLElement {
+  if (!spot || spot === anchor) return anchor;
+  const { viewTop, viewBottom } = phoneBand(card, 80);
+  const band = viewBottom - viewTop;
+  return anchor.getBoundingClientRect().height > band ? spot : anchor;
 }

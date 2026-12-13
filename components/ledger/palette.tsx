@@ -295,6 +295,19 @@ function CommandPalette({ workspaceId, askOn, scoutOn, onClose, onNavigate }: { 
   const optionId = (index: number) => `${id}-opt-${index}`;
   const current = Math.min(active, Math.max(0, flat.length - 1));
   const searching = text !== "" && found?.query !== text && !failed;
+  // Enter pressed while searching, for this text: answered once the results land (onKey).
+  const waitEnter = useRef<string | null>(null);
+  useEffect(() => {
+    const waited = waitEnter.current;
+    if (waited === null || searching) return;
+    waitEnter.current = null;
+    if (waited !== text) return;
+    const item = flat.find((i) => i.kind === "company") ?? flat[0];
+    if (item) {
+      onClose();
+      onNavigate(item.href);
+    }
+  }, [searching, flat, text, onClose, onNavigate]);
 
   useEffect(() => {
     const el = dialog.current;
@@ -336,6 +349,13 @@ function CommandPalette({ workspaceId, askOn, scoutOn, onClose, onNavigate }: { 
       setActive(flat.length === 0 ? 0 : (current - 1 + flat.length) % flat.length);
     } else if (event.key === "Enter") {
       event.preventDefault();
+      // Typed text whose company results are still on the way, with nothing picked by the arrows:
+      // wait for them, then open the first company found (or the top row if none is found), so a
+      // fast Enter never filters the board when a company was meant.
+      if (searching && current === 0) {
+        waitEnter.current = text;
+        return;
+      }
       const item = flat[current];
       if (item) run(item);
     }
@@ -436,7 +456,11 @@ function CommandPalette({ workspaceId, askOn, scoutOn, onClose, onNavigate }: { 
               })}
             </div>
           ))}
-          {searching && total === 0 && <p className="lg-pal-none">Searching...</p>}
+          {searching && (
+            <p className="lg-pal-none lg-pal-searching" role="status">
+              Searching companies...
+            </p>
+          )}
           {failed && <p className="lg-pal-none">Company search did not answer. The pages above still work.</p>}
           {!searching && !failed && text !== "" && found?.query === text && found.companies.length === 0 && (
             <p className="lg-pal-none">No company matches &ldquo;{text}&rdquo;. Try part of a name, a website or an industry.</p>

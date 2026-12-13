@@ -54,16 +54,17 @@ export function ConnectAgents({ address, status, isOwner }: { address: string; s
           <p>
             {isOwner ? (
               <>
-                Assistants are off in this workspace. Switch them on under{" "}
-                <a href="#mcp" className="lg-agents-link">
-                  AI assistants
-                </a>{" "}
-                below, then connect.
+                Assistants are off in this workspace, so a connection would be refused. Switch them on first, then connect.
               </>
             ) : (
               <>Assistants are off in this workspace. Ask an owner to allow them, then connect with the steps below.</>
             )}
           </p>
+          {isOwner && (
+            <a href="#mcp" className="lg-btn lg-btn-sm lg-btn-primary">
+              Turn assistants on
+            </a>
+          )}
         </div>
       ) : null}
 
@@ -90,7 +91,11 @@ export function ConnectAgents({ address, status, isOwner }: { address: string; s
                 <strong>{client.name}</strong>
                 <span>
                   {client.how}
-                  {client.code && <code className="lg-agents-cmd">{client.code}</code>}
+                  {client.code && (
+                    <span className="lg-agents-cmd">
+                      <CopyField value={client.code} label="Claude Code command" code copiedMessage="Command copied. Paste it into your terminal." />
+                    </span>
+                  )}
                 </span>
               </li>
             ))}

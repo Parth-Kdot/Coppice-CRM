@@ -16,7 +16,7 @@ import { ShowMore } from "@/components/ledger/show-more";
 import { Stepper } from "@/components/ledger/stepper";
 import { TemplatesSection } from "@/components/ledger/templates-section";
 import { isConfigured } from "@/lib/ai/client";
-import { isDemoWorkspace } from "@/lib/demo/create";
+import { demoDisplayEmail, isDemoEmail, isDemoWorkspace } from "@/lib/demo/create";
 import { factNumbers } from "@/lib/claim-rules";
 import { features } from "@/lib/features";
 import { AI_WINDOW_DAYS, aiUsageDetail } from "@/lib/ai/run";
@@ -163,7 +163,8 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
     .map((m) => ({
       id: m.id,
       name: m.user.name,
-      email: m.user.email ?? null,
+      // A demo member's stored address only marks the copy for cleanup; show a plain club address.
+      email: isDemoEmail(m.user.email) ? demoDisplayEmail(m.user.name) : (m.user.email ?? null),
       role: toRole(m.role),
       joined: day(m.createdAt),
       isMe: m.userId === me.userId,
@@ -201,7 +202,7 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
         />
         {isOwner && (
           <>
-            <InviteForm workspaceId={workspaceId} workspaceName={workspace.name} action={inviteMember} />
+            <InviteForm workspaceId={workspaceId} workspaceName={workspace.name} action={inviteMember} demo={inDemo} />
             {invitations.length > 0 && (
               <div className="lg-set-invites">
                 <h3 className="lg-tag">Waiting to join</h3>
@@ -289,7 +290,7 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
           </p>
         )}
 
-        <Disclosure summary="AI" count={aiSummary} data-tour="ai-usage" id="ai">
+        <Disclosure summary="AI features" count={aiSummary} data-tour="ai-usage" id="ai">
           {demo ? (
             <p className="mb-3">AI drafting is switched off in the demo.</p>
           ) : (
@@ -515,7 +516,7 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
           </Disclosure>
         )}
 
-        <Disclosure summary="AI assistants" count={workspace.mcpEnabled ? "On" : "Off"} data-tour="mcp" id="mcp">
+        <Disclosure summary="AI assistants" count={inDemo ? "Demo" : workspace.mcpEnabled ? "On" : "Off"} data-tour="mcp" id="mcp">
           <div className="lg-set-mcp">
             <p className="max-w-[66ch]">
               Members can connect an AI assistant such as ChatGPT to read this workspace and, if you allow it, make changes as them. It
