@@ -155,7 +155,7 @@ export function FactRow({ fact, busy, handlers }: { fact: FactView; busy: boolea
   }
 
   return (
-    <li id={domId} className="lg-fact" data-verified={fact.verified || undefined} data-editing={editing || undefined} tabIndex={-1} aria-busy={busy || undefined}>
+    <li id={domId} className="lg-factrow" data-verified={fact.verified || undefined} data-editing={editing || undefined} tabIndex={-1} aria-busy={busy || undefined}>
       <span className="lg-factmark" aria-hidden="true">
         <CheckIcon size={16} />
       </span>
@@ -221,7 +221,7 @@ export function ReadOnlyFacts({ facts, showFile }: { facts: FactView[]; showFile
           <h3 className="lg-factgroup-h lg-tag">{group.title}</h3>
           <ul className="lg-facts-list">
             {group.facts.map((fact) => (
-              <li key={fact.id} className="lg-fact" data-verified="">
+              <li key={fact.id} className="lg-factrow" data-verified="">
                 <span className="lg-factmark" aria-hidden="true">
                   <CheckIcon size={16} />
                 </span>

@@ -75,7 +75,7 @@
     color: var(--ink-2);
     font-variant-numeric: tabular-nums;
   }
-  .lg-fact {
+  .lg-factrow {
     display: grid;
     grid-template-columns: 22px minmax(0, 1fr) auto;
     align-items: start;
@@ -84,10 +84,10 @@
     border-bottom: 1px solid var(--rule);
     background: var(--sheet);
   }
-  .lg-fact:last-child {
+  .lg-factrow:last-child {
     border-bottom: 0;
   }
-  .lg-fact:focus-visible {
+  .lg-factrow:focus-visible {
     outline: 2px solid var(--moss-2);
     outline-offset: 2px;
   }
@@ -104,14 +104,14 @@
   .lg-factmark svg {
     opacity: 0;
   }
-  .lg-fact[data-verified] .lg-factmark,
-  .lg-fact[data-stamped] .lg-factmark {
+  .lg-factrow[data-verified] .lg-factmark,
+  .lg-factrow[data-stamped] .lg-factmark {
     border-style: solid;
     border-color: var(--moss);
     background: var(--moss-wash);
   }
-  .lg-fact[data-verified] .lg-factmark svg,
-  .lg-fact[data-stamped] .lg-factmark svg {
+  .lg-factrow[data-verified] .lg-factmark svg,
+  .lg-factrow[data-stamped] .lg-factmark svg {
     opacity: 1;
   }
   .lg-factbody {
@@ -162,21 +162,21 @@
     padding: 0 6px;
   }
   /* Verified: the same facts, a size quieter. */
-  .lg-fact[data-verified] {
+  .lg-factrow[data-verified] {
     padding: 8px 0;
   }
-  .lg-fact[data-verified] .lg-facttext {
+  .lg-factrow[data-verified] .lg-facttext {
     font-size: var(--fs-2);
   }
-  .lg-fact[data-verified] .lg-factquote {
+  .lg-factrow[data-verified] .lg-factquote {
     color: var(--ink-2);
     font-size: var(--fs-1);
   }
-  .lg-fact[data-verified] .lg-quotecheck.lg-ok {
+  .lg-factrow[data-verified] .lg-quotecheck.lg-ok {
     color: var(--ink-2);
     font-weight: 500;
   }
-  .lg-fact[data-verified] .lg-fact-acts .lg-btn-quiet {
+  .lg-factrow[data-verified] .lg-fact-acts .lg-btn-quiet {
     padding: 0 6px;
   }
   /* Edit in place: the fact's text becomes a textarea; its quote stays under it to compare. */
@@ -260,7 +260,7 @@
     }
   }
   @media (max-width: 640px) {
-    .lg-fact {
+    .lg-factrow {
       grid-template-columns: 22px minmax(0, 1fr);
     }
     .lg-fact-acts {
@@ -276,10 +276,10 @@
       min-height: 40px;
       min-width: 40px;
     }
-    .lg-fact[data-verified] .lg-fact-acts {
+    .lg-factrow[data-verified] .lg-fact-acts {
       margin-top: 2px;
     }
-    .lg-fact[data-verified] .lg-fact-acts .lg-btn {
+    .lg-factrow[data-verified] .lg-fact-acts .lg-btn {
       min-height: 34px;
     }
     .lg-packets {

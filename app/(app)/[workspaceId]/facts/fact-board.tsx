@@ -46,7 +46,7 @@ async function call<T>(action: Action<T>, fields: Record<string, string>): Promi
 // else the heading of the section it is going to.
 function neighbour(row: HTMLElement, fallback: string): HTMLElement | null {
   const section = row.closest("section.lg-panel");
-  const rows = section ? [...section.querySelectorAll<HTMLElement>(".lg-fact:not([data-leaving])")] : [];
+  const rows = section ? [...section.querySelectorAll<HTMLElement>(".lg-factrow:not([data-leaving])")] : [];
   const i = rows.indexOf(row);
   const others = rows.filter((r) => r !== row);
   return (i >= 0 ? (others[i] ?? others[i - 1]) : null) ?? document.getElementById(fallback);
@@ -65,7 +65,7 @@ const markOf = (row: HTMLElement) => row.querySelector(".lg-factmark svg");
 // The page group `row` is in, when every fact in it is now leaving (so the group goes too).
 function emptiedGroup(row: HTMLElement): HTMLElement | null {
   const group = row.closest<HTMLElement>(".lg-factgroup");
-  return group && [...group.querySelectorAll(".lg-fact")].every((r) => r.hasAttribute("data-leaving")) ? group : null;
+  return group && [...group.querySelectorAll(".lg-factrow")].every((r) => r.hasAttribute("data-leaving")) ? group : null;
 }
 
 const near = (row: HTMLElement, to: HTMLElement | null) =>

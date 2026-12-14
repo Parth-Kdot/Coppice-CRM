@@ -69,8 +69,9 @@
     gap: 10px 12px;
   }
 
-  /* ---------- Import: numbered entries ---------- */
-  .lg-entries {
+  /* ---------- Import: numbered entries. Scoped to the import's own list: the company page's
+     outreach log also uses .lg-entries, and this file stays loaded after a visit to Stats. ---------- */
+  .lg-impsteps {
     list-style: none;
     margin: 20px 0 0;
     padding: 0 28px;
@@ -240,7 +241,7 @@
     .lg-panel-body {
       padding: 14px 16px 20px;
     }
-    .lg-entries {
+    .lg-impsteps {
       padding: 0 12px;
     }
     /* The review table becomes a stack of small cards, one per row of the file. */
