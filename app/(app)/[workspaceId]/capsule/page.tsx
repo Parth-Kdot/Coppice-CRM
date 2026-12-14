@@ -13,6 +13,7 @@ import { CapsuleStamp } from "@/components/ledger/capsule/stamp";
 import { YearMenu } from "@/components/ledger/capsule/year-menu";
 import { plural } from "@/components/ledger/capsule/format";
 import { PageHead } from "@/components/ledger/shared";
+import { CapsuleEmptyState } from "@/components/ledger/empty-state";
 import { isConfigured } from "@/lib/ai/client";
 import { isDemoWorkspace } from "@/lib/demo/create";
 import { aiUsage, DAILY_ARCHIVE_QUESTIONS_PER_PERSON } from "@/lib/ai/run";
@@ -68,54 +69,59 @@ export default async function CapsulePage({ params, searchParams }: PageProps<"/
     <div className="lg-page-capsule">
       <PageHead title="Time Capsule" sub="Look back on this year and prepare the handoff for next year's board." />
 
-      <section className="lg-panel lg-cap-hero" aria-labelledby="cap-hero-h" data-tour="capsule-recap-card">
-        <div className="lg-cap-herostamp" aria-hidden="true">
-          <CapsuleStamp label={recap.year.label} size={112} />
-        </div>
-        <div className="lg-cap-herobody">
-          <p className="lg-cap-kicker">Board of {recap.year.label}</p>
-          <h2 id="cap-hero-h" className="lg-cap-herotitle">
-            Your year in Coppice
-          </h2>
-          <p className="lg-muted">
-            {recap.empty
-              ? "Nothing is logged yet this year, so there is nothing to look back on. Log outreach and this fills in."
-              : !ready
-                ? `Your year fills in as you log. ${plural(team.outreachLogged, "outreach entry", "outreach entries")} so far; the story cards open once the team has logged ${RECAP_MIN_ENTRIES}.`
-                : `${plural(team.outreachLogged, "outreach entry", "outreach entries")} to ${plural(team.companiesContacted, "company", "companies")} this year. A dozen story cards: the busiest month, the replies, the sponsors who said yes and what the next board picks up.`}
-          </p>
-          {ready && (
-            // Only the figures the year has: a 0% or a 0 committed reads as a verdict, not a story.
-            <dl className="lg-cap-teaser">
-              <div>
-                <dt>{team.companiesContacted === 1 ? "company contacted this year" : "companies contacted this year"}</dt>
-                <dd className="lg-num">{team.companiesContacted.toLocaleString("en-US")}</dd>
-              </div>
-              {rate !== null && (
-                <div>
-                  <dt>replied</dt>
-                  <dd className="lg-num">{`${rate}%`}</dd>
-                </div>
-              )}
-              {team.companiesCommitted > 0 && (
-                <div>
-                  <dt>committed</dt>
-                  <dd className="lg-num">{team.companiesCommitted.toLocaleString("en-US")}</dd>
-                </div>
-              )}
-            </dl>
-          )}
-          <div className="lg-cap-heroact">
-            {!ready ? (
-              <Link href={`/${workspaceId}`} className={`lg-btn ${owner ? "" : "lg-btn-primary"}`}>
-                Go to the queue
-              </Link>
-            ) : (
-              <RecapReader pages={pages} label={recap.year.label} primary={!owner} />
-            )}
+      {recap.empty ? (
+        // Nothing logged this year: what the capsule becomes, with cards from the demo club.
+        <CapsuleEmptyState workspaceId={workspaceId} yearLabel={recap.year.label} />
+      ) : (
+        <section className="lg-panel lg-cap-hero" aria-labelledby="cap-hero-h" data-tour="capsule-recap-card">
+          <div className="lg-cap-herostamp" aria-hidden="true">
+            <CapsuleStamp label={recap.year.label} size={112} />
           </div>
-        </div>
-      </section>
+          <div className="lg-cap-herobody">
+            <p className="lg-cap-kicker">Board of {recap.year.label}</p>
+            <h2 id="cap-hero-h" className="lg-cap-herotitle">
+              Your year in Coppice
+            </h2>
+            <p className="lg-muted">
+              {recap.empty
+                ? "Nothing is logged yet this year, so there is nothing to look back on. Log outreach and this fills in."
+                : !ready
+                  ? `Your year fills in as you log. ${plural(team.outreachLogged, "outreach entry", "outreach entries")} so far; the story cards open once the team has logged ${RECAP_MIN_ENTRIES}.`
+                  : `${plural(team.outreachLogged, "outreach entry", "outreach entries")} to ${plural(team.companiesContacted, "company", "companies")} this year. A dozen story cards: the busiest month, the replies, the sponsors who said yes and what the next board picks up.`}
+            </p>
+            {ready && (
+              // Only the figures the year has: a 0% or a 0 committed reads as a verdict, not a story.
+              <dl className="lg-cap-teaser">
+                <div>
+                  <dt>{team.companiesContacted === 1 ? "company contacted this year" : "companies contacted this year"}</dt>
+                  <dd className="lg-num">{team.companiesContacted.toLocaleString("en-US")}</dd>
+                </div>
+                {rate !== null && (
+                  <div>
+                    <dt>replied</dt>
+                    <dd className="lg-num">{`${rate}%`}</dd>
+                  </div>
+                )}
+                {team.companiesCommitted > 0 && (
+                  <div>
+                    <dt>committed</dt>
+                    <dd className="lg-num">{team.companiesCommitted.toLocaleString("en-US")}</dd>
+                  </div>
+                )}
+              </dl>
+            )}
+            <div className="lg-cap-heroact">
+              {!ready ? (
+                <Link href={`/${workspaceId}`} className={`lg-btn ${owner ? "" : "lg-btn-primary"}`}>
+                  Go to the queue
+                </Link>
+              ) : (
+                <RecapReader pages={pages} label={recap.year.label} primary={!owner} />
+              )}
+            </div>
+          </div>
+        </section>
+      )}
 
       <Suspense
         fallback={

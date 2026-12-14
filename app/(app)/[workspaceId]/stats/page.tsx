@@ -5,6 +5,7 @@ import { OverflowMenu } from "@/components/ledger/overflow-menu";
 import { Segmented } from "@/components/ledger/segmented";
 import { PipelinePanel } from "@/components/ledger/pipeline-panel";
 import { PageHead } from "@/components/ledger/shared";
+import { StatsEmptyState } from "@/components/ledger/empty-state";
 import { ExplainPanel } from "@/components/ledger/lab/explain-panel";
 import { TemplateLab } from "@/components/ledger/lab/lab-section";
 import { TryVariantMenu } from "@/components/ledger/lab/variant-menu";
@@ -47,7 +48,7 @@ export async function generateMetadata({ params }: PageProps<"/[workspaceId]/sta
 // range, thin or young samples say "too few yet", and best or worst is named only when the ranges
 // allow it, among the templates people can still use (the rules are in lib/stats-math.ts and behind
 // "How to read this"). Everything past the verdict and the table sits one click away. A workspace
-// with no outreach yet gets one sentence and nothing else.
+// with no outreach yet gets the empty state: what the page does, an example and how to start.
 
 const sentenceCase = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
@@ -180,27 +181,14 @@ export default async function StatsPage({ params, searchParams }: PageProps<"/[w
     ) : undefined;
 
   if (sent === 0) {
+    const companies = Object.values(pipeline).reduce((sum, n) => sum + n, 0);
     return (
       <div className="lg-page-stats">
         <PageHead title="Stats" sub="Where the pipeline stands, and which templates get replies.">
           {more}
         </PageHead>
-        {pipelinePanel}
-        <p className="lg-stats-empty">Ratings appear after {MIN_SENDS} emails per template.</p>
-        <p className="lg-hint lg-stats-empty-what">
-          A template is a reusable email you start from. Pick one when you log outreach, and this page shows which ones get replies.
-        </p>
-        <p className="lg-stats-empty-act">
-          {role === "owner" ? (
-            <Link href={`/${workspaceId}/settings#templates`} className="lg-btn lg-btn-primary">
-              Manage templates
-            </Link>
-          ) : (
-            <Link href={`/${workspaceId}`} className="lg-btn lg-btn-primary">
-              Go to the queue
-            </Link>
-          )}
-        </p>
+        {companies > 0 && pipelinePanel}
+        <StatsEmptyState workspaceId={workspaceId} isOwner={role === "owner"} companies={companies} />
       </div>
     );
   }

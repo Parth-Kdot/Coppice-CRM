@@ -4,6 +4,7 @@ import { ActionForm } from "@/components/action-form";
 import { Disclosure, LazyDisclosure } from "@/components/ledger/disclosure";
 import { PacketUpload } from "@/components/ledger/packet-upload";
 import { PageHead } from "@/components/ledger/shared";
+import { FactsEmptyState } from "@/components/ledger/empty-state";
 import { isConfigured } from "@/lib/ai/client";
 import { isDemoWorkspace } from "@/lib/demo/create";
 import { aiUsage } from "@/lib/ai/run";
@@ -63,16 +64,20 @@ export default async function FactSheetPage({ params }: PageProps<"/[workspaceId
     return (
       <div className="lg-page-facts">
         <PageHead title="Fact sheet" sub="The true numbers and details your sponsor emails can point to. Only verified facts appear in AI drafts." />
-        <section className="lg-panel lg-factpanel" aria-labelledby="facts-verified-h">
-          <div className="lg-panel-head">
-            <h2 id="facts-verified-h" className="lg-panel-title">
-              Verified <span className="lg-panel-count">{verified.length}</span>
-            </h2>
-          </div>
-          <div className="lg-panel-body">
-            {verified.length === 0 ? <p className="lg-muted">No verified facts yet. An owner adds them here.</p> : <ReadOnlyFacts facts={verified} showFile={showFile} />}
-          </div>
-        </section>
+        {verified.length === 0 ? (
+          <FactsEmptyState isOwner={false} />
+        ) : (
+          <section className="lg-panel lg-factpanel" aria-labelledby="facts-verified-h">
+            <div className="lg-panel-head">
+              <h2 id="facts-verified-h" className="lg-panel-title">
+                Verified <span className="lg-panel-count">{verified.length}</span>
+              </h2>
+            </div>
+            <div className="lg-panel-body">
+              <ReadOnlyFacts facts={verified} showFile={showFile} />
+            </div>
+          </section>
+        )}
       </div>
     );
   }
@@ -130,6 +135,9 @@ export default async function FactSheetPage({ params }: PageProps<"/[workspaceId
     <div className="lg-page-facts">
       <PageHead title="Fact sheet" sub="The true numbers and details your sponsor emails can point to. Only verified facts appear in AI drafts." />
 
+      {/* Nothing yet: what the fact sheet is for, an example, and the first step (the add form below). */}
+      {empty && !hasPacket && <FactsEmptyState isOwner note={!aiReady ? upload : null} />}
+
       {hasPacket ? (
         <PacketFiles
           workspaceId={workspaceId}
@@ -142,7 +150,7 @@ export default async function FactSheetPage({ params }: PageProps<"/[workspaceId
           }))}
         />
       ) : !aiReady ? (
-        upload
+        empty ? null : upload
       ) : (
         <section className="lg-panel" aria-labelledby="facts-upload-h" data-tour="facts-upload">
           <div className="lg-panel-head">

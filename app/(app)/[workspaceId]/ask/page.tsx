@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { AskScreen } from "@/components/ledger/ask/ask-screen";
-import { AiOffNotice } from "@/components/ledger/ai-off-notice";
+import { AskOffState } from "@/components/ledger/empty-state";
 import { PageHead } from "@/components/ledger/shared";
 import { requireMembershipOr404 } from "@/lib/authz";
 import { dbToday } from "@/lib/claims";
@@ -20,7 +20,8 @@ export async function generateMetadata({ params }: PageProps<"/[workspaceId]/ask
 // by code (lib/copilot/). This page loads the person's latest conversation; the rest happens in the
 // browser through ./actions.ts. A question from the search palette arrives as ?q= and the screen puts
 // it in the question box; the person presses Ask.
-// With AI off for the workspace the page says so and nothing else (the links to it are hidden too).
+// With AI off for the workspace the page says what Ask does, shows it, and who can turn it on
+// (components/ledger/empty-state.tsx); the links to it are hidden elsewhere.
 export default async function AskPage({ params }: PageProps<"/[workspaceId]/ask">) {
   const { workspaceId } = await params;
   const member = await requireMembershipOr404(workspaceId);
@@ -30,7 +31,7 @@ export default async function AskPage({ params }: PageProps<"/[workspaceId]/ask"
     return (
       <div className="lg-page-ask">
         <PageHead title="Ask Coppice" sub="Ask about your pipeline or how Coppice works. Answers are read from your workspace." />
-        <AiOffNotice isOwner={member.role === "owner"} workspaceId={workspaceId} className="lg-ask-off" />
+        <AskOffState isOwner={member.role === "owner"} workspaceId={workspaceId} />
       </div>
     );
   }
