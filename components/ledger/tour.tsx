@@ -1051,13 +1051,13 @@ export function Tour(props: TourProps) {
   // "Show me": the ring pulses, the control comes into view, and the card's demo plays on the real
   // page (tour-demo.ts), then puts everything back. Pressed while playing, it stops.
   const showMe = () => {
-    if (!anchor) return;
     if (demoRef.current) {
       demoRef.current.abort();
       demoRef.current = null;
       setDemoing(false);
       return;
     }
+    if (!anchor) return;
     const ring = ringRef.current;
     if (ring) {
       ring.removeAttribute("data-pulse");
@@ -1104,6 +1104,7 @@ export function Tour(props: TourProps) {
       className="lg-tour-card"
       data-kind={step.kind}
       data-wait={waiting || undefined}
+      data-demo={demoing || undefined}
       data-tour-card=""
       onKeyDown={(event) => {
         if (event.key === "Escape") {
@@ -1192,13 +1193,14 @@ export function Tour(props: TourProps) {
       {drawing && <Drawing kind={step.illustration!} days={claimWindowDays} />}
       {previewing && <Drawing key={previewing.run} kind={step.preview!} play="once" />}
       {step.kind === "coach" && noCompany && <p className="lg-tour-note">You&apos;ll see this on a company page you hold or can claim.</p>}
-      {step.kind === "coach" && (goHref || anchor || step.link) && (
+      {step.kind === "coach" && (goHref || anchor || step.link || demoing) && (
         <p className="lg-tour-go">
-          {goHref ? (
+          {/* While Show me plays it stays Stop, even on the page a demo visits (Add a company). */}
+          {goHref && !demoing ? (
             <button type="button" className="lg-btn lg-btn-sm" onClick={() => router.push(goHref)}>
               {ROUTE_LABELS[step.route as TourRoute]}
             </button>
-          ) : anchor && !justClaimed && (step.demo || step.say) ? (
+          ) : (anchor || demoing) && !justClaimed && (step.demo || step.say) ? (
             <button type="button" className="lg-btn lg-btn-sm lg-tour-showme" onClick={showMe} data-show-me="" aria-pressed={demoing}>
               <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" className="lg-tour-showme-icon">
                 {demoing ? <rect x="2.5" y="2.5" width="7" height="7" rx="1" fill="currentColor" /> : <path d="M3 1.8v8.4L10 6 3 1.8Z" fill="currentColor" />}

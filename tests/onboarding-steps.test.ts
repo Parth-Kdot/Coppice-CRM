@@ -9,11 +9,13 @@ const keys = (steps: { key: string }[]) => steps.map((s) => s.key);
 describe("basicsSteps", () => {
   test.each<[string, BasicsContext, string[]]>([
     ["an officer", { role: "member", empty: false, basicsRole: null }, ["welcome", "queue", "claim", "log", "board", "add", "search", "agents", "done"]],
-    ["an owner", { role: "owner", empty: false, basicsRole: null }, ["welcome", "queue", "claim", "log", "board", "add", "search", "agents", "invite", "done"]],
+    ["an owner", { role: "owner", empty: false, basicsRole: null }, ["welcome", "queue", "claim", "log", "board", "add", "search", "invite", "agents", "done"]],
+    // Invites are off in a demo copy: no card that only says so.
+    ["an owner in a demo copy", { role: "owner", empty: false, basicsRole: null, demo: true }, ["welcome", "queue", "claim", "log", "board", "add", "search", "agents", "done"]],
     ["an officer, empty workspace", { role: "member", empty: true, basicsRole: null }, ["welcome", "queue", "claim", "log", "board", "add", "search", "agents", "done"]],
-    ["an owner, empty workspace", { role: "owner", empty: true, basicsRole: null }, ["welcome", "queue", "claim", "log", "board", "add", "search", "agents", "invite", "done"]],
+    ["an owner, empty workspace", { role: "owner", empty: true, basicsRole: null }, ["welcome", "queue", "claim", "log", "board", "add", "search", "invite", "agents", "done"]],
     ["an officer who finished them, replaying", { role: "member", empty: false, basicsRole: "member" }, ["welcome", "queue", "claim", "log", "board", "add", "search", "agents", "done"]],
-    ["an owner who finished them as an owner", { role: "owner", empty: false, basicsRole: "owner" }, ["welcome", "queue", "claim", "log", "board", "add", "search", "agents", "invite", "done"]],
+    ["an owner who finished them as an owner", { role: "owner", empty: false, basicsRole: "owner" }, ["welcome", "queue", "claim", "log", "board", "add", "search", "invite", "agents", "done"]],
     ["an officer made owner after finishing", { role: "owner", empty: false, basicsRole: "member" }, ["invite"]],
     ["an owner made officer after finishing", { role: "member", empty: false, basicsRole: "owner" }, ["welcome", "queue", "claim", "log", "board", "add", "search", "agents", "done"]],
   ])("%s", (_, ctx, expected) => {
@@ -42,8 +44,9 @@ describe("basicsSteps", () => {
     expect(by(owner, "log").route).toBeNull();
     expect(by(owner, "board").illustration).toBe("board");
     // The checklist's steps as a whole, so the card sits below them instead of over "Add a company".
-    expect(by(owner, "add").anchors).toEqual(["firstrun-steps", "firstrun-import"]);
-    expect(by(officer, "add").anchors).toEqual(["firstrun-add"]);
+    // Ending on the panel itself, so the card keeps its place if the panel's inner hooks change.
+    expect(by(owner, "add").anchors).toEqual(["firstrun-steps", "firstrun-import", "firstrun"]);
+    expect(by(officer, "add").anchors).toEqual(["firstrun-add", "firstrun"]);
   });
 
   it("anchors on the data-tour hooks, phone first where the control moves", () => {
@@ -123,14 +126,15 @@ describe("aiSteps", () => {
     expect(keys(aiSteps(ctx))).toEqual(expected);
   });
 
-  it("the Time Capsule card is for owners only, points at the handoff, and reads right with AI off", () => {
+  it("the Time Capsule card is for owners only, points at the year's recap then the handoff, and reads right with AI off", () => {
     const on = aiSteps({ role: "owner", aiConfigured: true, aiOn: true, mcpOn: false }).find((s) => s.key === "capsule")!;
     const off = aiSteps({ role: "owner", aiConfigured: true, aiOn: false, mcpOn: false }).find((s) => s.key === "capsule")!;
     expect(on.route).toBe("capsule");
-    // The whole Hand off panel, so the ring sits outside its border; the step list is the fallback.
-    expect(on.anchors.slice(0, 2)).toEqual(["#handoff", "capsule-handoff"]);
+    // The year's recap (Show me opens it), then the whole Hand off panel when the year is too new.
+    expect(on.anchors).toEqual(["capsule-recap-card", "#handoff", "capsule-handoff"]);
+    expect(on.spot).toEqual(["capsule-recap"]);
     expect(on.body).toMatch(/AI reads notes into cards/);
-    expect(off.body).toMatch(/cards made from facts/);
+    expect(off.body).toMatch(/cards made from your facts/);
     for (const ai of [true, false]) expect(aiSteps({ role: "member", aiConfigured: true, aiOn: ai, mcpOn: false }).some((s) => s.key === "capsule")).toBe(false);
   });
 
@@ -232,12 +236,13 @@ describe("aiSteps", () => {
 });
 
 describe("connect your agents and the principles", () => {
-  it("every member, officer or owner, gets the Connect your agents card right after search, in Settings", () => {
+  it("every member, officer or owner, gets the Connect your agents card last, in Settings, about what an agent does", () => {
     for (const role of ["member", "owner"] as const) {
       const steps = basicsSteps({ role, empty: false, basicsRole: null });
       const at = steps.findIndex((s) => s.key === "agents");
-      expect(steps[at - 1].key).toBe("search");
-      expect(steps[at]).toMatchObject({ kind: "coach", route: "settings", anchors: ["connect-agents"], demo: "agents" });
+      expect(steps[at + 1].kind).toBe("done");
+      // The ring goes round the example chat, not the switched-off connect box.
+      expect(steps[at]).toMatchObject({ kind: "coach", route: "settings", anchors: [".lg-agents-example", "connect-agents"], demo: "agents" });
       expect(steps[at].tip).toMatch(/custom connector/);
     }
   });
@@ -254,6 +259,7 @@ describe("connect your agents and the principles", () => {
     const find = (ctx: BasicsContext, key: string) => basicsSteps(ctx).find((s) => s.key === key)!;
     const base = { role: "member", empty: false, basicsRole: null } as const;
     expect(find({ ...base, demo: true }, "agents").tip).toMatch(/off in the demo/);
+    expect(find({ ...base, demo: true }, "agents").tip).toMatch(/custom connector/);
     expect(find({ ...base, demo: false }, "agents").tip).not.toMatch(/demo/);
     expect(find({ ...base, aiConfigured: true, aiOn: true }, "search").tip).toMatch(/Ask Coppice/);
     expect(find({ ...base, aiConfigured: true, aiOn: false }, "search").tip).not.toMatch(/Ask Coppice/);
@@ -414,8 +420,8 @@ describe("Show me", () => {
       board: "board",
       add: "add",
       search: "search",
-      agents: "agents",
       invite: "invite",
+      agents: "agents",
     });
     for (const step of basics.filter((s) => s.kind === "coach")) expect(step.tip, step.key).toMatch(/\S/);
   });
@@ -426,14 +432,28 @@ describe("Show me", () => {
     expect(claim.tip).toMatch(/^Press Claim/);
   });
 
-  it("no Show me presses a button it can't show: the AI cards play their result in the card instead", () => {
+  it("the AI cards act on the real page; only what can't run there plays a drawing", () => {
     const demos = Object.fromEntries(ai.filter((s) => s.kind === "coach").map((s) => [s.key, s.demo]));
-    for (const key of ["facts", "smart", "drafter", "research", "stats", "capsule", "mcp"]) {
-      expect(demos[key], key).toBe("preview");
-      expect(by(ai, key).preview, key).toBeDefined();
-      expect(by(ai, key).say, key).toMatch(/\S/);
-    }
-    expect(demos.checker).toBe("check");
+    expect(demos).toEqual({
+      facts: "facts",
+      smart: "preview",
+      drafter: "draft",
+      checker: "check",
+      research: "preview",
+      ask: "ask",
+      stats: "explain",
+      capsule: "recap",
+      mcp: "mcp",
+      usage: undefined,
+    });
+    // Smart import needs your file and the research brief is off by default: drawn in the card.
+    for (const key of ["smart", "research"]) expect(by(ai, key).preview, key).toBeDefined();
+    // Every card that may only rest on its button (a real workspace) has a caption for it.
+    for (const key of ["facts", "drafter", "stats", "capsule", "mcp", "usage"]) expect(by(ai, key).say, key).toMatch(/\S/);
+    // The result a card makes is kept clear of the card.
+    expect(by(ai, "drafter").keep).toContain(".lg-letters");
+    expect(by(ai, "ask").keep).toContain(".lg-askturn:last-child");
+    expect(by(ai, "stats").keep).toContain(".lg-explain-text");
     // Resting on a button always says something beside the pointer.
     for (const step of [...basics, ...ai]) if (step.demo === "point") expect(step.say, step.key).toMatch(/\S/);
     expect(by(basics, "claim").say).toMatch(/Claim/);
@@ -445,13 +465,31 @@ describe("Show me", () => {
     expect(by(ai, "mcp").body).not.toMatch(/demo/);
   });
 
-  it("the basics end on \"You're ready.\" with the principles, and an empty workspace's owner is sent to import", () => {
-    expect(basics.at(-1)).toMatchObject({ kind: "done", title: "You're ready." });
+  it("the basics end on \"You're ready.\" back on the queue, with the principles and real things to try next", () => {
+    expect(basics.at(-1)).toMatchObject({ kind: "done", title: "You're ready.", route: "queue" });
     expect(basics.at(-1)?.principles?.lines).toHaveLength(3);
-    expect(basicsSteps({ role: "owner", empty: true, basicsRole: null }).at(-1)?.body).toMatch(/^Next: bring in your sponsor list/);
+    expect(basics.at(-1)?.tryNext?.map((t) => t.to)).toEqual(["fresh", "draft", "ask"]);
+    // A demo copy also offers a workspace of your own; with AI off, nothing AI is offered.
+    expect(basicsSteps({ role: "member", empty: false, basicsRole: null, demo: true }).at(-1)?.tryNext?.at(-1)).toEqual({ label: "Make your own workspace", to: "signin" });
+    expect(basicsSteps({ role: "member", empty: false, basicsRole: null, aiOn: false }).at(-1)?.tryNext?.map((t) => t.to)).toEqual(["fresh"]);
+    const empty = basicsSteps({ role: "owner", empty: true, basicsRole: null }).at(-1);
+    expect(empty?.body).toMatch(/^Next: bring in your sponsor list/);
+    expect(empty?.tryNext?.map((t) => t.to)).toEqual(["new"]);
   });
 
-  it("Ask Coppice types a question and its tip offers ones it can answer", () => {
+  it("no card ends the tour on something switched off in the demo", () => {
+    const demo = basicsSteps({ role: "owner", empty: false, basicsRole: null, demo: true });
+    expect(demo.map((s) => s.key)).not.toContain("invite");
+    expect(demo.at(-2)?.key).toBe("agents");
+    expect(demo.at(-1)?.route).toBe("queue");
+  });
+
+  it("the AI tour's done card offers real things to try", () => {
+    expect(aiSteps({ role: "owner", aiConfigured: true, aiOn: true, mcpOn: false, demo: true }).at(-1)?.tryNext?.map((t) => t.to)).toEqual(["draft", "ask", "signin"]);
+    expect(aiSteps({ role: "owner", aiConfigured: true, aiOn: false, mcpOn: false }).at(-1)?.tryNext).toEqual([]);
+  });
+
+  it("Ask Coppice asks a question and its tip offers ones it can answer", () => {
     const ask = by(ai, "ask");
     expect(ask.demo).toBe("ask");
     expect(ask.tip).toContain("Who's overdue?");
