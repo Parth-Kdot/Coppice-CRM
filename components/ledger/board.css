@@ -755,7 +755,9 @@
       visibility: visible;
     }
   }
-  @media (pointer: coarse) {
+  /* Anything else (a touch screen, a stylus, a phone browser that reports no hover) keeps Claim in
+     the menu, so a button never sits on top of the company's name. */
+  @media not ((hover: hover) and (pointer: fine)) {
     .lg-slip-claim form {
       display: none;
     }

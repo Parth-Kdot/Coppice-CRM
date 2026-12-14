@@ -449,6 +449,18 @@
       grid-template-areas: "n act";
       align-items: center;
     }
+    /* A fresh lead on a phone: the name takes the whole line beside Claim, and the industry and
+       first note line sit under it, one line, as on a wide screen. */
+    .lg-qrow[data-variant="fresh"] .lg-qopen {
+      max-width: 100%;
+    }
+    .lg-qrow[data-variant="fresh"] .lg-qind {
+      flex: none;
+      max-width: 100%;
+      margin-top: -2px;
+      padding-bottom: 8px;
+      font-size: var(--fs-2);
+    }
     .lg-qn {
       grid-area: n;
       flex-direction: column;
