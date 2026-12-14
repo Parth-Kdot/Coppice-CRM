@@ -419,8 +419,9 @@ export function aiSteps({ role, aiConfigured, aiOn, mcpOn, empty = false, resear
         anchors: ["#draft-email", "ai-tools"],
         open: "ai-tools",
         illustration: "draft",
-        // The drafts, once they arrive below the button, stay clear of the card.
-        keep: [".lg-letters", ".lg-letters-slot"],
+        // The drafts, once they arrive below the button, stay clear of the card. Each letter on its
+        // own, so the space under the shorter of two side-by-side drafts is free for the card.
+        keep: [".lg-letter", ".lg-letters-slot"],
         spot: ['#draft-email button[type="submit"]'],
         demo: "draft",
         say: "Draft two emails",

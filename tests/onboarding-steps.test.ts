@@ -451,7 +451,7 @@ describe("Show me", () => {
     // Every card that may only rest on its button (a real workspace) has a caption for it.
     for (const key of ["facts", "drafter", "stats", "capsule", "mcp", "usage"]) expect(by(ai, key).say, key).toMatch(/\S/);
     // The result a card makes is kept clear of the card.
-    expect(by(ai, "drafter").keep).toContain(".lg-letters");
+    expect(by(ai, "drafter").keep).toContain(".lg-letter");
     expect(by(ai, "ask").keep).toContain(".lg-askturn:last-child");
     expect(by(ai, "stats").keep).toContain(".lg-explain-text");
     // Resting on a button always says something beside the pointer.

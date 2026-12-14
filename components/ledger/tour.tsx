@@ -677,7 +677,7 @@ export function Tour(props: TourProps) {
     if (!anchor) return;
     const into = () =>
       holdScroll.current !== stepKey &&
-      scrollIntoBand(bandTarget(anchor, step?.kind === "coach" ? spotOf(step, anchor) : null, cardRef.current), cardRef.current, !!step?.alignTop);
+      scrollIntoBand(bandTarget(anchor, step?.kind === "coach" ? spotOf(step, anchor) : null, cardRef.current), cardRef.current, !!step?.alignTop, anchor);
     const raf = requestAnimationFrame(into);
     let height = anchor.getBoundingClientRect().height;
     let settled = false;
@@ -1073,7 +1073,7 @@ export function Tour(props: TourProps) {
       void ring.offsetWidth;
       ring.dataset.pulse = "";
     }
-    scrollIntoBand(bandTarget(anchor, step.kind === "coach" ? spotOf(step, anchor) : null, cardRef.current), cardRef.current, !!step.alignTop);
+    scrollIntoBand(bandTarget(anchor, step.kind === "coach" ? spotOf(step, anchor) : null, cardRef.current), cardRef.current, !!step.alignTop, anchor);
     const controller = new AbortController();
     demoRef.current = controller;
     setDemoing(true);

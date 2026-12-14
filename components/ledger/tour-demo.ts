@@ -462,6 +462,21 @@ export async function runDemo({ step, anchor, from, signal, reduced, live }: Dem
           if (letters[1]) await show(letters[1].querySelector<HTMLElement>(".lg-letter-head") ?? letters[1], "Draft 2 takes another angle", 1700);
           const check = letters[0].querySelector<HTMLElement>(".lg-cc-head");
           if (check) await show(check, "Each one is fact checked", 1800);
+          // Side by side on a wide screen, draft 2 runs longer (its read-through). End with draft
+          // 1's foot high enough that the card fits in the space under it, so neither draft nor
+          // draft 2's flagged line sits under the card.
+          if (!phone && card && letters[1]) {
+            const one = letters[0].getBoundingClientRect();
+            const two = letters[1].getBoundingClientRect();
+            // The card grows by its "Your turn" line once the demo ends: room for that size.
+            const room = Math.max(card.offsetHeight, 360) + 32;
+            const by = Math.round(one.bottom - (window.innerHeight - room));
+            if (two.left >= one.right - 1 && two.bottom - one.bottom >= room && by > 0 && (!check || check.getBoundingClientRect().top - by >= bandTop())) {
+              window.scrollBy({ top: by, behavior: smooth() });
+              await wait(480, signal);
+              replace();
+            }
+          }
         }
       }
     } else if (demo === "check") {

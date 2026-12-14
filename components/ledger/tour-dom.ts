@@ -55,7 +55,10 @@ function phoneBand(card: HTMLElement | null, viewTop: number): { viewTop: number
   return { viewTop, viewBottom: r.top - 8 };
 }
 
-export function scrollIntoBand(el: HTMLElement, card: HTMLElement | null, atTop = false) {
+// `within`: the control `el` is a part of (bandTarget picked the part because the whole is a little
+// taller than the band). As much of the whole is shown as fits with the part still in view, so a
+// card like the Time Capsule's recap keeps its heading on screen instead of centring its button.
+export function scrollIntoBand(el: HTMLElement, card: HTMLElement | null, atTop = false, within?: HTMLElement) {
   if (pinned(el)) return;
   const head = document.querySelector<HTMLElement>(".lg-head");
   const headPos = head ? getComputedStyle(head).position : "";
@@ -64,7 +67,15 @@ export function scrollIntoBand(el: HTMLElement, card: HTMLElement | null, atTop 
   // it, when the sheet is docked at the top).
   const { viewTop: sheetTop, viewBottom } = phoneBand(card, viewTop);
   const r = el.getBoundingClientRect();
-  const top = scrollTarget({ top: r.top, height: r.height, scrollY: window.scrollY, viewTop: sheetTop, viewBottom, atTop: atTop && !matches(PHONE) });
+  let top = scrollTarget({ top: r.top, height: r.height, scrollY: window.scrollY, viewTop: sheetTop, viewBottom, atTop: atTop && !matches(PHONE) });
+  if (top !== null && within && within !== el) {
+    const w = within.getBoundingClientRect();
+    if (w.height <= (viewBottom - sheetTop) * 1.5) {
+      const wholeAtTop = Math.round(window.scrollY + w.top - sheetTop);
+      const partAtBottom = Math.round(window.scrollY + r.bottom - viewBottom);
+      if (top > wholeAtTop) top = Math.max(0, wholeAtTop, partAtBottom);
+    }
+  }
   if (top !== null) window.scrollTo({ top, behavior: prefersReducedMotion() ? "auto" : "smooth" });
 }
 
