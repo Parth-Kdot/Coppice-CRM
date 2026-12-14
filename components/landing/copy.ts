@@ -22,17 +22,22 @@ export const HERO = {
   tryDemo: "Try the demo workspace",
   // For a visitor who already opened a demo copy: their copy is still there.
   backToDemo: "Back to the demo",
-  // Shown under the buttons when /try could not make a demo copy. Two different refusals: the
-  // site-wide brake clears within a minute; a network's hourly allowance (shared by everyone on the
-  // same wifi) only when its hour is up, so that one says how long. lib/demo/limits.ts has the numbers.
+  // Shown under the buttons when /try could not make a demo copy. Three different refusals: the
+  // site-wide per-minute brake clears within a minute; a network's hourly allowance (shared by
+  // everyone on the same wifi) and the site's hourly allowance only when that hour is up, so those
+  // say how long. lib/demo/limits.ts has the numbers.
   demoBusy: {
     sitewide: "Lots of people are starting the demo right now. Try again in a minute, or watch the video.",
     network: (minutes: number | null) =>
-      `Your network has started ${DEMO_LIMITS.perNetworkPerHour} demo copies in the last hour, the most one network can. You can start another ${
-        minutes === null ? "later this hour" : `in about ${minutes} ${minutes === 1 ? "minute" : "minutes"}`
-      }. The video shows the same tour.`,
+      `Your network has started ${DEMO_LIMITS.perNetworkPerHour} demo copies in the last hour, the most one network can. You can start another ${waitWords(minutes)}. The video shows the same tour.`,
+    sitewideHour: (minutes: number | null) =>
+      `The demo has started ${DEMO_LIMITS.sitewidePerHour} copies for visitors in the last hour, the most it makes in an hour. You can start one ${waitWords(minutes)}. The video shows the same tour.`,
   },
 };
+
+function waitWords(minutes: number | null): string {
+  return minutes === null ? "later this hour" : `in about ${minutes} ${minutes === 1 ? "minute" : "minutes"}`;
+}
 
 export const PROBLEM = {
   headline: "Where the shared sponsor sheet breaks",
