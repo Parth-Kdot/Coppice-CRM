@@ -30,8 +30,9 @@ export function FilterChips({ chips, onRemove, busy }: { chips: FilterChip[]; on
   );
 }
 
-// The starter chips: large in an empty conversation, and a compact row under the question box once
-// the thread has answers. Each is a fixed question in code: no AI call.
+// The starter questions: a grid of cards (the question and a line on what it shows) in an empty
+// conversation, and a compact row of chips under the question box once the thread has answers.
+// Each is a fixed question in code: no AI call.
 export function StarterChips({
   starters,
   onPick,
@@ -50,11 +51,37 @@ export function StarterChips({
       {starters.map((s) => (
         <li key={s.id}>
           <button type="button" className="lg-askstarter" aria-disabled={disabled || undefined} onClick={() => !disabled && onPick(s)}>
-            {s.label}
+            {compact ? (
+              s.label
+            ) : (
+              <>
+                <span className="lg-askstarter-q">{s.label}</span>
+                <span className="lg-askstarter-what">{s.blurb}</span>
+              </>
+            )}
           </button>
         </li>
       ))}
     </ul>
+  );
+}
+
+// After an answer that couldn't come from the outreach log: questions that can, one press each.
+export function SuggestedQuestions({ questions, onAsk, busy }: { questions: string[]; onAsk: (question: string) => void; busy: boolean }) {
+  if (questions.length === 0) return null;
+  return (
+    <div className="lg-asksuggest">
+      <p className="lg-asksuggest-lead">Questions it can answer:</p>
+      <ul className="lg-askstarters" data-compact="" aria-label="Questions it can answer">
+        {questions.map((q) => (
+          <li key={q}>
+            <button type="button" className="lg-askstarter" aria-disabled={busy || undefined} onClick={() => !busy && onAsk(q)}>
+              {q}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 

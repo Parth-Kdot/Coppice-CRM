@@ -36,6 +36,7 @@ export function AskScreen({
   turns,
   latest,
   starters,
+  quick,
 }: {
   workspaceId: string;
   today: string;
@@ -44,6 +45,8 @@ export function AskScreen({
   turns: TurnView[];
   latest: CopilotAnswer | null;
   starters: Starter[];
+  // How many starters the compact row under the question box shows.
+  quick: number;
 }) {
   const [entries, setEntries] = useState<Entry[]>(() => initialEntries(turns, latest));
   const [threadId, setThreadId] = useState<string | null>(initialThread);
@@ -260,6 +263,9 @@ export function AskScreen({
   );
 
   const empty = entries.length === 0;
+  // The question box keeps its place in the tree (so it keeps focus and what was typed) while the
+  // page changes around it: before the first question it sits under the heading with the starter
+  // questions below it; once there is a thread it is pinned under the thread.
   return (
     <div className="lg-page-ask" data-empty={empty || undefined}>
       <PageHead title="Ask Coppice" sub="Ask about your pipeline or how Coppice works. Answers are read from your workspace.">
@@ -270,12 +276,7 @@ export function AskScreen({
         {heard.text}
       </p>
 
-      {empty ? (
-        <div className="lg-askstart">
-          <p className="lg-askstart-lead">Try one of these, or ask your own question below.</p>
-          <StarterChips starters={starters} onPick={(s) => void starter(s)} disabled={working} />
-        </div>
-      ) : (
+      {!empty && (
         <ol ref={thread} className="lg-askthread" aria-label="Conversation">
           {entries.map((entry) => (
             <Turn
@@ -289,6 +290,7 @@ export function AskScreen({
               onRetry={(e) => void ask(e.question, e)}
               onCardLeft={cardLeft}
               onChanged={(e) => void refresh(e)}
+              onAsk={(q) => void ask(q)}
             />
           ))}
         </ol>
@@ -320,21 +322,33 @@ export function AskScreen({
             Ask
           </button>
         </div>
-        {/* The starter questions stay one tap away after the first answer, smaller than at the start. */}
+        {/* The first few starter questions stay one tap away after the first answer, as small chips. */}
         {!empty && (
-          <div className="lg-asknext">
-            <span className="lg-asknext-lead" id={`${hintId}-more`}>
+          <div className="lg-askmore">
+            <span className="lg-askmore-lead" id={`${hintId}-more`}>
               Or try
             </span>
-            <StarterChips starters={starters} onPick={(s) => void starter(s)} disabled={working} compact labelledBy={`${hintId}-more`} />
+            <StarterChips starters={starters.slice(0, quick)} onPick={(s) => void starter(s)} disabled={working} compact labelledBy={`${hintId}-more`} />
           </div>
         )}
         {!groqConfigured && (
           <p id={`${hintId}-hint`} className="lg-hint">
-            Typed questions aren&apos;t available right now. The starter chips still work.
+            Typed questions aren&apos;t available right now. The starter questions still work.
           </p>
         )}
       </form>
+
+      {empty && (
+        <section className="lg-askstart" aria-labelledby={`${hintId}-start`}>
+          <h2 className="lg-askstart-h" id={`${hintId}-start`}>
+            Or start with one of these
+          </h2>
+          <StarterChips starters={starters} onPick={(s) => void starter(s)} disabled={working} labelledBy={`${hintId}-start`} />
+          <p className="lg-askstart-note">
+            Answers come from your outreach log: who was contacted, replies, stages, follow-up dates and claims. Starter questions don&apos;t use an AI credit.
+          </p>
+        </section>
+      )}
     </div>
   );
 }

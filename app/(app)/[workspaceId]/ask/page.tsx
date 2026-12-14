@@ -4,7 +4,7 @@ import { AiOffNotice } from "@/components/ledger/ai-off-notice";
 import { PageHead } from "@/components/ledger/shared";
 import { requireMembershipOr404 } from "@/lib/authz";
 import { dbToday } from "@/lib/claims";
-import { copilotStatus, openThread, STARTER_CHIPS } from "@/lib/copilot";
+import { copilotStatus, openThread, STARTER_CHIPS, STARTER_QUICK } from "@/lib/copilot";
 import "@/components/ledger/ask.css";
 import { pageTitle } from "../page-title";
 
@@ -45,6 +45,7 @@ export default async function AskPage({ params }: PageProps<"/[workspaceId]/ask"
       turns={opened.turns}
       latest={opened.latest}
       starters={STARTER_CHIPS}
+      quick={STARTER_QUICK}
     />
   );
 }

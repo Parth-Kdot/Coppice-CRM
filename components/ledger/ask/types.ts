@@ -26,4 +26,4 @@ export type Entry = {
   doneCards: string[];
 };
 
-export type Starter = { id: string; label: string };
+export type Starter = { id: string; label: string; blurb: string };

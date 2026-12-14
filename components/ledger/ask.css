@@ -10,9 +10,14 @@
   .lg-page-ask {
     display: flex;
     flex-direction: column;
-    max-width: 880px;
+    max-width: 1120px;
     /* The foot of the page sits at the foot of the screen even when the thread is short. */
     min-height: calc(100dvh - 176px);
+  }
+  /* Before the first question nothing is pinned: the box sits under the heading, the starter
+     questions under it, and the page is as tall as that. */
+  .lg-page-ask[data-empty] {
+    min-height: 0;
   }
   .lg-ask-off {
     margin-top: 18px;
@@ -21,28 +26,35 @@
     font-size: var(--fs-3);
   }
 
-  /* ---------- The empty thread: starter chips ---------- */
+  /* ---------- The empty thread: starter questions as a grid of cards ---------- */
   .lg-askstart {
-    flex: 1;
-    margin-top: 10px;
-    padding-top: 14px;
+    margin-top: 30px;
+    padding-top: 12px;
     border-top: 2px solid var(--ink-2);
   }
-  .lg-askstart-lead {
+  .lg-askstart-h {
     margin-bottom: 12px;
     color: var(--ink-2);
+    font-size: var(--fs-2);
+    font-weight: 600;
   }
   .lg-askstarters {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(232px, 1fr));
+    gap: 10px;
     list-style: none;
   }
+  .lg-askstarters > li {
+    display: flex;
+    min-width: 0;
+  }
   .lg-askstarter {
-    display: inline-flex;
-    align-items: center;
+    display: grid;
+    flex: 1;
+    align-content: start;
+    gap: 6px;
     min-height: 44px;
-    padding: 0 16px;
+    padding: 14px 16px 16px;
     border: 1px solid var(--edge);
     border-radius: 3px;
     background: var(--sheet);
@@ -50,10 +62,33 @@
     font-size: var(--fs-2);
     font-weight: 500;
     line-height: 1.1;
+    text-align: left;
     cursor: pointer;
     transition:
       background-color var(--dur-fast) ease,
       border-color var(--dur-fast) ease;
+  }
+  .lg-askstarter-q {
+    font-family: var(--font-display);
+    font-size: var(--fs-4);
+    font-weight: 400;
+    line-height: 1.2;
+  }
+  .lg-askstarter-what {
+    color: var(--ink-2);
+    font-size: var(--fs-2);
+    font-weight: 400;
+    line-height: 1.4;
+  }
+  .lg-askstarter:focus-visible {
+    outline: 2px solid var(--moss-2);
+    outline-offset: 2px;
+  }
+  .lg-askstart-note {
+    max-width: 72ch;
+    margin-top: 16px;
+    color: var(--ink-2);
+    font-size: var(--fs-1);
   }
   .lg-askstarter:hover:not([aria-disabled="true"]) {
     background: var(--paper-2);
@@ -486,20 +521,33 @@
   .lg-askform .lg-hint {
     margin-top: 6px;
   }
+  /* Before the first question the box is the first thing under the heading, not pinned. */
+  .lg-page-ask[data-empty] .lg-askform {
+    position: static;
+    margin-top: 6px;
+    padding-top: 0;
+    border-top: 0;
+    background: none;
+  }
+  .lg-page-ask[data-empty] .lg-askinput,
+  .lg-page-ask[data-empty] .lg-askgo {
+    min-height: 52px;
+  }
   /* The starter questions after the first answer: one quiet row under the question box. */
-  .lg-asknext {
+  .lg-askmore {
     display: flex;
     align-items: center;
     gap: 8px;
     margin-top: 8px;
     min-width: 0;
   }
-  .lg-asknext-lead {
+  .lg-askmore-lead {
     flex: none;
     color: var(--ink-2);
     font-size: var(--fs-1);
   }
   .lg-askstarters[data-compact] {
+    display: flex;
     flex-wrap: nowrap;
     gap: 6px;
     min-width: 0;
@@ -512,6 +560,8 @@
     flex: none;
   }
   .lg-askstarters[data-compact] .lg-askstarter {
+    display: inline-flex;
+    align-items: center;
     min-height: 34px;
     padding: 0 12px;
     border-radius: 999px;
@@ -523,7 +573,21 @@
   .lg-pagecol:has(.lg-page-ask) .lg-notes-lane {
     bottom: 92px;
   }
-  .lg-pagecol:has(.lg-page-ask .lg-asknext) .lg-notes-lane {
+  /* Questions it can answer, under a "none" answer: chips that wrap. */
+  .lg-asksuggest {
+    margin-top: 12px;
+  }
+  .lg-asksuggest-lead {
+    margin-bottom: 6px;
+    color: var(--ink-2);
+    font-size: var(--fs-1);
+  }
+  .lg-asksuggest .lg-askstarters[data-compact] {
+    flex-wrap: wrap;
+    overflow: visible;
+  }
+
+  .lg-pagecol:has(.lg-page-ask .lg-askmore) .lg-notes-lane {
     bottom: 136px;
   }
 
@@ -603,15 +667,23 @@
     .lg-pagecol:has(.lg-page-ask) .lg-notes-lane {
       bottom: calc(144px + env(safe-area-inset-bottom));
     }
+    .lg-askstarters {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 8px;
+    }
     .lg-askstarter {
-      flex: 1 1 100%;
-      justify-content: flex-start;
+      padding: 12px 14px 13px;
+      gap: 3px;
+    }
+    .lg-askstarter-q {
+      font-size: var(--fs-3);
     }
     .lg-askstart {
-      flex: 0 0 auto;
+      margin-top: 22px;
     }
     .lg-page-ask[data-empty] .lg-askform {
-      margin-top: auto;
+      margin-inline: 0;
+      padding-inline: 0;
     }
   }
 

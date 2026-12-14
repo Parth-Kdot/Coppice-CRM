@@ -2,7 +2,7 @@
 
 import { useCallback } from "react";
 import { ErrorLine } from "@/components/ledger/shared";
-import { FailedLine, FilterChips, GuideSections, StatsLines } from "./answer-parts";
+import { FailedLine, FilterChips, GuideSections, StatsLines, SuggestedQuestions } from "./answer-parts";
 import { CardList } from "./cards";
 import { CompanyCard } from "./company-card";
 import { RowList } from "./rows";
@@ -25,6 +25,7 @@ export function Turn({
   onRetry,
   onCardLeft,
   onChanged,
+  onAsk,
 }: {
   entry: Entry;
   workspaceId: string;
@@ -35,6 +36,8 @@ export function Turn({
   onRetry: (entry: Entry) => void;
   onCardLeft: (entry: Entry, card: ActionCard) => void;
   onChanged: (entry: Entry) => void;
+  // Asks a suggested question, as if typed.
+  onAsk: (question: string) => void;
 }) {
   const { answer } = entry;
   const changed = useCallback(() => onChanged(entry), [onChanged, entry]);
@@ -87,6 +90,7 @@ export function Turn({
               {answer.view === "company" && answer.company && <CompanyCard company={answer.company} workspaceId={workspaceId} today={today} onChanged={changed} />}
               {answer.view === "stats" && answer.stats && <StatsLines stats={answer.stats} />}
               {answer.view === "guide" && <GuideSections sections={answer.guide} />}
+              {answer.view === "none" && <SuggestedQuestions questions={answer.suggestions} onAsk={onAsk} busy={busy} />}
               <CardList cards={cards} applyAll={answer.applyAll && cards.length >= 2} runner={runner} workspaceId={workspaceId} today={today} />
             </>
           ) : (
