@@ -194,10 +194,19 @@ class Pointer {
     this.bubble.textContent = text;
     const width = this.bubble.offsetWidth;
     const height = this.bubble.offsetHeight;
-    const left = Math.max(8, Math.min(this.x + 18, window.innerWidth - width - 8));
     const below = this.y + 26 + height < window.innerHeight - 8;
+    const top = below ? this.y + 26 : this.y - height - 14;
+    let left = Math.max(8, Math.min(this.x + 18, window.innerWidth - width - 8));
+    // The caption never sits on the tour card: it moves to the pointer's other side instead.
+    const card = document.querySelector("[data-tour-card]:not([data-away])")?.getBoundingClientRect();
+    const hits = (x: number) =>
+      !!card && card.width > 0 && x < card.right && x + width > card.left && top < card.bottom && top + height > card.top;
+    if (hits(left)) {
+      const other = Math.max(8, this.x - width - 6);
+      if (!hits(other)) left = other;
+    }
     this.bubble.style.setProperty("left", `${Math.round(left)}px`);
-    this.bubble.style.setProperty("top", `${Math.round(below ? this.y + 26 : this.y - height - 14)}px`);
+    this.bubble.style.setProperty("top", `${Math.round(top)}px`);
   }
   bubble: HTMLElement | null = null;
   remove() {

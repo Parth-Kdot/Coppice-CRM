@@ -413,6 +413,15 @@ export function Tour(props: TourProps) {
     } else if (go) router.push(go, { scroll: step.kind === "done" });
   }, [view, run, step, companyId, empty, noCompany, onRoute, hrefOf, router]);
 
+  // The closing card lands on the top of its page, where the next things to try begin. The router
+  // keeps an old scroll position when the page was visited earlier in the tour.
+  const doneHere = view === "card" && step?.kind === "done" && !!step.route && onRoute(step.route);
+  useEffect(() => {
+    if (!doneHere) return;
+    const raf = requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: "auto" }));
+    return () => cancelAnimationFrame(raf);
+  }, [doneHere]);
+
   // Find the card's control, and keep finding it as the page changes (a route arriving, a claim
   // redrawing the row). Done on the next frame, outside rendering.
   useEffect(() => {
