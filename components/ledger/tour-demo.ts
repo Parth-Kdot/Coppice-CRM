@@ -14,8 +14,9 @@ import { matches, PHONE, scrollIntoBand } from "./tour-dom";
 // made in a demo copy (drafts, an answer) stays, since that is the result to look at. While a result
 // shows, the card is asked to move off it (the "lg-tour-replace" event; tour.tsx). It stops at once,
 // and puts the page back, when the signal is aborted: the person clicks or types anywhere, moves to
-// another card, hides the tour, or presses Show me again. Under reduced motion there is no pointer
-// travel and no typing: the control is pulsed once, and that is all.
+// another card, hides the tour, or presses Show me again. Under reduced motion it does the same
+// things with nothing moving: the pointer jumps instead of gliding, typed text appears at once,
+// scrolls jump, and the board's card copy appears in its new column instead of flying there.
 //
 // Positions go through the CSSOM (style.setProperty), which the strict style policy allows.
 
@@ -31,6 +32,10 @@ export type DemoRun = {
 };
 
 class Stopped extends Error {}
+
+// Reduced motion, for the run in progress: nothing glides, types or flies.
+let calm = false;
+const smooth = (): ScrollBehavior => (calm ? "auto" : "smooth");
 
 const wait = (ms: number, signal: AbortSignal) =>
   new Promise<void>((resolve, reject) => {
@@ -122,6 +127,11 @@ class Pointer {
   }
   async glide(to: Element, signal: AbortSignal) {
     const target = center(to);
+    if (calm) {
+      this.at(target);
+      await wait(120, signal);
+      return;
+    }
     const dx = target.x - this.x;
     const dy = target.y - this.y;
     const ms = Math.min(900, Math.max(450, Math.hypot(dx, dy) * 0.9));
@@ -144,7 +154,7 @@ class Pointer {
     ring.style.setProperty("left", `${Math.round(this.x)}px`);
     ring.style.setProperty("top", `${Math.round(this.y)}px`);
     document.body.appendChild(ring);
-    this.el.animate([{ transform: "scale(1)" }, { transform: "scale(0.82)" }, { transform: "scale(1)" }], { duration: 260, easing: "ease-out" });
+    if (!calm) this.el.animate([{ transform: "scale(1)" }, { transform: "scale(0.82)" }, { transform: "scale(1)" }], { duration: 260, easing: "ease-out" });
     try {
       await wait(260, signal);
     } finally {
@@ -208,6 +218,11 @@ function hot(el: HTMLElement | null | undefined, on: boolean) {
 }
 
 async function type(field: HTMLInputElement | HTMLTextAreaElement, text: string, signal: AbortSignal) {
+  if (calm) {
+    setValue(field, text);
+    await wait(300, signal);
+    return;
+  }
   for (let i = 1; i <= text.length; i++) {
     setValue(field, text.slice(0, i));
     await wait(text[i - 1] === " " ? 70 : 38, signal);
@@ -240,7 +255,7 @@ const text = (el: Element | null | undefined) => (el?.textContent ?? "").replace
 export async function runDemo({ step, anchor, from, signal, reduced, live }: DemoRun): Promise<HTMLElement | null> {
   const undo: (() => void)[] = [];
   const spot = spotOf(step, anchor);
-  if (reduced) return spot;
+  calm = reduced;
 
   const start = from ? center(from) : { x: window.innerWidth - 80, y: window.innerHeight - 80 };
   const hand = new Pointer(start);
@@ -263,7 +278,7 @@ export async function runDemo({ step, anchor, from, signal, reduced, live }: Dem
     const r = el.getBoundingClientRect();
     const bottom = bandBottom();
     if (r.top < bandTop() || r.bottom > bottom) {
-      if (nudge && r.bottom > bottom && r.height < bottom - 60) window.scrollBy({ top: r.bottom - bottom + 12, behavior: "smooth" });
+      if (nudge && r.bottom > bottom && r.height < bottom - 60) window.scrollBy({ top: r.bottom - bottom + 12, behavior: smooth() });
       else scrollIntoBand(el, card);
       await wait(420, signal);
     }
@@ -300,6 +315,16 @@ export async function runDemo({ step, anchor, from, signal, reduced, live }: Dem
     if (demo === "point" || demo === "preview") {
       // Rests on the button with a caption; a preview card plays its drawing meanwhile (tour.tsx).
       await rest(spot, caption, demo === "preview" ? 3600 : 2200);
+    } else if (demo === "claim") {
+      const button = spot.matches("button") ? (spot as HTMLButtonElement) : spot.querySelector<HTMLButtonElement>("button");
+      if (!live || !button || button.getAttribute("aria-disabled") === "true") {
+        await rest(spot, caption);
+      } else {
+        await point(button, true);
+        button.click();
+        hand.say("Claimed. It moves up to Yours");
+        await wait(2600, signal);
+      }
     } else if (demo === "walk") {
       // The queue: down the first few rows, saying how due each is, then onto the first Log outreach.
       const rows = [...anchor.querySelectorAll<HTMLElement>(".lg-qrow")].filter((row) => visible(row) && row.querySelector(".lg-od"));
@@ -392,7 +417,7 @@ export async function runDemo({ step, anchor, from, signal, reduced, live }: Dem
       // What an agent does here: the example chat, then the deeper part, opened for a moment.
       const scrolled = window.scrollY;
       // Back to the section at the end, where the card's ring is.
-      undo.push(() => window.scrollTo({ top: scrolled, behavior: "smooth" }));
+      undo.push(() => window.scrollTo({ top: scrolled, behavior: smooth() }));
       const ask = firstVisible([".lg-agents-ask"]);
       const reply = firstVisible([".lg-agents-reply"]);
       if (ask) await rest(ask, "Ask in plain words", 1500);
@@ -658,7 +683,7 @@ export async function runDemo({ step, anchor, from, signal, reduced, live }: Dem
     });
     const dest = column?.querySelector<HTMLElement>("[data-slip]") ?? column ?? null;
     const destBox = dest?.getBoundingClientRect();
-    if (!slip || !destBox || destBox.left > window.innerWidth - 40 || destBox.right < 40) {
+    if (!slip || !destBox || destBox.left < 0 || destBox.right > window.innerWidth) {
       // The column is off screen (a phone shows one column at a time): the caption says it instead.
       hand.say(`It moves to ${stage}`);
       await wait(1800, signal);
@@ -687,19 +712,20 @@ export async function runDemo({ step, anchor, from, signal, reduced, live }: Dem
     const dy = (column === dest ? destBox.top + 48 : destBox.top) - from.top;
     hand.say(null);
     const move = ghost.animate(
+      calm ? [{ transform: `translate(${dx}px, ${dy}px)` }, { transform: `translate(${dx}px, ${dy}px)` }] :
       [
         { transform: "translate(0, 0) rotate(0deg)" },
         { transform: `translate(${dx * 0.5}px, ${dy * 0.5 - 24}px) rotate(-1.5deg)`, offset: 0.5 },
         { transform: `translate(${dx}px, ${dy}px) rotate(0deg)` },
       ],
-      { duration: 900, easing: "cubic-bezier(.45,.05,.2,1)", fill: "forwards" },
+      { duration: calm ? 1 : 900, easing: "cubic-bezier(.45,.05,.2,1)", fill: "forwards" },
     );
     const handMove = hand.el.animate([{ transform: "translate(0, 0)" }, { transform: `translate(${dx}px, ${dy}px)` }], {
-      duration: 900,
+      duration: calm ? 1 : 900,
       easing: "cubic-bezier(.45,.05,.2,1)",
       fill: "forwards",
     });
-    await wait(950, signal);
+    await wait(calm ? 60 : 950, signal);
     handMove.cancel();
     hand.at({ x: hand.x + dx, y: hand.y + dy });
     void move;

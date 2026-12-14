@@ -415,7 +415,7 @@ describe("Show me", () => {
   it("every basics card with a control acts something out and leaves a tip to try", () => {
     expect(Object.fromEntries(basics.filter((s) => s.kind === "coach").map((s) => [s.key, s.demo]))).toEqual({
       queue: "walk",
-      claim: "point",
+      claim: "claim",
       log: "log",
       board: "board",
       add: "add",

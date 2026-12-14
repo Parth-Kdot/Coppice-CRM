@@ -43,6 +43,8 @@ export type Illustration = "queue" | "claim" | "log" | "board" | "check" | "draf
 //           outreach.
 //   preview rests on the button while the card plays a drawing of what it gives you (`preview`).
 //           Only for what can't be run on the page (Smart import needs your file).
+//   claim   live, presses Claim on the first fresh lead (the card then says whose it is and until
+//           when); otherwise rests on it with its caption.
 //   log     picks another follow-up date and types a note, then puts both back.
 //   board   opens a card's stage menu and points at another stage, then shows the card moving to
 //           that column (a copy of it, so nothing is saved), and closes the menu.
@@ -61,7 +63,7 @@ export type Illustration = "queue" | "claim" | "log" | "board" | "check" | "draf
 //   explain live: presses Explain these numbers and points at the explanation.
 //   recap   opens "Your year in Coppice" and turns a few of its pages, then closes it.
 //   mcp     walks the list of what assistants changed, then points at the owner's switch.
-export type TourDemo = "point" | "walk" | "preview" | "log" | "board" | "add" | "search" | "invite" | "ask" | "agents" | "facts" | "draft" | "check" | "explain" | "recap" | "mcp";
+export type TourDemo = "point" | "walk" | "preview" | "claim" | "log" | "board" | "add" | "search" | "invite" | "ask" | "agents" | "facts" | "draft" | "check" | "explain" | "recap" | "mcp";
 
 // A done card's ways on: concrete things to try next (tour.tsx turns each into a link).
 //   fresh   the queue's Fresh leads, opened, with the first Claim button focused
@@ -251,7 +253,7 @@ export function basicsSteps({ role, empty, basicsRole, claimWindowDays = 14, aiC
       ...(empty
         ? {}
         : {
-            demo: "point" as const,
+            demo: "claim" as const,
             spot: ['#fresh [data-tour="queue-claim"]', "queue-claim"],
             say: "Press Claim to take it",
             tip: "Press Claim on any fresh lead. It moves up to Yours, and your teammates see it's taken.",
