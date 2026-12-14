@@ -189,8 +189,8 @@ describe("aiSteps", () => {
   it("grouped by page: each page is visited once, and the done card stays on the last card's page", () => {
     const routes = aiSteps({ role: "owner", aiConfigured: true, aiOn: true, mcpOn: false }).map((s) => s.route);
     expect(routes).toEqual(["facts", "import", "company", "company", "company", "ask", "stats", "capsule", "settings", "settings", null]);
-    // The owner's last card is Invite on Settings: finishing must not leave the invite form for the queue.
-    expect(basicsSteps({ role: "owner", empty: false, basicsRole: null }).at(-1)?.route).toBeNull();
+    // The basics end back on the queue, where there is work to try, not on Settings.
+    expect(basicsSteps({ role: "owner", empty: false, basicsRole: null }).at(-1)?.route).toBe("queue");
   });
 
   it("with no company yet, the company-page cards draw what they will show and stay put", () => {
