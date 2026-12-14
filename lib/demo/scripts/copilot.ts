@@ -22,11 +22,12 @@ export type CopilotScriptInput = {
   people?: readonly { id: string; name: string }[];
 };
 
-// Replies for the "none" view. No digits or dates, so they pass the reply checks.
+// Replies for the "none" view. No digits, dates or number words ("one"), so they pass the reply
+// checks (lib/copilot/intent.ts replyProblem) instead of being swapped for the generic sentence.
 export const CANT_ANSWER_MONEY =
   "I can't answer that from your outreach log. Coppice tracks who was contacted, their replies and stages, not amounts.";
 export const CANT_ANSWER_OTHER =
-  "I can't answer that from your outreach log. Coppice tracks who was contacted, their replies, stages and claims, so try one of these.";
+  "I can't answer that from your outreach log. Coppice tracks who was contacted, their replies, stages and claims. Try a question like these.";
 
 const intent = (rest: Partial<CopilotIntent> & Pick<CopilotIntent, "view">): CopilotIntent => ({
   reply: "",

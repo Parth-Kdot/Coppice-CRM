@@ -11,7 +11,7 @@ import { DEMO_FACTS } from "@/lib/demo/sponsors";
 import { PLANTED_CLAIM } from "@/lib/demo/scripts/draft";
 import { listActivity } from "@/lib/mcp/activity-list";
 import { DEMO_AI_MESSAGE, SCRIPTED_MODEL } from "@/lib/demo/scripted-ai";
-import { CANT_ANSWER_MONEY, scriptedCopilot } from "@/lib/demo/scripts/copilot";
+import { CANT_ANSWER_MONEY, CANT_ANSWER_OTHER, scriptedCopilot } from "@/lib/demo/scripts/copilot";
 import { scriptedScorecard, scriptedWeeklyBrief } from "@/lib/demo/scripts/narrative";
 import { draftEmail } from "@/lib/drafts";
 import { requestBrief } from "@/lib/research/brief";
@@ -207,6 +207,11 @@ describe("scripted AI in the demo workspace", () => {
     expect(money).toMatchObject({ view: "none", rows: [], total: 0 });
     expect(money.reply).toBe(CANT_ANSWER_MONEY);
     expect(money.suggestions).toHaveLength(3);
+    // An off-topic question keeps its own sentence: it passes the reply checks, so it isn't swapped
+    // for the generic one about amounts.
+    const weather = await asked("What is the weather tomorrow?");
+    expect(weather).toMatchObject({ view: "none", reply: CANT_ANSWER_OTHER, rows: [] });
+    expect((await asked("Is the club doing well?")).reply).toBe(CANT_ANSWER_OTHER);
     const riley = await asked("What does Riley have?");
     expect(riley.view).toBe("companies");
     expect(riley.total).toBeGreaterThan(0);
