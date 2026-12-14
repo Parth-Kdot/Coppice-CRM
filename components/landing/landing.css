@@ -1126,6 +1126,7 @@ html.lenis body {
   }
   .ld-shotframe-ask .ld-shot {
     width: 600px;
+    max-width: none;
   }
   .ld-screen-drafts .ld-swipe {
     display: flex;
@@ -2032,7 +2033,7 @@ html.lenis body {
    cut off hard mid-word. */
 .ld-marquee {
   overflow: hidden;
-  mask-image: linear-gradient(to right, transparent, #000 16%, #000 84%, transparent);
+  mask-image: linear-gradient(to right, transparent, rgb(0 0 0 / 0.35) 8%, #000 20%, #000 80%, rgb(0 0 0 / 0.35) 92%, transparent);
 }
 .ld-marquee-track {
   display: flex;
