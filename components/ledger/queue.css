@@ -297,16 +297,90 @@
     flex: 1 1 200px;
   }
 
+  /* Sample companies still on the board: one line and the button that removes them. */
+  .lg-qsamples {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 16px;
+    margin: 4px 0 14px;
+    padding: 10px 14px;
+    border: 1px solid var(--rule);
+    border-left: 3px solid var(--moss);
+    background: var(--sheet);
+    font-size: var(--fs-2);
+  }
+  .lg-qsamples > p {
+    flex: 1 1 320px;
+    max-width: 70ch;
+  }
+
   /* ---------- The first-run panel (first-run.tsx) ---------- */
+  /* The steps, and beside them on a wide screen (under them on a phone) the AI assistant and AI notes. */
+  .lg-firstrun-wrap {
+    display: grid;
+    grid-template-columns: minmax(0, 720px) minmax(260px, 340px);
+    align-items: start;
+    gap: 28px 48px;
+  }
+  @media (max-width: 1099px) {
+    .lg-firstrun-wrap {
+      grid-template-columns: minmax(0, 720px);
+    }
+  }
+  .lg-firstrun-side {
+    display: grid;
+    gap: 14px;
+    padding-top: 8px;
+  }
+  @media (min-width: 1100px) {
+    .lg-firstrun-side {
+      padding-top: 72px;
+    }
+  }
+  .lg-firstrun-card {
+    display: grid;
+    justify-items: start;
+    gap: 8px;
+    padding: 16px 18px;
+    border: 1px solid var(--rule);
+    background: var(--sheet);
+    font-size: var(--fs-2);
+    line-height: 1.5;
+  }
+  .lg-firstrun-card .lg-link {
+    font-weight: 600;
+  }
+  .lg-firstrun-aih {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+  }
+  .lg-firstrun-aistate {
+    margin-left: auto;
+    padding: 1px 8px;
+    border: 1px solid var(--edge);
+    border-radius: 999px;
+    color: var(--ink-2);
+    font-family: var(--font-sans);
+    font-size: var(--fs-1);
+  }
+  .lg-firstrun-sample {
+    margin-top: 6px;
+    color: var(--ink-2);
+    font-size: var(--fs-2);
+  }
+  .lg-firstrun-sample .lg-link {
+    font-weight: 600;
+  }
   .lg-firstrun {
     max-width: 720px;
     padding-top: 4px;
   }
   .lg-firstrun-title {
     outline: none;
-  }
-  .lg-firstrun-later {
-    margin-top: 6px;
   }
   .lg-firstrun-lead {
     margin-top: 8px;
@@ -448,6 +522,18 @@
       grid-template-columns: minmax(0, 1fr) auto;
       grid-template-areas: "n act";
       align-items: center;
+    }
+    /* A fresh lead on a phone: the name takes the whole line beside Claim, and the industry and
+       first note line sit under it, one line, as on a wide screen. */
+    .lg-qrow[data-variant="fresh"] .lg-qopen {
+      max-width: 100%;
+    }
+    .lg-qrow[data-variant="fresh"] .lg-qind {
+      flex: none;
+      max-width: 100%;
+      margin-top: -2px;
+      padding-bottom: 8px;
+      font-size: var(--fs-2);
     }
     .lg-qn {
       grid-area: n;

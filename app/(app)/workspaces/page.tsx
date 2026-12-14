@@ -15,6 +15,7 @@ import { listMyWorkspaces } from "@/lib/workspaces";
 import { acceptInvitation, createWorkspace } from "./actions";
 import "@/components/ledger/ledger.css";
 import "@/components/ledger/auth.css";
+import "./welcome.css";
 import { EmailText } from "@/components/ledger/email-text";
 
 export const metadata: Metadata = { title: "Your workspaces" };
@@ -88,8 +89,8 @@ export default async function WorkspacesPage({ searchParams }: { searchParams: P
       </header>
       <div className="lg-double-rule" />
 
-      <main id="main" tabIndex={-1} className={`lg-wsmain lg-page-enter${nothingHere ? " max-w-[880px]" : ""}`}>
-        <h1 className="lg-h1">{nothingHere ? "Welcome to Coppice" : "Your workspaces"}</h1>
+      <main id="main" tabIndex={-1} className={`lg-wsmain lg-page-enter${nothingHere ? " lg-welcome-main" : ""}`}>
+        <h1 className={nothingHere ? "lg-h1 lg-welcome-title" : "lg-h1"}>{nothingHere ? "Welcome to Coppice" : "Your workspaces"}</h1>
 
         {memberships.length > 0 && (
           <>
@@ -143,38 +144,54 @@ export default async function WorkspacesPage({ searchParams }: { searchParams: P
         )}
 
         {nothingHere && (
-          <div className="lg-wsnone">
-            <p className="lg-sub mt-2 mb-5">You&apos;re signed in. Start your club&apos;s workspace, or join one you were invited to.</p>
-            <ul className="lg-wspaths" aria-label="Ways in">
-              <li className="lg-wspath">
-                <h2 className="lg-h3">Starting a new club?</h2>
-                {canCreate ? (
-                  <>
-                    <p>You&apos;ll be its Owner and can invite your officers next.</p>
-                    {createForm}
-                  </>
-                ) : (
+          <div className="lg-welcome">
+            <p className="lg-welcome-lead">
+              Coppice keeps your club&apos;s sponsor outreach in one place: every company, who is talking to it, and when it is due a follow-up.
+            </p>
+            <section className="lg-welcome-card" aria-labelledby="welcome-create">
+              {canCreate ? (
+                <>
+                  <h2 id="welcome-create" className="lg-h3 lg-welcome-h">
+                    Start your club&apos;s workspace
+                  </h2>
+                  <ActionForm action={createWorkspace} submitLabel="Create workspace" primary className="lg-createrow lg-welcome-form">
+                    <label className="lg-createfield">
+                      <span className="lg-label">Club or team name</span>
+                      <input name="name" required minLength={2} maxLength={WORKSPACE_NAME_MAX} placeholder="e.g. Riverbend Robotics Club" className="lg-input" autoComplete="off" />
+                    </label>
+                  </ActionForm>
+                  <p className="lg-hint lg-welcome-after">
+                    You&apos;ll be its Owner. Next you bring in your sponsor list (or try it with sample companies) and invite your officers.
+                  </p>
+                </>
+              ) : (
+                <>
+                  <h2 id="welcome-create" className="lg-h3 lg-welcome-h">
+                    Starting a new club?
+                  </h2>
                   <p>{createBlocked}</p>
-                )}
-              </li>
-              <li className="lg-wspath">
-                <h2 className="lg-h3">Joining your club&apos;s team?</h2>
-                <p>
-                  Ask your president or workspace owner to invite the Google email you just used:{" "}
-                  {/* Whole on one line where there is room; on a phone it may break once, after the @. */}
-                  <strong className="hidden whitespace-nowrap sm:inline">{user.email}</strong>
-                  <strong className="break-words sm:hidden">
-                    <EmailText email={user.email} />
-                  </strong>. Their invite shows up here with a Join button. Coppice doesn&apos;t email you, so check back once they say it&apos;s sent.
-                </p>
-                <div className="lg-wspath-acts">
-                  <Link href="/workspaces" className="lg-btn" prefetch={false}>
-                    Refresh to check for an invite
-                  </Link>
-                  <SignOutButton label="Use a different account" />
-                </div>
-              </li>
-            </ul>
+                </>
+              )}
+            </section>
+            <section className="lg-welcome-join" aria-labelledby="welcome-join">
+              <h2 id="welcome-join" className="lg-h3">
+                Joining your club&apos;s team instead?
+              </h2>
+              <p>
+                Ask your president or workspace owner to invite the Google email you just used:{" "}
+                {/* Whole on one line where there is room; on a phone it may break once, after the @. */}
+                <strong className="hidden whitespace-nowrap sm:inline">{user.email}</strong>
+                <strong className="break-words sm:hidden">
+                  <EmailText email={user.email} />
+                </strong>. Their invite shows up here with a Join button. Coppice doesn&apos;t email you, so check back once they say it&apos;s sent.
+              </p>
+              <div className="lg-wspath-acts">
+                <Link href="/workspaces" className="lg-btn" prefetch={false}>
+                  Refresh to check for an invite
+                </Link>
+                <SignOutButton label="Use a different account" />
+              </div>
+            </section>
           </div>
         )}
 

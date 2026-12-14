@@ -837,7 +837,7 @@ describe("Smart import, end to end", () => {
       // Row 4's injected "Committed" was dropped by the person; row 5 (do not contact) is skipped.
     ];
     const result = await commit(started.sessionId, p, decisions, [...p.defaultSkips, 5]);
-    expect(result).toEqual({ ok: true, data: { imported: 4, skipped: 1, errored: 0 } });
+    expect(result).toEqual({ ok: true, data: { imported: 4, skipped: 1, errored: 0, stages: { CONTACTED: 1, NOT_CONTACTED: 3 } } });
 
     const all = new Map((await companies()).map((c) => [c.name, c]));
     expect(all.get("Acme Corp")).toMatchObject({ stage: "CONTACTED", lastContactedAt: localMidnight(LAST), nextFollowUpAt: localMidnight(FOLLOW) });
@@ -902,7 +902,7 @@ describe("Smart import, end to end", () => {
     const { started } = await readAll();
     const p = await preview();
     expect(await commit(started.sessionId, p, [])).toEqual({ ok: false, error: "Row 5 says not to contact this company. Choose Import anyway or Skip for it." });
-    expect(await commit(started.sessionId, p, [decide(5, { dncAccepted: true })])).toEqual({ ok: true, data: { imported: 5, skipped: 0, errored: 0 } });
+    expect(await commit(started.sessionId, p, [decide(5, { dncAccepted: true })])).toEqual({ ok: true, data: { imported: 5, skipped: 0, errored: 0, stages: { NOT_CONTACTED: 5 } } });
     expect((await companies()).find((c) => c.name === "Initech")).toMatchObject({ stage: "NOT_CONTACTED" });
   });
 
@@ -999,7 +999,7 @@ describe("long sheets, rate limits and partial failure", () => {
 
     const p = await preview(LONG);
     const decisions = range(2, 21).map((row) => decide(row, { stage: "CONTACTED" }));
-    expect(await commit(started.sessionId, p, decisions, [], "ownerA", LONG)).toEqual({ ok: true, data: { imported: 20, skipped: 0, errored: 0 } });
+    expect(await commit(started.sessionId, p, decisions, [], "ownerA", LONG)).toEqual({ ok: true, data: { imported: 20, skipped: 0, errored: 0, stages: { CONTACTED: 20 } } });
     expect((await companies()).filter((c) => c.stage === "CONTACTED")).toHaveLength(20);
   });
 
@@ -1073,7 +1073,7 @@ describe("Smart import is off with AI off, and says plainly when Groq is missing
     const p = await preview();
     expect(await as("ownerA", () => runAction(null, formOf({ workspaceId: "a", file: file(SHEET), mapping: JSON.stringify(MAPPING), skip: JSON.stringify(p.defaultSkips), seen: JSON.stringify(p.seen) })))).toEqual({
       ok: true,
-      data: { imported: 5, skipped: 0, errored: 0 },
+      data: { imported: 5, skipped: 0, errored: 0, stages: { NOT_CONTACTED: 5 } },
     });
   });
 });
@@ -1116,7 +1116,7 @@ describe("with Smart import off, the importer is unchanged", () => {
     await turnOn();
     const on = await normalImport();
     expect(on).toEqual(off);
-    expect(off.result).toEqual({ imported: 5, skipped: 0, errored: 0 });
+    expect(off.result).toEqual({ imported: 5, skipped: 0, errored: 0, stages: { NOT_CONTACTED: 5 } });
     // Fresh leads, exactly as before Smart import existed.
     for (const c of off.companies) expect(c).toMatchObject({ lastContactedAt: null, nextFollowUpAt: null, claimedById: null });
     expect(off.companies.filter((c) => (c as { stage: string }).stage !== "NOT_CONTACTED")).toEqual([]);
