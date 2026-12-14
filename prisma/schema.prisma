@@ -35,6 +35,7 @@ model User {
   followUpChanges          FollowUpChange[]
   pairDecisions            CompanyPairDecision[]
   aiRuns                   AiRun[]
+  aiLimitEvents            AiLimitEvent[]
   factSheets               FactSheet[]
   factsCreated             FactSheetItem[]       @relation("FactCreatedBy")
   factsVerified            FactSheetItem[]       @relation("FactVerifiedBy")
@@ -147,6 +148,7 @@ model Workspace {
   followUpChanges     FollowUpChange[]
   pairDecisions       CompanyPairDecision[]
   aiRuns              AiRun[]
+  aiLimitEvents       AiLimitEvent[]
   factSheets          FactSheet[]
   factSheetPages      FactSheetPage[]
   factSheetItems      FactSheetItem[]
@@ -764,6 +766,38 @@ model AiRun {
 
   @@index([workspaceId, createdAt])
   @@index([userId, feature, createdAt])
+}
+
+// What happened around an AI limit, so the person running Coppice can see who runs out and whether
+// they would pay for more. The three hit kinds are written when a call is refused (lib/ai/run.ts);
+// the three WOULD_PAY kinds are an owner's answer to "Need more?" in Settings. Never the prompt or
+// anything a person typed.
+enum AiLimitEventKind {
+  // The workspace used its calls for the last 30 days.
+  WORKSPACE_LIMIT
+  // One person used their calls of one feature for the last 24 hours.
+  PERSON_DAILY
+  // The free quota every workspace shares ran out for the day, on every model tried.
+  PROVIDER_QUOTA
+  WOULD_PAY_YES
+  WOULD_PAY_MAYBE
+  WOULD_PAY_NO
+}
+
+model AiLimitEvent {
+  id          String           @id @default(cuid())
+  workspaceId String
+  userId      String
+  kind        AiLimitEventKind
+  // The feature whose call was refused; null on an answer.
+  feature     AiFeature?
+  createdAt   DateTime         @default(dbgenerated("statement_timestamp()")) @db.Timestamptz(3)
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([workspaceId, createdAt])
+  @@index([userId])
 }
 
 // An uploaded sponsorship packet. Its text is kept page by page, so quotes the AI returns can be

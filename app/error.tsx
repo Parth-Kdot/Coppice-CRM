@@ -19,7 +19,7 @@ export default function ErrorPage({ error, retry }: { error: Error & { digest?: 
         Something went wrong
       </h1>
       <p className="max-w-[46ch] text-[1.0625rem] text-ink-2">Go back to your workspaces, or try this page again.</p>
-      {digest && <p className="text-[0.875rem] text-ink-2">If it keeps happening, send the owner this code: {digest}</p>}
+      {digest && <p className="text-[0.875rem] text-ink-2">If it keeps happening, send us this code: {digest}</p>}
       <p className="mt-2.5 flex flex-wrap items-center gap-x-5 gap-y-3">
         <Link
           href="/workspaces"

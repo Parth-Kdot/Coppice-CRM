@@ -25,8 +25,9 @@
     overflow: hidden;
     text-overflow: ellipsis;
   }
+  /* The same 2px gap outside the button as every other control, so the ring never sits on the border. */
   .lg-chipbody:focus-visible {
-    outline-offset: -3px;
+    outline-offset: 2px;
   }
   /* Free: an outlined button that fills with ink on hover. */
   .lg-chip-free {

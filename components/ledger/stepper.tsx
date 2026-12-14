@@ -48,7 +48,7 @@ export function Stepper({
       <button
         type="button"
         className="lg-stepper-btn"
-        aria-label={`Decrease ${label.toLowerCase()}`}
+        aria-label={`Decrease ${inSentence(label)}`}
         aria-disabled={current <= min || undefined}
         onClick={() => {
           if (current > min) move(-step);
@@ -76,7 +76,7 @@ export function Stepper({
       <button
         type="button"
         className="lg-stepper-btn"
-        aria-label={`Increase ${label.toLowerCase()}`}
+        aria-label={`Increase ${inSentence(label)}`}
         aria-disabled={current >= max || undefined}
         onClick={() => {
           if (current < max) move(step);
@@ -88,4 +88,10 @@ export function Stepper({
       </button>
     </div>
   );
+}
+
+// "Claim window in days" reads "Decrease claim window in days"; a label that starts with an acronym
+// ("AI requests ...") keeps it as written.
+function inSentence(label: string): string {
+  return /^[A-Z]{2,}\b/.test(label) ? label : label.charAt(0).toLowerCase() + label.slice(1);
 }

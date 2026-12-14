@@ -9,12 +9,19 @@ import { CheckIcon } from "./icons";
 //   exists).
 //   Officer: the same two ways in (anyone can add companies), without the invite step.
 // The onboarding tour starts here (data-tour firstrun, firstrun-import, firstrun-add, firstrun-invite).
+// It does not open by itself while the workspace is empty (tour-gate.tsx); a link under the steps
+// offers it instead.
 
 type Step = { n: number; title: string; body: string; href: string; action: string; done: boolean; primary?: boolean; tour: string };
 
 export function FirstRun({ workspaceId, owner, invited }: { workspaceId: string; owner: boolean; invited: boolean }) {
   const base = `/${workspaceId}`;
   const later = <p className="lg-muted lg-firstrun-later">Once companies are in, the follow-ups that are due show up here.</p>;
+  const tour = (
+    <p className="lg-firstrun-tour">
+      New here? <Link href={`${base}?tour=basics`}>Take the 2-minute tour.</Link>
+    </p>
+  );
 
   if (!owner) {
     return (
@@ -32,6 +39,7 @@ export function FirstRun({ workspaceId, owner, invited }: { workspaceId: string;
             Add a company
           </Link>
         </p>
+        {tour}
       </section>
     );
   }
@@ -39,7 +47,7 @@ export function FirstRun({ workspaceId, owner, invited }: { workspaceId: string;
   const steps: Step[] = [
     { n: 1, title: "Import your spreadsheet", body: "Bring in the sponsor list you already keep.", href: `${base}/import`, action: "Import", done: false, primary: true, tour: "firstrun-import" },
     { n: 2, title: "Or add one company", body: "Start small and add the rest later.", href: `${base}/companies/new`, action: "Add a company", done: false, tour: "firstrun-add" },
-    { n: 3, title: "Invite officers", body: "Everyone shares one list and claims who they write to.", href: `${base}/settings#set-members`, action: "Invite", done: invited, tour: "firstrun-invite" },
+    { n: 3, title: "Invite officers", body: "Invite your officers so they can claim companies.", href: `${base}/settings#set-members`, action: "Invite", done: invited, tour: "firstrun-invite" },
   ];
 
   return (
@@ -68,6 +76,7 @@ export function FirstRun({ workspaceId, owner, invited }: { workspaceId: string;
           </li>
         ))}
       </ol>
+      {tour}
     </section>
   );
 }

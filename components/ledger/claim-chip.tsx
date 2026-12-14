@@ -101,7 +101,7 @@ export function ClaimChip({ claim, companyName, pending = false, compact = false
           <span className="lg-sr">{compact ? `Claim ${companyName}` : ` ${companyName}`}</span>
         </button>
       ) : kind === "mine" ? (
-        <span className="lg-chipbody lg-chip-mine" title={`You hold ${companyName} until ${claim.until}`}>
+        <span className="lg-chipbody lg-chip-mine" title={`Yours until ${claim.until}`}>
           <Ribbon size="sm" className="lg-chip-ribbon" />
           {compact ? (
             <>
@@ -113,9 +113,9 @@ export function ClaimChip({ claim, companyName, pending = false, compact = false
           )}
         </span>
       ) : (
-        <span className="lg-chipbody lg-chip-theirs" title={`Held by ${holder} until ${claim.until}`}>
+        <span className="lg-chipbody lg-chip-theirs" title={`Claimed by ${holder} until ${claim.until}`}>
           <span className="lg-sr">
-            Held by {holder} until {claim.until}
+            Claimed by {holder} until {claim.until}
           </span>
           <span aria-hidden="true">{compact ? initials(claim.holderName) : shortName(claim.holderName)}</span>
         </span>

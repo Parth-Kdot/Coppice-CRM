@@ -118,7 +118,7 @@ export function ExplainPanel({ workspaceId, paragraphs, written, changed, droppe
             >
               {pending ? "Explaining..." : label}
             </button>
-            <p className="lg-hint">Uses an AI call. Sends Google the template names and the numbers on this page, nothing else.</p>
+            <p className="lg-hint">Uses one AI credit. Sends Google the template names and the numbers on this page, nothing else.</p>
             {limitLine && <ErrorLine>{limitLine}</ErrorLine>}
             {state && !state.ok && !limitLine && <ErrorLine>{state.error}</ErrorLine>}
           </form>

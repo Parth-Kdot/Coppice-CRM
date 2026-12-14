@@ -51,9 +51,15 @@ export function poolMax(env: Record<string, string | undefined> = process.env): 
 // matches withTenant's maxWait below, so a busy pool and a dead database fail on the same clock.
 export const CONNECT_TIMEOUT_MS = 10_000;
 
+// How long an unused connection stays open. Vercel freezes an instance between requests, and the
+// pooler drops a connection that sat through a freeze, so the next query on it failed with
+// "Connection terminated". Closing idle connections after 5 seconds means a thawed instance
+// usually opens fresh ones instead (pg's default is 10 seconds).
+export const IDLE_TIMEOUT_MS = 5_000;
+
 function createPrismaClient(): PrismaClient {
   return new PrismaClient({
-    adapter: new PrismaPg({ ...connectionConfig(), max: poolMax(), connectionTimeoutMillis: CONNECT_TIMEOUT_MS }),
+    adapter: new PrismaPg({ ...connectionConfig(), max: poolMax(), connectionTimeoutMillis: CONNECT_TIMEOUT_MS, idleTimeoutMillis: IDLE_TIMEOUT_MS }),
   });
 }
 

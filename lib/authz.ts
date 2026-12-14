@@ -65,9 +65,18 @@ export async function requireOwner(workspaceId: string): Promise<Membership> {
   return checkOwner(user.id, workspaceId);
 }
 
+// Whether a workspace with this id exists at all, read once per request. Pages ask it before sign-in
+// comes up, so an address that is no workspace (a typo, /anything) is a 404 for a signed-out visitor
+// too, instead of a sign-in page with no explanation. A real workspace still sends them to sign in,
+// so an invite link works. Ids are long and random, so this tells nobody where a workspace is.
+export const workspaceExists = cache(
+  async (workspaceId: string) => (await prisma.workspace.findUnique({ where: { id: workspaceId }, select: { id: true } })) !== null,
+);
+
 // For pages: not a member shows the same 404 as a workspace that doesn't exist,
 // so workspace ids can't be probed.
 export async function requireMembershipOr404(workspaceId: string): Promise<Membership> {
+  if (!(await workspaceExists(workspaceId))) notFound();
   try {
     return await requireMembership(workspaceId);
   } catch (e) {

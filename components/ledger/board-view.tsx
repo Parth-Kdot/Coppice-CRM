@@ -532,7 +532,8 @@ export function BoardView(props: Props) {
                 />
               ))}
             </ul>
-            {col.cards.length === 0 && <p className="lg-colempty">Nothing here.</p>}
+            {/* A search or filter says once, above the board, which stages have no matches. */}
+            {col.cards.length === 0 && !filtered && <p className="lg-colempty">Nothing here.</p>}
             <div className="lg-colmore">
               <MoreLink href={col.moreHref} shown={col.shown} total={col.count} />
             </div>
@@ -549,6 +550,8 @@ export function BoardView(props: Props) {
     ...(workspaceTotal > 0 && !coarse ? [{ key: "keys", label: "Keyboard shortcuts", onSelect: () => setShortcuts(true) }] : []),
   ];
   const empty = workspaceTotal === 0;
+  // Stages a search or filter left empty, named once above the board instead of in every column.
+  const noMatch = filtered ? shown.filter((c) => c.count === 0).map((c) => c.stage) : [];
   // "1 possible duplicate", "3 possible duplicates" (the label may read "20+").
   const dupesWords = `${duplicateLabel} possible ${duplicateCount === 1 ? "duplicate" : "duplicates"} to review`;
   const moreLabel = `More board actions${duplicateCount > 0 ? `, ${dupesWords}` : ""}`;
@@ -584,7 +587,15 @@ export function BoardView(props: Props) {
             </span>
           )}
         </h1>
-        {!empty && <BoardSearch filters={filters} industries={industries} showFilter={workspaceTotal >= FILTER_FROM || filters.industry !== ""} renderEnd={renderEnd} />}
+        {/* The industry filter only helps once there are enough companies and at least one has an industry. */}
+        {!empty && (
+          <BoardSearch
+            filters={filters}
+            industries={industries}
+            showFilter={(workspaceTotal >= FILTER_FROM && industries.length > 0) || filters.industry !== ""}
+            renderEnd={renderEnd}
+          />
+        )}
         {empty && renderEnd({ items: [], note: "" })}
       </div>
 
@@ -615,6 +626,11 @@ export function BoardView(props: Props) {
         </Empty>
       ) : (
         <>
+          {filtered && noMatch.length > 0 && (
+            <p className="lg-bnomatch" role="status">
+              No matches in {listWords(noMatch.map((s) => STAGE_LABELS[s]))}.
+            </p>
+          )}
           <BoardStrip scroller={scroller} counts={GROUPS.map((group) => group.reduce((sum, s) => sum + (byStage.get(s)?.count ?? 0), 0))} />
           <div
             ref={scroller}
@@ -651,7 +667,7 @@ export function BoardView(props: Props) {
           companyName={menuCard.name}
           current={menuCard.stage}
           disabledReason={
-            !isOwner && menuCard.claim.state === "theirs" ? `Held by ${menuCard.claim.holderName ?? "someone else"} until ${menuCard.claim.until}` : undefined
+            !isOwner && menuCard.claim.state === "theirs" ? `Claimed by ${menuCard.claim.holderName ?? "someone else"} until ${menuCard.claim.until}` : undefined
           }
           actions={menuActions(menuCard)}
           onClose={(restore) => closeMenu(restore, menu.anchor)}
@@ -681,4 +697,10 @@ export function BoardView(props: Props) {
       {shortcuts && <ShortcutsDialog onClose={() => setShortcuts(false)} />}
     </div>
   );
+}
+
+// "Replied", "Replied and Committed", "Replied, Committed and Declined".
+function listWords(words: string[]): string {
+  if (words.length <= 1) return words.join("");
+  return `${words.slice(0, -1).join(", ")} and ${words[words.length - 1]}`;
 }

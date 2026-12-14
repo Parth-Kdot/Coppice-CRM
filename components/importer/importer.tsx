@@ -5,10 +5,11 @@ import { fileProblem } from "@/lib/csv-file";
 import { DuplicateGroups, groupHeadingId } from "@/components/importer/duplicates";
 import { ImportDone, type Done } from "@/components/importer/result";
 import { SampleRows } from "@/components/importer/sample";
-import { ExtraColumns } from "@/components/importer/extra-columns";
+import { CLOSED_CONFIRM_ID, closedCheckLabel, ExtraColumns, followUpDays } from "@/components/importer/extra-columns";
 import { PasteBox } from "@/components/importer/paste-box";
 import { ColumnsGrid, ColumnsLine, Entry, MalformedRows, RowProblems, RowWarnings, swapColumn, UnusedColumns } from "@/components/importer/steps";
 import { ImportSummary } from "@/components/importer/summary";
+import { formatCount } from "@/lib/format";
 import { SmartColumns } from "@/components/importer/smart/columns";
 import { SmartReview } from "@/components/importer/smart/review";
 import { readingMatches, useSmartImport, type SmartActions } from "@/components/importer/smart/use-smart-import";
@@ -60,6 +61,8 @@ export function CsvImporter({ workspaceId, preview, run, smart }: Props) {
   const [previewError, setPreviewError] = useState<Problem | null>(null);
   const [importError, setImportError] = useState<Problem | null>(null);
   const [gridOpen, setGridOpen] = useState(false);
+  // A file whose rows are all in Coppice already shows a short "nothing new" answer; this opens the full review anyway.
+  const [reviewAnyway, setReviewAnyway] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [pending, startTransition] = useTransition();
   const id = useId();
@@ -205,6 +208,7 @@ export function CsvImporter({ workspaceId, preview, run, smart }: Props) {
     setConfirmed(new Set());
     setCurrent(null);
     setGridOpen(false);
+    setReviewAnyway(false);
     review(chosen, null, false);
   };
 
@@ -222,6 +226,20 @@ export function CsvImporter({ workspaceId, preview, run, smart }: Props) {
     if (!busy && (!document.activeElement || document.activeElement === document.body)) document.getElementById(inputId)?.focus({ preventScroll: true });
   }, [reviewing, busy, inputId]);
 
+  // The Committed and Declined confirm box, brought into view and lit once (the summary bar's
+  // "below" link, and a press of the held Import button).
+  const showConfirm = () => {
+    const box = document.getElementById(CLOSED_CONFIRM_ID);
+    box?.scrollIntoView({ block: "center", behavior: prefersReducedMotion() ? "auto" : "smooth" });
+    box?.focus({ preventScroll: true });
+    const label = box?.closest<HTMLElement>(".lg-impconfirm");
+    if (label) {
+      delete label.dataset.flash;
+      void label.offsetWidth;
+      label.dataset.flash = "";
+    }
+  };
+
   const jumpTo = (key: string) => {
     if (confirmed.has(key)) setConfirmed((now) => new Set([...now].filter((k) => k !== key)));
     setCurrent(key);
@@ -232,7 +250,7 @@ export function CsvImporter({ workspaceId, preview, run, smart }: Props) {
     const at = gens.current();
     startTransition(async () => {
       setImportError(null);
-      const fields = { mapping: JSON.stringify(shown.mapping), skip: JSON.stringify([...skips]), seen: JSON.stringify(shown.seen) };
+      const fields = { mapping: JSON.stringify({ ...shown.mapping, followUpDays: followUpDays(shown.mapping) }), skip: JSON.stringify([...skips]), seen: JSON.stringify(shown.seen) };
       const nameOf = new Map(shown.names.map((n) => [n.row, n.name]));
       const names = {
         imported: shown.names.filter((n) => !skips.has(n.row)),
@@ -254,7 +272,11 @@ export function CsvImporter({ workspaceId, preview, run, smart }: Props) {
         focusSoon(`#${CSS.escape(errorId)}`);
         return;
       }
-      setResult({ data: res.data, ...names, file: chosen });
+      // The preview's stage counts are for every importable row; they describe the import only
+      // when nothing was skipped or refused since.
+      const stageTotal = Object.values(shown.stageCounts).reduce((a, b) => a + (b ?? 0), 0);
+      const stages = stageTotal > 0 && stageTotal === res.data.imported ? shown.stageCounts : undefined;
+      setResult({ data: res.data, ...names, file: chosen, stages, followUpDays: followUpDays(shown.mapping) });
       gens.next();
       fileNow.current = null;
       setView(null);
@@ -373,20 +395,76 @@ export function CsvImporter({ workspaceId, preview, run, smart }: Props) {
         ? "Nothing to import: every row is already in Coppice."
         : "Nothing to import: every row is set to skip.";
 
+  // Every row that can be imported is already in Coppice (the same file again, say): say so plainly,
+  // with the next steps, instead of a full review that has nothing to do.
+  const nothingNew = validRows > 0 && importing <= 0 && skips.size === validRows && [...skips].every((row) => existingRows.has(row));
+  if (nothingNew && !reviewAnyway) {
+    return (
+      <div className="lg-importer">
+        <section className="lg-impnothing" aria-labelledby={`${id}-nothing`}>
+          <h2 id={`${id}-nothing`} className="lg-h3" tabIndex={-1}>
+            {validRows === 1 ? "This row is already in Coppice." : `All ${validRows.toLocaleString("en-US")} rows are already in Coppice.`}
+          </h2>
+          <p className="lg-hint lg-wrap-any">
+            Nothing new to add from <strong>{file.name}</strong>. Each row matches a company you already have, so importing it again would only make duplicates.
+          </p>
+          <div className="lg-impnothing-actions">
+            <a href={`/${workspaceId}/board`} className="lg-btn lg-btn-primary">
+              Open the board
+            </a>
+            {input}
+            <label htmlFor={inputId} className="lg-btn">
+              Choose another file
+            </label>
+            <button type="button" className="lg-linkbtn" onClick={() => setReviewAnyway(true)}>
+              Review the rows anyway
+            </button>
+          </div>
+        </section>
+      </div>
+    );
+  }
+
   return (
     <div className="lg-importer">
       <ImportSummary
         importing={importing}
         skipping={skips.size}
+        skippingDuplicates={[...skips].every((row) => groups.some((g) => g.rows.some((r) => r.row === row)))}
         toReview={open.length}
         undecidedSkips={undecidedSkips}
         errored={view.errors.length}
         zeroReason={zeroReason}
-        hold={
-          (view.stageCounts.COMMITTED ?? 0) + (view.stageCounts.DECLINED ?? 0) > 0 && !view.mapping.closedConfirmed
-            ? "Some rows import as Committed or Declined. Tick that line in Columns first."
-            : null
-        }
+        checks={[
+          ...((view.stageCounts.COMMITTED ?? 0) + (view.stageCounts.DECLINED ?? 0) > 0
+            ? [
+                {
+                  key: "closed",
+                  label: closedCheckLabel(view.stageCounts.COMMITTED ?? 0, view.stageCounts.DECLINED ?? 0),
+                  done: Boolean(view.mapping.closedConfirmed),
+                  required: true,
+                  go: showConfirm,
+                  goLabel: "Confirm",
+                },
+              ]
+            : []),
+          ...(groups.length > 0
+            ? [
+                {
+                  key: "duplicates",
+                  label:
+                    open.length === 0
+                      ? `Decide the possible duplicates (${formatCount(groups.length)}).`
+                      : `Decide ${formatCount(open.length)} possible ${open.length === 1 ? "duplicate" : "duplicates"}. ${undecidedSkips > 0 ? "Until you do, those rows are skipped." : "Until you do, they import as shown."}`,
+                  done: open.length === 0,
+                  required: false,
+                  go: () => jumpTo(open.find((g) => g.key === current)?.key ?? open[0].key),
+                  goLabel: "Review",
+                },
+              ]
+            : []),
+        ]}
+        onHold={showConfirm}
         onJump={open.length > 0 ? () => jumpTo(open.find((g) => g.key === current)?.key ?? open[0].key) : null}
         onImport={() => importNow(file, view)}
         disabled={busy || importing <= 0}
@@ -425,14 +503,30 @@ export function CsvImporter({ workspaceId, preview, run, smart }: Props) {
         <Entry n={2} done={!gridOpen && !previewError} title="Columns">
           <p className="lg-colsrow">
             <ColumnsLine view={view} />{" "}
-            <button type="button" className="lg-linkbtn" aria-expanded={gridOpen} aria-controls={`${id}-grid`} onClick={() => setGridOpen((v) => !v)}>
+            <button
+              type="button"
+              className="lg-linkbtn"
+              aria-expanded={gridOpen}
+              aria-controls={`${id}-grid`}
+              onClick={() => {
+                const opening = !gridOpen;
+                setGridOpen(opening);
+                // The column choices open under the extra columns, often below the fold: bring them up
+                // and put the keyboard on the first one, so the press visibly does something.
+                if (opening)
+                  requestAnimationFrame(() => {
+                    const grid = document.getElementById(`${id}-grid`);
+                    grid?.scrollIntoView({ block: "start", behavior: prefersReducedMotion() ? "auto" : "smooth" });
+                    grid?.querySelector<HTMLElement>("button, select, input")?.focus({ preventScroll: true });
+                  });
+              }}
+            >
               {gridOpen ? "Done" : "Change"}
             </button>
           </p>
           <UnusedColumns view={view} read={smartState.on ? smartState.freeText : []} smartOffered={Boolean(smart && guardedSmart)} />
           {view.nameAssumed && gridOpen && <p className="lg-hint">No header looked like a company name, so the first free column was used. Check it.</p>}
-          <ExtraColumns view={view} disabled={busy} apply={(mapping) => !busy && review(file, mapping, true)} />
-          <div id={`${id}-grid`} hidden={!gridOpen}>
+          <div id={`${id}-grid`} className="lg-impgridwrap" hidden={!gridOpen}>
             <ColumnsGrid
               view={view}
               disabled={busy}
@@ -445,6 +539,7 @@ export function CsvImporter({ workspaceId, preview, run, smart }: Props) {
               }}
             />
           </div>
+          <ExtraColumns view={view} disabled={busy} apply={(mapping) => !busy && review(file, mapping, true)} />
           {pending && (
             <p className="lg-hint mt-2" role="status">
               Working...

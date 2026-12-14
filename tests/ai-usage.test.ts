@@ -20,7 +20,7 @@ describe("breakdownAiUsage (pure)", () => {
       { feature: "IMPORT_ROWS", status: "FAILED", count: 1 },
       { feature: "FACT_EXTRACTION", status: "SUCCEEDED", count: 2 },
     ]);
-    expect(describeAiUsage(b)).toBe("4 draft calls, 4 claim checks, 3 Smart import calls, 2 fact sheet reads.");
+    expect(describeAiUsage(b)).toBe("4 draft credits, 4 fact checks, 3 Smart import credits, 2 fact sheet reads.");
     expect(b.total).toBe(13);
     expect(b.failed).toBe(1);
   });
@@ -31,7 +31,7 @@ describe("breakdownAiUsage (pure)", () => {
       { feature: "DRAFT", status: "FAILED", count: 1 },
       { feature: "FACT_EXTRACTION", status: "SUCCEEDED", count: 1 },
     ]);
-    expect(describeAiUsage(b)).toBe("2 draft calls, 1 fact sheet read.");
+    expect(describeAiUsage(b)).toBe("2 draft credits, 1 fact sheet read.");
     expect(b.parts.map((p) => p.count)).toEqual([2, 1]);
   });
 
@@ -52,7 +52,7 @@ describe("breakdownAiUsage covers every feature", () => {
       { feature: "RESEARCH_READ", status: "SUCCEEDED", count: 1 },
       { feature: "RESEARCH_BRIEF", status: "FAILED", count: 1 },
     ]);
-    expect(describeAiUsage(b)).toBe("83 draft calls, 27 claim checks, 19 fact sheet reads, 2 research brief calls.");
+    expect(describeAiUsage(b)).toBe("83 draft credits, 27 fact checks, 19 fact sheet reads, 2 research brief credits.");
     expect(b.total).toBe(131);
   });
 
@@ -61,7 +61,7 @@ describe("breakdownAiUsage covers every feature", () => {
       { feature: "COPILOT", status: "SUCCEEDED", count: 6 },
       { feature: "WEEKLY_BRIEF", status: "SUCCEEDED", count: 1 },
     ]);
-    expect(b.parts).toEqual([{ key: "ask-coppice", label: "7 Ask Coppice calls", count: 7 }]);
+    expect(b.parts).toEqual([{ key: "ask-coppice", label: "7 Ask Coppice credits", count: 7 }]);
   });
 
   it("every AiFeature is in exactly one group", () => {
@@ -78,7 +78,7 @@ describe("breakdownAiUsage covers every feature", () => {
     expect(b.total).toBe(rows.reduce((sum, r) => sum + r.count, 0));
     // A feature added later, before it has a group, is still counted.
     const later = breakdownAiUsage([{ feature: "SOMETHING_NEW" as AiFeature, status: "SUCCEEDED", count: 3 }]);
-    expect(later.parts).toEqual([{ key: "other", label: "3 other AI calls", count: 3 }]);
+    expect(later.parts).toEqual([{ key: "other", label: "3 other AI credits", count: 3 }]);
   });
 });
 
@@ -110,9 +110,9 @@ describe("aiBreakdown (database)", () => {
     await add(A, "DRAFT", "SUCCEEDED", 5, 31);
     await add(B, "DRAFT", "SUCCEEDED", 9);
     const b = await aiBreakdown(A);
-    expect(describeAiUsage(b)).toBe("3 draft calls, 3 claim checks, 1 Smart import call.");
+    expect(describeAiUsage(b)).toBe("3 draft credits, 3 fact checks, 1 Smart import credit.");
     expect(b.failed).toBe(1);
-    expect(describeAiUsage(await aiBreakdown(B))).toBe("9 draft calls.");
+    expect(describeAiUsage(await aiBreakdown(B))).toBe("9 draft credits.");
     // Settings' count is the breakdown's total: the same number aiUsage counts.
     const detail = await aiUsageDetail(A);
     expect(detail.used).toBe(7);

@@ -1,5 +1,5 @@
 import type { z } from "zod";
-import type { AiFeature } from "@/generated/prisma/enums";
+import type { AiFeature, AiLimitEventKind } from "@/generated/prisma/enums";
 import type { Prisma } from "@/generated/prisma/client";
 import { generate, isConfigured, providerOf, ROUTES, type AiErrorCode, type FailedTry, type GenerateRequest } from "@/lib/ai/client";
 import { dbNow } from "@/lib/claims";
@@ -11,7 +11,7 @@ import { SCOUT_RUNS_PER_DAY } from "@/lib/limits";
 import type { ActionResult } from "@/lib/validation";
 import { workspaceRow } from "@/lib/workspaces";
 import { isDemoWorkspace } from "@/lib/demo/create";
-import { DEMO_AI_MESSAGE, SCRIPTED_MODEL, scriptedReply } from "@/lib/demo/scripted-ai";
+import { DEMO_AI_MESSAGE, hasStaticScript, scriptedPause, SCRIPTED_MODEL, scriptedReply } from "@/lib/demo/scripted-ai";
 
 // Every AI call in the app goes through runAi(). In order, it:
 // 1. refuses if the server has no API key for the feature's provider, or the workspace has AI
@@ -42,6 +42,22 @@ export const DAILY_ARCHIVE_QUESTIONS_PER_PERSON = 30;
 // run, and only owners start runs. Kept in lib/limits for the page's "runs left today".
 export const DAILY_SCOUT_RUNS_PER_PERSON = SCOUT_RUNS_PER_DAY;
 
+// The rest of the features, per person per 24 hours, so one account (or a script) can't spend a
+// workspace's whole allowance in a day. Smart import reads free-text cells 15 rows to a call, so one
+// 300-row file takes 20 IMPORT_ROWS calls; its cap leaves room for three such files. A Time Capsule
+// report reads its first 60 companies four to a call (15 calls).
+export const DAILY_FEATURE_CAPS: Partial<Record<AiFeature, { limit: number; what: string }>> = {
+  CLAIM_CHECK: { limit: 100, what: "claim checks" },
+  TEMPLATE_LAB: { limit: 20, what: "Template Lab runs" },
+  FACT_EXTRACTION: { limit: 20, what: "fact sheet reads" },
+  IMPORT_MAPPING: { limit: 20, what: "Smart import column suggestions" },
+  IMPORT_LOOKALIKES: { limit: 20, what: "Smart import look-alike checks" },
+  IMPORT_ROWS: { limit: 60, what: "Smart import reads" },
+  SCORECARD_EXPLAIN: { limit: 20, what: "stats explanations" },
+  RESEARCH_BRIEF: { limit: 20, what: "research brief write-ups" },
+  CAPSULE_CARDS: { limit: 20, what: "Time Capsule card reads" },
+};
+
 // The Monday brief (lib/weekly-brief) writes itself when someone opens the queue, so nobody asked
 // for it: it is skipped unless more than this many of the workspace's calls are left, and it never
 // takes the last ones a person would want for a draft. No per-person cap (one call a week).
@@ -53,8 +69,8 @@ export type AiRunError = AiErrorCode | "broke_rules";
 
 // What people see when a call fails. Never the model's raw error.
 export const AI_ERROR_MESSAGES: Record<AiErrorCode, string> = {
-  not_configured: "AI isn't set up on this server yet.",
-  bad_key: "The AI service rejected this server's key. Tell the app admin.",
+  not_configured: "AI isn't available right now.",
+  bad_key: "The AI service turned Coppice away. If it keeps happening, let us know.",
   rate_limited: "The AI is busy right now. Try again in a minute.",
   quota_exhausted: "Today's free AI quota is used up. It resets tomorrow; everything else still works.",
   timeout: "The AI took too long to answer. Try again.",
@@ -62,7 +78,7 @@ export const AI_ERROR_MESSAGES: Record<AiErrorCode, string> = {
   blocked: "The AI declined to answer this request. Try again later.",
   truncated: "The AI's answer was cut off. Try again.",
   invalid_output: "The AI sent back something unusable. Try again.",
-  rejected: "The AI service refused this request. Tell the app admin.",
+  rejected: "The AI service refused this request. If it keeps happening, let us know.",
   unavailable: "The AI service isn't responding. Try again in a few minutes.",
 };
 const BROKE_RULES = "The AI's answer didn't pass Coppice's checks. Try again.";
@@ -130,9 +146,9 @@ export async function aiUsageDetail(tenant: Tenant): Promise<AiUsage & { breakdo
 }
 
 // Groq is only used by Smart import, which says what still works without it.
-export const GROQ_NOT_CONFIGURED = "Smart import isn't set up on this server yet. Ask the app admin. The normal import below still works.";
+export const GROQ_NOT_CONFIGURED = "Smart import isn't available right now. The normal import below still works.";
 // The same for the Time Capsule's two features, which also use Groq.
-export const CAPSULE_NOT_CONFIGURED = "The Time Capsule's AI isn't set up on this server yet. Ask the app admin. Cards without AI, the recap and the playbook still work.";
+export const CAPSULE_NOT_CONFIGURED = "The Time Capsule's AI isn't available right now. Cards without AI, the recap and the playbook still work.";
 export { AI_OFF_MESSAGE };
 
 function configProblem(feature: AiFeature): string | null {
@@ -146,20 +162,46 @@ function configProblem(feature: AiFeature): string | null {
 // Whether this person may make an AI call for this feature right now (steps 1 and 2 above), as
 // the reason it may not, or null. Runs inside a transaction: reserveAi's, under the workspace lock.
 async function gateIn(tx: Prisma.TransactionClient, tenant: Tenant, feature: AiFeature, now: Date): Promise<string | null> {
+  const refusal = await refusalIn(tx, tenant, feature, now);
+  if (!refusal) return null;
+  if (refusal.hit) await noteLimitHit(tx, tenant, refusal.hit, feature, now);
+  return refusal.message;
+}
+
+// At most one row an hour for the same person, limit and feature, so someone pressing a refused
+// button again and again (or a script doing it) can't fill the log.
+export const LIMIT_HIT_QUIET_MS = 60 * 60 * 1000;
+
+// Writes a limit hit to the log (AiLimitEvent). Which limit, which feature, who and when: never the
+// prompt or anything typed.
+async function noteLimitHit(tx: Prisma.TransactionClient, tenant: Tenant, kind: AiLimitEventKind, feature: AiFeature, now: Date): Promise<void> {
+  const mine = { workspaceId: tenant.workspaceId, userId: tenant.userId, kind, feature };
+  const recent = await tx.aiLimitEvent.findFirst({ where: { ...mine, createdAt: { gte: new Date(now.getTime() - LIMIT_HIT_QUIET_MS) } }, select: { id: true } });
+  if (!recent) await tx.aiLimitEvent.create({ data: { ...mine, createdAt: now } });
+}
+
+type Refusal = { message: string; hit: AiLimitEventKind | null };
+
+// The reason, and which limit it was when it was one. AI being off is no limit, and the Monday
+// brief holding back is nobody's request, so neither is logged.
+async function refusalIn(tx: Prisma.TransactionClient, tenant: Tenant, feature: AiFeature, now: Date): Promise<Refusal | null> {
+  const daily = (message: string): Refusal => ({ message, hit: "PERSON_DAILY" });
   const workspace = await tx.workspace.findUniqueOrThrow({ where: { id: tenant.workspaceId }, select: { aiEnabled: true, aiMonthlyLimit: true } });
-  if (!workspace.aiEnabled) return AI_OFF_MESSAGE;
+  if (!workspace.aiEnabled) return { message: AI_OFF_MESSAGE, hit: null };
   const used = await tx.aiRun.count({ where: countedSince(tenant.workspaceId, new Date(now.getTime() - AI_WINDOW_DAYS * DAY_MS)) });
   if (used >= workspace.aiMonthlyLimit) {
-    return `This workspace has used its ${workspace.aiMonthlyLimit} AI calls for the last ${AI_WINDOW_DAYS} days. An owner can raise the limit in Settings.`;
+    const message = `This workspace has used its ${workspace.aiMonthlyLimit} AI credits for the last ${AI_WINDOW_DAYS} days. An owner can raise the limit in Settings.`;
+    // The Monday brief writes itself, so its refusal is not a person running out.
+    return { message, hit: feature === "WEEKLY_BRIEF" ? null : "WORKSPACE_LIMIT" };
   }
   if (feature === "WEEKLY_BRIEF" && used >= workspace.aiMonthlyLimit - WEEKLY_BRIEF_MIN_LEFT) {
-    return `The Monday brief waits until more than ${WEEKLY_BRIEF_MIN_LEFT} of this workspace's AI calls are left.`;
+    return { message: `The Monday brief waits until more than ${WEEKLY_BRIEF_MIN_LEFT} of this workspace's AI credits are left.`, hit: null };
   }
   const since = new Date(now.getTime() - DAY_MS);
   const mine = { workspaceId: tenant.workspaceId, userId: tenant.userId, createdAt: { gte: since } };
   if (feature === "DRAFT") {
     if ((await tx.aiRun.count({ where: { ...mine, feature: "DRAFT", ...reachedModel } })) >= DAILY_DRAFTS_PER_PERSON) {
-      return `You've made ${DAILY_DRAFTS_PER_PERSON} drafts in the last 24 hours. Try again tomorrow.`;
+      return daily(`You've made ${DAILY_DRAFTS_PER_PERSON} drafts in the last 24 hours. Try again tomorrow.`);
     }
   }
   // A brief starts with its RESEARCH_READ call, so those count briefs. requestBrief
@@ -167,19 +209,19 @@ async function gateIn(tx: Prisma.TransactionClient, tenant: Tenant, feature: AiF
   // fetched, which includes ones that made no call or failed.
   if (feature === "RESEARCH_READ") {
     if ((await tx.aiRun.count({ where: { ...mine, feature: "RESEARCH_READ", ...reachedModel } })) >= DAILY_BRIEFS_PER_PERSON) {
-      return `You've asked for ${DAILY_BRIEFS_PER_PERSON} research briefs in the last 24 hours. Try again tomorrow.`;
+      return daily(`You've asked for ${DAILY_BRIEFS_PER_PERSON} research briefs in the last 24 hours. Try again tomorrow.`);
     }
   }
   // Counted like drafts: a call that never reached the model (a rate limit, a timeout) doesn't count.
   if (feature === "COPILOT") {
     if ((await tx.aiRun.count({ where: { ...mine, feature: "COPILOT", ...reachedModel } })) >= DAILY_COPILOT_PER_PERSON) {
-      return `You've asked Coppice ${DAILY_COPILOT_PER_PERSON} questions in the last 24 hours. Try again tomorrow.`;
+      return daily(`You've asked Coppice ${DAILY_COPILOT_PER_PERSON} questions in the last 24 hours. Try again tomorrow.`);
     }
   }
   // Questions to the archive, per person. A call that never reached the model doesn't count.
   if (feature === "ARCHIVE_ASK") {
     if ((await tx.aiRun.count({ where: { ...mine, feature: "ARCHIVE_ASK", ...reachedModel } })) >= DAILY_ARCHIVE_QUESTIONS_PER_PERSON) {
-      return `You've asked ${DAILY_ARCHIVE_QUESTIONS_PER_PERSON} questions in the last 24 hours. Try again tomorrow.`;
+      return daily(`You've asked ${DAILY_ARCHIVE_QUESTIONS_PER_PERSON} questions in the last 24 hours. Try again tomorrow.`);
     }
   }
   // A run makes one SCOUT_READ call, so the ones that reached the model count runs. startScout
@@ -187,19 +229,34 @@ async function gateIn(tx: Prisma.TransactionClient, tenant: Tenant, feature: AiF
   // call never reached the model, doesn't use up one of the day's runs.
   if (feature === "SCOUT_READ") {
     if ((await tx.aiRun.count({ where: { ...mine, feature: "SCOUT_READ", ...reachedModel } })) >= DAILY_SCOUT_RUNS_PER_PERSON) {
-      return `You've run Prospect Scout ${DAILY_SCOUT_RUNS_PER_PERSON} times in the last 24 hours. Try again tomorrow.`;
+      return daily(`You've run Prospect Scout ${DAILY_SCOUT_RUNS_PER_PERSON} times in the last 24 hours. Try again tomorrow.`);
+    }
+  }
+  // Counted like drafts: a call that never reached the model doesn't count.
+  const cap = DAILY_FEATURE_CAPS[feature];
+  if (cap) {
+    if ((await tx.aiRun.count({ where: { ...mine, feature, ...reachedModel } })) >= cap.limit) {
+      return daily(`You've used ${cap.limit} ${cap.what} in the last 24 hours. Try again tomorrow.`);
     }
   }
   return null;
 }
 
+// How a call site tells the gate it has a demo reply of its own: it passes `demo` to runAi
+// (RunOptions), built from the call's own inputs, so the try-it workspace can answer it.
+export type GateOptions = { scripted?: boolean };
+
+// Whether the try-it workspace can answer this feature without a model: the call site has its own
+// scripted reply, or lib/demo/scripted-ai.ts has a fixed one.
+const demoAnswers = (feature: AiFeature, options: GateOptions) => options.scripted === true || hasStaticScript(feature);
+
 // The check alone, for a feature that wants to refuse early, before work that makes no AI call
 // (Smart import's session, a brief's page fetches). It reserves nothing: runAi checks again.
-export async function aiGate(tenant: Tenant, feature: AiFeature): Promise<ActionResult> {
-  // The try-it workspace never reaches a model: features without a script stop here, before any
-  // page fetch or upload work they would do first.
+export async function aiGate(tenant: Tenant, feature: AiFeature, options: GateOptions = {}): Promise<ActionResult> {
+  // The try-it workspace never reaches a model: a feature it can't answer stops here, before any
+  // page fetch or upload work it would do first.
   if (await isDemoWorkspace(tenant.workspaceId)) {
-    return scriptedReply(feature) === undefined ? { ok: false, error: DEMO_AI_MESSAGE } : { ok: true, data: undefined };
+    return demoAnswers(feature, options) ? { ok: true, data: undefined } : { ok: false, error: DEMO_AI_MESSAGE };
   }
   const config = configProblem(feature);
   if (config) return { ok: false, error: config };
@@ -215,9 +272,9 @@ export type AiReservation = { id: string; feature: AiFeature };
 // workspace's advisory lock, so parallel calls are counted one after another. A feature that has
 // a side effect before its AI call (the drafter claims the company) reserves first, then passes
 // the reservation to runAi, and releases it if the side effect is refused.
-export async function reserveAi(tenant: Tenant, feature: AiFeature): Promise<ActionResult<AiReservation>> {
+export async function reserveAi(tenant: Tenant, feature: AiFeature, options: GateOptions = {}): Promise<ActionResult<AiReservation>> {
   const demo = await isDemoWorkspace(tenant.workspaceId);
-  if (demo && scriptedReply(feature) === undefined) return { ok: false, error: DEMO_AI_MESSAGE };
+  if (demo && !demoAnswers(feature, options)) return { ok: false, error: DEMO_AI_MESSAGE };
   const config = demo ? null : configProblem(feature);
   if (config) return { ok: false, error: config };
   const now = await dbNow();
@@ -266,6 +323,11 @@ export type RunOptions<T> = {
   accept?: (data: T) => AiRunError | null;
   // What this feature tells people instead of the default message for a code.
   messages?: Partial<Record<AiRunError, string>>;
+  // The try-it workspace's reply (lib/demo), built from this call's own inputs so it can name the
+  // real companies, facts and rows in the prompt. Only called there, never with a real workspace,
+  // and checked by the schema and `accept` like a model's reply. A call site that passes one also
+  // passes { scripted: true } to aiGate and reserveAi.
+  demo?: () => unknown;
 };
 
 export async function runAi<S extends z.ZodType>(
@@ -303,6 +365,11 @@ export async function runAiReached<S extends z.ZodType>(
   const latencyMs = Math.round(performance.now() - started);
   const error: AiRunError | null = result.ok ? (options.accept?.(result.data) ?? null) : result.error;
   await finish(tenant, reservation.id, { model: result.model, error, usage: result.usage, latencyMs, fellBack: result.fellBack });
+  // The shared free quota ran out on every model tried, so this person was turned away by a limit.
+  if (error === "quota_exhausted") {
+    const now = await dbNow();
+    await withTenant(tenant, (tx) => noteLimitHit(tx, tenant, "PROVIDER_QUOTA", request.feature, now));
+  }
 
   const reached = didReachModel(error) ? result.model : null;
   if (error === null && result.ok) return { result: { ok: true, data: result.data, model: result.model }, reachedModel: reached };
@@ -314,9 +381,14 @@ export async function runAiReached<S extends z.ZodType>(
 // scripted reply goes through the request's schema and the caller's own checks, like a real one.
 // A reservation the caller already made is closed so it never stays RUNNING.
 async function runScripted<S extends z.ZodType>(tenant: Tenant, request: GenerateRequest<S>, options: RunOptions<z.output<S>>): Promise<AiResult<z.output<S>>> {
-  const parsed = request.schema.safeParse(scriptedReply(request.feature));
+  const started = performance.now();
+  const reply = options.demo ? options.demo() : scriptedReply(request.feature);
+  // A short pause, so the screen's loading state shows as it would with a real call.
+  if (reply !== undefined) await scriptedPause();
+  const parsed = request.schema.safeParse(reply);
   const error: AiRunError | null = parsed.success ? (options.accept?.(parsed.data) ?? null) : "invalid_output";
-  if (options.reservation) await finish(tenant, options.reservation.id, { model: SCRIPTED_MODEL, error, usage: null, latencyMs: 0 });
+  if (reply === undefined || !parsed.success || error) console.warn(`demo: no usable scripted reply for ${request.feature}`);
+  if (options.reservation) await finish(tenant, options.reservation.id, { model: SCRIPTED_MODEL, error, usage: null, latencyMs: Math.round(performance.now() - started) });
   if (parsed.success && error === null) return { ok: true, data: parsed.data, model: SCRIPTED_MODEL };
   return { ok: false, error: DEMO_AI_MESSAGE };
 }

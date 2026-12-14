@@ -59,3 +59,75 @@ export function scrollTarget({ top, height, scrollY, viewTop, viewBottom }: { to
   const offset = height >= band ? viewTop : viewTop + (band - height) / 2;
   return Math.max(0, Math.round(scrollY + top - offset));
 }
+
+// A coach card's spot over a big control (the queue, the agents block, a whole form): the place in
+// the window where the card covers the least of what matters. Every candidate position on a coarse
+// grid is scored by how much of each obstacle it would cover, times the obstacle's weight (the
+// button the card is about counts most, the control's own text next, the rest of the page a
+// little), plus a small pull toward the control and toward the bottom right corner, where people
+// expect the card. The card stays where it is unless somewhere else is clearly better, so it
+// doesn't hop as the page scrolls.
+export type Obstacle = { box: Box; weight: number };
+
+export function bestPlace({
+  bounds,
+  card,
+  obstacles,
+  near,
+  current,
+  step = 24,
+}: {
+  // The part of the window the card may use (below the header, right of the sidebar).
+  bounds: { left: number; top: number; right: number; bottom: number };
+  card: { width: number; height: number };
+  obstacles: readonly Obstacle[];
+  // The control's box: closer is a little better.
+  near: Box | null;
+  current?: { left: number; top: number } | null;
+  step?: number;
+}): { left: number; top: number; cost: number; covered: number } {
+  const maxLeft = Math.max(bounds.left, bounds.right - card.width);
+  const maxTop = Math.max(bounds.top, bounds.bottom - card.height);
+  const lefts: number[] = [];
+  const tops: number[] = [];
+  for (let x = bounds.left; x < maxLeft; x += step) lefts.push(x);
+  lefts.push(maxLeft);
+  for (let y = bounds.top; y < maxTop; y += step) tops.push(y);
+  tops.push(maxTop);
+
+  const score = (left: number, top: number) => {
+    const right = left + card.width;
+    const bottom = top + card.height;
+    let covered = 0;
+    let weighted = 0;
+    for (const { box, weight } of obstacles) {
+      const w = Math.min(right, box.left + box.width) - Math.max(left, box.left);
+      if (w <= 0) continue;
+      const h = Math.min(bottom, box.top + box.height) - Math.max(top, box.top);
+      if (h <= 0) continue;
+      weighted += w * h * weight;
+      if (weight >= 1) covered += w * h;
+    }
+    const cx = left + card.width / 2;
+    const cy = top + card.height / 2;
+    const toNear = near ? Math.hypot(Math.max(near.left - cx, 0, cx - (near.left + near.width)), Math.max(near.top - cy, 0, cy - (near.top + near.height))) : 0;
+    const toCorner = maxLeft - left + (maxTop - top);
+    return { cost: weighted + toNear * 6 + toCorner * 3, covered };
+  };
+
+  let best = { left: maxLeft, top: maxTop, ...score(maxLeft, maxTop) };
+  for (const top of tops) {
+    for (const left of lefts) {
+      const s = score(left, top);
+      if (s.cost < best.cost) best = { left, top, ...s };
+    }
+  }
+  if (current) {
+    const left = Math.min(Math.max(current.left, bounds.left), maxLeft);
+    const top = Math.min(Math.max(current.top, bounds.top), maxTop);
+    const stay = score(left, top);
+    // Within about a 40px square of covered text of the best: stay put.
+    if (stay.cost <= best.cost + 1600) return { left, top, ...stay };
+  }
+  return best;
+}

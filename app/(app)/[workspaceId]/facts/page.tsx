@@ -5,6 +5,7 @@ import { Disclosure, LazyDisclosure } from "@/components/ledger/disclosure";
 import { PacketUpload } from "@/components/ledger/packet-upload";
 import { PageHead } from "@/components/ledger/shared";
 import { isConfigured } from "@/lib/ai/client";
+import { isDemoWorkspace } from "@/lib/demo/create";
 import { aiUsage } from "@/lib/ai/run";
 import { requireMembershipOr404 } from "@/lib/authz";
 import { dbNow } from "@/lib/claims";
@@ -61,7 +62,7 @@ export default async function FactSheetPage({ params }: PageProps<"/[workspaceId
     const verified = facts.filter((f) => f.verified);
     return (
       <div className="lg-page-facts">
-        <PageHead title="Fact sheet" sub="Only verified facts here can appear in AI drafts." />
+        <PageHead title="Fact sheet" sub="The true numbers and details your sponsor emails can point to. Only verified facts appear in AI drafts." />
         <section className="lg-panel lg-factpanel" aria-labelledby="facts-verified-h">
           <div className="lg-panel-head">
             <h2 id="facts-verified-h" className="lg-panel-title">
@@ -84,29 +85,33 @@ export default async function FactSheetPage({ params }: PageProps<"/[workspaceId
   const addForm = (
     <ActionForm action={addFact} submitLabel="Add fact" successMessage="Added and verified." className="lg-addfact" primary={empty} focusAfter=".lg-factadd .lg-disc-summary">
       {ids}
-      <div className="lg-addfact-field">
+      <div className="lg-addfact-field lg-field">
         <label className="lg-label" htmlFor="facts-new">
           New fact
         </label>
-        <input id="facts-new" name="text" required maxLength={FACT_MAX} placeholder="Our hackathon draws 600 students." className="lg-input" />
+        <input id="facts-new" name="text" required maxLength={FACT_MAX} placeholder="We reach 900 students at 6 schools each season." className="lg-input" />
       </div>
     </ActionForm>
   );
 
+  // A try-it copy says plainly that AI is off there, so it never reads as a broken product. With AI
+  // off this is one quiet line, not a card with nothing to press.
+  const demo = !aiReady && !isConfigured() && (await isDemoWorkspace(workspaceId));
   const upload = !aiReady ? (
-    <p>
-      {isConfigured() ? (
+    <p className="lg-hint lg-packetoff">
+      {demo ? (
+        "Reading a sponsorship packet uses AI, which is off in the demo. Add facts by hand below."
+      ) : isConfigured() ? (
         <>
           Turn AI on in{" "}
-          <Link href={`/${workspaceId}/settings`} className="lg-link">
+          <Link href={`/${workspaceId}/settings#ai`} className="lg-link">
             Settings
           </Link>{" "}
-          to read a packet.
+          to read facts from your sponsorship packet, or add them by hand below.
         </>
       ) : (
-        "AI isn't set up on this server yet, so a packet can't be read here."
-      )}{" "}
-      You can still add facts by hand.
+        "Reading a sponsorship packet uses AI, which isn't working right now. Add facts by hand below."
+      )}
     </p>
   ) : (
     <>
@@ -123,7 +128,7 @@ export default async function FactSheetPage({ params }: PageProps<"/[workspaceId
 
   return (
     <div className="lg-page-facts">
-      <PageHead title="Fact sheet" sub="Only verified facts here can appear in AI drafts." />
+      <PageHead title="Fact sheet" sub="The true numbers and details your sponsor emails can point to. Only verified facts appear in AI drafts." />
 
       {hasPacket ? (
         <PacketFiles
@@ -136,6 +141,8 @@ export default async function FactSheetPage({ params }: PageProps<"/[workspaceId
             line: `${plural(s.pageCount, "page", "pages")}, uploaded ${day(s.createdAt)} by ${s.uploadedBy.name}`,
           }))}
         />
+      ) : !aiReady ? (
+        upload
       ) : (
         <section className="lg-panel" aria-labelledby="facts-upload-h" data-tour="facts-upload">
           <div className="lg-panel-head">

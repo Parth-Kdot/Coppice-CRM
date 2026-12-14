@@ -123,7 +123,7 @@ export function VariantDialog({ workspaceId, templateId, templateName, onClose }
               Coppice asks Google&apos;s AI for two or three versions of this template. Each changes one thing and nothing else, and code checks that before
               you see it. Nothing is saved until you start an experiment.
             </p>
-            <p className="lg-hint">Sends Google this template&apos;s text and your verified facts. Uses an AI call.</p>
+            <p className="lg-hint">Sends Google this template&apos;s text and your verified facts. Uses one AI credit.</p>
             {!asking && !again && proposal && !proposal.ok && <ErrorLine>{proposal.error}</ErrorLine>}
             {asking && <QuillWait label="Writing variants. This usually takes under a minute." />}
             <div className="lg-variantdlg-acts">

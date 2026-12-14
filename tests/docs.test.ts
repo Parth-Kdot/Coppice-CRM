@@ -54,7 +54,7 @@ describe("assertLocalBase", () => {
   );
 
   test.for([
-    "https://boilerpitch.vercel.app",
+    "https://coppicecrm.com",
     "http://localhost.example.com",
     "http://127.0.0.1.nip.io",
     "http://user:pw@localhost:3000",

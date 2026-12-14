@@ -151,7 +151,7 @@ describe("createCompany", () => {
     await expect(asUser("officerA", () => create({ name: "  Acme  ", website: "acme.com", industry: "", notes: "" }))).rejects.toEqual(toNewCompany);
     expect(await withTenant(A, (tx) => tx.company.findFirst({ select: { name: true, website: true, industry: true, notes: true } }))).toEqual({
       name: "Acme",
-      website: "acme.com",
+      website: "https://acme.com",
       industry: null,
       notes: null,
     });
@@ -180,6 +180,19 @@ describe("createCompany", () => {
   });
 
   test.for([
+    ["google.com", "https://google.com"],
+    ["  www.acme.org  ", "https://www.acme.org"],
+    ["acme.co.uk/sponsors", "https://acme.co.uk/sponsors"],
+    ["github.com", "https://github.com"],
+    ["linkedin.com/company/acme", "https://linkedin.com/company/acme"],
+    ["https://acme.com/about", "https://acme.com/about"],
+    ["http://acme.com", "http://acme.com"],
+  ] as const)("saves the website %j as %j", async ([website, saved]) => {
+    await expect(asUser("ownerA", () => create({ name: "Acme", website }))).rejects.toEqual(toNewCompany);
+    expect(await withTenant(A, (tx) => tx.company.findFirst({ select: { website: true } }))).toEqual({ website: saved });
+  });
+
+  test.for([
     [{ name: "" }, "Enter a company name."],
     [{ name: "   " }, "Enter a company name."],
     [{ name: "x".repeat(121) }, "Name can be at most 120 characters."],
@@ -189,6 +202,9 @@ describe("createCompany", () => {
     [{ name: "Acme", website: "data:text/html,<script>alert(1)</script>" }, "Enter a website like acme.com or https://acme.com."],
     [{ name: "Acme", website: "ftp://acme.com" }, "Enter a website like acme.com or https://acme.com."],
     [{ name: "Acme", website: "not a website" }, "Enter a website like acme.com or https://acme.com."],
+    [{ name: "Acme", website: "hello" }, "Enter a website like acme.com or https://acme.com."],
+    [{ name: "Acme", website: "http://" }, "Enter a website like acme.com or https://acme.com."],
+    [{ name: "Acme", website: "acme .com" }, "Enter a website like acme.com or https://acme.com."],
     [{ name: "Acme", separateFrom: Array.from({ length: 21 }, (_, i) => `id${i}`).join(",") }, expect.any(String)],
     [{ name: "Acme", workspaceId: "x".repeat(65) }, expect.any(String)],
   ] as const)("refuses %j before touching anything", async ([fields, error]) => {
@@ -242,6 +258,16 @@ describe("updateCompany", () => {
     expect((await row(acme))?.name).toBe("Acme");
     expect(await save({ name: "Globex Inc" }, loaded, "ownerA", { separateFrom: other })).toMatchObject({ data: { status: "saved" } });
     expect((await row(acme))?.name).toBe("Globex Inc");
+  });
+
+  it("saves a bare domain typed on edit with https:// in front", async () => {
+    expect(await save({ website: "google.com" })).toMatchObject({ data: { status: "saved" } });
+    expect((await row(acme))?.website).toBe("https://google.com");
+  });
+
+  it("leaves an older bare website as stored when another field is saved", async () => {
+    expect(await save({ industry: "Finance" })).toMatchObject({ data: { status: "saved" } });
+    expect(await row(acme)).toMatchObject({ industry: "Finance", website: "acme.com" });
   });
 
   it("refuses a bad website on edit", async () => {
@@ -409,12 +435,17 @@ describe("websites", () => {
     ["https://acme.com", "https://acme.com"],
     ["HTTP://acme.com", "HTTP://acme.com"],
     ["acme.com:8080", "https://acme.com:8080"],
+    ["google.com", "https://google.com"],
+    ["www.acme.org", "https://www.acme.org"],
+    ["acme.co.uk/sponsors", "https://acme.co.uk/sponsors"],
+    ["x.com", "https://x.com"],
+    ["sites.google.com/view/acme", "https://sites.google.com/view/acme"],
   ] as const)("%j is a web address, linked as %j", ([input, href]) => {
     expect(isWebAddress(input)).toBe(true);
     expect(websiteHref(input)).toBe(href);
   });
 
-  test.for(["javascript:alert(1)", "JavaScript://acme.com", "data:text/html,hi", "mailto:a@acme.com", "ftp://acme.com", "acme", "acme .com", "localhost"])(
+  test.for(["javascript:alert(1)", "JavaScript://acme.com", "data:text/html,hi", "mailto:a@acme.com", "ftp://acme.com", "acme", "acme .com", "localhost", "hello", "http://", "https://", "http:acme.com", "acme.123", "-acme.com", "google.com@evil.example", "https://user:pw@acme.com", "acme..com"])(
     "%j is refused and never linked",
     (input) => {
       expect(isWebAddress(input)).toBe(false);
@@ -462,7 +493,7 @@ describe("the board's Possible duplicates box", () => {
     await pair();
     await withTenant(A, (tx) => tx.$executeRaw`UPDATE "Company" SET "claimedById" = 'ownerA', "claimExpiresAt" = now() + interval '1 day' WHERE id = 'dupe-2'`);
     const result = await asUser("officerA", () => archiveDuplicate(null, form({ workspaceId: "a", keepId: "dupe-1", archiveId: "dupe-2" })));
-    expect(result).toEqual({ ok: false, error: expect.stringContaining("ownerA holds this company") });
+    expect(result).toEqual({ ok: false, error: expect.stringContaining("ownerA has claimed this company") });
     expect((await row("dupe-2"))?.archivedAt).toBeNull();
   });
 
@@ -484,9 +515,9 @@ describe("the server refuses what the UI hides", () => {
     await claims.claimCompany(A, acme);
     expect(await asUser("officerA", () => moveStage(null, form({ workspaceId: "a", companyId: acme, stage: "REPLIED" })))).toEqual({
       ok: false,
-      error: expect.stringContaining("ownerA holds this company"),
+      error: expect.stringContaining("ownerA has claimed this company"),
     });
-    expect(await asUser("officerA", () => archiveCompany(null, ref(acme)))).toEqual({ ok: false, error: expect.stringContaining("ownerA holds this company") });
+    expect(await asUser("officerA", () => archiveCompany(null, ref(acme)))).toEqual({ ok: false, error: expect.stringContaining("ownerA has claimed this company") });
     expect(await row(acme)).toMatchObject({ stage: "NOT_CONTACTED", archivedAt: null, claimedById: "ownerA" });
   });
 

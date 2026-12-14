@@ -13,16 +13,7 @@ import { cimdFetch } from "@/lib/mcp/cimd-fetch";
 import { guardClientLookup } from "@/lib/mcp/cimd-gate";
 import { endGrantsWithoutConsent } from "@/lib/mcp/connections";
 import { SCOPE_CHECKED_PATHS, registrationProblem, scopeProblem } from "@/lib/mcp/oauth-limits";
-
-// Only emails listed in WORKSPACE_CREATOR_EMAILS can create workspaces. Everyone else joins through
-// an invitation.
-export function canCreateWorkspace(email: string): boolean {
-  const allowed = (process.env.WORKSPACE_CREATOR_EMAILS ?? "")
-    .split(",")
-    .map((e) => e.trim().toLowerCase())
-    .filter(Boolean);
-  return allowed.includes(email.toLowerCase());
-}
+import { canCreateWorkspace } from "@/lib/workspace-rules";
 
 // Fail fast: a missing setting stops the server at startup with a clear message,
 // instead of breaking halfway through someone's sign-in.
@@ -36,8 +27,9 @@ function requireEnv(name: string): string {
 requireEnv("BETTER_AUTH_SECRET");
 
 const workspaces = organization({
+  // Anyone may create a workspace, up to the number one person may own (lib/workspace-rules.ts).
   // Enforced on the server, so hiding the create form is not the only guard.
-  allowUserToCreateOrganization: (user) => canCreateWorkspace(user.email),
+  allowUserToCreateOrganization: (user) => canCreateWorkspace({ id: user.id, email: user.email }),
   // Invitations are accepted from inside the app (the app never sends email).
   sendInvitationEmail: async () => {},
   invitationExpiresIn: 60 * 60 * 24 * 7,
@@ -75,7 +67,9 @@ const workspaceHttpPaths = Object.values(workspaces.endpoints)
 // Google, so a person can't rename themselves here: /update-user would let any member set their
 // display name to "Owner", a teammate's name or a long block of text, and that name is shown to the
 // whole workspace and sent to Groq. The rest change or remove accounts and linked logins, which
-// Coppice doesn't offer either.
+// Coppice doesn't offer either. The session and account lists are off too: nothing in the app
+// lists or revokes sessions (sign-out uses /sign-out), and each would show a stolen session every
+// other device and linked login of its owner.
 const unusedAccountPaths = [
   "/update-user",
   "/change-email",
@@ -84,6 +78,11 @@ const unusedAccountPaths = [
   "/link-social",
   "/unlink-account",
   "/update-session",
+  "/list-sessions",
+  "/revoke-session",
+  "/revoke-sessions",
+  "/revoke-other-sessions",
+  "/list-accounts",
 ];
 
 // The MCP server (app/api/mcp): outside AI assistants sign in here with OAuth and get a short-lived
@@ -274,6 +273,9 @@ export const auth = betterAuth({
   },
   // /token hands out a session JWT signed with the same key as MCP access tokens. Nothing in the
   // app uses it, so it is off: a session JWT must never pass as an assistant's token.
+  // A Google sign-in that fails partway (an expired or mismatched state, a refused consent at
+  // Google) lands back on the sign-in page with ?error=, which shows a short retry line.
+  onAPIError: { errorURL: "/signin" },
   disabledPaths: [...workspaceHttpPaths, "/token", ...oauthClientAdminPaths, ...unusedAccountPaths],
   // Limits on what open registration and the scope lists of the OAuth flow accept
   // (lib/mcp/oauth-limits.ts), on top of the plugin's own.
@@ -301,16 +303,22 @@ export const auth = betterAuth({
       if (session) await endGrantsWithoutConsent(session.user.id);
     }),
   },
-  // Limits requests to /api/auth/* per IP: 3 sign-in attempts per 10 seconds, 100 requests per
-  // 10 seconds otherwise. Counts live in the database (the rateLimit table) so every server
-  // instance shares them; in memory, each Vercel instance would keep its own count. On in every
-  // environment so tests check the same behavior production has.
-  // The OAuth plugin sets no limit of its own for consent and continue, and each accepted consent
-  // writes a row, so they get a tighter limit than the general one.
+  // Limits requests to /api/auth/* per IP. Counts live in the database (the rateLimit table) so
+  // every server instance shares them; in memory, each Vercel instance would keep its own count. On
+  // in every environment so tests check the same behavior production has.
+  // Better Auth's defaults are 100 requests per 10 seconds, and 3 sign-in attempts per 10 seconds.
+  // A whole campus or dorm can share one address, so starting a Google sign-in gets 60 a minute
+  // (Google still checks every sign-in itself). The OAuth plugin's own limits are 5 registrations
+  // and 20 token requests a minute; one shared address can run many assistants, so those are 30 and
+  // 300. The plugin sets no limit for consent and continue, and each accepted consent writes a row,
+  // so they get a tighter limit than the general one. The keys are the paths the plugins mount.
   rateLimit: {
     enabled: true,
     storage: "database",
     customRules: {
+      "/sign-in/social": { window: 60, max: 60 },
+      "/oauth2/register": { window: 60, max: 30 },
+      "/oauth2/token": { window: 60, max: 300 },
       "/oauth2/consent": { window: 60, max: 10 },
       "/oauth2/continue": { window: 60, max: 10 },
     },

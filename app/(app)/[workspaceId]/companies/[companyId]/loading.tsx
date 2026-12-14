@@ -1,7 +1,7 @@
-import { RowsSkeleton } from "@/components/ledger/skeleton";
+import { CompanySkeleton } from "@/components/ledger/skeleton";
 
 // Shown at once while a company page loads (its data is one transaction, but a long history takes
-// a moment): a bar for the way back and the one tall box the company sits in, name inside it.
+// a moment): the way back, then the sheet's two pages and the outreach under them.
 export default function Loading() {
-  return <RowsSkeleton back card />;
+  return <CompanySkeleton />;
 }

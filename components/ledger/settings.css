@@ -88,6 +88,34 @@
     max-width: 700px;
     margin-top: 16px;
   }
+  /* Under the email box only, then the note about copying the invite on its own row. */
+  .lg-inviteform-any {
+    grid-column: 1;
+    grid-row: 2;
+    margin-top: -6px;
+  }
+  .lg-inviteform-any .lg-error {
+    margin: 0 0 4px;
+  }
+  .lg-inviteform-hint {
+    grid-column: 1 / -1;
+    grid-row: 3;
+    margin-top: -4px;
+  }
+  /* A demo copy: the note says invites are off before anyone types, with the way to a real workspace. */
+  .lg-inviteform-demo {
+    grid-column: 1 / -1;
+    grid-row: 3;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 14px;
+    margin-top: -2px;
+  }
+  .lg-inviteform-demo .lg-hint {
+    flex: 1 1 260px;
+    margin: 0;
+  }
   .lg-inviteform .lg-chipset {
     min-width: 0;
   }
@@ -164,7 +192,6 @@
     align-items: flex-start;
     gap: 8px;
     margin-top: 12px;
-    font-weight: 500;
   }
   .lg-mcp-privacy svg {
     flex: none;
@@ -308,7 +335,17 @@
 
   /* ---------- Invite ---------- */
   .lg-invite {
-    margin-top: 18px;
+    margin-top: 20px;
+    padding-top: 16px;
+    border-top: 1px solid var(--rule);
+  }
+  .lg-invite-h {
+    font-family: var(--font-display);
+    font-size: var(--fs-4);
+    font-weight: 500;
+  }
+  .lg-invite-h + .lg-inviteform {
+    margin-top: 8px;
   }
   .lg-inviteform-error {
     grid-column: 1 / -1;
@@ -366,6 +403,15 @@
     flex: 1 1 auto;
     min-width: 0;
   }
+  /* A phone: the address and its line get the whole width, the two buttons go under them. */
+  @media (max-width: 560px) {
+    .lg-set-invites .lg-invitelist li {
+      flex-wrap: wrap;
+    }
+    .lg-invite-text:has(+ .lg-invite-acts) {
+      flex-basis: 100%;
+    }
+  }
   .lg-invite-email {
     font-weight: 600;
     overflow-wrap: anywhere;
@@ -376,6 +422,465 @@
   /* What assistants changed: one sentence per row, the time and the assistant's name under it. */
   .lg-act-line {
     overflow-wrap: anywhere;
+  }
+
+  /* ---------- Members and Connect your agents: the two open cards at the top ---------- */
+  .lg-setcard {
+    min-width: 0;
+    margin: 4px 0 24px;
+    padding: 20px 22px 18px;
+    border: 1px solid var(--rule);
+    border-top: 3px solid var(--moss);
+    background: var(--sheet);
+  }
+
+  /* ---------- Connect your agents ---------- */
+  .lg-agents-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 12px;
+  }
+  .lg-agents-head .lg-set-h2 {
+    margin-bottom: 0;
+  }
+  .lg-agents-pill {
+    padding: 2px 10px;
+    border: 1px solid var(--rule);
+    border-radius: 999px;
+    color: var(--ink-2);
+    font-size: var(--fs-1);
+    font-weight: 600;
+  }
+  .lg-agents-pill[data-status="on"] {
+    border-color: var(--moss-2);
+    background: var(--moss-wash);
+    color: var(--moss);
+  }
+  .lg-agents-lead {
+    max-width: 64ch;
+    margin-top: 8px;
+    color: var(--ink);
+    font-size: var(--fs-3);
+    line-height: 1.5;
+  }
+  .lg-agents-note {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 16px;
+    max-width: 72ch;
+    margin-top: 14px;
+    padding: 10px 14px;
+    border-left: 3px solid var(--moss-2);
+    background: var(--moss-wash);
+  }
+  .lg-agents-note p {
+    flex: 1 1 28ch;
+  }
+  .lg-agents-enable {
+    display: grid;
+    gap: 4px;
+  }
+  .lg-agents-enable .lg-error {
+    margin-top: 0;
+  }
+  /* Steps on the left, the example exchange on the right; one column on a narrow screen. */
+  .lg-agents-body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(220px, 300px);
+    gap: 24px 32px;
+    align-items: start;
+    margin-top: 18px;
+  }
+  .lg-agents-steps {
+    display: grid;
+    gap: 20px;
+    min-width: 0;
+  }
+  .lg-agents-step {
+    min-width: 0;
+  }
+  .lg-agents-step:first-child .lg-copyfield {
+    width: fit-content;
+  }
+  .lg-agents-steplabel {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 8px;
+    font-weight: 600;
+  }
+  .lg-agents-num {
+    display: inline-grid;
+    flex: none;
+    place-items: center;
+    width: 22px;
+    height: 22px;
+    border-radius: 999px;
+    background: var(--moss);
+    color: var(--paper);
+    font-size: var(--fs-1);
+    font-variant-numeric: tabular-nums;
+  }
+  .lg-agents-text {
+    max-width: 62ch;
+    color: var(--ink-2);
+    line-height: 1.5;
+  }
+  /* One tile per assistant: its mark and name, its steps, and its own Copy. */
+  .lg-agents-clients {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .lg-agents-client {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+    padding: 12px;
+    border: 1px solid var(--rule);
+    background: var(--paper);
+  }
+  .lg-agents-client[data-wide] {
+    grid-column: 1 / -1;
+  }
+  .lg-agents-client-name {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 600;
+  }
+  .lg-agents-mark {
+    flex: none;
+    color: var(--ink);
+  }
+  .lg-agents-client-steps {
+    display: grid;
+    gap: 2px;
+    padding-left: 18px;
+    color: var(--ink-2);
+    font-size: var(--fs-2);
+    line-height: 1.4;
+    list-style: decimal;
+  }
+  .lg-agents-client[data-wide] .lg-agents-client-steps {
+    padding-left: 0;
+    list-style: none;
+  }
+  .lg-agents-client-copy {
+    align-self: flex-start;
+    margin-top: auto;
+  }
+  /* The whole command, wrapped after words and slashes inside its box: nothing hidden. */
+  .lg-agents-command {
+    display: block;
+    padding: 8px 10px;
+    border: 1px solid var(--edge);
+    background: var(--paper-2);
+    color: var(--ink);
+    font-family: ui-monospace, "SFMono-Regular", Menlo, monospace;
+    font-size: var(--fs-1);
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+    user-select: all;
+  }
+  /* The example: a question and a reply, drawn as a quiet chat. */
+  .lg-agents-example {
+    display: grid;
+    gap: 10px;
+    min-width: 0;
+    padding: 14px;
+    border: 1px dashed var(--rule);
+    background: var(--paper);
+  }
+  .lg-agents-example-cap {
+    color: var(--ink-2);
+    font-size: var(--fs-1);
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+  .lg-agents-ask {
+    justify-self: end;
+    max-width: 90%;
+    padding: 7px 12px;
+    border-radius: 14px 14px 2px 14px;
+    background: var(--moss);
+    color: var(--paper);
+  }
+  .lg-agents-reply {
+    display: grid;
+    gap: 6px;
+    padding: 10px 12px;
+    border: 1px solid var(--rule);
+    border-radius: 14px 14px 14px 2px;
+    background: var(--sheet);
+    font-size: var(--fs-2);
+    line-height: 1.45;
+  }
+  .lg-agents-reply ul {
+    display: grid;
+    gap: 4px;
+    padding-left: 16px;
+    list-style: disc;
+  }
+  .lg-agents-reply-tool {
+    color: var(--ink-2);
+    font-size: var(--fs-1);
+    font-style: italic;
+  }
+  .lg-copyfield {
+    display: flex;
+    align-items: stretch;
+    max-width: 100%;
+    border: 1px solid var(--edge);
+    background: var(--paper);
+  }
+  .lg-copyfield-value {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 7px 10px;
+    font-family: ui-monospace, "SFMono-Regular", Menlo, monospace;
+    font-size: var(--fs-2);
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+    user-select: all;
+  }
+  .lg-copyfield-btn {
+    flex: none;
+    border-width: 0 0 0 1px;
+  }
+  .lg-copyfield[data-code] .lg-copyfield-value {
+    background: var(--paper-2);
+    color: var(--ink);
+    font-size: var(--fs-1);
+  }
+  /* Every Copy button: its words and "Copied" share one cell, so its width never changes. */
+  .lg-copylabel {
+    display: inline-grid;
+  }
+  .lg-copylabel > * {
+    grid-area: 1 / 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+  }
+  .lg-copylabel-done,
+  .lg-copylabel[data-copied] .lg-copylabel-idle {
+    visibility: hidden;
+  }
+  .lg-copylabel[data-copied] .lg-copylabel-done {
+    visibility: visible;
+    color: var(--moss);
+  }
+  .lg-btn-primary .lg-copylabel[data-copied] .lg-copylabel-done {
+    color: inherit;
+  }
+  .lg-agents-more {
+    margin-top: 20px;
+    border-top: 1px solid var(--rule);
+  }
+  .lg-agents-more > summary {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px 12px;
+    min-height: 44px;
+    padding: 12px 0 4px 22px;
+    position: relative;
+    cursor: pointer;
+    list-style: none;
+  }
+  .lg-agents-more > summary::-webkit-details-marker {
+    display: none;
+  }
+  .lg-agents-more > summary::before {
+    content: "";
+    position: absolute;
+    left: 4px;
+    top: 19px;
+    width: 7px;
+    height: 7px;
+    border-right: 2px solid currentColor;
+    border-bottom: 2px solid currentColor;
+    transform: rotate(-45deg);
+    transition: transform 0.2s ease;
+  }
+  .lg-agents-more[open] > summary::before {
+    transform: rotate(45deg);
+  }
+  .lg-agents-more-title {
+    font-weight: 600;
+    text-decoration: underline;
+    text-decoration-color: var(--rule);
+    text-underline-offset: 4px;
+  }
+  .lg-agents-more > summary:hover .lg-agents-more-title {
+    text-decoration-color: currentColor;
+  }
+  .lg-agents-more-hint {
+    color: var(--ink-2);
+    font-size: var(--fs-1);
+  }
+  .lg-agents-facts {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px 28px;
+    margin-top: 12px;
+  }
+  .lg-agents-fact {
+    display: grid;
+    align-content: start;
+    gap: 6px;
+    min-width: 0;
+  }
+  .lg-agents-fact-wide {
+    grid-column: 1 / -1;
+  }
+  .lg-agents-fact h3 {
+    font-family: var(--font-display);
+    font-size: var(--fs-3);
+  }
+  .lg-agents-fact > p {
+    max-width: 62ch;
+    color: var(--ink-2);
+    line-height: 1.5;
+  }
+  .lg-agents-paths {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .lg-agents-path {
+    padding: 1px 8px;
+    border: 1px solid var(--edge);
+    border-radius: 4px;
+    background: var(--paper-2);
+    color: var(--moss);
+    font-family: ui-monospace, "SFMono-Regular", Menlo, monospace;
+    font-size: var(--fs-1);
+  }
+  .lg-agents-path:hover {
+    border-color: var(--moss);
+  }
+  /* Code Mode: the saving in big type, then the two bars on one scale, each named and counted. */
+  .lg-agents-tokens {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 8px 22px;
+    align-items: center;
+    max-width: 720px;
+    margin-top: 8px;
+  }
+  .lg-agents-tokens-big {
+    font-family: var(--font-display);
+    font-size: 2.6rem;
+    line-height: 1;
+    color: var(--moss);
+    font-variant-numeric: tabular-nums;
+  }
+  .lg-agents-tokens-big span {
+    display: block;
+    margin-top: 4px;
+    color: var(--ink-2);
+    font-size: var(--fs-2);
+  }
+  .lg-agents-barrows {
+    display: grid;
+    gap: 8px;
+    min-width: 0;
+  }
+  .lg-agents-barrow {
+    display: grid;
+    grid-template-columns: 7.5em minmax(0, 1fr) 10.5em;
+    gap: 10px;
+    align-items: center;
+    font-size: var(--fs-1);
+  }
+  .lg-agents-barname {
+    font-weight: 600;
+  }
+  .lg-agents-barval {
+    color: var(--ink-2);
+    font-variant-numeric: tabular-nums;
+  }
+  .lg-agents-bar {
+    width: 100%;
+    height: 16px;
+  }
+  .lg-agents-bar-all {
+    fill: var(--edge);
+  }
+  .lg-agents-bar-code {
+    fill: var(--moss);
+  }
+  .lg-agents-motto {
+    margin-top: 16px;
+    padding-top: 12px;
+    border-top: 1px dashed var(--rule);
+    font-family: var(--font-display);
+    font-style: italic;
+    color: var(--ink-2);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .lg-agents-more[open] .lg-agents-facts {
+      animation: lg-agents-open 0.25s ease-out;
+    }
+  }
+  @keyframes lg-agents-open {
+    from {
+      opacity: 0;
+      transform: translateY(-4px);
+    }
+  }
+  @media (max-width: 1100px) {
+    .lg-agents-body {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .lg-agents-example {
+      max-width: 460px;
+    }
+  }
+  @media (max-width: 760px) {
+    .lg-agents-clients {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+  @media (max-width: 640px) {
+    .lg-setcard {
+      padding: 16px 14px 14px;
+    }
+    .lg-agents-facts {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .lg-agents-tokens {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    /* A phone: name and count on one line, the bar under them at full width. */
+    .lg-agents-barrow {
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 2px 10px;
+    }
+    .lg-agents-bar {
+      grid-column: 1 / -1;
+      grid-row: 2;
+    }
+    /* A phone: the address on one line of its own, the Copy button under it at full width. */
+    .lg-copyfield {
+      flex-direction: column;
+    }
+    .lg-agents-step:first-child .lg-copyfield {
+      width: auto;
+    }
+    .lg-copyfield-value {
+      font-size: var(--fs-1);
+    }
+    .lg-copyfield-btn {
+      border-width: 1px 0 0;
+    }
   }
 
   /* ---------- Every other section: one line each, opened on demand ---------- */
@@ -719,5 +1224,13 @@
   }
   .lg-set-aifeat .lg-rules {
     margin-top: 4px;
+  }
+}
+
+@layer components {
+  /* The owner's assistants switch, under the list of what assistants changed. */
+  .lg-mcpset {
+    max-width: 640px;
+    margin-top: 20px;
   }
 }

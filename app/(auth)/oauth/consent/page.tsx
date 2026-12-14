@@ -8,6 +8,7 @@ import { SHOOTS_THREE, Stool } from "@/components/brand/stool";
 import { ConsentButtons } from "@/components/oauth-consent";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/db";
+import { isDemoEmail } from "@/lib/demo/create";
 import { WORKSPACES_SHOWN } from "@/lib/limits";
 import { SCOPE_LABELS } from "@/lib/mcp/config";
 import { identityHost } from "@/lib/mcp/connections";
@@ -77,7 +78,8 @@ export default async function ConsentPage({ searchParams }: PageProps<"/oauth/co
   const query = queryString(search);
   const requestHeaders = await headers();
   const session = await auth.api.getSession({ headers: requestHeaders });
-  if (!session) redirect(`/oauth/signin?${query}`);
+  // A demo visitor's throwaway account counts as signed out: it can never allow an assistant.
+  if (!session || isDemoEmail(session.user.email)) redirect(`/oauth/signin?${query}`);
 
   const params = new URLSearchParams(query);
   const clientId = params.get("client_id");
@@ -111,7 +113,7 @@ export default async function ConsentPage({ searchParams }: PageProps<"/oauth/co
   return (
     <div className="lg-auth">
       <a className="lg-skip" href="#main">
-        Skip to the page
+        Skip to content
       </a>
       <div className="lg-auth-art" aria-hidden="true">
         <Stool shoots={SHOOTS_THREE} className="lg-auth-stool" />

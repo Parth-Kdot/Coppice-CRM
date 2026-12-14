@@ -1,5 +1,5 @@
 import { afterAll, beforeEach, describe, expect, it, test, vi } from "vitest";
-import { canCreateWorkspace } from "@/lib/auth";
+import { isListedCreator } from "@/lib/workspace-rules";
 import { AuthzError, REQUEST_PATH_HEADER, checkMembership, checkOwner, requireMembership, requireMembershipOr404, requireUser } from "@/lib/authz";
 import { prisma } from "@/lib/db";
 import { safeNextPath } from "@/lib/validation";
@@ -52,22 +52,22 @@ describe("checkOwner", () => {
   });
 });
 
-describe("canCreateWorkspace (the creator allowlist)", () => {
-  it("allows only listed emails, ignoring case and spaces", () => {
+describe("isListedCreator (the addresses that skip the workspace limits)", () => {
+  it("matches only listed emails, ignoring case and spaces", () => {
     process.env.WORKSPACE_CREATOR_EMAILS = " Chair@Example.com , admin@example.com";
-    expect(canCreateWorkspace("chair@example.com")).toBe(true);
-    expect(canCreateWorkspace("ADMIN@example.com")).toBe(true);
-    expect(canCreateWorkspace("officer@example.com")).toBe(false);
+    expect(isListedCreator("chair@example.com")).toBe(true);
+    expect(isListedCreator("ADMIN@example.com")).toBe(true);
+    expect(isListedCreator("officer@example.com")).toBe(false);
   });
 
-  it("allows nobody when the list is empty", () => {
+  it("matches nobody when the list is empty", () => {
     process.env.WORKSPACE_CREATOR_EMAILS = "";
-    expect(canCreateWorkspace("chair@example.com")).toBe(false);
+    expect(isListedCreator("chair@example.com")).toBe(false);
   });
 
-  it("allows nobody when the variable isn't set at all", () => {
+  it("matches nobody when the variable isn't set at all", () => {
     delete process.env.WORKSPACE_CREATOR_EMAILS;
-    expect(canCreateWorkspace("chair@example.com")).toBe(false);
+    expect(isListedCreator("chair@example.com")).toBe(false);
   });
 });
 

@@ -9,11 +9,11 @@ Coppice is a shared sponsor outreach CRM for student clubs. You work in it throu
 
 ## Connect
 
-1. Add the MCP server `https://boilerpitch.vercel.app/api/mcp` to your client (Streamable HTTP). It signs in with OAuth 2.1 and PKCE, so the person approves you on a Coppice consent page. No API key.
+1. Add the MCP server `https://coppicecrm.com/api/mcp` to your client (Streamable HTTP). It signs in with OAuth 2.1 and PKCE, so the person approves you on a Coppice consent page. No API key.
 2. Ask for `coppice:read`. Ask for `coppice:write` too only if the person wants you to change things. A write tool without it returns `403 insufficient_scope`; tell the person and let them approve more access.
 3. If `list_workspaces` comes back empty, a workspace owner has not turned on assistants yet. Tell the person to ask an owner to turn them on in Settings. Do not keep retrying.
 
-The full tool list, with input schemas, is at `https://boilerpitch.vercel.app/agent.json` (plain text at `/llms.txt`).
+The full tool list, with input schemas, is at `https://coppicecrm.com/agent.json` (plain text at `/llms.txt`).
 
 ## First calls
 

@@ -1,12 +1,17 @@
 import type { Metadata } from "next";
+import { TRUST } from "@/components/landing/copy";
 import { LegalPage, LegalSection } from "@/components/landing/legal-page";
-import { WORKSPACE_REQUEST_EMAIL, deletionRequestHref } from "@/lib/contact";
+import { CONTACT_EMAIL, GOVERNING_STATE, MINIMUM_AGE, OPERATOR_NAME, deletionRequestHref } from "@/lib/contact";
 
 export const metadata: Metadata = {
   title: "Privacy",
   description: "What Coppice stores, where it lives, what its optional AI sends to Google and Groq, and how to have your data deleted.",
   alternates: { canonical: "/privacy" },
 };
+
+// One full note is a long paragraph. Printed a sentence to a line it can be read and checked.
+// A sentence ends at a full stop that is followed by a space and a capital letter or an opening quote.
+const sentences = (body: string): string[] => body.split(/(?<=[.?!])\s+(?=[A-Z\u201C"])/);
 
 // Plain-language privacy page. Kept in step with the landing page's privacy notes
 // (components/landing/copy.ts) and the "What is sent to Google and Groq" panel in Settings.
@@ -17,11 +22,21 @@ export default function PrivacyPage() {
       title="Privacy"
       intro={
         <p>
-          Coppice is a free student project in a pilot with a few clubs. This page says in plain words what it keeps, who else sees it,
-          and how to have it deleted.
+          This page says in plain words what Coppice keeps, who else sees it, and how to have it deleted.
         </p>
       }
     >
+      <LegalSection title="Who is responsible">
+        <p>
+          Coppice is operated by {OPERATOR_NAME}, an individual in {GOVERNING_STATE}, United States, who is responsible for the data
+          described on this page.
+        </p>
+        <p>
+          Coppice is for people who are {MINIMUM_AGE} or older and is not meant for younger children. If you believe a child under{" "}
+          {MINIMUM_AGE} has an account, write to the address at the bottom of this page and it will be deleted.
+        </p>
+      </LegalSection>
+
       <LegalSection title="What Coppice keeps">
         <ul>
           <li>
@@ -35,7 +50,7 @@ export default function PrivacyPage() {
             of members and invitations.
           </li>
           <li>
-            <strong>One sign-in cookie</strong> to keep you signed in. There are no ad cookies and no tracking scripts.
+            <strong>Sign-in cookies only</strong>, to keep you signed in. There are no ad cookies and no tracking scripts.
           </li>
         </ul>
       </LegalSection>
@@ -54,12 +69,12 @@ export default function PrivacyPage() {
 
       <LegalSection title="AI is off until an owner turns it on">
         <p>
-          AI is off by default for every workspace. The workspace owner decides whether to turn it on and how many AI calls the team may
+          AI is off by default for every workspace. The workspace owner decides whether to turn it on and how many AI credits the team may
           make in 30 days. With AI off, nothing is sent to an AI provider.
         </p>
         <p>
           When it is on, Coppice uses two providers. It is built so that the text most likely to hold people&apos;s names goes to Groq,
-          and Google&apos;s Gemini gets names only as placeholders:
+          and Gemini drafts use placeholders for names:
         </p>
         <ul>
           <li>
@@ -73,13 +88,15 @@ export default function PrivacyPage() {
             <strong>Groq</strong> handles the text most likely to include names: the Time Capsule and Ask the Archive (company names and
             notes), free-text cells in a smart CSV import, questions you ask Ask Coppice, and the weekly counts in the Monday brief. Email
             addresses and phone numbers are masked first. Groq says it doesn&apos;t keep what it&apos;s sent, apart from logs it may hold for
-            up to 30 days to look into errors or abuse.
+            up to 30 days to look into errors or abuse. When Gemini&apos;s free daily quota runs out, the shorter Gemini features go to
+            Groq instead, with the same text.
           </li>
         </ul>
         <p>
           Masking can&apos;t catch a name you type yourself. A name written into a packet, a note on a draft request, a template or a draft
-          you edit and check again can reach Gemini, so leave names out of those. The full, detailed list is in Settings under AI, in
-          &ldquo;What is sent to Google and Groq&rdquo;.
+          you edit and check again can reach Gemini, so leave names out of those. The full, detailed list is at the end of this page, under{" "}
+          <a href="#every-detail-by-feature">Every detail, by feature</a>. Owners also find it in Settings under AI features, in &ldquo;What is sent to
+          Google and Groq&rdquo;.
         </p>
         <p>
           An AI assistant a member connects to Coppice is separate, with its own switch in Settings that is also off by default. Whatever
@@ -107,10 +124,35 @@ export default function PrivacyPage() {
       <LegalSection title="Deleting your data and questions">
         <p>
           To have your account deleted, or a whole workspace you own, email{" "}
-          <a href={deletionRequestHref()}>{WORKSPACE_REQUEST_EMAIL}</a> from the Google email you sign in with. Your data is removed from
+          <a href={deletionRequestHref()}>{CONTACT_EMAIL}</a> from the Google email you sign in with. Your data is removed from
           the live database; backups age out on their own schedule. A workspace owner can also remove a member at any time in Settings.
         </p>
         <p>Questions about this page go to the same address.</p>
+      </LegalSection>
+
+      <LegalSection title="Every detail, by feature">
+        <p>
+          The sections above are the summary. These are the full notes, one subject at a time, for anyone who wants to check exactly what
+          is kept or sent. Open a subject to read it.
+        </p>
+        {TRUST.privacy.map((item) => (
+          <details key={item.title} className="group border-t border-[var(--rule)] pt-3">
+            <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-3 font-semibold text-ink">
+              <h3>{item.title}</h3>
+              <span aria-hidden="true" className="text-ink-2 group-open:hidden">
+                Open
+              </span>
+              <span aria-hidden="true" className="hidden text-ink-2 group-open:inline">
+                Close
+              </span>
+            </summary>
+            <ul>
+              {sentences(item.body).map((sentence) => (
+                <li key={sentence}>{sentence}</li>
+              ))}
+            </ul>
+          </details>
+        ))}
       </LegalSection>
 
       <LegalSection title="Changes">

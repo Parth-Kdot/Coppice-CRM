@@ -66,7 +66,7 @@ describe("follow-up date moves in History", () => {
     expect(html).toContain("Follow-up date changes");
     expect(text(html)).toContain("Showing the latest 2 of 75.");
     // 1 stage move plus 75 follow-up moves.
-    expect(text(html)).toMatch(/History\s*76/);
+    expect(text(html)).toMatch(/Stage changes\s*76/);
   });
 
   it("never writes a style attribute (strict CSP)", () => {

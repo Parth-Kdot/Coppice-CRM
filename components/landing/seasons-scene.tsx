@@ -37,8 +37,11 @@ export function Scene() {
   const tagsA = SEASONS.claimTags.map((tag, i) => {
     const p = pointOnShoot(SHOOTS_THREE[CLAIM_SHOOT[i]], CLAIM_T[i]);
     // The claimed tag is wider: the stage glyph sits on its left and the ribbon hangs on its right.
-    const w = Math.round(tag.name.length * 7.4 + 22 + (tag.mine ? 36 : 0));
-    return { ...tag, x: p.x + CLAIM_DX[i], y: p.y, w };
+    // The tag and the note under it share one width and one left edge, so they read as a pair.
+    const nameW = Math.round(tag.name.length * 7.4 + 22 + (tag.mine ? 36 : 0));
+    const noteW = tag.note ? Math.round(tag.note.length * 7.2 + 24) : 0;
+    const w = Math.max(nameW, noteW);
+    return { ...tag, x: p.x + CLAIM_DX[i], y: p.y, w, left: p.x + CLAIM_DX[i] - w / 2 };
   });
   return (
     <svg
@@ -75,9 +78,10 @@ export function Scene() {
               )}
               {(tag.mine || !tag.note) && (
                 // The outlined Claim button of a company nobody holds. On the claimed tag it hands over to the note.
+                // It sits 4 units under the tag, flush with the tag's left edge.
                 <g className={`ld-claim-free ${tag.mine ? "ld-claim-free-mine" : ""}`} fontSize={13.5} fontWeight={500}>
-                  <rect x={tag.x - 28} y={tag.y + 46} width={56} height={24} rx={3} fill="var(--sheet)" stroke="var(--ink)" strokeWidth={1.2} />
-                  <text x={tag.x} y={tag.y + 62.5} textAnchor="middle" fill="var(--ink)">
+                  <rect x={tag.left} y={tag.y + 44} width={56} height={24} rx={3} fill="var(--sheet)" stroke="var(--ink)" strokeWidth={1.2} />
+                  <text x={tag.left + 28} y={tag.y + 60.5} textAnchor="middle" fill="var(--ink)">
                     {SEASONS.freeChip}
                   </text>
                 </g>
@@ -85,16 +89,16 @@ export function Scene() {
               {tag.note && (
                 <g className={`ld-claim-note ${tag.mine ? "ld-claim-note-mine" : ""}`}>
                   <rect
-                    x={tag.x - tag.w / 2 - 6}
-                    y={tag.y + 46}
-                    width={tag.w + 12}
+                    x={tag.left}
+                    y={tag.y + 44}
+                    width={tag.w}
                     height={24}
                     rx={2}
                     fill={tag.mine ? "var(--ink)" : "var(--paper-2)"}
                     stroke={tag.mine ? "var(--ink)" : "var(--rule)"}
                     strokeWidth={1.2}
                   />
-                  <text x={tag.x} y={tag.y + 62.5} textAnchor="middle" fontSize={13.5} fontWeight={500} fill={tag.mine ? "var(--paper)" : "var(--ink)"}>
+                  <text x={tag.x} y={tag.y + 60.5} textAnchor="middle" fontSize={13.5} fontWeight={500} fill={tag.mine ? "var(--paper)" : "var(--ink)"}>
                     {tag.note}
                   </text>
                 </g>

@@ -64,6 +64,10 @@ describe("requireMembershipOr404 (used by workspace pages)", () => {
   it("sends a signed-out visitor to /signin instead of a 404", async () => {
     await expect(signedOut(() => requireMembershipOr404("a"))).rejects.toEqual(redirectTo("/signin"));
   });
+
+  it("shows a signed-out visitor a 404 for an address that is no workspace, instead of sign-in", async () => {
+    await expect(signedOut(() => requireMembershipOr404("does-not-exist"))).rejects.toEqual(notFoundError);
+  });
 });
 
 it("roleLabel shows owner as Owner and member as Officer", () => {

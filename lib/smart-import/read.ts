@@ -79,7 +79,7 @@ export async function readSmartChunk(tenant: Tenant, text: string, sessionId: st
   });
   if (!read.ok) {
     if (read.error === AI_ERROR_MESSAGES.rate_limited) {
-      return fail("Groq's free tier has reached its limit for the minute. Wait a minute, then press Continue, or let Coppice go on by itself: rows already read are kept.", true);
+      return fail("The AI service is busy this minute. Wait a minute, then press Continue, or let Coppice go on by itself: rows already read are kept.", true);
     }
     return fail(read.error, false, isRetryableAiError(read.error));
   }

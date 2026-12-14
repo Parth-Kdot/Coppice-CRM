@@ -38,6 +38,8 @@ export type QueueRowData = {
   dueOn: string | null;
   note: string | null;
   industry?: string | null;
+  // A fresh lead's first note line, shown after the industry.
+  noteLine?: string | null;
   claim: ClaimView;
 };
 
@@ -302,9 +304,9 @@ export function QueueRow({
               </span>
             )}
           </Link>
-          {variant === "fresh" && row.industry && (
-            <span className="lg-qind lg-trunc" title={row.industry}>
-              {row.industry}
+          {variant === "fresh" && (row.industry || row.noteLine) && (
+            <span className="lg-qind lg-trunc" title={[row.industry, row.noteLine].filter(Boolean).join(" · ")}>
+              {[row.industry, row.noteLine].filter(Boolean).join(" · ")}
             </span>
           )}
         </span>
@@ -369,7 +371,7 @@ export function HeldByOthers({ count, ids, children }: { count: number; ids: str
   const refusedHere = refusals.any(ids);
   if (refusedHere && !opened) setOpened(true);
   return (
-    <Disclosure summary="Held by others" count={count} id="held" className="lg-qsection" defaultOpen={refusedHere || opened}>
+    <Disclosure summary="Claimed by others" count={count} id="held" className="lg-qsection" defaultOpen={refusedHere || opened}>
       {children}
     </Disclosure>
   );
@@ -377,7 +379,7 @@ export function HeldByOthers({ count, ids, children }: { count: number; ids: str
 
 // ----- Fresh leads: a client-side disclosure that loads 20 at a time when opened -----
 
-const toRow = (r: FreshRow): QueueRowData => ({ id: r.id, name: r.name, industry: r.industry, days: null, dueOn: null, note: null, claim: r.claim });
+const toRow = (r: FreshRow): QueueRowData => ({ id: r.id, name: r.name, industry: r.industry, noteLine: r.noteLine, days: null, dueOn: null, note: null, claim: r.claim });
 
 export function FreshLeads({ workspaceId, count, defaultOpen = false, windowDays }: { workspaceId: string; count: number; defaultOpen?: boolean; windowDays?: number }) {
   const [open, setOpen] = useState(false);
@@ -399,10 +401,13 @@ export function FreshLeads({ workspaceId, count, defaultOpen = false, windowDays
   // queue draws it, else stays on this list's button.
   const claimed = useCallback((id: string, li: HTMLLIElement | null) => {
     setTaken((current) => ({ count: current.count, ids: new Set(current.ids).add(id) }));
+    // A keyboard user follows the lead up to Yours; someone clicking down the list keeps their place
+    // (focus still moves, but the page doesn't scroll away from the rows they were working through).
+    const keyboard = !!document.activeElement?.matches(":focus-visible");
     const target = document.querySelector('#yours') ?? document.querySelector('#main h1');
     void sendTo(li, target, { focus: button.current }).then(() => {
       setRows((current) => current?.filter((r) => r.id !== id) ?? current);
-      focusSoon(() => document.querySelector<HTMLElement>(`[data-later-id="${CSS.escape(id)}"]`) ?? null);
+      focusSoon(() => document.querySelector<HTMLElement>(`[data-later-id="${CSS.escape(id)}"]`) ?? null, { preventScroll: !keyboard });
     });
   }, []);
 

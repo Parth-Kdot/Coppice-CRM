@@ -8,6 +8,7 @@ import type { Finding } from "@/lib/claim-rules";
 import { claimSupport, historyLines, type SupportItem } from "@/lib/claim-support";
 import { dbToday } from "@/lib/claims";
 import { withTenant, type Tenant } from "@/lib/db";
+import { scriptedClaimCheck } from "@/lib/demo/scripts/draft";
 import { verifiedFacts } from "@/lib/facts";
 import { notFound } from "@/lib/messages";
 import { fill, greetingName, unfill, type Names } from "@/lib/placeholders";
@@ -85,7 +86,7 @@ async function askIssues(tenant: Tenant, masked: string[], quick: Quick = {}, co
     ...masked.map((text, i) => `<email number="${i + 1}">\n${text}\n</email>`),
     "List the unsupported statements.",
   ].join("\n\n");
-  return runAi(tenant, { feature: "CLAIM_CHECK", system: SYSTEM, prompt, schema: Issues, ...quick });
+  return runAi(tenant, { feature: "CLAIM_CHECK", system: SYSTEM, prompt, schema: Issues, ...quick }, { demo: () => scriptedClaimCheck(masked) });
 }
 
 // Checks one or more drafts in one AI call. Never fails the caller: if the AI can't answer, every

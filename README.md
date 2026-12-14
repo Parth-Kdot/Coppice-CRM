@@ -1,6 +1,6 @@
 # Coppice
 
-Coppice is a shared sponsor outreach workspace for student clubs whose officers change every year. Each company has one officer holding it, a queue brings it back on its follow-up date, and the history stays with the workspace when the board turns over. The name comes from coppicing, the old forestry practice of cutting a tree back to its stump so new stems grow from the same roots.
+Coppice is a shared sponsorship outreach pipeline for teams that turn over every year. Each company has one officer holding it, a queue brings it back on its follow-up date, and the history stays with the workspace when the board turns over. The name comes from coppicing, the old forestry practice of cutting a tree back to its stump so new stems grow from the same roots.
 
 ## Screenshots
 
@@ -28,7 +28,7 @@ Template stats show each template's reply rate with a likely range, and hold bac
 
 ![Ask Coppice after the Who's overdue starter, listing overdue companies](docs/screenshots/ask.png)
 
-Ask Coppice answering a starter question. Starters run in code, with no AI call.
+Ask Coppice answering a starter question. Starters run in code and use no AI credit.
 
 ![The Monday brief at the top of the queue: last week's outreach and the coming week, every number in a chip](docs/screenshots/weekly-brief.png)
 
@@ -54,7 +54,7 @@ The queue at phone width (375 px).
 
 ### The core pipeline
 
-- **Workspaces and roles.** Each club gets its own workspace with Owners and Officers. Sign-in is Google. Coppice never sends email, so an Owner invites an officer by Google address in Settings, and the officer accepts under Your workspaces. Only the addresses listed in `WORKSPACE_CREATOR_EMAILS` can create a workspace.
+- **Workspaces and roles.** Each club gets its own workspace with Owners and Officers. Sign-in is Google. Coppice never sends email, so an Owner invites an officer by Google address in Settings, and the officer accepts under Your workspaces. Any signed-in person can create a workspace and own up to two. An Owner can switch AI on at once, unless one of the workspace's owners already owns another workspace with AI on; addresses listed in `WORKSPACE_CREATOR_EMAILS` skip both limits.
 - **Companies.** Add one by hand (Coppice shows look-alikes, archived ones included, before saving), keep contacts and notes, move a company through its stages (Not contacted, Contacted, Replied, In conversation, Committed, Declined), archive it. Search opens with `/` or Ctrl K from any screen. When someone changes a company's name, industry, website or notes, or a contact's name, email or title, the company page keeps the value it replaced for one hour, with a Restore button for anyone who can edit it. Only the latest previous value of each field is kept. After the hour it is never shown again, and it is deleted, usually within minutes and otherwise by a daily cleanup.
 - **CSV import.** Bring in last year's spreadsheet. Coppice guesses the columns, lets you fix the mapping, rejects rows it cannot use with a reason, and shows look-alike companies (same name or same website, in the file or already in Coppice) so a person decides what counts as a duplicate.
 - **Claims.** Before you reach out to a company, you claim it. Everyone can see who holds it and until when. The claim lapses if nothing is logged within the workspace's claim window (14 days unless an Owner changes it). Two officers pressing Claim at the same moment cannot both win. If your claim lapses and nobody has claimed it since, you can still log outreach on it, and logging claims it for you again. Once someone else claims it, your log is refused and nothing is saved.
@@ -76,7 +76,7 @@ All of these are off until an Owner switches AI on for the workspace in Settings
 - **Research briefs.** On a company page, "Who to contact" reads only web pages an Owner approved in Settings and lists official ways in (university relations, campus recruiting, giving programs). Every line quotes and links its page. Nothing reaches the company until someone adds a line to its notes. A brief can also list campus ties, red flags such as eligibility rules, an outreach hook, and a suggested ask that quotes one of the club's verified tier facts word for word.
 - **Prospect Scout.** "Find prospects" reads pages an Owner marked for Scout in Settings, such as other clubs' sponsor pages, and lists the companies they name (Gemini), each with the line that names it. Code keeps a suggestion only if that line is really on the page, leaves out companies the workspace already has, and drops any name that could be a person's. Nothing becomes a company until a member adds it through the normal Add form.
 - **Ask Coppice.** A question in plain English at `/<workspace>/ask`. Groq turns it into a small structured intent and code reads the answer from the workspace. Anything it proposes (claim, release, log, move a stage, set a follow-up date) is a confirm card that calls the same actions as the rest of the app. Four starter chips work without a Groq key.
-- **Monday brief.** A card at the top of the queue home with last week's numbers and the coming week's (overdue, due by Sunday, claims ending), counted by code. The first time anyone opens the queue in a week, one Groq call writes a few sentences around those numbers, and every number in them is a chip code wrote; a reply with a digit, a ranking word or contact details is refused. Under it, each person sees their own claims that end this week. Hidden when AI is off; about 4 calls a month, skipped when fewer than 20 of the workspace's calls are left.
+- **Monday brief.** A card at the top of the queue home with last week's numbers and the coming week's (overdue, due by Sunday, claims ending), counted by code. The first time anyone opens the queue in a week, one Groq call writes a few sentences around those numbers, and every number in them is a chip code wrote; a reply with a digit, a ranking word or contact details is refused. Under it, each person sees their own claims that end this week. Hidden when AI is off; about 4 AI credits a month, skipped when fewer than 20 of the workspace's AI credits are left.
 - **Explain these numbers and the Template Lab.** On the stats page, Gemini puts words around numbers the page already holds, and an Owner can ask for two or three variants of a template that each change one thing and run them as an experiment. Code checks every reply.
 - **Time Capsule cards and Ask the Archive.** Groq writes relationship-card bullets and answers questions from the workspace's notes. Each bullet or sentence is kept only if code finds the note's quote behind it.
 
@@ -187,7 +187,7 @@ The command prints a line that starts with `better-auth.session_token=`. In your
 SEED_OWNER_EMAIL=you@gmail.com npm run db:seed
 ```
 
-Add the same address to `WORKSPACE_CREATOR_EMAILS` if you also want to create your own workspace.
+Any signed-in person can create a workspace. Add an address to `WORKSPACE_CREATOR_EMAILS` to let it go past the limits on workspaces and AI described below.
 
 ### The demo data
 
@@ -255,6 +255,9 @@ Which provider gets what:
 
 - **Gemini** gets text that is not about your contacts, with emails and phone numbers masked: the fact sheet's PDF text, the drafter and claim checker (verified facts and template text, never contact names; the claim checker also gets the research brief items someone accepted for the company and a code-written history summary per board year with outreach and reply counts and the month of any move to Committed or Declined, never the notes field, note text or who did what; and an owner's Check with AI on one saved template, refused if the template holds an email address or phone number), Smart import's column and look-alike suggestions, the stats numbers and template text for Explain these numbers and the Template Lab (which also gets up to 40 verified facts), and the text of research pages an Owner approved, plus the verified facts that name a sponsorship tier or price, so a brief can suggest which tier to ask for, and for Prospect Scout the pages an Owner marked for Scout with their image descriptions. A name written in a packet, a template or on an approved page can still reach it. For research, code drops every passage that names a person before the brief is written, and Prospect Scout drops every suggestion that could be a person's name. Each feature has a main model and a fallback.
 - **Groq** gets anything that can hold a person's name or contact details, with emails and phone numbers masked: Smart import's free-text cells, Ask Coppice's question (with your last few questions, the company names it just showed you and your industry names), and the Time Capsule's cards and archive answers. The Monday brief on the queue home also goes to Groq, once per workspace a week: it sends the week's counts and the names of the templates the stats page rates best and worst, never a company, a person or a note.
+- **Overflow.** Gemini's free daily quota is shared by every workspace. When it runs out on a feature's models, the shorter Gemini features get one try on Groq with the same prompt: the drafter, the claim checker, Smart import's column and look-alike suggestions, the writing step of a research brief, Explain these numbers and the Template Lab (`OVERFLOW_FEATURES` in `lib/ai/client.ts`). Reading a packet, research pages and Scout pages is too long for Groq's free tier and never overflows. Nothing overflows from Groq to Gemini.
+
+Every refusal at a limit (the workspace's 30-day limit, a person's daily limit, the shared quota running out) writes a row in `AiLimitEvent`: which limit, which feature, who and when, at most one an hour for the same person, limit and feature, never the prompt. An owner whose workspace hit a limit sees "Need more?" in Settings and can say whether the club would pay for more; the answer is a row in the same table, and nothing is charged.
 
 If a change alters what reaches a provider, the privacy wording on the home page (`components/landing/copy.ts`) and in Settings changes in the same commit.
 
@@ -275,7 +278,7 @@ Set these in Vercel (names only):
 - `DATABASE_POOL_MAX` (optional): connections one server instance may hold, 1 to 50, default 5.
 - `BETTER_AUTH_SECRET` and `BETTER_AUTH_URL`: the secret, and the public site address. Assistant tokens are bound to `<BETTER_AUTH_URL>/api/mcp`.
 - `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
-- `WORKSPACE_CREATOR_EMAILS`: comma-separated addresses that may create workspaces.
+- `WORKSPACE_CREATOR_EMAILS`: comma-separated addresses that skip the limits of two owned workspaces and one workspace with AI on.
 - `GEMINI_API_KEY` and `GROQ_API_KEY` (both optional).
 - `CRON_SECRET` (optional): if set, only Vercel Cron, which sends it, may run the daily cleanup described below.
 
@@ -286,3 +289,7 @@ Vercel runs one cron a day (`vercel.json`): `/api/cron/purge-previous-versions` 
 ## Status
 
 The core workflow works end to end: import (with Smart import for messy notes), claims, the queue and board, the fact sheet, drafts, the claim checker, logging outreach, reply rates for each template with the Template Lab, research briefs from approved pages, Ask Coppice, and the Time Capsule with its handoff. Members can connect their own AI assistant, which can do most of what they can in the app. Coppice never sends email, takes payments or shows public sponsor pages. The runbook for the first pilot week with a real club is in `docs/PILOT_NOTES.md`.
+
+## License
+
+Copyright (c) 2026 Parth Kaushik. All rights reserved. The source is public for reference only. See `LICENSE`.

@@ -65,9 +65,9 @@ export const CODE_REPLIES: Record<StoredIntent["view"], string> = {
   companies: "Here are the companies that match.",
   company: "Here is that company.",
   plan: "Here is a plan.",
-  stats: "Here are your template stats.",
+  stats: "Here are your stats.",
   guide: "Here is what the Coppice guide says.",
-  none: "I can't help with that here. Try a starter instead.",
+  none: "We can't help with that here. Try a starter instead.",
 };
 
 const NOTE_INDUSTRY = "Coppice couldn't match that industry, so the list isn't filtered by it.";

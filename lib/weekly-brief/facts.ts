@@ -144,19 +144,39 @@ export function isQuiet(c: WeeklyCounts): boolean {
 // doesn't look like it missed this week's work.
 export function weeklyLines(c: WeeklyCounts, lastWeek?: string): string[] {
   const lines: string[] = [];
-  const last = lastWeek ? `Last week (${lastWeek})` : "Last week";
+  const last = lastWeek ? `Last week (${lastWeek}),` : "Last week";
   if (c.last.outreach === 0) lines.push(`${last} nobody logged outreach.`);
   else {
     lines.push(
       `${last} ${plural(c.last.members, "member", "members")} logged ${plural(c.last.outreach, "outreach entry", "outreach entries")} to ${plural(c.last.companies, "company", "companies")}, ${trendText(c.last.outreach, c.prev.outreach)}.`,
     );
   }
-  lines.push(
-    `${plural(c.last.answers, "company", "companies")} answered, ${formatCount(c.last.committed)} committed and ${formatCount(c.last.declined)} declined. ${plural(c.last.added, "company was", "companies were")} added.`,
-  );
-  lines.push(
-    `This week: ${plural(c.now.overdue, "follow-up is", "follow-ups are")} overdue, ${formatCount(c.now.dueThisWeek)} ${c.now.dueThisWeek === 1 ? "is" : "are"} due by Sunday, and ${plural(c.now.claimsEnding, "claim ends", "claims end")} by Sunday.`,
-  );
-  lines.push(`${plural(c.now.open, "company is", "companies are")} open, ${formatCount(c.now.liveClaims)} held by a claim and ${plural(c.now.freshLeads, "fresh lead", "fresh leads")} waiting.`);
+  // A clause whose count is zero says nothing, so it is left out ("0 claims end by Sunday").
+  const answers = andList([
+    c.last.answers > 0 ? `${plural(c.last.answers, "company", "companies")} answered` : null,
+    c.last.committed > 0 ? `${formatCount(c.last.committed)} committed` : null,
+    c.last.declined > 0 ? `${formatCount(c.last.declined)} declined` : null,
+  ]);
+  const added = c.last.added > 0 ? `${plural(c.last.added, "company was", "companies were")} added.` : null;
+  const second = [answers ? `${answers}.` : null, added].filter(Boolean).join(" ");
+  if (second) lines.push(second);
+  const coming = andList([
+    c.now.overdue > 0 ? `${plural(c.now.overdue, "follow-up is", "follow-ups are")} overdue` : null,
+    c.now.dueThisWeek > 0 ? `${formatCount(c.now.dueThisWeek)} ${c.now.dueThisWeek === 1 ? "is" : "are"} due by Sunday` : null,
+    c.now.claimsEnding > 0 ? `${plural(c.now.claimsEnding, "claim ends", "claims end")} by Sunday` : null,
+  ]);
+  lines.push(coming ? `This week: ${coming}.` : "Nothing is overdue or due this week.");
+  const open = andList([
+    `${plural(c.now.open, "company is", "companies are")} open`,
+    c.now.liveClaims > 0 ? `${formatCount(c.now.liveClaims)} ${c.now.liveClaims === 1 ? "is" : "are"} claimed` : null,
+    c.now.freshLeads > 0 ? `${plural(c.now.freshLeads, "fresh lead is", "fresh leads are")} waiting` : null,
+  ]);
+  lines.push(`${open}.`);
   return lines;
+}
+
+// "a, b and c", leaving out the empty ones.
+function andList(parts: (string | null)[]): string {
+  const kept = parts.filter((p): p is string => Boolean(p));
+  return kept.length <= 1 ? (kept[0] ?? "") : `${kept.slice(0, -1).join(", ")} and ${kept[kept.length - 1]}`;
 }

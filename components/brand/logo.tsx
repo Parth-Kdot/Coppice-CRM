@@ -1,44 +1,37 @@
 import type { SVGProps } from "react";
 
-// The Coppice mark: a low, wide cut stump seen from slightly above, two growth rings on its face,
-// three slender shoots from the rim with one or two leaves each. Moss ink, drawn line by line on its
-// own 48 px grid so it holds up small (the spine uses it at 40 px). The big engraved version is the
-// Stool in stool.tsx.
+// The Coppice mark: the coppice stool drawn solid so it holds up at favicon size. A low cut stump
+// with three pointed shoots growing up out of its cut face, drawn over the stump. The face is cut
+// out of the stump, so whatever sits behind the mark (paper, a moss tile) shows through, and the
+// whole mark takes the current text colour. The same drawing is the favicon and app icon (app/
+// icon.svg). The big engraved version is the Stool in stool.tsx.
 
 type MarkProps = Omit<SVGProps<SVGSVGElement>, "children"> & { size?: number; title?: string };
+
+const STUMP = "M92 330 C92 299 165 274 256 274 C347 274 420 299 420 330 C422 362 436 378 436 388 C436 419 355 444 256 444 C157 444 76 419 76 388 C76 378 90 362 92 330 Z M390 336 L390 339 L388 342 L385 345 L382 348 L377 350 L372 353 L366 356 L359 358 L351 360 L342 362 L333 364 L323 365 L313 367 L302 368 L291 369 L279 370 L268 370 L256 370 L244 370 L233 370 L221 369 L210 368 L199 367 L189 365 L179 364 L170 362 L161 360 L153 358 L146 356 L140 353 L135 350 L130 348 L127 345 L124 342 L122 339 L122 336 L122 333 L124 330 L127 327 L130 324 L135 322 L140 319 L146 316 L153 314 L161 312 L170 310 L179 308 L189 307 L199 305 L210 304 L221 303 L233 302 L244 302 L256 302 L268 302 L279 302 L291 303 L302 304 L313 305 L323 307 L333 308 L342 310 L351 312 L359 314 L366 316 L372 319 L377 322 L382 324 L385 327 L388 330 L390 333 Z";
+const SHOOTS = [
+  "M219 343 L219 338 L218 333 L218 328 L217 322 L216 317 L215 312 L214 307 L214 302 L213 296 L212 291 L210 286 L209 281 L208 276 L207 271 L206 266 L204 261 L203 256 L201 251 L200 246 L198 241 L197 236 L195 232 L194 227 L192 222 L190 217 L189 213 L187 208 L185 203 L184 199 L182 194 L180 190 L178 185 L176 181 L175 177 L173 172 L171 168 L169 164 L167 160 L166 156 L164 152 L137 128 L136 164 L138 168 L139 172 L141 176 L142 180 L144 184 L145 188 L146 192 L148 197 L149 201 L151 205 L152 210 L154 214 L155 219 L156 223 L158 228 L159 232 L160 237 L161 242 L163 246 L164 251 L165 256 L166 260 L167 265 L168 270 L169 274 L170 279 L171 284 L172 289 L172 294 L173 298 L174 303 L174 308 L175 312 L176 317 L176 322 L176 326 L177 331 L177 336 L177 340 L177 345 Z",
+  "M281 338 L281 330 L280 323 L280 315 L280 308 L280 300 L280 293 L279 285 L279 278 L279 270 L278 262 L278 255 L278 247 L278 240 L278 232 L277 225 L277 217 L277 210 L276 202 L276 195 L276 188 L276 180 L276 173 L275 166 L275 158 L275 151 L274 144 L274 137 L274 130 L274 123 L274 116 L273 110 L273 103 L273 96 L272 90 L272 83 L272 77 L272 70 L272 64 L271 58 L271 52 L256 19 L241 52 L241 58 L240 64 L240 70 L240 77 L240 83 L240 90 L239 96 L239 103 L239 110 L238 116 L238 123 L238 130 L238 137 L238 144 L237 151 L237 158 L237 166 L236 173 L236 180 L236 188 L236 195 L236 202 L235 210 L235 217 L235 225 L234 232 L234 240 L234 247 L234 255 L234 262 L233 270 L233 278 L233 285 L232 293 L232 300 L232 308 L232 315 L232 323 L231 330 L231 338 Z",
+  "M334 345 L334 341 L334 336 L334 332 L335 328 L335 324 L336 319 L336 315 L337 311 L337 306 L338 302 L339 298 L340 293 L340 289 L341 285 L342 280 L343 276 L344 272 L345 267 L346 263 L348 259 L349 254 L350 250 L351 246 L353 242 L354 237 L355 233 L357 229 L358 225 L359 221 L361 217 L362 213 L364 209 L365 205 L367 201 L368 197 L370 193 L371 189 L373 186 L374 182 L376 178 L376 142 L348 166 L347 170 L345 173 L343 177 L341 181 L339 185 L338 189 L336 193 L334 197 L332 201 L330 205 L329 209 L327 213 L325 218 L324 222 L322 226 L320 230 L319 235 L317 239 L316 244 L314 248 L313 253 L311 258 L310 262 L308 267 L307 271 L306 276 L305 281 L303 286 L302 290 L301 295 L300 300 L299 304 L298 309 L298 314 L297 319 L296 324 L295 328 L295 333 L294 338 L294 343 Z",
+];
 
 export function LogoMark({ size = 40, title, ...rest }: MarkProps) {
   return (
     <svg
       width={size}
       height={size}
-      viewBox="0 0 48 48"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={1.6}
-      strokeLinecap="round"
-      strokeLinejoin="round"
+      viewBox="40 18 432 432"
+      fill="currentColor"
       role={title ? "img" : undefined}
       aria-label={title}
       aria-hidden={title ? undefined : true}
       focusable="false"
       {...rest}
     >
-      {/* the stump: wall, face, two rings */}
-      <path d="M10.800 33.400v4.600c0 2.600 5.800 4.600 13.200 4.600s13.200-2 13.200-4.600v-4.600" />
-      <ellipse cx="24" cy="33.400" rx="13.200" ry="4.200" />
-      <ellipse cx="24.800" cy="33.200" rx="7.400" ry="2.100" strokeWidth={1.1} />
-      {/* shoots */}
-      <path d="M16.200 31.600C15.400 26.400 12.800 22.200 11.200 15.600" />
-      <path d="M24 29.800C24.600 23.400 23.200 16.200 25.200 7.400" />
-      <path d="M32 31.600C33 27.400 36 23.400 38 17.200" />
-      {/* leaves */}
-      <path d="M13.800 21.600c-3.600 0-5.600-1.800-6.200-4.800 3.600 0 5.600 1.800 6.200 4.800z" strokeWidth={1.2} />
-      <path d="M11.300 15.800c.2-3 2.200-4.800 5-5-.2 3-2.200 4.800-5 5z" strokeWidth={1.2} />
-      <path d="M24.200 19.800c3.200-.2 5.400-2 6-4.800-3.200.2-5.400 2-6 4.800z" strokeWidth={1.2} />
-      <path d="M25.200 7.600c-2.400-.4-3.800-2-4-4.200 2.400.3 3.800 2 4 4.200z" strokeWidth={1.2} />
-      <path d="M35.200 22.600c3.200.4 5.400-.8 6.400-3.600-3.200-.4-5.400.8-6.400 3.600z" strokeWidth={1.2} />
-      <path d="M38.100 17.400c-.4-3-2.400-4.600-5.200-4.600.4 3 2.400 4.600 5.200 4.600z" strokeWidth={1.2} />
+      <path d={STUMP} fillRule="evenodd" />
+      {SHOOTS.map((d) => (
+        <path key={d} d={d} />
+      ))}
     </svg>
   );
 }

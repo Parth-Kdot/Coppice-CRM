@@ -14,7 +14,7 @@ import { HourglassIcon, type HourglassFill } from "./icons";
 //
 // Rust always comes with words and a glass, never as a color alone, and never as a filled background.
 //
-// shortDue(days) is the compact wording for tight layouts: "Due today" | "9d late" | "In 3d".
+// shortDue(days) is the compact wording for tight layouts: "Due today" | "9d overdue" | "In 3d".
 
 export type OverdueLevel = "upcoming" | "today" | "late" | "overdue" | "long";
 
@@ -39,11 +39,11 @@ const FILL: Record<OverdueLevel, HourglassFill> = {
 export { overdueText };
 
 // The compact form for tight places (the queue between 760 and 1100 px, board slips): "Due today",
-// "9d late", "In 3d". Same `days` as overdueText (positive is overdue). Callers keep the full words,
+// "9d overdue", "In 3d". Same `days` as overdueText (positive is overdue). Callers keep the full words,
 // overdueText(days, dueOn), in sr-only text and in title=.
 export function shortDue(days: number): string {
   if (days === 0) return "Due today";
-  if (days > 0) return `${days}d late`;
+  if (days > 0) return `${days}d overdue`;
   return `In ${-days}d`;
 }
 
@@ -63,7 +63,7 @@ export function OverdueMark({
   size?: number;
   // The glass alone, for tight places that print the words elsewhere (the words stay in a title and for screen readers).
   iconOnly?: boolean;
-  // Also print shortDue ("9d late") in .lg-od-short. A layout that is tight shows it and makes the
+  // Also print shortDue ("9d overdue") in .lg-od-short. A layout that is tight shows it and makes the
   // full words (.lg-od-text) screen-reader only with CSS; the short form itself is never read aloud.
   short?: boolean;
   className?: string;

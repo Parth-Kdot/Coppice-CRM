@@ -34,7 +34,7 @@ export function AgentView({ catalog: c, onExit, parse = false }: { catalog: Agen
 
       <main className="ag-main">
         <h1 className="ag-h1 ag-line">
-          Interface removed. <span className="ag-count">{c.toolCount}</span> capabilities remain.
+          Coppice for AI agents: <span className="ag-count">{c.toolCount}</span> tools over MCP.
         </h1>
         <p className="ag-lede ag-line">{c.summary}</p>
 

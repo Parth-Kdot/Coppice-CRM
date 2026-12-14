@@ -4,8 +4,9 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { GoogleSignInButton } from "@/components/auth-buttons";
 import { SHOOTS_THREE, Stool } from "@/components/brand/stool";
+import { ErrorLine } from "@/components/ledger/shared";
 import { auth } from "@/lib/auth";
-import { workspaceRequestHref } from "@/lib/contact";
+import { isDemoEmail } from "@/lib/demo/create";
 import { safeNextPath } from "@/lib/validation";
 import "@/components/ledger/ledger.css";
 import "@/components/ledger/auth.css";
@@ -14,15 +15,18 @@ export const metadata: Metadata = { title: "Sign in" };
 
 // ?next= is the page someone opened while signed out (lib/authz.ts requireUser): a path on this
 // site only, checked again here, and handed to Google as the place to come back to.
+// A demo visitor (POST /try) is shown the page, so they can sign in with Google for real.
+// ?error= is set by Better Auth when a Google sign-in fails partway (lib/auth.ts, onAPIError).
 export default async function SignInPage({ searchParams }: PageProps<"/signin">) {
-  const next = safeNextPath((await searchParams).next) ?? "/workspaces";
+  const search = await searchParams;
+  const next = safeNextPath(search.next) ?? "/workspaces";
   const session = await auth.api.getSession({ headers: await headers() });
-  if (session) redirect(next);
+  if (session && !isDemoEmail(session.user.email)) redirect(next);
 
   return (
     <div className="lg-auth">
       <a className="lg-skip" href="#main">
-        Skip to the page
+        Skip to content
       </a>
       <div className="lg-auth-art" aria-hidden="true">
         <Stool shoots={SHOOTS_THREE} className="lg-auth-stool" />
@@ -30,24 +34,33 @@ export default async function SignInPage({ searchParams }: PageProps<"/signin">)
       </div>
       <main id="main" tabIndex={-1} className="lg-auth-main lg-page-enter">
         <h1 className="lg-auth-title">Coppice</h1>
-        <p className="lg-auth-sub">Your club&apos;s shared outreach book. Sign in with Google to open it.</p>
-        <GoogleSignInButton next={next} />
-        <p className="lg-auth-who">Joining your club? Use the Google email your workspace owner invited.</p>
+        <p className="lg-auth-sub">Sponsorship outreach tracking for student clubs. Sign in with Google to open your club&apos;s workspace or start one.</p>
+        <ErrorLine>{search.error ? "Sign-in didn't finish. Please try again." : null}</ErrorLine>
+        <GoogleSignInButton next={next} className="lg-auth-google" />
         <p className="lg-auth-who">
-          Starting a new club?{" "}
-          <a href={workspaceRequestHref()} className="lg-link lg-auth-tap">
-            Request a workspace
-          </a>
+          Coppice gets your name, email and profile picture from Google. Joining a club? Use the address your owner invited.
+        </p>
+        {/* A private copy of a made-up workspace, no sign-up (app/try/route.ts). */}
+        <form action="/try" method="post" className="lg-auth-who">
+          Not ready?{" "}
+          <button type="submit" className="lg-link lg-auth-tap lg-auth-try">
+            Try the demo workspace first
+          </button>
+        </form>
+        <p className="lg-auth-legal">
+          By signing in you agree to the{" "}
+          <Link href="/terms" className="lg-link lg-auth-tap">
+            Terms
+          </Link>{" "}
+          and{" "}
+          <Link href="/privacy" className="lg-link lg-auth-tap">
+            Privacy
+          </Link>
+          .
         </p>
         <nav aria-label="More" className="lg-auth-foot">
           <Link href="/" className="lg-link lg-auth-tap">
             Back to the home page
-          </Link>
-          <Link href="/privacy" className="lg-link lg-auth-tap">
-            Privacy
-          </Link>
-          <Link href="/terms" className="lg-link lg-auth-tap">
-            Terms
           </Link>
         </nav>
       </main>

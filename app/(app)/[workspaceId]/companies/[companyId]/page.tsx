@@ -15,11 +15,12 @@ import { LogHashFocus } from "@/components/ledger/company/log-hash-focus";
 import { PreviousVersions } from "@/components/ledger/company/previous-versions";
 import { AiOffNotice } from "@/components/ledger/ai-off-notice";
 import { LazyDisclosure } from "@/components/ledger/disclosure";
-import { ChevronLeftIcon, ReleaseIcon } from "@/components/ledger/icons";
+import { ChevronLeftIcon, HourglassIcon, ReleaseIcon } from "@/components/ledger/icons";
 import { LogOutreachForm } from "@/components/ledger/log-form";
 import { isLongOverdue, OverdueMark } from "@/components/ledger/overdue";
 import { RouteMap } from "@/components/ledger/route-map";
 import { BackToList } from "@/components/ledger/shell";
+import { isDemoWorkspace } from "@/lib/demo/create";
 import { isConfigured } from "@/lib/ai/client";
 import { aiUsage, DAILY_DRAFTS_PER_PERSON, draftsToday } from "@/lib/ai/run";
 import { requireMembershipOr404 } from "@/lib/authz";
@@ -134,7 +135,7 @@ export default async function CompanyPage({ params, searchParams }: PageProps<"/
   );
   const previous =
     !archived && versions.company.length > 0 ? (
-      <PreviousVersions items={versions.company} ids={{ workspaceId, companyId: company.id }} restore={restorePreviousVersion} boxed drawnAt={now.getTime()} defaultOpen={versions.mine} />
+      <PreviousVersions items={versions.company} ids={{ workspaceId, companyId: company.id }} restore={restorePreviousVersion} boxed drawnAt={now.getTime()} />
     ) : null;
   const closed = TERMINAL_STAGES.includes(company.stage);
   const claim = claimView(company, now, userId);
@@ -176,6 +177,14 @@ export default async function CompanyPage({ params, searchParams }: PageProps<"/
     <span>
       {STAGE_LABELS[company.stage]}
       {outcome ? ` ${day(outcome.changedAt)}` : ""}
+    </span>
+  ) : company.nextFollowUpAt && followDays !== null && followDays < 0 ? (
+    // Not due yet: one plain line, "Follow up Dec 16 (in 4 days)".
+    <span className="lg-cofollow" data-level="upcoming">
+      <HourglassIcon sand="empty" size={15} />
+      <span>
+        Follow up {day(company.nextFollowUpAt)} ({followDays === -1 ? "tomorrow" : `in ${-followDays} days`})
+      </span>
     </span>
   ) : company.nextFollowUpAt && followDays !== null ? (
     <span className="lg-cofollow">
@@ -238,20 +247,27 @@ export default async function CompanyPage({ params, searchParams }: PageProps<"/
     />
   );
 
-  // With AI off there is nothing to open: an owner gets one line with the way to turn it on, an
-  // officer (who can't) sees no AI section at all.
-  // The workspace's switch is read even when the server has no key, so "off" wins over "not set up".
-  const aiOff = showAi && !(ai?.enabled ?? (await workspaceRow(workspaceId)).aiEnabled);
-  const aiTools = !(showAi && (canDraft || researchOn)) ? null : aiOff ? (
-    isOwner ? (
-      <AiOffNotice isOwner workspaceId={workspaceId} lead="AI tools are off for this workspace." className="lg-hint lg-aitools-off" id="draft-email" />
+  // With no AI on the server everyone reads one line saying so. With the workspace's switch off there
+  // is nothing to open: an owner gets one line with the way to turn it on, an officer (who can't)
+  // sees no AI section at all.
+  const aiOff = showAi && configured && !(ai?.enabled ?? (await workspaceRow(workspaceId)).aiEnabled);
+  // A try-it copy shows no AI section when AI can't run, rather than a line that reads as broken.
+  const demoAiOff = !configured && (await isDemoWorkspace(workspaceId));
+  // The "AI is off" line only stands under a log form (you hold the company and could draft): on
+  // a company you don't hold it would float under the ticket with nothing it explains.
+  const aiTools = !(showAi && (canDraft || researchOn)) || demoAiOff ? null : !configured ? (
+    // Said once, to an owner who could act on it; an officer just doesn't see AI tools here.
+    isOwner && canLog ? <AiOffNotice isOwner workspaceId={workspaceId} className="lg-hint lg-aitools-off" id="draft-email" /> : null
+  ) : aiOff ? (
+    isOwner && canLog ? (
+      <AiOffNotice isOwner workspaceId={workspaceId} lead="AI drafting is off for this workspace." className="lg-hint lg-aitools-off" id="draft-email" />
     ) : null
   ) : (
     <LazyDisclosure summary="AI tools" className="lg-block lg-aitools" data-tour="ai-tools">
       {canDraft &&
         (!configured ? (
           <p id="draft-email" className="lg-hint">
-            AI drafting isn&apos;t set up on this server. Everything else here works without it.
+            AI drafting isn&apos;t available right now. Everything else here works without it.
           </p>
         ) : !ai?.enabled ? null : (
           <DraftPanel
@@ -310,14 +326,14 @@ export default async function CompanyPage({ params, searchParams }: PageProps<"/
   const outreachHint =
     archived || closed ? null : canLog ? (
       <>
-        You hold it.{" "}
+        It&apos;s yours.{" "}
         <a href="#log-outreach" className="lg-link">
           Log your first email or call
         </a>{" "}
-        once you have sent it.
+        after you send it.
       </>
     ) : claim === "theirs" ? (
-      `${company.claimedBy?.name ?? "Someone else"} holds it${company.claimExpiresAt ? ` until ${day(company.claimExpiresAt)}` : ""} and logs the outreach here.`
+      `Claimed by ${company.claimedBy?.name ?? "someone else"}${company.claimExpiresAt ? ` until ${day(company.claimExpiresAt)}` : ""}. They log the outreach here.`
     ) : (
       "Claim it, then log your first email or call."
     );
@@ -419,6 +435,7 @@ export default async function CompanyPage({ params, searchParams }: PageProps<"/
                 holderName={company.claimedBy?.name ?? null}
                 expiresAt={company.claimExpiresAt}
                 claimedVia={company.claimedVia}
+                now={now}
                 actions={{ claim: claimCompany, release: releaseClaim, forceRelease }}
               />
               {canLog && (
@@ -426,6 +443,18 @@ export default async function CompanyPage({ params, searchParams }: PageProps<"/
                 <Block id="log-outreach" title="Log outreach" data-tour="log-outreach" className="lg-logcard">
                   <LogOutreachForm workspaceId={workspaceId} companyId={company.id} action={logOutreach} today={today} templates={templates} settleInto="#outreach .lg-entries" />
                   <LogHashFocus />
+                </Block>
+              )}
+              {!canLog && !closed && claim !== "theirs" && (
+                // Nobody holds it: the log form's place shows what claiming opens, greyed, so the
+                // right page is never an empty column.
+                <Block title="Log outreach" className="lg-logcard lg-loglocked">
+                  <div className="lg-loglocked-fields" aria-hidden="true">
+                    <span>Email or call</span>
+                    <span>Date</span>
+                    <span className="lg-loglocked-wide">What happened</span>
+                  </div>
+                  <p className="lg-hint">Claim it to log your emails and calls here.</p>
                 </Block>
               )}
               {aiTools}

@@ -324,7 +324,7 @@ export function AskScreen({
         </div>
         {!groqConfigured && (
           <p id={`${hintId}-hint`} className="lg-hint">
-            Typed questions need a Groq key on this server. The starter chips still work.
+            Typed questions aren&apos;t available right now. The starter chips still work.
           </p>
         )}
       </form>

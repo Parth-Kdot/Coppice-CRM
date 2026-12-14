@@ -8,22 +8,28 @@ import { failure } from "@/lib/action-failure";
 import { requireUser } from "@/lib/authz";
 import { notFound } from "@/lib/messages";
 import { createWorkspaceSchema, invitationIdSchema, type ActionResult } from "@/lib/validation";
+import { OWNED_LIMIT_MESSAGE, createRefusal, undoCreateOverLimit } from "@/lib/workspace-rules";
 import { workspaceAlreadyJoined } from "@/lib/workspaces";
 
 export async function createWorkspace(_prev: ActionResult | null, form: FormData): Promise<ActionResult> {
-  await requireUser();
+  const user = await requireUser();
   const parsed = createWorkspaceSchema.safeParse({ name: form.get("name") });
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message };
+  // Said in our own words first; Better Auth checks the same rule again below.
+  const refusal = await createRefusal(user);
+  if (refusal) return { ok: false, error: refusal };
 
   let workspaceId: string;
   try {
-    // Better Auth checks allowUserToCreateOrganization (only listed emails may create a workspace) and makes the creator the owner.
+    // Better Auth checks allowUserToCreateOrganization (lib/workspace-rules.ts) and makes the creator the owner.
     // The slug is required by Better Auth but unused: we always look workspaces up by id.
     const workspace = await auth.api.createOrganization({
       body: { name: parsed.data.name, slug: randomUUID() },
       headers: await headers(),
     });
     workspaceId = workspace.id;
+    // Two creates at the same moment can both pass the check above; the extra one is undone.
+    if (await undoCreateOverLimit(user, workspaceId)) return { ok: false, error: OWNED_LIMIT_MESSAGE };
   } catch (e) {
     return failure(e);
   }

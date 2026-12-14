@@ -47,6 +47,17 @@ const pct = (x: number) => Math.round(x * 100);
 const DAYS = ["Sundays", "Mondays", "Tuesdays", "Wednesdays", "Thursdays", "Fridays", "Saturdays"] as const;
 // More dots than this stop reading as companies and start reading as texture.
 export const MAX_DOTS = 120;
+// Below this many outreach entries the year is too thin for a dozen story cards ("1 company,
+// 0% replied" reads as a judgement, not a story): the recap is one page that says it fills in.
+export const RECAP_MIN_ENTRIES = 20;
+// A thread this short is not a story.
+const MIN_THREAD = 3;
+
+// Whether the year has enough logged to tell as a story. The hero uses it too.
+export const recapReady = (recap: Recap) => !recap.empty && recap.team.outreachLogged >= RECAP_MIN_ENTRIES;
+
+// The reply rate as a whole percent, or null when there is nothing to show (no companies, or none replied).
+export const replyPct = (recap: Recap): number | null => (recap.story.replyRate === null || recap.story.companiesReplied === 0 ? null : pct(recap.story.replyRate));
 
 export function recapPages(recap: Recap): RecapPage[] {
   const { team, you, year, story } = recap;
@@ -63,8 +74,21 @@ export function recapPages(recap: Recap): RecapPage[] {
       },
     ];
   }
+  if (!recapReady(recap)) {
+    return [
+      {
+        key: "filling",
+        kind: "empty",
+        theme: "paper",
+        kicker: `Board of ${year.label}`,
+        value: "Your year fills in as you log",
+        word: true,
+        line: `${plural(team.outreachLogged, "outreach entry", "outreach entries")} so far. Once the team has logged ${RECAP_MIN_ENTRIES}, this turns into story cards about the year.`,
+      },
+    ];
+  }
   const month = team.busiestMonth ? monthName(team.busiestMonth.month) : null;
-  const rate = story.replyRate === null ? 0 : pct(story.replyRate);
+  const rate = replyPct(recap);
 
   const pages: RecapPage[] = [
     {
@@ -103,17 +127,20 @@ export function recapPages(recap: Recap): RecapPage[] {
     });
   }
 
-  pages.push({
-    key: "replies",
-    kind: "figure",
-    theme: "moss",
-    kicker: "The replies",
-    value: `${rate}%`,
-    line: `of this year's outreach got a reply: ${plural(team.repliesMarked, "reply", "replies")} from ${plural(story.companiesReplied, "company", "companies")}.`,
-    viz: { type: "ring", pct: rate },
-  });
+  // Replies are companies: one marked a reply or moved to Replied (lib/capsule/recap.ts repliedCompanies).
+  if (rate !== null) {
+    pages.push({
+      key: "replies",
+      kind: "figure",
+      theme: "moss",
+      kicker: "The replies",
+      value: `${rate}%`,
+      line: `of the companies contacted this year replied: ${n(story.companiesReplied)} of ${n(team.companiesContacted)}.`,
+      viz: { type: "ring", pct: rate },
+    });
+  }
 
-  if (team.longestThread) {
+  if (team.longestThread && team.longestThread.count >= MIN_THREAD) {
     pages.push({
       key: "longest",
       kind: "figure",
@@ -165,7 +192,7 @@ export function recapPages(recap: Recap): RecapPage[] {
           theme: "ink",
           kicker: "The best template",
           value: `${pct(team.bestTemplate.rate)}%`,
-          line: `${team.bestTemplate.name} got a reply on ${pct(team.bestTemplate.rate)}% of its counted sends this year.`,
+          line: `${team.bestTemplate.name} got a reply on ${pct(team.bestTemplate.rate)}% of its counted sends this board year.`,
           note: `${plural(team.bestTemplate.replies, "reply", "replies")} from ${plural(team.bestTemplate.counted, "counted send", "counted sends")}.`,
         }
       : {
@@ -175,70 +202,72 @@ export function recapPages(recap: Recap): RecapPage[] {
           kicker: "The best template",
           value: "Too early",
           word: true,
-          line: "to say which template is best this year. Template stats names one once the numbers can tell them apart.",
+          line: "to say which template is best this board year. Stats names one once the numbers can tell them apart.",
         },
   );
 
-  pages.push({
-    key: "wins",
-    kind: "figure",
-    theme: "rust",
-    kicker: "The ones that said yes",
-    value: n(team.companiesCommitted),
-    line:
-      team.companiesCommitted > 0
-        ? `${team.companiesCommitted === 1 ? "company" : "companies"} moved to Committed this year.`
-        : "companies moved to Committed this year. The open conversations are where next year's yes comes from.",
-    viz: story.wins.length > 0 ? { type: "names", names: story.wins.map((w) => w.name), more: Math.max(0, team.companiesCommitted - story.wins.length) } : undefined,
-  });
+  if (team.companiesCommitted > 0) {
+    pages.push({
+      key: "wins",
+      kind: "figure",
+      theme: "rust",
+      kicker: "The ones that said yes",
+      value: n(team.companiesCommitted),
+      line: `${team.companiesCommitted === 1 ? "company" : "companies"} moved to Committed this year.`,
+      viz: story.wins.length > 0 ? { type: "names", names: story.wins.map((w) => w.name), more: Math.max(0, team.companiesCommitted - story.wins.length) } : undefined,
+    });
+  }
 
-  pages.push({
-    key: "you",
-    kind: "figure",
-    theme: "wash",
-    kicker: "You",
-    value: n(you.outreachLogged),
-    line:
-      story.yourShare !== null && you.outreachLogged > 0
-        ? `${you.outreachLogged === 1 ? "outreach entry was" : "outreach entries were"} logged by you this year, ${pct(story.yourShare)}% of the team's.`
-        : `${you.outreachLogged === 1 ? "outreach entry was" : "outreach entries were"} logged by you this year.`,
-    viz: {
-      type: "tiles",
-      tiles: [
-        { label: you.repliesOnYours === 1 ? "reply on yours" : "replies on yours", value: n(you.repliesOnYours) },
-        { label: "you moved to Committed", value: n(you.committed) },
-        { label: you.holding === 1 ? "company yours right now" : "companies yours right now", value: n(you.holding) },
-      ],
-    },
-  });
+  // Zero tiles say nothing; the person's page shows only what they have.
+  const yourTiles = [
+    { label: you.repliesOnYours === 1 ? "reply on yours" : "replies on yours", value: you.repliesOnYours },
+    { label: "you moved to Committed", value: you.committed },
+    { label: you.holding === 1 ? "company yours right now" : "companies yours right now", value: you.holding },
+  ].filter((t) => t.value > 0);
+  if (you.outreachLogged > 0) {
+    pages.push({
+      key: "you",
+      kind: "figure",
+      theme: "wash",
+      kicker: "You",
+      value: n(you.outreachLogged),
+      line:
+        story.yourShare !== null && you.outreachLogged > 0
+          ? `${you.outreachLogged === 1 ? "outreach entry was" : "outreach entries were"} logged by you this year, ${pct(story.yourShare)}% of the team's.`
+          : `${you.outreachLogged === 1 ? "outreach entry was" : "outreach entries were"} logged by you this year.`,
+      viz: yourTiles.length > 0 ? { type: "tiles", tiles: yourTiles.map((t) => ({ label: t.label, value: n(t.value) })) } : undefined,
+    });
+  }
 
-  pages.push({
-    key: "next",
-    kind: "figure",
-    theme: "ink",
-    kicker: "What the next board picks up",
-    value: n(story.open),
-    line:
-      story.open === 1
-        ? "conversation is still open right now. The handoff passes it on with your notes."
-        : "conversations are still open right now. The handoff passes them on with your notes.",
-  });
+  if (story.open > 0) {
+    pages.push({
+      key: "next",
+      kind: "figure",
+      theme: "ink",
+      kicker: "What the next board picks up",
+      value: n(story.open),
+      line:
+        story.open === 1
+          ? "conversation is still open right now. The handoff passes it on with your notes."
+          : "conversations are still open right now. The handoff passes them on with your notes.",
+    });
+  }
 
   pages.push({
     key: "close",
     kind: "close",
     theme: "moss",
     kicker: `Board of ${year.label}`,
-    value: "That is the year",
+    value: "That’s your year",
     word: true,
     line: "Thank you for working the list. Everything the next board needs can be handed on below.",
     viz: {
       type: "tiles",
       tiles: [
-        { label: "companies", value: n(team.companiesContacted) },
+        { label: team.companiesContacted === 1 ? "company" : "companies", value: n(team.companiesContacted) },
         { label: "outreach", value: n(team.outreachLogged) },
-        { label: "reply rate", value: `${rate}%` },
-        { label: "committed", value: n(team.companiesCommitted) },
+        ...(rate !== null ? [{ label: "reply rate", value: `${rate}%` }] : []),
+        ...(team.companiesCommitted > 0 ? [{ label: "committed", value: n(team.companiesCommitted) }] : []),
         ...(month ? [{ label: "busiest month", value: month }] : []),
         ...(team.bestTemplate ? [{ label: "best template", value: team.bestTemplate.name }] : []),
       ],

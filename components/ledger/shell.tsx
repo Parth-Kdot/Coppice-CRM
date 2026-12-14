@@ -17,7 +17,7 @@ import "./shell.css";
 // switcher, and the search that opens the palette); and the page. Feedback is written in a fixed
 // lane at the bottom that is empty when idle. On a phone the spine gives way to a bottom bar:
 // Queue, Board, Search, + Add (Add a company and the Add group) and More (the account, then the
-// Insights and Setup groups). A company page lights the list tab you came from (queue or board).
+// Insights and Setup groups). A company page lights Board, the list of every company.
 
 type Screen = "queue" | "board" | "company" | "newCompany" | "import" | "prospects" | "facts" | "stats" | "ask" | "capsule" | "settings" | "other";
 
@@ -136,26 +136,29 @@ function navGroups({ askOn, scoutOn }: { askOn: boolean; scoutOn: boolean }): Na
       key: "insights",
       label: "Insights",
       items: [
-        { key: "stats", label: "Stats", name: "Template stats", path: "/stats", icon: <StatsIcon />, tour: "nav-stats" },
+        { key: "stats", label: "Stats", name: "Stats", path: "/stats", icon: <StatsIcon />, tour: "nav-stats" },
         ...(askOn ? [{ key: "ask" as const, label: "Ask", name: "Ask Coppice", path: "/ask", icon: <AiDraftIcon />, tour: "nav-ask" }] : []),
         { key: "capsule", label: "Capsule", name: "Time Capsule", path: "/capsule", icon: <CapsuleIcon />, tour: "nav-capsule" },
       ],
     },
     {
       key: "setup",
-      label: "Setup",
+      // The same word for owners and officers: the workspace's own pages, whoever can change them.
+      label: "Workspace",
       items: [
-        { key: "facts", label: "Facts", name: "Facts", path: "/facts", icon: <FactsIcon />, tour: "nav-facts" },
+        { key: "facts", label: "Fact sheet", name: "Fact sheet", path: "/facts", icon: <FactsIcon />, tour: "nav-facts" },
         { key: "settings", label: "Settings", name: "Settings", path: "/settings", icon: <SettingsIcon />, tour: "nav-settings" },
       ],
     },
   ];
 }
 
-// The spine tab a screen lights. A company page and the Add a company form light the list you
-// came from (Queue or Board), since neither has a spine tab of its own.
-function litTab(screen: Screen, listTab: ListTab): Screen {
-  return screen === "company" || screen === "newCompany" ? listTab : screen;
+// The spine tab a screen lights. A company page and the Add a company form have no tab of their
+// own, so they always light Board, the page that lists every company: the same tab whichever page
+// (Queue, Stats, search) the company was opened from, and the same on the server's first render as
+// after it. The page's own "Back to" link still goes back to the list you came from.
+function litTab(screen: Screen): Screen {
+  return screen === "company" || screen === "newCompany" ? "board" : screen;
 }
 
 // A tab dims and pulses while its page is on the way (useLinkStatus), so a slow click is never silent.
@@ -165,7 +168,15 @@ function TabPending() {
 }
 
 // The spine: every group, the first without a heading (Queue and Board need no introduction).
-function SpineTabs({ workspaceId, groups, lit }: { workspaceId: string; groups: NavGroup[]; lit: Screen }) {
+// `onTab`: the page shown is the lit tab's own page (false on a company page, which lights Board
+// without being it, so aria-current never says "Board" there).
+function SpineTabs({ workspaceId, groups, lit, onTab = true }: { workspaceId: string; groups: NavGroup[]; lit: Screen; onTab?: boolean }) {
+  // The tab just clicked lights at once, before its page arrives, so the click is never silent and
+  // the spine agrees with the skeleton that shows. It holds only while the address is the one it was
+  // clicked on: once the new page's address lands, the real tab takes over.
+  const pathname = usePathname();
+  const [going, setGoing] = useState<{ key: string; from: string } | null>(null);
+  const shown = going && going.from === pathname ? going.key : lit;
   return (
     <div className="lg-tabs">
       {groups.map((group) => {
@@ -183,9 +194,15 @@ function SpineTabs({ workspaceId, groups, lit }: { workspaceId: string; groups: 
                   <Link
                     href={`/${workspaceId}${item.path}`}
                     className="lg-tab"
-                    aria-current={lit === item.key ? "page" : undefined}
+                    aria-current={lit === item.key && onTab ? "page" : undefined}
+                    data-lit={shown === item.key || undefined}
+                    data-dim={(shown !== lit && lit === item.key) || undefined}
                     aria-label={item.name === item.label ? undefined : item.name}
                     data-tour={item.tour}
+                    onClick={(event) => {
+                      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                      if (item.key !== lit) setGoing({ key: item.key, from: pathname });
+                    }}
                   >
                     {item.icon}
                     <span className="lg-tab-label">{item.label}</span>
@@ -310,7 +327,6 @@ function PhoneTabs({
   workspaceId,
   workspaceName,
   screen,
-  listTab,
   groups,
   me,
   accountItems,
@@ -318,7 +334,6 @@ function PhoneTabs({
   workspaceId: string;
   workspaceName: string;
   screen: Screen;
-  listTab: ListTab;
   groups: NavGroup[];
   me: Me;
   accountItems?: ReactNode;
@@ -337,8 +352,8 @@ function PhoneTabs({
   const addButton = useRef<HTMLButtonElement>(null);
   const moreButton = useRef<HTMLButtonElement>(null);
   const href = (path: string) => `/${workspaceId}${path}`;
-  // The bar lights the list a company page came from; the Add a company form lights Add instead.
-  const lit = screen === "newCompany" ? screen : litTab(screen, listTab);
+  // The bar lights Board on a company page; the Add a company form lights Add instead.
+  const lit = screen === "newCompany" ? screen : litTab(screen);
   const group = (key: NavGroup["key"]) => groups.find((g) => g.key === key) as NavGroup;
   const [queueTab, boardTab] = group("work").items;
 
@@ -369,7 +384,7 @@ function PhoneTabs({
       <Link
         href={href(tab.path)}
         className="lg-tabbar-item"
-        // A company page is not the Queue or the Board: the list it came from is only outlined
+        // A company page is not the Board: the Board tab is only outlined
         // (data-from), so the bar never says you are on the queue while you are on a company.
         aria-current={lit === tab.key && screen !== "company" ? "page" : undefined}
         data-from={lit === tab.key && screen === "company" ? "" : undefined}
@@ -490,6 +505,9 @@ export type ShellProps = {
   workspaces: WorkspaceChoice[];
   // "2026-27": the board year the book is for, printed after the workspace name like a volume.
   volume?: string;
+  // One of the try-it copies (lib/demo/create.ts): a strip over every page says so, and a small
+  // "Demo" mark sits after the name.
+  demo?: boolean;
   me: Me;
   // Drawn after the shell, inside the palette's provider (the onboarding tour).
   overlay?: ReactNode;
@@ -503,11 +521,12 @@ export type ShellProps = {
   children: ReactNode;
 };
 
-export function WorkspaceShell({ workspaceId, workspaceName, workspaces, volume, me, overlay, accountItems, askOn = false, scoutOn = false, children }: ShellProps) {
+export function WorkspaceShell({ workspaceId, workspaceName, workspaces, volume, demo = false, me, overlay, accountItems, askOn = false, scoutOn = false, children }: ShellProps) {
   const pathname = usePathname();
   const screen = screenOf(pathname, workspaceId);
-  const listTab = useListTab(screen);
-  const lit = litTab(screen, listTab);
+  // Remembers the list last shown, for a company page's "Back to" link (BackToList).
+  useListTab(screen);
+  const lit = litTab(screen);
   const groups = navGroups({ askOn, scoutOn });
   const queueHref = `/${workspaceId}`;
   useFocusHeadingOnRouteChange(pathname);
@@ -516,7 +535,7 @@ export function WorkspaceShell({ workspaceId, workspaceName, workspaces, volume,
     <PaletteProvider workspaceId={workspaceId} askOn={askOn} scoutOn={scoutOn}>
       <div className="lg-shell">
         <a className="lg-skip" href="#main">
-          Skip to the page
+          Skip to content
         </a>
 
         <nav className="lg-spine" aria-label="Workspace">
@@ -525,13 +544,22 @@ export function WorkspaceShell({ workspaceId, workspaceName, workspaces, volume,
               <LogoMark size={44} />
             </Link>
           </div>
-          <SpineTabs workspaceId={workspaceId} groups={groups} lit={lit} />
+          <SpineTabs workspaceId={workspaceId} groups={groups} lit={lit} onTab={screen !== "company" && screen !== "newCompany"} />
           <UserMenu me={me} placement="spine" extraItems={accountItems} />
         </nav>
 
-        <PhoneTabs workspaceId={workspaceId} workspaceName={workspaceName} screen={screen} listTab={listTab} groups={groups} me={me} accountItems={accountItems} />
+        <PhoneTabs workspaceId={workspaceId} workspaceName={workspaceName} screen={screen} groups={groups} me={me} accountItems={accountItems} />
 
         <div className="lg-pagecol">
+          {demo && (
+            // Every page of a try-it copy says so, on a phone too, with the way to a real workspace.
+            <div className="lg-demo-strip" role="note">
+              <p>Demo workspace with made-up companies. Nothing here is kept.</p>
+              <Link href="/signin" className="lg-demo-strip-link">
+                Sign in with Google to start yours
+              </Link>
+            </div>
+          )}
           <header className="lg-head">
             <div className="lg-bar">
               <Link href={queueHref} className="lg-bar-mark" aria-label="Coppice, back to the queue">
@@ -542,7 +570,9 @@ export function WorkspaceShell({ workspaceId, workspaceName, workspaces, volume,
             <div className="lg-head-line">
               <div className="lg-book">
                 <WorkspaceSwitcher current={workspaceId} name={workspaceName} workspaces={workspaces} />
-                {volume && <span className="lg-book-volume">Volume {volume}</span>}
+                {volume && <span className="lg-book-volume">Board year {volume}</span>}
+                {demo && <span className="lg-book-demo">Demo</span>}
+                <span id="lg-tour-slot" className="lg-tour-slot" />
               </div>
               <SearchBar />
             </div>

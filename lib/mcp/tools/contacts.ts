@@ -1,11 +1,11 @@
-import { emailDomainTypo } from "@/lib/duplicates";
+import { emailDomainTypo, freeMailTypo } from "@/lib/duplicates";
 import type { z } from "zod";
 import { addContact, removeContact, updateContact } from "@/lib/companies";
 import { withTenant } from "@/lib/db";
 import { deleteFact, deleteFactSheet } from "@/lib/facts";
 import { notFoundMessage } from "@/lib/messages";
 import { contactFieldsSchema, type mcpDeletePermanentlySchema, type mcpSaveContactSchema } from "@/lib/validation";
-import { confirmNeeded, confirmNeededLater, fail, formCheck, fromResult, ok, openCompany, openWorkspace, recordActivity, type McpPrincipal, type ToolResult } from "./shared";
+import { confirmNeeded, confirmNeededLater, fail, formCheck, fromResult, ok, openCompany, openWorkspace, recordActivity, untrusted, type McpPrincipal, type ToolResult, type Untrusted } from "./shared";
 
 // Group P, contacts: add or change a contact, and the one tool for every permanent delete. A
 // contact lives under a company, so both tools check the company first: it must be in the
@@ -97,8 +97,12 @@ export async function deletePermanentlyTool(principal: McpPrincipal, args: z.inf
   });
 }
 
-// A warning, never a refusal: the email's domain is a letter or two off the company's website.
-function typoWarning(email: string | null, website: string | null): { warning?: string } {
+// A warning, never a refusal: the email's domain is a letter or two off the company's website, or
+// off a free-mail domain ("gmial.com", "gmail.con"). The website was typed by a member, so it is
+// returned wrapped, never inside the warning's own words.
+function typoWarning(email: string | null, website: string | null): { warning?: string; websiteDomain?: Untrusted; likelyDomain?: string } {
   const site = emailDomainTypo(email, website);
-  return site ? { warning: `The email's domain is close to the company's website, ${site}, but not the same. Check it isn't a typo.` } : {};
+  if (site) return { warning: "The email's domain is close to the company's website (websiteDomain) but not the same. Check it isn't a typo.", websiteDomain: untrusted(site) };
+  const likely = freeMailTypo(email);
+  return likely ? { warning: `The email's domain looks like a typo of ${likely}. Check it with the person; it was saved as typed.`, likelyDomain: likely } : {};
 }

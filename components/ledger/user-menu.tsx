@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useId, useRef, useState, type FocusEvent, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type FocusEvent, type KeyboardEvent, type ReactNode } from "react";
 import { SignOutButton } from "@/components/auth-buttons";
 import { EmailText } from "./email-text";
 
@@ -21,10 +21,12 @@ export const initialsOf = (name: string) =>
     .map((part) => part[0]?.toUpperCase())
     .join("") || "?";
 
-// "Owner · claims last 14 days"
+// The menu's rows, in order: its links and buttons.
+const menuRows = (root: HTMLElement | null): HTMLElement[] => [...(root?.querySelectorAll<HTMLElement>(".lg-menu .lg-menu-item") ?? [])];
+
+// "Owner": just the role. The claim window has its own line in Settings.
 function roleLine(me: Me): string | null {
-  const parts = [me.roleLabel, me.claimWindowDays ? `claims last ${me.claimWindowDays} ${me.claimWindowDays === 1 ? "day" : "days"}` : null].filter(Boolean);
-  return parts.length ? parts.join(" · ") : null;
+  return me.roleLabel;
 }
 
 export function UserMenu({ me, placement, extraItems }: { me: Me; placement: "spine" | "header"; extraItems?: ReactNode }) {
@@ -38,7 +40,7 @@ export function UserMenu({ me, placement, extraItems }: { me: Me; placement: "sp
     const onDown = (event: MouseEvent) => {
       if (wrap.current && !wrap.current.contains(event.target as Node)) setOpen(false);
     };
-    const onKey = (event: KeyboardEvent) => {
+    const onKey = (event: globalThis.KeyboardEvent) => {
       if (event.key === "Escape") {
         setOpen(false);
         button.current?.focus();
@@ -51,6 +53,38 @@ export function UserMenu({ me, placement, extraItems }: { me: Me; placement: "sp
       document.removeEventListener("keydown", onKey);
     };
   }, [open]);
+
+  // Arrow keys: ArrowDown on the button opens the menu on its first row; inside, ArrowDown and
+  // ArrowUp move between the rows (wrapping), Home and End go to the first and last.
+  const focusRow = useRef<"first" | "last" | null>(null);
+  useEffect(() => {
+    if (!open || !focusRow.current) return;
+    const rows = menuRows(wrap.current);
+    (focusRow.current === "first" ? rows[0] : rows[rows.length - 1])?.focus();
+    focusRow.current = null;
+  }, [open]);
+  const onButtonKey = (event: KeyboardEvent<HTMLButtonElement>) => {
+    if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+    event.preventDefault();
+    const where = event.key === "ArrowDown" ? "first" : "last";
+    if (open) {
+      const rows = menuRows(wrap.current);
+      (where === "first" ? rows[0] : rows[rows.length - 1])?.focus();
+      return;
+    }
+    focusRow.current = where;
+    setOpen(true);
+  };
+  const onMenuKey = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
+    const rows = menuRows(wrap.current);
+    if (rows.length === 0) return;
+    event.preventDefault();
+    const at = rows.indexOf(document.activeElement as HTMLElement);
+    const next =
+      event.key === "Home" ? 0 : event.key === "End" ? rows.length - 1 : event.key === "ArrowDown" ? (at + 1) % rows.length : (at - 1 + rows.length) % rows.length;
+    rows[next]?.focus();
+  };
 
   const onBlur = (event: FocusEvent<HTMLDivElement>) => {
     const next = event.relatedTarget as Node | null;
@@ -69,13 +103,14 @@ export function UserMenu({ me, placement, extraItems }: { me: Me; placement: "sp
         title={`${me.name}: account menu`}
         data-tour="account-menu"
         onClick={() => setOpen((v) => !v)}
+        onKeyDown={onButtonKey}
       >
         {/* The initials are a picture of the person; screen readers hear the full name instead. */}
         <span aria-hidden="true">{initialsOf(me.name)}</span>
         <span className="lg-sr">{`${me.name}${me.roleLabel ? `, ${me.roleLabel}` : ""}. Account menu`}</span>
       </button>
       {open && (
-        <div id={`${id}-menu`} className={`lg-menu ${placement === "spine" ? "lg-menu-spine" : "lg-menu-header"}`}>
+        <div id={`${id}-menu`} className={`lg-menu ${placement === "spine" ? "lg-menu-spine" : "lg-menu-header"}`} onKeyDown={onMenuKey}>
           <UserMenuPanel me={me} onClose={() => setOpen(false)} extraItems={extraItems} />
         </div>
       )}
@@ -119,7 +154,7 @@ export function UserMenuPanel({
           </div>
         )}
         {showSwitch && (
-          <Link href="/workspaces" className="lg-menu-item" onClick={onClose}>
+          <Link href="/workspaces?list=1" className="lg-menu-item" onClick={onClose}>
             Switch workspace
           </Link>
         )}
@@ -130,22 +165,26 @@ export function UserMenuPanel({
 }
 
 // The onboarding tours in the account menu (desktop popover and the phone's account row): replay
-// the basics, and the optional AI tour, marked "recommended" with a small dot until it is taken.
-// Each asks for its tour with ?tour= on the current page; tour-gate.tsx reads it and removes it.
-export function TourMenuItems({ aiRecommended }: { aiRecommended: boolean }) {
+// the intro tour, and the optional AI tour, marked "recommended" with a small dot until it is taken.
+// The AI tour is left out while AI is off or unavailable here, since its cards would be about
+// features nobody can use. Each asks for its tour with ?tour= on the current page; tour-gate.tsx
+// reads it and removes it.
+export function TourMenuItems({ aiOn, aiRecommended }: { aiOn: boolean; aiRecommended: boolean }) {
   const pathname = usePathname();
   return (
     <>
       <Link href={`${pathname}?tour=basics`} className="lg-menu-item" data-tour="replay-basics">
-        Replay the basics
+        Replay the intro tour
       </Link>
-      <Link href={`${pathname}?tour=ai`} className="lg-menu-item" data-tour="replay-ai">
-        <span>
-          AI tour
-          {aiRecommended && <span className="lg-menu-hint"> · recommended</span>}
-        </span>
-        {aiRecommended && <span className="lg-menu-dot" aria-hidden="true" />}
-      </Link>
+      {aiOn && (
+        <Link href={`${pathname}?tour=ai`} className="lg-menu-item" data-tour="replay-ai">
+          <span>
+            AI tour
+            {aiRecommended && <span className="lg-menu-hint"> · recommended</span>}
+          </span>
+          {aiRecommended && <span className="lg-menu-dot" aria-hidden="true" />}
+        </Link>
+      )}
     </>
   );
 }

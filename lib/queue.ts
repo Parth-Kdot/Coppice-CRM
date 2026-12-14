@@ -31,6 +31,7 @@ export const NOTE_CHARS = 200;
 const ROW = {
   id: true,
   name: true,
+  stage: true,
   nextFollowUpAt: true,
   // Read only, for the claim badge; liveness is decided against `now` by claimState().
   claimedById: true,
@@ -98,6 +99,23 @@ const needsOwnerWhere = (tenant: Tenant, now: Date): Prisma.CompanyWhereInput =>
   ],
 });
 
+// The same "Needs an owner" list for assistants (get_follow_up_queue), which have no home screen.
+export async function getNeedsOwner(tenant: Tenant, now: Date, take: number): Promise<{ count: number; rows: NotDueRow[] }> {
+  return withTenant(tenant, async (tx) => {
+    const count = await tx.company.count({ where: needsOwnerWhere(tenant, now) });
+    const rows =
+      count > 0
+        ? await tx.company.findMany({
+            where: needsOwnerWhere(tenant, now),
+            select: { id: true, name: true, stage: true, nextFollowUpAt: true },
+            orderBy: [{ nextFollowUpAt: { sort: "asc", nulls: "last" } }, { name: "asc" }, { id: "asc" }],
+            take,
+          })
+        : [];
+    return { count, rows };
+  });
+}
+
 export type QueueGroup = { rows: QueueRow[]; count: number };
 // A company you hold that is not due yet, for the short list under Yours.
 export type NotDueRow = { id: string; name: string; stage: Stage; nextFollowUpAt: Date | null };
@@ -117,6 +135,10 @@ export type QueueHome = {
   // Replied or In conversation companies nobody holds, not due yet (needsOwnerWhere), and the first of them.
   needsOwner: number;
   needsOwnerRows: NotDueRow[];
+  // Open companies with a follow-up still to come (anyone's), and the soonest date, so an empty
+  // queue can say when work comes back (after an import, say) instead of looking finished. Only
+  // counted when nothing is due; zero otherwise.
+  upcoming: { count: number; first: Date | null };
 };
 
 export const clampUpto = (upto: number | null | undefined): number =>
@@ -165,8 +187,19 @@ export async function getQueueHome(tenant: Tenant, options: { upto?: number | nu
           })
         : [];
 
+    // Asked only when nothing is due (the only time the queue shows it), in one query.
+    const nothingDue = yoursCount + grabsCount + heldCount === 0;
+    const upcoming = nothingDue
+      ? await tx.company.aggregate({
+          where: { ...open(tenant.workspaceId), nextFollowUpAt: { gt: now } },
+          _count: { _all: true },
+          _min: { nextFollowUpAt: true },
+        })
+      : null;
+
     return {
       now,
+      upcoming: { count: upcoming?._count._all ?? 0, first: upcoming?._min.nextFollowUpAt ?? null },
       yours: { rows: yoursRows, count: yoursCount },
       grabs: { rows: grabsRows, count: grabsCount },
       heldByOthers: { rows: heldRows.map((r) => ({ ...r, lastNote: null })), count: heldCount },
@@ -179,7 +212,7 @@ export async function getQueueHome(tenant: Tenant, options: { upto?: number | nu
   });
 }
 
-export type FreshLead = Prisma.CompanyGetPayload<{ select: typeof ROW & { industry: true } }>;
+export type FreshLead = Prisma.CompanyGetPayload<{ select: typeof ROW & { industry: true; notes: true } }>;
 
 // One page of fresh leads, newest first. `more` says whether another page exists below the cap.
 // `free` leaves out the ones you hold too, as the queue's list does (they are under Yours there).
@@ -194,7 +227,7 @@ export async function getFreshLeads(
   const rows = await withTenant(tenant, (tx) =>
     tx.company.findMany({
       where: options.free ? freeFreshWhere(tenant, at) : freshWhere(tenant, at),
-      select: { ...ROW, industry: true },
+      select: { ...ROW, industry: true, notes: true },
       orderBy: [{ createdAt: "desc" }, { id: "asc" }],
       skip,
       take: FRESH_PAGE + 1,

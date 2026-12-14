@@ -39,7 +39,7 @@ export function PublishedCapsule({ workspaceId, view, playbook }: { workspaceId:
                   <StageChip stage={card.stage} />
                 </div>
                 <FactsLine facts={card.facts} />
-                <Bullets bullets={card.bullets} workspaceId={workspaceId} companyId={card.companyId} />
+                <Bullets bullets={card.bullets} notes={card.notes} workspaceId={workspaceId} companyId={card.companyId} />
               </li>
             ))}
           </ShowMore>
@@ -47,7 +47,7 @@ export function PublishedCapsule({ workspaceId, view, playbook }: { workspaceId:
       ))}
       {playbook && (
         <Disclosure summary="Playbook" className="lg-cap-more">
-          <p className="lg-hint">Made from this board year&apos;s numbers, the same ones Template stats shows. No AI.</p>
+          <p className="lg-hint">Made from this board year&apos;s numbers, the same ones Stats shows. No AI.</p>
           <PlaybookView playbook={playbook} />
         </Disclosure>
       )}

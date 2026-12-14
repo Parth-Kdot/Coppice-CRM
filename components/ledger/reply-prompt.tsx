@@ -143,10 +143,10 @@ export function ReplyPrompt({ workspaceId, companyId, companyName, choices, onDo
         </h2>
         <p className="lg-hint">
           {declined
-            ? `If ${companyName} wrote back to say no, pick the entry they answered, so template stats count it. If they never answered, skip.`
+            ? `If ${companyName} wrote back to say no, pick the entry they answered, so Stats counts it. If they never answered, skip.`
             : only
-              ? `${companyName} answered. Was it this one? Template stats count it.`
-              : `${companyName} answered. Pick the entry they replied to, so template stats count it.`}
+              ? `${companyName} answered. Was it this one? Stats counts it.`
+              : `${companyName} answered. Pick the entry they replied to, so Stats counts it.`}
         </p>
         <fieldset className="lg-replyask-list">
           <legend className="lg-sr">Outreach on {companyName}, newest first</legend>

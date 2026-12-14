@@ -28,12 +28,13 @@ type SeedClaim = { kind: "free" } | { kind: "mine"; inDays: number } | { kind: "
 type SeedRow = Omit<MiniRow, "claim" | "dueOn"> & { claim: SeedClaim };
 
 // Due soonest first, the way the queue sorts. Rows run from long overdue down to upcoming, and one
-// company has not answered two emails. Claims run at most 14 days, the claim window.
+// company has not answered two emails. Claims run at most 14 days, the claim window. The third row
+// is the visitor's own claim, so the hero window, which shows three rows whole, always includes it.
 const SEED: SeedRow[] = [
   { id: "midland", name: "Midland Tool and Die", stage: "CONTACTED", days: 14, claim: { kind: "free" }, note: "Two emails, no reply yet." },
   { id: "harlan", name: "Harlan Credit Union", stage: "IN_CONVERSATION", days: 9, claim: { kind: "theirs", who: "Priya R.", inDays: 3 }, note: "Asked for a call next week." },
-  { id: "lakeshore", name: "Lakeshore Printing", stage: "CONTACTED", days: 6, claim: { kind: "free" }, note: "Left a voicemail at the front desk." },
-  { id: "dunmore", name: "Dunmore Engineering", stage: "REPLIED", days: 3, claim: { kind: "mine", inDays: 14 }, note: "Dana wants the deck before Friday." },
+  { id: "dunmore", name: "Dunmore Engineering", stage: "REPLIED", days: 6, claim: { kind: "mine", inDays: 14 }, note: "Dana wants the deck before Friday." },
+  { id: "lakeshore", name: "Lakeshore Printing", stage: "CONTACTED", days: 3, claim: { kind: "free" }, note: "Left a voicemail at the front desk." },
   { id: "calloway", name: "Calloway Foods", stage: "CONTACTED", days: 1, claim: { kind: "theirs", who: "Marcus W.", inDays: 9 }, note: "Intro sent on LinkedIn." },
   { id: "westgate", name: "Westgate Dental", stage: "CONTACTED", days: 0, claim: { kind: "free" }, note: "Office manager is back Monday." },
   { id: "tricounty", name: "Tri-County Electric", stage: "IN_CONVERSATION", days: -3, claim: { kind: "free" }, note: "Sent last year's sponsor list." },

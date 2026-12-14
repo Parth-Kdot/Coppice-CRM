@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { failure } from "@/lib/action-failure";
 import { requireMembership } from "@/lib/authz";
+import { refuseInDemo } from "@/lib/demo/create";
 import type { ImportResult } from "@/lib/csv";
 import { readFile } from "@/lib/csv-file";
 import * as smart from "@/lib/smart-import";
@@ -19,6 +20,7 @@ export async function suggestColumns(_prev: ActionResult<smart.ColumnSuggestion>
 
   try {
     const { userId } = await requireMembership(workspaceId);
+    await refuseInDemo(workspaceId);
     const text = await readFile(form);
     if (!text.ok) return text;
     return await smart.suggestColumns({ userId, workspaceId }, text.data);
@@ -39,6 +41,7 @@ export async function startSmartRead(_prev: ActionResult<smart.SmartStart> | nul
 
   try {
     const { userId } = await requireMembership(workspaceId);
+    await refuseInDemo(workspaceId);
     const text = await readFile(form);
     if (!text.ok) return text;
     return await smart.startSmartRead({ userId, workspaceId }, text.data, choices);
@@ -54,6 +57,7 @@ export async function readSmartChunk(_prev: smart.SmartChunkResult | null, form:
 
   try {
     const { userId } = await requireMembership(workspaceId);
+    await refuseInDemo(workspaceId);
     const text = await readFile(form);
     if (!text.ok) return { ...text, rateLimited: false };
     return await smart.readSmartChunk({ userId, workspaceId }, text.data, sessionId, index);
@@ -76,6 +80,7 @@ export async function runSmartImport(_prev: ActionResult<ImportResult> | null, f
 
   try {
     const { userId } = await requireMembership(workspaceId);
+    await refuseInDemo(workspaceId);
     const text = await readFile(form);
     if (!text.ok) return text;
     const result = await smart.runSmartImport({ userId, workspaceId }, text.data, choices);

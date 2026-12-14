@@ -15,6 +15,94 @@
   .lg-page-stats .lg-panel-body {
     padding: 12px 20px 16px;
   }
+  /* A table has no box of its own here: the panel (or the section's rule) frames it, hairlines rule the rows. */
+  .lg-page-stats .lg-tablewrap {
+    border: 0;
+  }
+
+  /* ---------- The pipeline: one bar split by stage, the counts written under it ---------- */
+  .lg-pipeline .lg-panel-body > .lg-hint {
+    margin-bottom: 10px;
+  }
+  .lg-stagebar {
+    display: block;
+    width: 100%;
+    height: 14px;
+    border-radius: 2px;
+    background: var(--paper-2);
+  }
+  .lg-stagebar-part {
+    stroke: var(--sheet);
+    stroke-width: 2px;
+    vector-effect: non-scaling-stroke;
+  }
+  .lg-stagebar-part[data-stage="NOT_CONTACTED"],
+  .lg-stagekey-item[data-stage="NOT_CONTACTED"] .lg-stagekey-swatch {
+    fill: var(--rule);
+    background: var(--rule);
+  }
+  .lg-stagebar-part[data-stage="CONTACTED"],
+  .lg-stagekey-item[data-stage="CONTACTED"] .lg-stagekey-swatch {
+    fill: var(--edge);
+    background: var(--edge);
+  }
+  .lg-stagebar-part[data-stage="REPLIED"],
+  .lg-stagekey-item[data-stage="REPLIED"] .lg-stagekey-swatch {
+    fill: var(--gilt);
+    background: var(--gilt);
+  }
+  .lg-stagebar-part[data-stage="IN_CONVERSATION"],
+  .lg-stagekey-item[data-stage="IN_CONVERSATION"] .lg-stagekey-swatch {
+    fill: var(--moss-2);
+    background: var(--moss-2);
+  }
+  .lg-stagebar-part[data-stage="COMMITTED"],
+  .lg-stagekey-item[data-stage="COMMITTED"] .lg-stagekey-swatch {
+    fill: var(--moss);
+    background: var(--moss);
+  }
+  .lg-stagebar-part[data-stage="DECLINED"],
+  .lg-stagekey-item[data-stage="DECLINED"] .lg-stagekey-swatch {
+    fill: var(--rust-wash);
+    background: var(--rust-wash);
+  }
+  .lg-stagekey {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 20px;
+    margin-top: 10px;
+    list-style: none;
+  }
+  .lg-stagekey-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--ink-2);
+    font-size: var(--fs-2);
+    white-space: nowrap;
+  }
+  .lg-stagekey-item[data-zero] {
+    opacity: 0.6;
+  }
+  .lg-stagekey-swatch {
+    flex: none;
+    width: 10px;
+    height: 10px;
+    border-radius: 2px;
+  }
+  .lg-stagekey-n {
+    color: var(--ink);
+    font-weight: 600;
+  }
+  /* The scope beside a panel's title: "Right now", "All time". */
+  .lg-panel-scope {
+    margin-left: 10px;
+    color: var(--ink-2);
+    font-family: var(--font-sans);
+    font-size: var(--fs-1);
+    font-weight: 500;
+  }
+
   /* The named template reads in the display serif, like a heading in the ledger. */
   .lg-verdict-name {
     font-family: var(--font-display);
@@ -42,17 +130,20 @@
   .lg-verdict .lg-panel-body > p + p {
     margin-top: 8px;
   }
+  /* Softer chips: a tint and the word in its color, no border. */
   .lg-best {
     flex: none;
-    border-color: var(--moss);
-    background: var(--moss);
-    color: var(--paper);
+    border-color: transparent;
+    background: var(--moss-wash);
+    color: var(--moss);
+    font-weight: 600;
   }
   .lg-worst {
     flex: none;
-    border-color: var(--rust);
+    border-color: transparent;
     background: var(--rust-wash);
     color: var(--rust);
+    font-weight: 600;
   }
   .lg-ml {
     margin-left: 8px;
@@ -236,6 +327,11 @@
       grid-template-columns: 52px minmax(0, 1fr) auto;
       column-gap: 10px;
       align-items: center;
+    }
+    /* Inside a panel a row is a tinted tile, not a second bordered box. */
+    .lg-page-stats .lg-panel .lg-table.lg-stattable tr {
+      border-color: transparent;
+      background: var(--tile);
     }
     .lg-table.lg-stattable td {
       display: block;

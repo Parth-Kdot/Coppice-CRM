@@ -84,6 +84,7 @@ export function ResearchSourcesSection({
                     <ActionForm
                       action={actions.archive}
                       submitLabel="Archive"
+                      danger
                       confirmMessage={`Archive ${source.label}? Briefs stop reading it; old briefs keep what they read.`}
                       successMessage={`${source.label} archived.`}
                       small

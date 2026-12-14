@@ -3,7 +3,7 @@ import { Client } from "pg";
 import { afterAll, beforeEach, describe, expect, it, test, vi } from "vitest";
 import { previewImport as previewAction, runImport as runAction } from "@/app/(app)/[workspaceId]/import/actions";
 import { createCompany } from "@/lib/companies";
-import { checkRows, guessMapping, malformedReason, parseCsv, previewImport, runImport, type ImportPreview } from "@/lib/csv";
+import { checkRows, guessMapping, malformedReason, noteLabel, parseCsv, previewImport, runImport, type ImportPreview } from "@/lib/csv";
 import { prisma, withTenant, type Tenant } from "@/lib/db";
 import { guessStage } from "@/lib/import-stage";
 import { importMappingSchema, type ImportMapping } from "@/lib/validation";
@@ -81,6 +81,16 @@ describe("parseCsv", () => {
   });
 });
 
+describe("noteLabel", () => {
+  it("keeps short headers and shortens long ones to their first idea", () => {
+    expect(noteLabel("Reached Out")).toBe("Reached Out");
+    expect(noteLabel("Amount (CAD)")).toBe("Amount (CAD)");
+    expect(noteLabel("Contact info and/or application portal")).toBe("Contact info");
+    expect(noteLabel("Who did we talk to (first contact only)")).toBe("Who did we talk to");
+    expect(noteLabel("Notes from the first meeting with the sponsor team about logistics")).toBe("Notes from the first meeting");
+  });
+});
+
 describe("guessMapping", () => {
   test.for([
     [["Company Name", "Industry", "Website", "Contact", "Contact Email", "Notes"], MAPPING],
@@ -102,7 +112,7 @@ describe("checkRows", () => {
     const byRow = new Map(rows.map((r) => [r.row, r]));
     expect(byRow.get(5)).toEqual({
       row: 5,
-      company: { name: "Globex", industry: "Energy", website: "globex.com", notes: "trailing spaces everywhere" },
+      company: { name: "Globex", industry: "Energy", website: "https://globex.com", notes: "trailing spaces everywhere" },
       contact: { name: "Hank Scorpio", email: "hank@globex.com", title: null },
       errors: [],
       warnings: [],
@@ -114,9 +124,9 @@ describe("checkRows", () => {
     expect(byRow.get(9)).toMatchObject({ errors: [], contact: { name: "Pat Lee", email: null, title: null }, warnings: ["Contact email left out: not a valid address."] });
   });
 
-  it("names an email-only contact from the email's first part, with a warning", () => {
+  it("names an email-only contact from its address, with a warning", () => {
     const rows = ok(checkRows(ok(parseCsv("Name,Email\nAcme,a@acme.com")), { ...MAPPING, industry: null, website: null, notes: null, contactName: null, contactEmail: 1 }));
-    expect(rows[0]).toMatchObject({ errors: [], contact: { name: "a", email: "a@acme.com", title: null }, warnings: ['Contact named "a" from their email.'] });
+    expect(rows[0]).toMatchObject({ errors: [], contact: { name: "a@acme.com", email: "a@acme.com", title: null }, warnings: ["Contact has no name yet, only the email a@acme.com."] });
   });
 
   it("treats missing cells at the end of a short row as empty", () => {
@@ -152,7 +162,7 @@ describe("previewImport", () => {
     expect(preview.labels).toEqual([
       { row: 2, name: "Acme Corp", website: "https://www.acme.com/" },
       { row: 4, name: "ACME, Inc.", website: null },
-      { row: 11, name: "Initech", website: "initech.com" },
+      { row: 11, name: "Initech", website: "https://initech.com" },
     ]);
   });
 
@@ -230,8 +240,8 @@ describe("previewImport: names inside other names", () => {
     expect(preview.contained).toEqual([
       {
         rows: [
-          { row: 2, name: "Avum", website: "avum.example.com" },
-          { row: 3, name: "Avum Space", website: "avumspace.example.com" },
+          { row: 2, name: "Avum", website: "https://avum.example.com" },
+          { row: 3, name: "Avum Space", website: "https://avumspace.example.com" },
         ],
         existing: [],
         why: "One name contains the other",
@@ -254,7 +264,7 @@ describe("previewImport: names inside other names", () => {
     const text = "Name,Website\nInitech Labs,initechlabs.com\nGlobex Energy,\nHooli XYZ,\n";
     const preview = ok(await previewImport(OWNER, text, nameSite));
     expect(preview.contained).toEqual([
-      { rows: [{ row: 2, name: "Initech Labs", website: "initechlabs.com" }], existing: [{ id: initechId, name: "Initech", website: "initech.com", archived: false }], why: "One name contains the other" },
+      { rows: [{ row: 2, name: "Initech Labs", website: "https://initechlabs.com" }], existing: [{ id: initechId, name: "Initech", website: "initech.com", archived: false }], why: "One name contains the other" },
       { rows: [{ row: 4, name: "Hooli XYZ", website: null }], existing: [{ id: archived.companyId, name: "Hooli", website: null, archived: true }], why: "One name contains the other" },
     ]);
     // Not exact matches, so the import's own check of `seen` doesn't change.
@@ -309,8 +319,8 @@ describe("runImport", () => {
     expect(all).toHaveLength(37); // Initech already there, plus 36
     expect(all.filter((c) => c.name === "Initech")).toHaveLength(1);
     expect(await company("ACME, Inc.")).toBeUndefined();
-    expect(await company("Smith, Jones & Co")).toMatchObject({ industry: "Consulting", website: "smithjones.com" });
-    expect(await company("Globex")).toMatchObject({ industry: "Energy", website: "globex.com", notes: "trailing spaces everywhere" });
+    expect(await company("Smith, Jones & Co")).toMatchObject({ industry: "Consulting", website: "https://smithjones.com" });
+    expect(await company("Globex")).toMatchObject({ industry: "Energy", website: "https://globex.com", notes: "trailing spaces everywhere" });
     expect(await company("Café Nero")).toBeDefined();
     expect((await company("Multiline Co"))?.notes).toBe("Line one\nLine two");
     // Fresh leads: Not contacted, no follow-up, nobody holding them.
@@ -515,7 +525,7 @@ describe("reading files in other encodings", () => {
 describe("contacts never sink a company", () => {
   const twoColumns: ImportMapping = { name: 0, industry: null, website: null, notes: null, contactName: null, contactEmail: 1 };
   test.for([
-    ["an email and no name", "Orbit Labs,hello@orbitlabs.com", { name: "hello", email: "hello@orbitlabs.com", title: null }, ['Contact named "hello" from their email.']],
+    ["an email and no name", "Orbit Labs,hello@orbitlabs.com", { name: "hello@orbitlabs.com", email: "hello@orbitlabs.com", title: null }, ["Contact has no name yet, only the email hello@orbitlabs.com."]],
     ["a bad email and no name", "Nova Foods,not-an-email", null, ["Contact left out: no valid email."]],
     ["nothing", "Plain Co,", null, []],
   ] as const)("a row with %s imports the company", async ([, line, contact, warnings]) => {

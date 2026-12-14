@@ -364,13 +364,17 @@ describe("the cleanup", () => {
     expect((await cronGet(new Request("http://localhost/api/cron/purge-previous-versions"))).status).toBe(204);
   });
 
-  it("in production without CRON_SECRET it still runs but logs a warning", async () => {
+  it("in production without CRON_SECRET it refuses with 401, deletes nothing and logs a warning", async () => {
+    const id = await create();
+    await updateCompany(A, id, edit(loaded, { notes: "new" }));
+    await ageVersion((await allVersions())[0].id, "2 hours");
     const before = process.env.VERCEL_ENV;
     process.env.VERCEL_ENV = "production";
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     try {
       const response = await cronGet(new Request("http://localhost/api/cron/purge-previous-versions"));
-      expect(response.status).toBe(204);
+      expect(response.status).toBe(401);
+      expect(await allVersions()).toHaveLength(1);
       expect(warn).toHaveBeenCalledWith(expect.stringContaining("CRON_SECRET is not set"));
     } finally {
       warn.mockRestore();

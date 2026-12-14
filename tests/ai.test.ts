@@ -3,7 +3,7 @@ import { afterAll, afterEach, beforeEach, describe, expect, it, test, vi } from 
 import { z } from "zod";
 import { updateAiSettings } from "@/app/(app)/[workspaceId]/settings/actions";
 import { generate, isCutOffJson, ROUTES } from "@/lib/ai/client";
-import { AI_ERROR_MESSAGES, aiBreakdown, aiUsage, DAILY_DRAFTS_PER_PERSON, draftsToday, isRetryableAiError, releaseAi, reserveAi, runAi } from "@/lib/ai/run";
+import { AI_ERROR_MESSAGES, aiBreakdown, aiUsage, DAILY_DRAFTS_PER_PERSON, DAILY_FEATURE_CAPS, draftsToday, isRetryableAiError, releaseAi, reserveAi, runAi } from "@/lib/ai/run";
 import { clamped, clampText, droppedItems, keptItems, toGeminiSchema } from "@/lib/ai/schema";
 import { dbNow } from "@/lib/claims";
 import { prisma, withTenant, type Tenant } from "@/lib/db";
@@ -423,7 +423,7 @@ describe("runAi (the gate every AI call goes through)", () => {
     expect((await runAi(A, request)).ok).toBe(true);
     expect(await runAi(A, request)).toEqual({
       ok: false,
-      error: "This workspace has used its 3 AI calls for the last 30 days. An owner can raise the limit in Settings.",
+      error: "This workspace has used its 3 AI credits for the last 30 days. An owner can raise the limit in Settings.",
     });
     expect(await aiUsage(A)).toEqual({ enabled: true, limit: 3, used: 3 });
   });
@@ -446,6 +446,21 @@ describe("runAi (the gate every AI call goes through)", () => {
     });
     expect((await runAi(OFFICER_A, { ...request, feature: "CLAIM_CHECK" })).ok).toBe(true);
     expect((await runAi(A, request)).ok).toBe(true);
+  });
+
+  it("stops one person at the daily cap of another feature too, counting only calls that reached the model", async () => {
+    const cap = DAILY_FEATURE_CAPS.CLAIM_CHECK!.limit;
+    expect(cap).toBe(100);
+    await turnOn(5000);
+    await pastRuns(OFFICER_A, cap - 1, "CLAIM_CHECK");
+    fakeGemini(answer(JSON.stringify(GOOD)), answer(JSON.stringify(GOOD)));
+    expect((await runAi(OFFICER_A, { ...request, feature: "CLAIM_CHECK" })).ok).toBe(true);
+    expect(await runAi(OFFICER_A, { ...request, feature: "CLAIM_CHECK" })).toEqual({
+      ok: false,
+      error: `You've used ${cap} claim checks in the last 24 hours. Try again tomorrow.`,
+    });
+    // Drafts and other people are not affected.
+    expect((await runAi(A, { ...request, feature: "CLAIM_CHECK" })).ok).toBe(true);
   });
 
   it("counts only this workspace's calls", async () => {
@@ -485,8 +500,8 @@ describe("Settings: the AI switch and limit", () => {
   });
 
   test.for([
-    ["-1", "Use 0 to 5000."],
-    ["5001", "Use 0 to 5000."],
+    ["-1", "Use 0 to 1000."],
+    ["1001", "Use 0 to 1000."],
     ["2.5", "Use a whole number."],
     ["lots", expect.any(String)],
   ] as const)("refuses a limit of %s", async ([limit, error]) => {
@@ -647,7 +662,7 @@ describe("runAi: reserving each call before it is made", () => {
     const people: Tenant[] = [A, OFFICER_A, { userId: "ownerB", workspaceId: "a" }];
     const results = await Promise.all(people.map((t) => runAi(t, request)));
     expect(results.filter((r) => r.ok)).toHaveLength(1);
-    for (const r of results.filter((r) => !r.ok)) expect(r).toEqual({ ok: false, error: expect.stringContaining("has used its 5 AI calls") });
+    for (const r of results.filter((r) => !r.ok)) expect(r).toEqual({ ok: false, error: expect.stringContaining("has used its 5 AI credits") });
     expect(calls).toHaveLength(1);
     expect((await aiUsage(A)).used).toBe(5);
   });
@@ -712,7 +727,7 @@ describe("runAi: reserving each call before it is made", () => {
   it("knows which failures are worth trying again", () => {
     for (const code of ["rate_limited", "timeout", "unavailable", "truncated", "invalid_output"] as const) expect(isRetryableAiError(AI_ERROR_MESSAGES[code])).toBe(true);
     for (const code of ["bad_key", "rejected", "not_configured", "blocked"] as const) expect(isRetryableAiError(AI_ERROR_MESSAGES[code])).toBe(false);
-    expect(isRetryableAiError("This workspace has used its 300 AI calls for the last 30 days. An owner can raise the limit in Settings.")).toBe(false);
+    expect(isRetryableAiError("This workspace has used its 300 AI credits for the last 30 days. An owner can raise the limit in Settings.")).toBe(false);
   });
 });
 
@@ -738,7 +753,7 @@ describe("telling a reply the token cap cut off from one that is whole but wrong
 describe("runAi: only calls that reached the model count", () => {
   const turnOn = (limit = 300) => prisma.workspace.update({ where: { id: "a" }, data: { aiEnabled: true, aiMonthlyLimit: limit } });
   const claimCheck = { ...request, feature: "CLAIM_CHECK" as const };
-  const LIMIT_1 = "This workspace has used its 1 AI calls for the last 30 days. An owner can raise the limit in Settings.";
+  const LIMIT_1 = "This workspace has used its 1 AI credits for the last 30 days. An owner can raise the limit in Settings.";
   const fetchFailed = () => new TypeError("fetch failed");
 
   it("a call that couldn't connect to the AI service doesn't count", async () => {

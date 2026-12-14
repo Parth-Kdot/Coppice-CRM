@@ -30,12 +30,14 @@ const words = (path: string, from: string, to: string) => {
     .replace(/\s+/g, " ");
 };
 // Settings: the AI assistants section, and the privacy paragraph above it that mentions assistants.
-const settingsSource = words("app/(app)/[workspaceId]/settings/page.tsx", 'summary="AI assistants (MCP)"', "{isOwner && (\n          <Disclosure summary=\"Workspace\"");
+const settingsSource = words("app/(app)/[workspaceId]/settings/page.tsx", 'summary="AI assistants"', "{isOwner && (\n          <Disclosure summary=\"Workspace\"");
 const consentSource = words("app/(auth)/oauth/consent/page.tsx", 'className="lg-consent-note"', "<ConsentButtons");
 const assistantsGuide = GUIDE.find((t) => t.id === "assistants")!.body.join(" ");
 const assistantsReadme = readme.slice(readme.indexOf("### Assistants"), readme.indexOf("###", readme.indexOf("### Assistants") + 5));
 const featureCard = FEATURES.items.find((i) => i.icon === "assistants")!;
-const trustLine = TRUST.items.find((i) => i.title.startsWith("Coppice's AI does not change your pipeline"))!.body;
+// The trust line about Coppice's own AI. It mentions assistants in passing and leaves the details
+// (where changes are listed, who sees the leaving lines) to the feature card above it.
+const trustLine = TRUST.items.find((i) => i.title.startsWith("Coppice's AI never edits your data"))!.body;
 
 const sentences: [string, string][] = [
   ["read scope label", SCOPE_LABELS[READ_SCOPE]],
@@ -74,7 +76,6 @@ describe("what people are told about assistants", () => {
       ["Settings section", settingsSource],
       ["README section", assistantsReadme],
       ["landing feature card", featureCard.detail],
-      ["landing trust line", trustLine],
       ["guide topic", assistantsGuide],
     ] as const) {
       expect(text, name).toMatch(/listed (below|in Settings|for the whole)/);
@@ -91,7 +92,6 @@ describe("what people are told about assistants", () => {
       ["Settings section", settingsSource],
       ["README section", assistantsReadme],
       ["landing feature card", featureCard.detail],
-      ["landing trust line", trustLine],
       ["guide topic", assistantsGuide],
     ] as const) {
       expect(text, name).toMatch(/lines about who is leaving show to owners only/i);

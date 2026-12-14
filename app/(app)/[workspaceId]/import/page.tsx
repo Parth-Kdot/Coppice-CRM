@@ -32,7 +32,7 @@ export default async function ImportPage({ params }: PageProps<"/[workspaceId]/i
     <div className="lg-page-import">
       {/* The same way back as Add a company: above the heading, to the list you came from. */}
       <BackToList workspaceId={workspaceId} className="lg-back" icon={<ChevronLeftIcon size={18} />} />
-      <PageHead title="Import companies" sub="Add companies from a .csv file (up to 2,000 rows)." />
+      <PageHead title="Import companies" sub="Bring in the spreadsheet you already keep. Save it as a .csv file first (up to 2,000 rows)." />
       <CsvImporter workspaceId={workspaceId} preview={previewImport} run={runImport} smart={smart} />
     </div>
   );

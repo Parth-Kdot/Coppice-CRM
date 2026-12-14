@@ -163,6 +163,17 @@ export const ROUTES: Record<AiFeature, Route> = {
 
 export const providerOf = (feature: AiFeature): Provider => ROUTES[feature].provider ?? "gemini";
 
+// Overflow (owner decision, Dec 8 2026): Gemini's free daily quota is shared by every workspace.
+// When it has run out on a model in a feature's line and no Gemini model answered, the call gets one
+// try on Groq, on the model Ask Coppice and Smart import already use. Only the features below
+// overflow. Their prompts are short enough for Groq's free tier (about 8,000 tokens a minute) and
+// are already written to hold no names, because they were written for Gemini. Reading a packet
+// (FACT_EXTRACTION), research pages (RESEARCH_READ) and Scout pages (SCOUT_READ) is too long for
+// that tier, so those still stop with the quota message. Nothing ever overflows the other way:
+// a Groq feature never goes to Gemini.
+const OVERFLOW_ROUTE: GroqRoute = { provider: "groq", model: "openai/gpt-oss-120b", reasoningEffort: "low", timeoutMs: 30_000, maxTokens: 3000 };
+export const OVERFLOW_FEATURES: readonly AiFeature[] = ["DRAFT", "CLAIM_CHECK", "IMPORT_MAPPING", "IMPORT_LOOKALIKES", "RESEARCH_BRIEF", "SCORECARD_EXPLAIN", "TEMPLATE_LAB"];
+
 export type AiErrorCode =
   | "not_configured"
   | "bad_key"
@@ -259,6 +270,7 @@ export async function generate<S extends z.ZodType>(request: GenerateRequest<S>)
   const failed: FailedTry[] = [];
   const noted = (r: GenerateResult<z.output<S>>): GenerateResult<z.output<S>> => (failed.length ? { ...r, fellBack: failed } : r);
   let result!: GenerateResult<z.output<S>>;
+  let lastMs = 0;
   for (const [i, [model, tries]] of line.entries()) {
     // Past the deadline, the next model would only time out at once.
     if (signal.aborted) return noted({ ok: false, error: "timeout", model: model.model, usage: null });
@@ -273,7 +285,18 @@ export async function generate<S extends z.ZodType>(request: GenerateRequest<S>)
       // In the server log as well, for calls that end FAILED too (their AiRun row keeps only the
       // code). The feature, model, code and time only: never the prompt, the reply or the key.
       console.warn(`[ai] ${request.feature}: ${tried.model} ${tried.error} after ${tried.ms} ms, moving to ${line[i + 1][0].model}`);
+    } else {
+      lastMs = Math.round(performance.now() - started);
     }
+  }
+  // Every Gemini model in line failed in a way worth moving on from. If the daily quota was part
+  // of it, one try on Groq (see OVERFLOW_ROUTE). A call that asked for no fallback gets none here.
+  if (result.ok) return noted(result);
+  const quotaOut = result.error === "quota_exhausted" || failed.some((t) => t.error === "quota_exhausted");
+  if (quotaOut && request.fallback !== false && OVERFLOW_FEATURES.includes(request.feature) && isConfigured("groq")) {
+    failed.push({ model: result.model, error: result.error, ms: lastMs });
+    console.warn(`[ai] ${request.feature}: Gemini's daily quota is out, moving to ${OVERFLOW_ROUTE.model}`);
+    return noted(await callGroq(OVERFLOW_ROUTE, request));
   }
   return noted(result);
 }

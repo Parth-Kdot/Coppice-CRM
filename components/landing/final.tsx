@@ -2,15 +2,16 @@
 
 import Link from "next/link";
 import { useEffect, useRef } from "react";
-import { LogoMark } from "../brand/logo";
 import { SHOOTS_MANY, Stool } from "../brand/stool";
-import { FINAL, FOOTER } from "./copy";
+import { FINAL, HERO } from "./copy";
+import { SiteFooter } from "./footer";
+import type { Visitor } from "./landing";
 import { MOTION_OK, setupGsap } from "./motion";
 
 // The final call to action. When the stool scrolls into view its shoots draw once, one after
 // another, and the leaves open along them. Nothing repeats. With reduced motion (or without script)
 // the finished stool is simply there. The footer carries the one line about who built this.
-export function Final({ signedIn }: { signedIn: boolean }) {
+export function Final({ visitor }: { visitor: Visitor }) {
   const root = useRef<HTMLElement>(null);
   const stool = useRef<SVGSVGElement>(null);
 
@@ -54,55 +55,33 @@ export function Final({ signedIn }: { signedIn: boolean }) {
           </h2>
           <p className="ld-sub">{FINAL.subhead}</p>
           <div className="ld-cta-row">
-            {signedIn ? (
+            {visitor === "member" ? (
               <Link href="/workspaces" className="lg-btn lg-btn-primary ld-btn-lg">
                 Open your workspaces
               </Link>
             ) : (
-              <Link href="/signin" className="lg-btn lg-btn-primary ld-btn-lg">
-                Sign in with Google
-              </Link>
+              <>
+                <Link href="/signin" className="lg-btn lg-btn-primary ld-btn-lg">
+                  Sign in with Google
+                </Link>
+                {visitor === "demo" ? (
+                  <Link href="/workspaces" className="lg-btn ld-btn-lg">
+                    {HERO.backToDemo}
+                  </Link>
+                ) : (
+                  <form action="/try" method="post">
+                    <button type="submit" className="lg-btn ld-btn-lg">
+                      {HERO.tryDemo}
+                    </button>
+                  </form>
+                )}
+              </>
             )}
           </div>
         </div>
       </div>
 
-      <footer className="ld-footer">
-        <div className="ld-wrap ld-footer-grid">
-          <div>
-            <p className="ld-foot-mark">
-              <LogoMark size={36} className="text-moss" />
-              <span className="font-display text-[length:var(--fs-4)] font-normal tracking-[0.01em]">Coppice</span>
-            </p>
-          </div>
-          <nav aria-label="Footer">
-            <ul className="ld-foot-links">
-              {FOOTER.links.map((l) => (
-                <li key={l.href}>
-                  <a href={l.href}>{l.label}</a>
-                </li>
-              ))}
-              <li>
-                <Link href="/privacy">Privacy</Link>
-              </li>
-              <li>
-                <Link href="/terms">Terms</Link>
-              </li>
-              {!signedIn && (
-                <li>
-                  <Link href="/signin">Sign in</Link>
-                </li>
-              )}
-            </ul>
-          </nav>
-          <div className="ld-foot-small">
-            <p>{FOOTER.builder}</p>
-            <p>{FOOTER.disclaimer}</p>
-            <p>{FOOTER.copyright}</p>
-            <p className="ld-foot-tag">{FOOTER.tagline}</p>
-          </div>
-        </div>
-      </footer>
+      <SiteFooter onLanding showSignIn={visitor !== "member"} />
     </section>
   );
 }

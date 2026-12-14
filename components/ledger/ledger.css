@@ -5,6 +5,20 @@
    selected state (a moss fill), links always underlined, a focus ring on every control.
    ========================================================================================== */
 
+/* ---------- Shared tokens ----------
+   One elevation for everything that floats over the page (menus, the calendar, the tour card): a
+   hairline edge and a hard 2 px offset, never a soft blur. Inner tiles inside a bordered block use a
+   tint (--tile) instead of a second border. Skeleton fills live in skeleton.css. */
+:root {
+  --pop-bg: var(--sheet);
+  --pop-border: 1px solid var(--edge);
+  --pop-shadow: 2px 2px 0 var(--ink-2);
+  --pop-z: 130;
+  --tile: rgb(239 231 214 / 0.55);
+  --nav-ink: var(--ink-2);
+  --nav-ink-quiet: rgb(90 81 66 / 0.82);
+}
+
 /* ---------- Keyframes ---------- */
 
 @keyframes lg-rise {
@@ -215,13 +229,9 @@
     font-family: var(--font-display);
     font-style: italic;
   }
-  /* Tabular figures only where numbers line up: counts, dates, overdue words, chips and the status line.
-     Running text keeps its proportional figures and its normal hyphen. */
-  .lg-num,
-  .lg-od,
-  .lg-chipbody,
-  .lg-h1-count,
-  .lg-qtime {
+  /* Tabular figures only where numbers line up in columns: tables (.lg-num) and the calendar grid.
+     Inline counts, dates and overdue words keep proportional figures, which read as plain text. */
+  .lg-num {
     font-variant-numeric: tabular-nums;
   }
   .lg-muted {
@@ -235,7 +245,6 @@
   /* A number that changes crossfades instead of jumping (not on the page's first draw). */
   .lg-count {
     display: inline-block;
-    font-variant-numeric: tabular-nums;
   }
   .lg-count[data-changed] {
     animation: lg-fade var(--dur-base) var(--ease-out) both;
@@ -251,7 +260,8 @@
     padding: 0 14px;
     border: 1px solid var(--edge);
     border-radius: 3px;
-    background: var(--sheet);
+    /* Outline only: the one filled button on a view is the moss primary. */
+    background: transparent;
     color: var(--ink);
     font-size: var(--fs-2);
     font-weight: 500;
@@ -379,6 +389,13 @@
   }
 
   /* Messages that sit under the control that caused them. */
+  /* A box the last save refused: a rust edge, with the reason right under it (.lg-error). */
+  .lg-input[aria-invalid="true"],
+  .lg-select[aria-invalid="true"],
+  .lg-textarea[aria-invalid="true"] {
+    border-color: var(--rust);
+    box-shadow: 0 0 0 1px var(--rust);
+  }
   .lg-error {
     display: flex;
     align-items: flex-start;
@@ -387,6 +404,10 @@
     color: var(--rust);
     font-size: var(--fs-2);
     font-weight: 500;
+  }
+  .lg-input + .lg-error,
+  .lg-textarea + .lg-error {
+    margin-top: 6px;
   }
   .lg-error svg {
     flex: none;
@@ -462,7 +483,7 @@
     line-height: 1.4;
     max-width: 100%;
   }
-  /* A quiet status label ("Too few yet", "Retired", "archived"): filled and borderless, so it never
+  /* A quiet status label ("Not rated yet", "Retired", "archived"): filled and borderless, so it never
      reads as a button. */
   .lg-badge-stale {
     border-color: transparent;
@@ -988,7 +1009,8 @@
   .lg-disc[data-variant="inline"] > button.lg-disc-summary {
     width: auto;
   }
-  .lg-disc[data-variant="inline"] > .lg-disc-summary .lg-disc-title {
+  /* A disclosure is not a link: the chevron says it opens, and the underline comes only on hover. */
+  .lg-disc[data-variant="inline"] > .lg-disc-summary:hover .lg-disc-title {
     text-decoration: underline;
     text-decoration-thickness: 1px;
     text-underline-offset: 4px;
@@ -1018,7 +1040,6 @@
     color: var(--ink-2);
     font-family: var(--font-sans);
     font-size: var(--fs-2);
-    font-variant-numeric: tabular-nums;
   }
   .lg-disc[data-variant="section"] > .lg-disc-body {
     padding: 4px 0 16px 24px;
@@ -1048,10 +1069,10 @@
     overscroll-behavior: contain;
     padding: 4px 0;
     background: var(--sheet);
-    border: 1px solid var(--edge);
+    border: var(--pop-border);
     border-top: 1px solid var(--ink-2);
     border-radius: 0;
-    box-shadow: 2px 2px 0 var(--ink-2);
+    box-shadow: var(--pop-shadow);
     animation: lg-fade var(--dur-fast) var(--ease-out) both;
   }
   .lg-omenu-item {

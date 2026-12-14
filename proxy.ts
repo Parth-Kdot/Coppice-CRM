@@ -29,11 +29,9 @@ export const config = {
     {
       // Pages only: not /api/ routes, static files, images or the favicon, which run no scripts.
       source: "/((?!api/|_next/static|_next/image|favicon.ico).*)",
-      // Link prefetches don't render a page, so they don't need a nonce.
-      missing: [
-        { type: "header", key: "next-router-prefetch" },
-        { type: "header", key: "purpose", value: "prefetch" },
-      ],
+      // Router prefetches (Next.js's own header) don't render a page, so they don't need a nonce.
+      // A browser prefetch (Purpose: prefetch) can be shown as the page itself, so it gets the policy.
+      missing: [{ type: "header", key: "next-router-prefetch" }],
     },
   ],
 };

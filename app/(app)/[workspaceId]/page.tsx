@@ -26,8 +26,10 @@ export async function generateMetadata({ params }: PageProps<"/[workspaceId]">):
   return pageTitle(workspaceId, "Queue");
 }
 
-// Rows each group shows before "Show all".
+// Rows each group shows before "Show all". A group only one or two rows longer than that is shown
+// whole, so nobody presses "Show all 11" to see one more row.
 const FIRST = 10;
+const FIRST_SLACK = 2;
 
 // Workspace home: the follow-up queue. Due companies in groups, so a newcomer sees at once what is
 // theirs to do: Yours (due, held by you), Up for grabs (due, nobody holds them), then two collapsed
@@ -97,13 +99,14 @@ export default async function QueuePage({ params, searchParams }: PageProps<"/[w
 
   const moreHref = `${base}${queueQuery({ mine: false, never: false, all: null, upto: Math.min(upto + QUEUE_STEP, 200) })}`;
   const group = (g: QueueGroup, variant: RowVariant, label: string) => {
-    const hidden = g.rows.length - FIRST;
+    const first = g.rows.length <= FIRST + FIRST_SLACK ? g.rows.length : FIRST;
+    const hidden = g.rows.length - first;
     return (
       <ShowMore
         as="ul"
         listClassName="lg-qlist"
         listLabel={label}
-        initial={FIRST}
+        initial={first}
         label="follow-ups"
         moreText={g.count > g.rows.length ? `Show ${hidden} more` : undefined}
         after={<MoreLink href={moreHref} shown={g.rows.length} total={g.count} step={QUEUE_STEP} cap={200} />}
@@ -121,7 +124,7 @@ export default async function QueuePage({ params, searchParams }: PageProps<"/[w
     home.yoursNotDue > 0 ? (
       <div className="lg-qlater">
         <p className="lg-qlater-h" id="yours-later">
-          {home.yours.count > 0 ? "Also yours, not due yet" : "Not due yet"} <span className="lg-qgroup-n">{home.yoursNotDue.toLocaleString("en-US")}</span>
+          Not due yet <span className="lg-qgroup-n">{home.yoursNotDue.toLocaleString("en-US")}</span>
         </p>
         <ul className="lg-qlater-list" aria-labelledby="yours-later">
           {home.yoursNotDueRows.map((row) => (
@@ -132,14 +135,14 @@ export default async function QueuePage({ params, searchParams }: PageProps<"/[w
                   <StageGlyph stage={row.stage} size={14} aria-hidden="true" />
                   {STAGE_LABELS[row.stage]}
                 </span>
-                <span className="lg-qlater-due">{row.nextFollowUpAt ? `Due ${day(row.nextFollowUpAt)}` : "No follow-up yet"}</span>
+                <span className="lg-qlater-due" data-none={row.nextFollowUpAt ? undefined : ""}>{row.nextFollowUpAt ? `Due ${day(row.nextFollowUpAt)}` : "Set a follow-up"}</span>
               </Link>
             </li>
           ))}
         </ul>
         <p className="lg-muted lg-qhint">
           <Link href={`${base}/board`} className="lg-link">
-            {home.yoursNotDue > home.yoursNotDueRows.length ? `See all ${home.yoursNotDue.toLocaleString("en-US")} on the board` : "See them on the board"}
+            {home.yoursNotDue > home.yoursNotDueRows.length ? `See all ${home.yoursNotDue.toLocaleString("en-US")} on the board` : home.yoursNotDue === 1 ? "See it on the board" : "See them on the board"}
           </Link>
         </p>
       </div>
@@ -148,21 +151,24 @@ export default async function QueuePage({ params, searchParams }: PageProps<"/[w
   return (
     <QueueProvider today={today}>
       <div className="lg-queue">
-        <PageHead title="Follow-ups due" count={total > 0 ? total : undefined}>
-          {/* The same choices as the phone tab bar's Add sheet (components/ledger/shell.tsx). */}
-          <OverflowMenu
-            label="Add companies"
-            buttonText="Add"
-            icon={<PlusIcon size={16} />}
-            caret
-            align="right"
-            data-tour="add-menu"
-            items={[
-              { key: "new", label: "Add a company", href: `${base}/companies/new` },
-              { key: "import", label: "Import a spreadsheet", href: `${base}/import` },
-              ...(workspace.aiEnabled && isFeatureOn("SHOW_PROSPECT_SCOUT") ? [{ key: "prospects", label: "Find prospects", href: `${base}/prospects` }] : []),
-            ]}
-          />
+        <PageHead title="Queue" count={total > 0 ? total : undefined}>
+          {/* The same choices as the phone tab bar's Add sheet (components/ledger/shell.tsx), so at phone
+              widths, where that bar shows (760 px and under), this button is hidden. */}
+          <div className="max-[761px]:hidden">
+            <OverflowMenu
+              label="Add companies"
+              buttonText="Add"
+              icon={<PlusIcon size={16} />}
+              caret
+              align="right"
+              data-tour="add-menu"
+              items={[
+                { key: "new", label: "Add a company", href: `${base}/companies/new` },
+                { key: "import", label: "Import a spreadsheet", href: `${base}/import` },
+                ...(workspace.aiEnabled && isFeatureOn("SHOW_PROSPECT_SCOUT") ? [{ key: "prospects", label: "Find prospects", href: `${base}/prospects` }] : []),
+              ]}
+            />
+          </div>
         </PageHead>
 
         {brief && <WeeklyBrief workspaceId={workspaceId} initial={brief} defaultOpen={briefStartsOpen} />}
@@ -171,23 +177,27 @@ export default async function QueuePage({ params, searchParams }: PageProps<"/[w
             so they open below; "All caught up" is only said when there is nothing left to pick. */}
         {total === 0 && (
           <Empty kind="queue-due">
-            {home.freshCount > 0 ? (
-              <>
-                <p className="lg-empty-title">Nothing due yet.</p>
-                <p>
-                  Start with a{" "}
-                  <a href="#fresh" className="lg-link">
-                    fresh lead
-                  </a>{" "}
-                  below: claim it, email them, and log it.
-                </p>
-              </>
-            ) : (
-              <>
-                <p className="lg-empty-title">All caught up.</p>
-                <p>Log outreach with a follow-up date and it comes back here when it&apos;s due.</p>
-              </>
+            <p className="lg-empty-title">{home.freshCount > 0 || home.upcoming.count > 0 || home.yoursNotDue > 0 ? "Nothing due today." : "All caught up."}</p>
+            {home.upcoming.count > 0 && home.upcoming.first && (
+              <p>
+                {home.upcoming.count === 1 ? "1 follow-up comes" : `${home.upcoming.count.toLocaleString("en-US")} follow-ups come`} back starting{" "}
+                {day(home.upcoming.first)}.{" "}
+                <Link href={`${base}/board`} className="lg-link">
+                  See them on the board
+                </Link>
+              </p>
             )}
+            {home.freshCount > 0 ? (
+              <p>
+                {home.yoursNotDue > 0 ? "Meanwhile, pick up another " : "Start with a "}
+                <a href="#fresh" className="lg-link">
+                  fresh lead
+                </a>{" "}
+                below: claim it, email them, and log it.
+              </p>
+            ) : home.upcoming.count === 0 ? (
+              <p>Log outreach with a follow-up date and it comes back here when it&apos;s due.</p>
+            ) : null}
           </Empty>
         )}
 
@@ -226,7 +236,7 @@ export default async function QueuePage({ params, searchParams }: PageProps<"/[w
                         <StageGlyph stage={row.stage} size={14} aria-hidden="true" />
                         {STAGE_LABELS[row.stage]}
                       </span>
-                      <span className="lg-qlater-due">{row.nextFollowUpAt ? `Due ${day(row.nextFollowUpAt)}` : "No follow-up yet"}</span>
+                      <span className="lg-qlater-due" data-none={row.nextFollowUpAt ? undefined : ""}>{row.nextFollowUpAt ? `Due ${day(row.nextFollowUpAt)}` : "Set a follow-up"}</span>
                     </Link>
                   </li>
                 ))}
@@ -244,7 +254,7 @@ export default async function QueuePage({ params, searchParams }: PageProps<"/[w
 
         {home.heldByOthers.count > 0 && (
           <HeldByOthers count={home.heldByOthers.count} ids={home.heldByOthers.rows.map((r) => r.id)}>
-            <ul className="lg-qlist" aria-label="Held by others">
+            <ul className="lg-qlist" aria-label="Claimed by others">
               {home.heldByOthers.rows.map((row) => (
                 <QueueRow key={row.id} workspaceId={workspaceId} row={toRow(row)} variant="held" />
               ))}

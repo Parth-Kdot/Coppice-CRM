@@ -73,7 +73,7 @@ export const GUIDE: GuideTopic[] = [
     summary: "Due companies, longest overdue first.",
     body: [
       "The queue is the home screen. It lists open companies (not Committed, Declined or archived) whose follow-up date has arrived. The longest overdue come first, then companies by name.",
-      `They sit in three groups: Yours (you hold the claim), Up for grabs (nobody holds it, or its claim ended) and Held by others. Yours and Up for grabs show the first ${QUEUE_SIZE} and load ${QUEUE_STEP} more at a time, up to ${QUEUE_CAP}.`,
+      `They sit in three groups: Yours (you claimed it), Up for grabs (nobody has claimed it, or the claim ended) and Claimed by others. Yours and Up for grabs show the first ${QUEUE_SIZE} and load ${QUEUE_STEP} more at a time, up to ${QUEUE_CAP}.`,
       `Fresh leads are companies nobody has contacted, with no follow-up date, that nobody else holds. They wait in a list at the bottom, newest first, ${FRESH_PAGE} at a time, up to ${FRESH_CAP}.`,
     ],
   },
@@ -84,17 +84,17 @@ export const GUIDE: GuideTopic[] = [
     body: [
       "Every company is in one of six stages: Not contacted, Contacted, Replied, In conversation, Committed or Declined. Logging outreach moves Not contacted to Contacted. You move the others yourself, on the board or the company page.",
       "Committed and Declined are the outcomes. Moving a company there asks first, ends the pitch and releases any claim. A closed company can't be claimed, logged on or given a follow-up date until someone reopens it.",
-      "Moving a company backwards, or reopening a closed one, asks first too. Moving into Replied, In conversation or Committed, or into Declined from Not contacted or Contacted, asks which outreach got the reply, so template stats know what worked. A no counts as a reply.",
+      "Moving a company backwards, or reopening a closed one, asks first too. Moving into Replied, In conversation or Committed, or into Declined from Not contacted or Contacted, asks which outreach got the reply, so Stats can count it. A no counts as a reply.",
       "A live claim held by someone else blocks a stage move, unless you are an owner. Every move is kept in the company's history.",
     ],
   },
   {
     id: "duplicates",
     title: "Duplicates",
-    summary: "Look-alikes are flagged, never merged.",
+    summary: "Possible duplicates: flagged, never merged.",
     body: [
       "Coppice flags two companies as possible duplicates when their names match after ignoring case, punctuation, a leading The and endings like Inc or LLC, or when they share a website. Pages on shared sites such as LinkedIn are told apart by the page address.",
-      "Nothing is merged or blocked for you. When you add or import a company you see its look-alikes, and you choose: mark them as separate, or archive the one you don't want.",
+      "Nothing is merged or blocked for you. When you add or import a company you see its possible duplicates, and you choose: mark them as separate, or archive the one you don't want.",
       "Archived companies count too, so adding a company you archived last year offers to bring it back with its history. Smart import also flags names that look alike without matching, such as Lilly and Eli Lilly, and says why.",
     ],
   },
@@ -123,7 +123,7 @@ export const GUIDE: GuideTopic[] = [
     title: "Templates and the stats rules",
     summary: "Which emails get replies, with care.",
     body: [
-      "Owners write templates in Settings, and every officer can pick one when logging outreach or drafting. A template can use only the {{firstName}}, {{senderName}} and {{orgName}} placeholders. A template that was used is archived, never deleted, so its history stays in the stats. Settings points out numbers, links and past-relationship lines in a template that your verified facts don't back. Saving is never blocked. While AI is on, owners can also ask the AI to check a template's saved text against your verified facts, for one AI call; nothing is saved.",
+      "Owners write templates in Settings, and every officer can pick one when logging outreach or drafting. A template can use only the {{firstName}}, {{senderName}} and {{orgName}} placeholders. A template that was used is archived, never deleted, so its history stays in the stats. Settings points out numbers, links and past-relationship lines in a template that your verified facts don't back. Saving is never blocked. While AI is on, owners can also ask the AI to check a template's saved text against your verified facts, for one AI credit; nothing is saved.",
       `A send counts toward a template's reply rate only once it is ${days(MATURITY_DAYS)} old, so a recent email with no answer yet isn't held against it.`,
       `A template is rated only after ${MIN_SENDS} counted sends. Each rate comes with a 95 percent range. Coppice names a best or worst template only when its whole range sits above or below every other rated template's range.`,
       "Next to the ranges, chance figures say how likely one template's true reply rate is to be higher than the other rated templates in use, worked out exactly by code from a uniform starting guess. They never decide best or worst.",
@@ -132,14 +132,14 @@ export const GUIDE: GuideTopic[] = [
   },
   {
     id: "drafts",
-    title: "Fact sheet, drafts and Claim Checker",
+    title: "Fact sheet, drafts, fact check",
     summary: "Drafts from verified facts. Nothing is sent.",
     body: [
       `An owner uploads the sponsorship packet as a PDF, up to ${megabytes(PDF_MAX_BYTES)} and ${PDF_MAX_PAGES} pages. The AI lists the facts in it, each with the sentence and page it came from, and code checks that the sentence really is on that page. No fact is used until an owner verifies it. Owners can also add, edit and delete facts by hand.`,
       `Draft email writes two variants of a first email or a follow-up, from verified facts only, and claims the company for you first. Coppice fills in names after the AI answers. Each person can make ${DAILY_DRAFTS_PER_PERSON} drafts in 24 hours.`,
       "Coppice never sends email. You open a draft in Gmail, Outlook on the web or your mail app, send it from there, and press I sent it to log the outreach.",
-      "The Claim Checker flags what a draft says that the facts don't back up: numbers with no verified fact, links, and claims of a past sponsorship. Rules run as you type and an AI check adds more. It only advises. You decide what to change.",
-      "The Claim Checker also accepts what the company's own record shows: research brief items someone added to the notes, a move to Committed that lasted at least a week (proof of a past sponsorship), and a reply in an earlier board year (proof of having been in touch, not of a sponsorship). A reply followed by a decline proves nothing.",
+      "The fact check flags what a draft says that the facts don't back up: numbers with no verified fact, links, and claims of a past sponsorship. Rules run as you type and an AI check adds more. It only advises. You decide what to change.",
+      "The fact check also accepts what the company's own record shows: research brief items someone added to the notes, a move to Committed that lasted at least a week (proof of a past sponsorship), and a reply in an earlier board year (proof of having been in touch, not of a sponsorship). A reply followed by a decline proves nothing.",
     ],
   },
   {
@@ -172,7 +172,7 @@ export const GUIDE: GuideTopic[] = [
     body: [
       "Everyone in a workspace is an owner or an officer. Officers do the daily work: add and edit companies, claim, log outreach, move stages, import, draft emails and ask for research briefs.",
       "Owners can do all of that, and they alone can invite and remove members, change roles, set the claim window, turn AI and assistants on or off, set the AI limit, manage templates, the fact sheet and research sources, force-release claims and delete the workspace.",
-      "An owner can move a company's stage even while an officer holds it, but can't log outreach on a company they don't hold.",
+      "An owner can move a company's stage even while an officer holds it, but can't log outreach on a company someone else has claimed.",
       "A workspace always keeps at least one owner. To hand over, make someone else an owner first, then become an officer.",
     ],
   },
@@ -181,8 +181,8 @@ export const GUIDE: GuideTopic[] = [
     title: "AI limits and what providers receive",
     summary: "Limits, and what Google and Groq get.",
     body: [
-      `AI is off until an owner turns it on in Settings. A new workspace may make ${DEFAULT_AI_LIMIT} AI calls in ${AI_WINDOW_DAYS} days, and an owner can change that from 0 to ${AI_LIMIT_MAX}. Only calls that reached the AI count: an answer Coppice couldn't use still counts, but a call that timed out or found the AI busy doesn't.`,
-      `Each person also has limits for 24 hours: ${DAILY_DRAFTS_PER_PERSON} drafts, ${DAILY_BRIEFS_PER_PERSON} research briefs and ${DAILY_COPILOT_PER_PERSON} questions to Ask Coppice. Owners get ${DAILY_SCOUT_RUNS_PER_PERSON} Prospect Scout runs, and Scout sends Gemini only the pages an owner marked for Scout, image descriptions included. A call that never reached the AI doesn't count against the person, and neither does a Scout run that couldn't read any page.`,
+      `AI is off until an owner turns it on in Settings. A new workspace may use ${DEFAULT_AI_LIMIT} AI credits in ${AI_WINDOW_DAYS} days, and an owner can change that from 0 to ${AI_LIMIT_MAX}. One credit is one request that reached the AI: an answer Coppice couldn't use still uses a credit, but a request that timed out or found the AI busy doesn't.`,
+      `Each person also has limits for 24 hours: ${DAILY_DRAFTS_PER_PERSON} drafts, ${DAILY_BRIEFS_PER_PERSON} research briefs and ${DAILY_COPILOT_PER_PERSON} questions to Ask Coppice. Owners get ${DAILY_SCOUT_RUNS_PER_PERSON} Prospect Scout runs, and Scout sends Gemini only the pages an owner marked for Scout, image descriptions included. A request that never reached the AI doesn't count against the person, and neither does a Scout run that couldn't read any page.`,
       "Google's free Gemini tier, which may use what it receives to improve Google's products, reads fact sheet pages, writes drafts with placeholders in place of names, checks drafts against verified facts, accepted research brief items and a code-written summary of the company's history (counts and months, never notes or names), reads research pages an owner approved (plus the verified facts that name a sponsorship tier or price, so a brief can suggest which tier to ask for), reads a template's text when an owner presses Check with AI on it (never one with contact details), explains the stats page's numbers, writes Template Lab variants and sees only the shape of most Smart import cells.",
       "Groq reads Smart import's free-text cells, answers Ask Coppice, and writes the Time Capsule's relationship cards and archive answers from your notes. Ask Coppice sends Groq your question, your last few questions in that conversation, the names of companies it just showed you and the industry names your workspace uses, never notes, contacts or outreach history: the rows you see are read from your workspace by code. Email addresses and phone numbers are masked in everything sent.",
       `${WEEKLY_BRIEF_PRIVACY} Groq says it doesn't keep what it is sent by default, apart from logs it may hold for up to 30 days to look into errors or abuse.`,

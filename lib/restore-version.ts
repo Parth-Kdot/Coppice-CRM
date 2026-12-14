@@ -93,8 +93,10 @@ export async function restoreVersion(
   // The form trims what it saves, so a stored value with stray spaces can parse to what the field
   // holds now. Nothing would change, so say so instead of "restored", the way editContact does.
   if (sameText(parsed.data, current)) return { ok: true, data: { status: "unchanged" } };
+  // A website the form would now save with "https://" in front is put back as it was stored, trimmed.
+  const restored = key === "website" && parsed.data !== null && version.value ? version.value.trim() : parsed.data;
   const original = { name: company.name, industry: company.industry, website: company.website, notes: company.notes };
-  const saved = await updateCompany(member, input.companyId, { changes: { ...original, [key]: parsed.data }, original }, input.separateFrom ?? [], via);
+  const saved = await updateCompany(member, input.companyId, { changes: { ...original, [key]: restored }, original }, input.separateFrom ?? [], via);
   if (!saved.ok) return saved;
   if (saved.data.status === "conflict") return { ok: true, data: { status: "changed" } };
   if (saved.data.status === "possible-duplicates") return { ok: true, data: saved.data };

@@ -10,7 +10,8 @@
 }
 
 .ldm {
-  --ldm-cols: 60px 128px minmax(0, 1fr) 112px 152px;
+  /* The claim column fits the longest chip ("Marcus W. until Dec 21") on one line. */
+  --ldm-cols: 60px 128px minmax(0, 1fr) 112px 184px;
   position: relative;
   display: grid;
   grid-template-columns: 42px minmax(0, 1fr);
@@ -274,6 +275,31 @@
 @container ldmw (min-width: 641px) and (max-width: 900px) {
   .ldm-note {
     display: none;
+  }
+  /* The board-year margin goes too, and a held claim puts its date on a second line, so the
+     company name has room to show in full. */
+  .ldm {
+    --ldm-cols: 120px minmax(0, 1fr) 112px 124px;
+  }
+  .ldm-margin,
+  .ldm-c-margin {
+    display: none;
+  }
+  .ldm-row {
+    height: auto;
+    min-height: 46px;
+    padding-block: 6px;
+  }
+  .ldm-chip {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    padding-block: 4px;
+    line-height: 1.2;
+  }
+  .ldm-chip-until {
+    margin-left: 0;
+    font-weight: 500;
   }
 }
 

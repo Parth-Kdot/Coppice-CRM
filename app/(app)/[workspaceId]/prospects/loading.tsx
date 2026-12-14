@@ -1,6 +1,6 @@
-import { RowsSkeleton } from "@/components/ledger/skeleton";
+import { ProspectsSkeleton } from "@/components/ledger/skeleton";
 
-// Shown at once while Find prospects loads: the heading with its sub line, then a few ruled rows.
+// Shown at once while Find prospects loads: the heading, the Scout box, then the suggestions.
 export default function ProspectsLoading() {
-  return <RowsSkeleton title sub rows={4} />;
+  return <ProspectsSkeleton />;
 }

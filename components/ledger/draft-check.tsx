@@ -109,7 +109,7 @@ export function ClaimCheck({ draftId, subject, body, initial, n, ...props }: Pro
             <circle cx="9" cy="9" r="5.5" />
           </svg>
         )}
-        <span className="lg-cc-title">Claim check</span>
+        <span className="lg-cc-title">Fact check</span>
         <span className="lg-cc-sum">{summary}</span>
       </p>
 
@@ -118,7 +118,7 @@ export function ClaimCheck({ draftId, subject, body, initial, n, ...props }: Pro
           <strong>Rules</strong>
           <span className="lg-hint">Run as you type</span>
         </p>
-        {ruleFindings.length > 0 ? <FindingList findings={ruleFindings} /> : <p className="lg-hint">No unverified number, link or past-relationship claim found.</p>}
+        {ruleFindings.length > 0 ? <FindingList findings={ruleFindings} /> : <p className="lg-hint">No numbers, links or &ldquo;we worked together before&rdquo; lines that your fact sheet can&apos;t back up.</p>}
       </div>
 
       <div className="lg-cc-part">

@@ -396,7 +396,7 @@ describe("moving a slip someone else holds", () => {
     const [id] = await seed(A, [{ name: "Held", stage: "CONTACTED" }]);
     await withTenant(A, (tx) => tx.$executeRaw`UPDATE "Company" SET "claimedById" = 'ownerA', "claimExpiresAt" = now() + interval '1 day' WHERE id = ${id}`);
     const result = await asUser("officerA", () => moveStage(null, form({ workspaceId: "a", companyId: id, stage: "REPLIED" })));
-    expect(result).toEqual({ ok: false, error: expect.stringContaining("holds this company") });
+    expect(result).toEqual({ ok: false, error: expect.stringContaining("has claimed this company") });
     expect(names(await getBoard(A, NONE), "CONTACTED")).toEqual(["Held"]);
     // The owner may.
     expect(await asUser("ownerA", () => moveStage(null, form({ workspaceId: "a", companyId: id, stage: "REPLIED" })))).toMatchObject({ ok: true });

@@ -22,7 +22,9 @@ export function useReveal(root: RefObject<HTMLElement | null>) {
           }
         }
       },
-      { rootMargin: "0px 0px -10% 0px", threshold: 0.08 },
+      // Starts a little before the object reaches the window, so a reader scrolling at normal speed
+      // never passes an empty frame waiting for its contents.
+      { rootMargin: "0px 0px 15% 0px", threshold: 0 },
     );
     targets.forEach((t) => io.observe(t));
     return () => {

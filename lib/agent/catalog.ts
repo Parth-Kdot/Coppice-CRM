@@ -102,7 +102,7 @@ export function agentCatalog(): AgentCatalog {
   cached = {
     name: "Coppice",
     summary:
-      "A shared sponsor outreach CRM for student clubs whose officers change every year. One officer claims a company before contacting it, a follow-up queue brings it back on its date, and the history stays when the board graduates. Agents work through the MCP server below, as the person who connected them.",
+      "A shared sponsorship outreach pipeline for teams that turn over every year. One officer claims a company before contacting it, a follow-up queue brings it back on its date, and the history stays when the board changes. Agents work through the MCP server below, as the person who connected them.",
     site,
     mcp: {
       endpoint: mcpResourceUrl(),

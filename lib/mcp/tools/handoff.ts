@@ -55,6 +55,7 @@ import {
   confirmNeededLater,
   decodeCursor,
   fail,
+  followUpFields,
   fromResult,
   moreFields,
   ok,
@@ -140,6 +141,9 @@ const playbookOut = (book: Playbook) => ({
   emailAuthorship: { aiDrafted: ratedOut(book.authorship.ai), handWritten: ratedOut(book.authorship.hand), ahead: book.authorship.lead },
 });
 
+const CARDS_NOTE =
+  "stage is the company's stage when its card was made and currentStage is where it is now. recontactOn is the date the handoff planned; nextFollowUpOn is the follow-up date the queue uses, which differs when the plan was not applied to that company.";
+
 // What an owner sees of a board year's handoff, and what an officer sees of the published one.
 export async function getHandoffTool(principal: McpPrincipal, args: z.infer<typeof mcpGetHandoffSchema>): Promise<ToolResult> {
   const offset = decodeCursor(args.cursor);
@@ -162,10 +166,29 @@ export async function getHandoffTool(principal: McpPrincipal, args: z.infer<type
     const view = await memberView(member, year);
     if (!view) return ok({ ...base, ...(recap ? { recap } : {}), handoff: null, note: "No handoff is published for this board year. An owner publishes it in Coppice." });
     const cards = view.cards.slice(offset, offset + MCP_LIST_LIMIT);
+    // A card keeps the stage the company had when the card was made; the company may have moved
+    // since (reopen_for_next_year, a later reply), so each card also carries where it is now.
+    const companiesNow = await withTenant(member, (tx) =>
+      tx.company.findMany({ where: { workspaceId: member.workspaceId, id: { in: cards.map((c) => c.companyId) } }, select: { id: true, stage: true, nextFollowUpAt: true } }),
+    );
+    const stageNow = new Map(companiesNow.map((c) => [c.id, c]));
+    // Publishing shows every member the playbook too, as the Time Capsule page does.
+    const book = offset === 0 ? await loadPlaybook(member, year) : null;
     return ok({
       ...base,
       ...(recap ? { recap } : {}),
-      handoff: { reportId: view.report.id, label: view.report.label, status: "published", publishedAt: view.report.publishedAt, cards: cards.map(memberCardOut) },
+      handoff: {
+        reportId: view.report.id,
+        label: view.report.label,
+        status: "published",
+        publishedAt: view.report.publishedAt,
+        ...(book ? { playbook: playbookOut(book) } : {}),
+        cardsNote: CARDS_NOTE,
+        cards: cards.map((card) => {
+          const company = stageNow.get(card.companyId);
+          return { ...memberCardOut(card), currentStage: company?.stage ?? null, ...followUpFields(company?.nextFollowUpAt ?? null) };
+        }),
+      },
       ...moreFields(view.cards.length > offset + MCP_LIST_LIMIT, offset, MCP_LIST_LIMIT, "Cards are listed in the order the handoff set."),
     });
   }

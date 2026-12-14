@@ -657,3 +657,37 @@ export function EngravedFind(props: EngravedProps) {
     />
   );
 }
+
+// The Monday brief: a calendar page with its first row marked.
+export function EngravedWeek(props: EngravedProps) {
+  return (
+    <Engraved
+      {...props}
+      shape={
+        <>
+          <rect x="7" y="9" width="34" height="32" rx="1.6" />
+          <path d="M7 18h34M16 5v8M32 5v8" />
+        </>
+      }
+      shade={<rect x="7" y="9" width="34" height="9" />}
+      detail={<path d="M13 25h6M24 25h11M13 31h22M13 36h14" />}
+    />
+  );
+}
+
+// Prospect Scout: a compass, for finding companies nobody has approached yet.
+export function EngravedScout(props: EngravedProps) {
+  return (
+    <Engraved
+      {...props}
+      shape={
+        <>
+          <circle cx="24" cy="24" r="17" />
+          <path d="M31 17l-4 10-10 4 4-10z" />
+        </>
+      }
+      shade={<path d="M31 17l-4 10-6-6z" />}
+      detail={<path d="M24 9.500v3M24 35.500v3M9.500 24h3M35.500 24h3" />}
+    />
+  );
+}

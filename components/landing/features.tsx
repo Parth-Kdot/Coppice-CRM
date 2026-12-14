@@ -1,62 +1,10 @@
-import {
-  EngravedAsk,
-  EngravedBoard,
-  EngravedBrief,
-  EngravedClaim,
-  EngravedDraft,
-  EngravedFacts,
-  EngravedFind,
-  EngravedImport,
-  EngravedLog,
-  EngravedPlug,
-  EngravedPrompt,
-  EngravedQueue,
-  EngravedSeal,
-  EngravedSheet,
-  EngravedSkill,
-  EngravedStats,
-} from "../ledger/icons";
+import { Entry } from "./feature-entry";
 import { FEATURES } from "./copy";
-
-// One icon per row and none repeated, so each feature reads as its own thing at a glance.
-const ICONS = {
-  claim: EngravedClaim,
-  queue: EngravedQueue,
-  board: EngravedBoard,
-  log: EngravedLog,
-  import: EngravedImport,
-  facts: EngravedFacts,
-  draft: EngravedDraft,
-  stats: EngravedStats,
-  smart: EngravedSheet,
-  brief: EngravedBrief,
-  assistants: EngravedPlug,
-  ask: EngravedAsk,
-  capsule: EngravedSeal,
-  agentmode: EngravedPrompt,
-  skills: EngravedSkill,
-  codemode: EngravedFind,
-} as const;
 
 type FeatureItem = (typeof FEATURES.items)[number];
 
-function Entry({ item }: { item: FeatureItem }) {
-  const Icon = ICONS[item.icon as keyof typeof ICONS];
-  return (
-    <li className="ld-entry">
-      <Icon size={48} className="ld-entry-icon" />
-      <div>
-        <h3 className="ld-h3 ld-entry-title">{item.title}</h3>
-        <p className="ld-entry-short">{item.short}</p>
-        {"tag" in item && item.tag ? <span className="ld-entry-tag">{item.tag}</span> : null}
-      </div>
-      <p className="ld-entry-long">{item.detail}</p>
-    </li>
-  );
-}
-
 // Features: one ruled column. The engraved icon sits in the margin, the title and its one line in
-// the middle, and the detail on the right. The five features that set Coppice apart show first;
+// the middle, and the detail on the right. The six features a team uses most show first;
 // the rest wait behind "See all features", a plain details element, so it needs no script.
 export function Features() {
   const featured: readonly string[] = FEATURES.featured;

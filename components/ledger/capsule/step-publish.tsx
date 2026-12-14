@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useState } from "react";
 import { publishHandoff, unpublishHandoff } from "@/app/(app)/[workspaceId]/capsule/actions";
 import { ActionForm } from "@/components/action-form";
 import type { CalendarRow, HandoffMember, OwnerView } from "@/lib/capsule";
@@ -23,6 +24,9 @@ export function StepPublish({
   members: HandoffMember[];
   calendar: CalendarRow[];
 }) {
+  // What the last press here did, shown at once: the server's fresh page can take a moment with a
+  // big handoff, and the step shouldn't sit on "Draft" after the confirmation said Published.
+  const [pressed, setPressed] = useState<{ status: "PUBLISHED" | "DRAFT"; from: string } | null>(null);
   if (!view) {
     return (
       <div>
@@ -32,7 +36,8 @@ export function StepPublish({
     );
   }
   const { counts, report } = view;
-  const published = report.status === "PUBLISHED";
+  // The press wins only until the server's own status moves away from what it was when pressed.
+  const published = pressed && pressed.from === report.status ? pressed.status === "PUBLISHED" : report.status === "PUBLISHED";
   const usable = counts.approved - view.cards.filter((c) => c.approved && c.hidden).length;
   const dated = calendar.filter((r) => r.date).length;
   const waiting = unappliedDates(calendar);
@@ -68,7 +73,7 @@ export function StepPublish({
       {published ? (
         <>
           <p className="lg-cap-done" role="status">
-            Published{report.publishedAt ? ` ${longDay(report.publishedAt)}` : ""}. Every member can read the capsule for {year.label}.
+            Published{report.publishedAt && report.status === "PUBLISHED" ? ` ${longDay(report.publishedAt)}` : ""}. Every member can read the capsule for {year.label}.
           </p>
           <div className="lg-cap-actionrow">
             <Link href="#published" className="lg-btn lg-btn-primary">
@@ -79,6 +84,7 @@ export function StepPublish({
               submitLabel="Unpublish"
               confirmMessage="Hide the capsule from officers so you can keep editing it? You can publish it again."
               successMessage="Unpublished. Officers no longer see it."
+              onSuccess={() => setPressed({ status: "DRAFT", from: report.status })}
               className="lg-cap-inline"
               focusAfter="[data-tour=capsule-publish]"
             >
@@ -92,7 +98,9 @@ export function StepPublish({
           {usable > 0 ? (
             <ActionForm action={publishHandoff} submitLabel="Publish to the board"
               primary
+              confirmMessage={`Publish the handoff for ${year.label}? Every member can then read the ${plural(usable, "approved card", "approved cards")}, the playbook and the calendar. You can unpublish later.`}
               successMessage="Published. Every member can read it now."
+              onSuccess={() => setPressed({ status: "PUBLISHED", from: report.status })}
               className="lg-cap-inline"
               submitDataTour="capsule-publish"
               focusAfter=".lg-cap-actionrow a.lg-btn"

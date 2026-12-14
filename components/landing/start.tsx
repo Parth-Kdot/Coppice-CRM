@@ -1,7 +1,6 @@
 "use client";
 
 import { useId, useState } from "react";
-import { workspaceRequestHref } from "@/lib/contact";
 import { FAQ, START } from "./copy";
 
 // Get started and the FAQ, side by side: four numbered steps on the left and the questions on the
@@ -54,20 +53,13 @@ export function GetStarted() {
                 <div>
                   <h3 className="ld-h3">{step.title}</h3>
                   <p>{step.body}</p>
-                  {"request" in step && (
-                    <p className="ld-start-request">
-                      <a href={workspaceRequestHref()} className="lg-link">
-                        {step.request}
-                      </a>
-                    </p>
-                  )}
                 </div>
               </li>
             ))}
           </ol>
         </div>
         <div id="faq" className="ld-faq">
-          <h2 className="ld-h3">Questions, answered</h2>
+          <h2 className="ld-h3">Questions</h2>
           <ul>
             {FAQ.map((item, i) => (
               <FaqItem key={item.q} q={item.q} a={item.a} open={open.has(i)} onToggle={() => toggle(i)} />

@@ -5,10 +5,11 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { buildCodeCards, readHandoffChunk, startHandoff } from "@/app/(app)/[workspaceId]/capsule/actions";
 import type { ChunkRead, OwnerView, ReportStart } from "@/lib/capsule";
-import { CARD_AI_COMPANIES, CARD_COMPANIES_PER_CALL } from "@/lib/capsule/limits";
+import { CARD_AI_COMPANIES } from "@/lib/capsule/limits";
 import { focusSoon } from "../focus";
 import { Meter } from "../meter";
 import { ErrorLine } from "../shared";
+import { formatCount } from "@/lib/format";
 import { plural } from "./format";
 import { toForm, useRun } from "./use-run";
 
@@ -171,8 +172,8 @@ export function StepReading({ workspaceId, year, view, locked }: { workspaceId: 
       <div>
         <h3 className="lg-cap-steph">Relationship cards</h3>
         <p className="lg-muted lg-cap-stepsub">
-          Coppice picks every company that has outreach in {year.label}, Committed first, then In conversation, Replied, Contacted and Declined. A card holds facts that code reads from your records: stage, outreach, replies, who logged it and the
-          contacts. {canRead ? `The first ${CARD_AI_COMPANIES} companies also get notes read by AI, ${CARD_COMPANIES_PER_CALL} at a time.` : "Cards are made from those facts alone."}
+          Coppice picks every company that has outreach in {year.label} or, for this year, has moved past Not contacted on the board, Committed first, then In conversation, Replied, Contacted and Declined. Each card starts with facts from your records: stage, outreach,
+          replies, who logged it and the contacts. {canRead ? `AI reads the notes for up to ${CARD_AI_COMPANIES} companies.` : "Cards are made from those facts alone."}
         </p>
         <div className="lg-cap-actionrow">
           <button type="button" className="lg-btn lg-btn-primary" disabled={start.pending} onClick={onStart}>
@@ -187,7 +188,7 @@ export function StepReading({ workspaceId, year, view, locked }: { workspaceId: 
   const aiCards = view.cards.filter((c) => c.source === "AI").length;
   const finished = !remaining;
   // Only owners see the handoff, so the reason says where to turn AI on.
-  const noAiReason = !ai?.on ? "off" : !ai.configured ? "AI isn't set up on this server yet." : null;
+  const noAiReason = !ai?.on ? "off" : !ai.configured ? "AI isn't working on Coppice right now." : null;
 
   // When a call failed, the one Continue under the message is the way on, so the page does not show a second one.
   const retryHere = Boolean(readError && (readError.retryable || readError.rateLimited) && !busy);
@@ -196,18 +197,21 @@ export function StepReading({ workspaceId, year, view, locked }: { workspaceId: 
     <div>
       <h3 className="lg-cap-steph">Relationship cards</h3>
       <p className="lg-muted lg-cap-stepsub">
-        {plural(view.report.companies, "company", "companies")} with outreach in {view.report.label} {view.report.companies === 1 ? "is" : "are"} in this handoff.
+        {plural(view.report.companies, "company", "companies")} from {view.report.label} {view.report.companies === 1 ? "is" : "are"} in this handoff.
         {outsideLine(view.outside)}
-        {canRead ? ` Up to ${CARD_AI_COMPANIES} are read with AI, ${CARD_COMPANIES_PER_CALL} to a call. The rest, and any company with no notes, get facts only.` : " Every card is made from facts only."}
-        {started && started.callsLeft !== null && started.callsLeft < total && ` The workspace has ${started.callsLeft} AI calls left in its 30 days, fewer than the ${total} this takes.`}
+        {canRead ? ` AI reads the notes for up to ${CARD_AI_COMPANIES} companies. The rest get facts only, with the company's notes shown as written.` : " Every card is made from facts, with the company's notes shown as written."}
+        {started && started.callsLeft !== null && started.callsLeft < total && ` The workspace has ${plural(started.callsLeft, "AI credit", "AI credits")} left in its 30 days, fewer than the ${total} this takes.`}
       </p>
 
-      {/* Progress only means something while AI can read: with AI off there is nothing to count. */}
-      {canRead ? (
+      {/* With AI, progress is summaries written; without, cards made. Once "Skip the AI" has
+          finished the job, the line under the buttons says it, so this one steps aside. */}
+      {finished && skipped !== null ? null : canRead ? (
         <div className="lg-usage lg-cap-progress">
           <p className="lg-usage-line" role="status">
             {finished
-              ? `All ${plural(total, "summary", "summaries")} are done. ${plural(view.counts.cards, "card", "cards")} made, ${aiCards} read by AI, ${view.counts.cards - aiCards} facts only.`
+              ? aiCards > 0
+                ? `All ${plural(view.counts.cards, "card", "cards")} are made: ${formatCount(aiCards)} read by AI, ${formatCount(view.counts.cards - aiCards)} from facts.`
+                : `All ${plural(view.counts.cards, "card", "cards")} are made, from facts.`
               : busy && current !== null
                 ? `Writing summary ${current + 1} of ${total}...`
                 : `${doneChunks} of ${plural(total, "summary", "summaries")} written.`}
@@ -215,18 +219,20 @@ export function StepReading({ workspaceId, year, view, locked }: { workspaceId: 
           <Meter value={finished ? total : doneChunks} max={total} />
         </div>
       ) : (
-        // After "make the rest from facts" the line below says the same thing; one is enough.
-        finished &&
-        skipped === null && (
+        // Without AI the progress is cards made out of the companies in the handoff.
+        <div className="lg-usage lg-cap-progress">
           <p className="lg-usage-line" role="status">
-            {plural(view.counts.cards, "card", "cards")} made{aiCards > 0 ? `, ${aiCards} read by AI, ${view.counts.cards - aiCards} facts only.` : " from facts."}
+            {finished
+              ? `All ${plural(view.counts.cards, "card", "cards")} are made${aiCards > 0 ? `, ${aiCards} read by AI and ${view.counts.cards - aiCards} from facts.` : ", from facts."}`
+              : `${formatCount(view.counts.cards)} of ${plural(view.report.companies, "card", "cards")} made.`}
           </p>
-        )
+          <Meter value={view.counts.cards} max={Math.max(1, view.report.companies)} />
+        </div>
       )}
 
       {(tally.kept > 0 || tally.dropped > 0 || tally.planted > 0) && (
         <p className="lg-hint lg-cap-tally">
-          Checked by code: {plural(tally.kept, "bullet", "bullets")} kept
+          Checked against your notes: {plural(tally.kept, "bullet", "bullets")} kept
           {tally.dropped > 0 && `, ${plural(tally.dropped, "bullet", "bullets")} left out because the note didn't support it`}
           {tally.planted > 0 && `, ${plural(tally.planted, "note", "notes")} left out for reading like instructions to the AI`}.
         </p>
@@ -264,7 +270,7 @@ export function StepReading({ workspaceId, year, view, locked }: { workspaceId: 
             <>
               AI is turned off for this workspace.{" "}
               <Link href={`/${workspaceId}/settings#ai`} className="lg-link">
-                Turn it on in Settings
+                Turn AI on in Settings
               </Link>
               .
             </>
@@ -289,7 +295,16 @@ export function StepReading({ workspaceId, year, view, locked }: { workspaceId: 
         </div>
       )}
       <ErrorLine>{skip.error}</ErrorLine>
-      {skipped !== null && finished && <p className="lg-cap-done" role="status">{skipped === 0 ? "Every company already has a card." : `Made ${plural(skipped, "card", "cards")} from facts alone.`}</p>}
+      {skipped !== null && finished && (
+        // The total, not only this press's share: "Made 38 from facts" alone reads as if 60 were lost.
+        <p className="lg-cap-done">
+          {skipped === 0
+            ? `Every company already has a card: ${plural(view.counts.cards, "card", "cards")} in all.`
+            : skipped >= view.counts.cards
+              ? `Made all ${plural(skipped, "card", "cards")} from facts. They are ready to review.`
+              : `Made the last ${plural(skipped, "card", "cards")} from facts, so all ${plural(view.counts.cards, "card is", "cards are")} ready to review.`}
+        </p>
+      )}
     </div>
   );
 }

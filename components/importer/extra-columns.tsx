@@ -24,6 +24,7 @@ export function ExtraColumns({ view, disabled, apply }: { view: ImportPreview; d
   const notesCandidates = free.filter((i) => i !== mapping.stage);
   const stageColumn = mapping.stage ?? null;
   const closed = (view.stageCounts.COMMITTED ?? 0) + (view.stageCounts.DECLINED ?? 0);
+  const open = (view.stageCounts.CONTACTED ?? 0) + (view.stageCounts.REPLIED ?? 0) + (view.stageCounts.IN_CONVERSATION ?? 0);
 
   const setStageColumn = (value: string) => {
     const column = value === "" ? null : Number(value);
@@ -41,7 +42,7 @@ export function ExtraColumns({ view, disabled, apply }: { view: ImportPreview; d
       {notesCandidates.length > 0 && (
         <fieldset className="lg-impextra-set" disabled={disabled}>
           <legend className="lg-maplabel">Also keep in the notes</legend>
-          <p className="lg-hint">Each ticked column is added to the company&apos;s notes as a line like &quot;Liaison: Sam&quot;.</p>
+          <p className="lg-hint">Each ticked column is added to the company&apos;s notes as a line like “Liaison: Sam”.</p>
           <ul className="lg-impextra-list">
             {notesCandidates.map((i) => (
               <li key={i}>
@@ -63,12 +64,12 @@ export function ExtraColumns({ view, disabled, apply }: { view: ImportPreview; d
       {free.length > 0 && (
         <div className="lg-impextra-set">
           <p className="lg-maplabel" id="imp-stage-col">
-            Stages from a status column
+            What does each status mean?
           </p>
           <LedgerMenu
             block
             hideLabel
-            label="Stages from a status column"
+            label="Which column holds each company's status"
             value={stageColumn === null ? "" : String(stageColumn)}
             options={[{ value: "", label: "None: every company starts at Not contacted" }, ...free.map((i) => ({ value: String(i), label: columnName(headers, i) }))]}
             onChange={(value) => !disabled && setStageColumn(value)}
@@ -81,12 +82,12 @@ export function ExtraColumns({ view, disabled, apply }: { view: ImportPreview; d
                 {view.statuses.map((s) => (
                   <li key={s.key} className="lg-impstage">
                     <span className="lg-impstage-name lg-wrap-any">
-                      &quot;{s.label}&quot; <span className="lg-muted">({s.count.toLocaleString("en-US")} {s.count === 1 ? "row" : "rows"})</span>
+                      “{s.label}” <span className="lg-muted">({s.count.toLocaleString("en-US")} {s.count === 1 ? "row" : "rows"})</span>
                     </span>
                     <LedgerMenu
                       block
                       hideLabel
-                      label={`Stage for "${s.label}"`}
+                      label={`Stage for “${s.label}”`}
                       value={s.stage ?? NOT_CONTACTED}
                       options={STAGES.map((stage) => ({ value: stage, label: STAGE_LABELS[stage] }))}
                       onChange={(stage) => !disabled && setValue(s.key, stage as Stage)}
@@ -94,12 +95,26 @@ export function ExtraColumns({ view, disabled, apply }: { view: ImportPreview; d
                   </li>
                 ))}
               </ul>
+              {open > 0 && (
+                <div className="lg-impfollow">
+                  <p className="lg-maplabel" id="imp-follow">
+                    When should the {open.toLocaleString("en-US")} you already emailed come back to your queue?
+                  </p>
+                  <LedgerMenu
+                    block
+                    hideLabel
+                    label="When the companies you already emailed come back to your queue"
+                    value={String(followUpDays(mapping))}
+                    options={FOLLOW_UP_CHOICES}
+                    onChange={(value) => !disabled && apply({ ...mapping, followUpDays: Number(value) })}
+                  />
+                  <p className="lg-hint">Contacted, Replied and In conversation rows get this follow-up date, so the backlog shows up in the queue instead of sitting undated.</p>
+                </div>
+              )}
               {closed > 0 && (
                 <label className="lg-impcheck lg-impconfirm">
-                  <input type="checkbox" className="lg-check" disabled={disabled} checked={Boolean(mapping.closedConfirmed)} onChange={(e) => apply({ ...mapping, closedConfirmed: e.target.checked })} />
-                  <span>
-                    {closedSentence(view.stageCounts.COMMITTED ?? 0, view.stageCounts.DECLINED ?? 0)} Those pitches are closed: nobody can claim them or log outreach on them until someone moves them back.
-                  </span>
+                  <input id={CLOSED_CONFIRM_ID} type="checkbox" className="lg-check" disabled={disabled} checked={Boolean(mapping.closedConfirmed)} onChange={(e) => apply({ ...mapping, closedConfirmed: e.target.checked })} />
+                  <span>{closedConfirmLabel(view.stageCounts.COMMITTED ?? 0, view.stageCounts.DECLINED ?? 0)}</span>
                 </label>
               )}
             </>
@@ -110,8 +125,33 @@ export function ExtraColumns({ view, disabled, apply }: { view: ImportPreview; d
   );
 }
 
-function closedSentence(committed: number, declined: number): string {
-  const rows = (n: number) => `${n.toLocaleString("en-US")} ${n === 1 ? "row imports" : "rows import"}`;
-  if (committed > 0 && declined > 0) return `${rows(committed)} as Committed and ${declined.toLocaleString("en-US")} as Declined.`;
-  return committed > 0 ? `${rows(committed)} as Committed.` : `${rows(declined)} as Declined.`;
+// When companies imported mid-conversation come back: a week unless the person picks otherwise.
+export const DEFAULT_FOLLOW_UP_DAYS = 7;
+export const followUpDays = (mapping: ImportMapping) => mapping.followUpDays ?? DEFAULT_FOLLOW_UP_DAYS;
+const FOLLOW_UP_CHOICES = [
+  { value: "3", label: "In 3 days" },
+  { value: "7", label: "In a week" },
+  { value: "14", label: "In 2 weeks" },
+  { value: "30", label: "In a month" },
+  { value: "0", label: "Don't set a date" },
+];
+
+// The id of the "Yes, import ... as Declined" checkbox, so the summary bar's "below" can bring it into view.
+export const CLOSED_CONFIRM_ID = "imp-closed-confirm";
+
+// "1 row as Declined", "3 rows as Committed and 1 as Declined": only the stages that occur.
+function closedRows(committed: number, declined: number): string {
+  const rows = (n: number) => `${n.toLocaleString("en-US")} ${n === 1 ? "row" : "rows"}`;
+  if (committed > 0 && declined > 0) return `${rows(committed)} as Committed and ${declined.toLocaleString("en-US")} as Declined`;
+  return committed > 0 ? `${rows(committed)} as Committed` : `${rows(declined)} as Declined`;
+}
+
+function closedConfirmLabel(committed: number, declined: number): string {
+  const one = committed + declined === 1;
+  return `Yes, import ${closedRows(committed, declined)}. Nobody can claim ${one ? "it" : "them"} or log outreach until someone reopens ${one ? "it" : "them"}.`;
+}
+
+// The summary bar's check for that box: "Confirm 1 row as Committed and 9 as Declined."
+export function closedCheckLabel(committed: number, declined: number): string {
+  return `Confirm ${closedRows(committed, declined)}.`;
 }

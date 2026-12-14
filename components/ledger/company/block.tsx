@@ -38,7 +38,7 @@ export function Block({
 }
 
 // Text clamped to a few lines (CSS line-clamp), with "Show more" only when it is actually cut off.
-export function Clamp({ text, className = "" }: { text: string; className?: string }) {
+export function Clamp({ text, className = "", label }: { text: string; className?: string; label?: string }) {
   const ref = useRef<HTMLParagraphElement>(null);
   const [open, setOpen] = useState(false);
   const [cut, setCut] = useState(false);
@@ -52,6 +52,7 @@ export function Clamp({ text, className = "" }: { text: string; className?: stri
   }, [open, text]);
   return (
     <div className={`lg-clampbox ${className}`}>
+      {label && <p className="lg-tag lg-clamp-label">{label}</p>}
       <p ref={ref} className="lg-clamp lg-wrap-any" data-open={open || undefined}>
         {text}
       </p>

@@ -44,6 +44,15 @@ const stored = (form: FormData): CompanyValues => {
   return { name: text("name"), industry: text("industry"), website: text("website"), notes: text("notes") };
 };
 
+// What the duplicate check looks at: the name and the website.
+const matchKey = (v: CompanyValues) => `${v.name.trim().toLowerCase()}\n${v.website.trim().toLowerCase()}`;
+
+// Which box a refusal is about, from the message the server sends, so the error shows under that
+// box with the box marked invalid, rather than at the foot of the form.
+type ErrorField = "name" | "website" | "contactEmail";
+const fieldOf = (error: string): ErrorField | null =>
+  /company name/i.test(error) ? "name" : /website/i.test(error) ? "website" : /email/i.test(error) ? "contactEmail" : null;
+
 const reason = (matchedOn: ("name" | "website")[]) => (matchedOn.length === 2 ? "same name and website" : `same ${matchedOn[0]}`);
 
 // Add and edit form for a company. The boxes are controlled (kept in React state) so nothing
@@ -61,9 +70,13 @@ export function CompanyForm(props: Props) {
   const id = useId();
   // A first contact, on Add company only: most trackers keep the email in the company's row.
   const [contact, setContact] = useState({ name: "", email: "" });
+  // The name and website the duplicate check last ran on. While they are unchanged the form's own
+  // button would only find the same matches, so the warning's buttons are the way on.
+  const [checked, setChecked] = useState<string | null>(null);
 
   const [state, formAction, pending] = useActionState<ActionResult<SaveResult> | null, FormData>(async (prev, form) => {
     const result = await props.save(prev, form);
+    if (result.ok && result.data.status === "possible-duplicates") setChecked(matchKey(stored(form)));
     if (result.ok && result.data.status === "conflict") {
       // Base the next save on what's there now, so saving again is a deliberate replace.
       const theirs = Object.fromEntries(result.data.conflicts.map((c) => [c.field, c.theirs ?? ""]));
@@ -97,10 +110,22 @@ export function CompanyForm(props: Props) {
     }
   }, [result, props.mode, notify, editor]);
 
-  const set = (field: keyof CompanyValues) => (value: string) => setValues((v) => ({ ...v, [field]: value }));
+  const set = (field: keyof CompanyValues) => (value: string) => {
+    setValues((v) => ({ ...v, [field]: value }));
+    if (shownError?.field === field) setHidden(state);
+  };
+  // The server's refusal, shown under its box until that box is changed (hidden then, until the
+  // next save brings a new answer).
+  const [hidden, setHidden] = useState<typeof state>(null);
+  const refusal = state && !state.ok && hidden !== state ? state.error : null;
+  const shownError = refusal ? { field: fieldOf(refusal), text: refusal } : null;
+  const errorFor = (field: ErrorField) => (shownError?.field === field ? shownError.text : null);
+  const invalid = (field: ErrorField) =>
+    errorFor(field) ? { "aria-invalid": true as const, "aria-describedby": `${id}-${field}-err` } : {};
+  const asking = result?.status === "possible-duplicates" && checked === matchKey(values);
 
   return (
-    <form action={formAction} className={props.mode === "create" ? "lg-newform" : "lg-detailsform"} aria-label={props.mode === "create" ? "Add a company" : "Company details"}>
+    <form noValidate action={formAction} className={props.mode === "create" ? "lg-newform" : "lg-detailsform"} aria-label={props.mode === "create" ? "Add a company" : "Company details"}>
       <input type="hidden" name="workspaceId" value={props.workspaceId} />
       {props.mode === "create" && props.prospectId && <input type="hidden" name="prospectId" value={props.prospectId} />}
       {props.mode === "edit" && (
@@ -114,7 +139,7 @@ export function CompanyForm(props: Props) {
 
       <div>
         <label className="lg-label" htmlFor={`${id}-name`}>
-          Name
+          Name <span className="lg-muted">(required)</span>
         </label>
         <input
           id={`${id}-name`}
@@ -125,7 +150,9 @@ export function CompanyForm(props: Props) {
           value={values.name}
           onChange={(e) => set("name")(e.target.value)}
           autoFocus={props.mode === "create"}
+          {...invalid("name")}
         />
+        <ErrorLine id={`${id}-name-err`}>{errorFor("name")}</ErrorLine>
       </div>
       <div className="lg-row2">
         <div>
@@ -141,7 +168,9 @@ export function CompanyForm(props: Props) {
             maxLength={COMPANY_LIMITS.website}
             value={values.website}
             onChange={(e) => set("website")(e.target.value)}
+            {...invalid("website")}
           />
+          <ErrorLine id={`${id}-website-err`}>{errorFor("website")}</ErrorLine>
         </div>
         <IndustryField value={values.industry} onChange={set("industry")} suggestions={props.industries} maxLength={COMPANY_LIMITS.industry} />
       </div>
@@ -149,7 +178,7 @@ export function CompanyForm(props: Props) {
         <div className="lg-row2">
           <div>
             <label className="lg-label" htmlFor={`${id}-cname`}>
-              Contact name <span className="lg-muted">(optional)</span>
+              Contact name
             </label>
             <input
               id={`${id}-cname`}
@@ -163,7 +192,7 @@ export function CompanyForm(props: Props) {
           </div>
           <div>
             <label className="lg-label" htmlFor={`${id}-cemail`}>
-              Contact email <span className="lg-muted">(optional)</span>
+              Contact email
             </label>
             <input
               id={`${id}-cemail`}
@@ -173,8 +202,13 @@ export function CompanyForm(props: Props) {
               autoComplete="off"
               inputMode="email"
               value={contact.email}
-              onChange={(e) => setContact((c) => ({ ...c, email: e.target.value }))}
+              onChange={(e) => {
+                setContact((c) => ({ ...c, email: e.target.value }));
+                if (shownError?.field === "contactEmail") setHidden(state);
+              }}
+              {...invalid("contactEmail")}
             />
+            <ErrorLine id={`${id}-contactEmail-err`}>{errorFor("contactEmail")}</ErrorLine>
           </div>
         </div>
       )}
@@ -190,7 +224,7 @@ export function CompanyForm(props: Props) {
         <div role="alert" className="lg-warn-box">
           <p className="lg-warn-title">
             <DuplicateIcon size={18} />
-            This looks like a company already in the workspace:
+            This might already be on your board:
           </p>
           <ul className="lg-matches">
             {result.matches.map((match) => (
@@ -203,13 +237,13 @@ export function CompanyForm(props: Props) {
                 {match.archived && <span className="lg-badge lg-badge-stale ml-2">archived</span>}
                 <div className="lg-matchacts">
                   {props.mode === "create" && match.archived && (
-                    <button type="submit" className="lg-btn lg-btn-sm" formAction={runFromDialog(props.unarchive, "companyId", match.id)}>
-                      Same company: unarchive it instead
+                    <button type="submit" className="lg-btn lg-btn-primary lg-btn-sm" formAction={runFromDialog(props.unarchive, "companyId", match.id)}>
+                      Bring back {match.name}
                     </button>
                   )}
                   {props.mode === "create" && !match.archived && (
-                    <Link href={`/${props.workspaceId}/companies/${match.id}`} className="lg-btn lg-btn-sm">
-                      Same company: open it
+                    <Link href={`/${props.workspaceId}/companies/${match.id}`} className="lg-btn lg-btn-primary lg-btn-sm">
+                      Open {match.name}
                     </Link>
                   )}
                   {props.mode === "edit" && !match.archived && (
@@ -229,7 +263,7 @@ export function CompanyForm(props: Props) {
           <ErrorLine>{dialogError}</ErrorLine>
           <div className="mt-3">
             <button type="submit" name="separateFrom" value={result.matches.map((m) => m.id).join(",")} disabled={pending} className="lg-btn lg-btn-sm">
-              Separate entries: save anyway
+              {props.mode === "create" ? "Add as a new company anyway" : "Keep them as separate companies"}
             </button>
           </div>
         </div>
@@ -260,10 +294,13 @@ export function CompanyForm(props: Props) {
       )}
 
       <div className="lg-actions">
-        <button type="submit" disabled={pending} className="lg-btn lg-btn-primary">
-          {/* While a look-alike waits for a choice above, this button only checks the edited fields again. */}
-          {pending ? "Saving..." : result?.status === "possible-duplicates" ? "Check again" : props.mode === "create" ? "Add company" : "Save changes"}
-        </button>
+        {/* While a possible duplicate waits for a choice above and nothing was changed, the warning's
+            buttons are the way on. After an edit to the name or website, saving checks again. */}
+        {!asking && (
+          <button type="submit" disabled={pending} className="lg-btn lg-btn-primary">
+            {pending ? "Saving..." : props.mode === "create" ? "Add company" : "Save changes"}
+          </button>
+        )}
         {props.mode === "edit" && editor && (
           <button type="button" className="lg-btn" onClick={() => editor.close(false)}>
             Cancel
@@ -276,7 +313,7 @@ export function CompanyForm(props: Props) {
           </span>
         )}
       </div>
-      {state && !state.ok && <ErrorLine>{state.error}</ErrorLine>}
+      {shownError && !shownError.field && <ErrorLine>{shownError.text}</ErrorLine>}
     </form>
   );
 }

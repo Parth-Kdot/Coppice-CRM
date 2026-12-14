@@ -9,8 +9,8 @@ import { Disclosure } from "../disclosure";
 import { Tick } from "../marks";
 import { completeStamp } from "../motion-kit";
 import { ShowMore } from "../show-more";
-import { BulletBody, bySection, FactsLine, StageChip } from "./card-parts";
-import { groupByStage, plural } from "./format";
+import { BulletBody, bySection, CompanyNotes, FactsLine, StageChip } from "./card-parts";
+import { approveLabel, groupByStage, plural } from "./format";
 import { plain, toForm } from "./use-run";
 
 // Step 3, review and redact. Cards are listed by stage. For each: Approve (stamped), hide one
@@ -88,8 +88,10 @@ function ReviewCard({ workspaceId, card, locked }: { workspaceId: string; card: 
         <ApprovedMark approved={card.approved} />
       </div>
       <FactsLine facts={card.facts} />
-      {visible.length === 0 ? (
-        <p className="lg-hint lg-cap-factsonly">{card.bullets.length === 0 ? "Facts only. No notes were read for this card." : "Every bullet on this card is hidden."}</p>
+      {card.bullets.length === 0 ? (
+        <CompanyNotes notes={card.notes} />
+      ) : visible.length === 0 ? (
+        <p className="lg-hint lg-cap-factsonly">Every bullet on this card is hidden.</p>
       ) : (
         <ul className="lg-cap-bullets">
           {bySection(visible).map((b) => (
@@ -181,7 +183,7 @@ export function StepReview({ workspaceId, view, locked }: { workspaceId: string;
       </p>
       <div className="lg-cap-actionrow">
         {!locked && counts.pending > 0 ? (
-          <ActionForm action={plain(approveRest)} submitLabel={`Approve the rest (${counts.pending})`} primary successMessage="Approved the rest." className="lg-cap-inline" focusAfter="#cap-next">
+          <ActionForm action={plain(approveRest)} submitLabel={approveLabel(counts)} primary successMessage={counts.approved + counts.hidden === 0 ? "Approved every card." : "Approved the rest."} className="lg-cap-inline" focusAfter="#cap-next">
             <Fields workspaceId={workspaceId}>
               <input type="hidden" name="reportId" value={view.report.id} />
             </Fields>

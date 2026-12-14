@@ -786,7 +786,7 @@ describe("create_company", () => {
     const data = await json("officerA", "create_company", { name: "  Acme Corp  ", industry: "  ", website: "acme.example.com", notes: "Met at the fair" });
     expect(data.saved).toBe(true);
     const row = await withTenant(OWNER_A, (tx) => tx.company.findUniqueOrThrow({ where: { id_workspaceId: { id: data.companyId, workspaceId: "a" } } }));
-    expect(row).toMatchObject({ name: "Acme Corp", industry: null, website: "acme.example.com", notes: "Met at the fair", stage: "NOT_CONTACTED", claimedById: null });
+    expect(row).toMatchObject({ name: "Acme Corp", industry: null, website: "https://acme.example.com", notes: "Met at the fair", stage: "NOT_CONTACTED", claimedById: null });
     expect(await activityRows("a", "officerA")).toMatchObject([{ tool: "create_company", action: "added", companyId: data.companyId, userId: "officerA" }]);
   });
 
@@ -1041,7 +1041,7 @@ describe("release_claim", () => {
     const id = await company("Acme");
     await claimCompany(OWNER_A, id);
     const refused = await callAs("officerA", "release_claim", { companyId: id });
-    expect(resultText(refused)).toContain("You don't hold this company.");
+    expect(resultText(refused)).toContain("You haven't claimed this company.");
     expect((await getCompanyDetail(OWNER_A, id))?.claimedById).toBe("ownerA");
     expect(await activityRows("a")).toEqual([]);
   });

@@ -4,7 +4,7 @@ import { Ribbon } from "@/components/ledger/marks";
 import type { Stage, Via } from "@/generated/prisma/enums";
 import type { Role } from "@/lib/authz";
 import type { ClaimView } from "@/lib/claims";
-import { day } from "@/lib/dates";
+import { day, daysBetween } from "@/lib/dates";
 import { TERMINAL_STAGES } from "@/lib/stages";
 import type { ActionResult } from "@/lib/validation";
 import "@/components/ledger/company.css";
@@ -24,10 +24,12 @@ type Props = {
   // How the live claim was made; ASSISTANT gets a "via assistant" stamp.
   claimedVia?: Via | null;
   actions: { claim: Action; release: Action; forceRelease: Action };
+  // The page's clock (the database's), for the days left on your own claim.
+  now?: Date;
 };
 
 // The claim ticket at the top of the right-hand page: a paper ticket with a perforated stub. The
-// stub says whose it is in one word ("Yours", "Held", "Free", "Lapsed"); a claim that is yours is a
+// stub says whose it is in one word ("Yours", "Claimed", "Open", "Lapsed"); a claim that is yours is a
 // moss ticket with the gilt ribbon hanging from the stub. The body carries the "Claim" eyebrow, one
 // line in the display serif saying who holds the company and until when, and the one button that
 // fits: Claim it, Release, or for an owner Force release. Your own claim that ran out says so and
@@ -44,7 +46,8 @@ export function ClaimPanel(props: Props) {
   if (TERMINAL_STAGES.includes(props.stage)) return null;
   const holder = holderName ?? "Someone";
   const first = holder.split(/\s+/)[0] || holder;
-  const date = expiresAt ? day(expiresAt) : "";
+  // Joined with no-break spaces, so "Dec 27" never splits across two lines.
+  const date = expiresAt ? day(expiresAt).replace(/ /g, "\u00a0") : "";
   const via = (state === "mine" || state === "theirs") && props.claimedVia === "ASSISTANT" ? <span className="lg-via">via assistant</span> : null;
   const ids = { workspaceId: props.workspaceId, companyId: props.companyId };
 
@@ -54,7 +57,22 @@ export function ClaimPanel(props: Props) {
   let action: React.ReactNode = null;
   if (state === "mine") {
     stub = "Yours";
-    text = <>You hold this until {date}.</>;
+    // "Until Dec 27" with the days left under it; the stub already says it's yours.
+    const left = expiresAt && props.now ? Math.max(0, daysBetween(props.now, expiresAt)) : null;
+    text = (
+      <>
+        <span className="sr-only">Yours </span>
+        Until {date}
+        {left !== null ? (
+          <span className="lg-ticket-left">
+            <span className="sr-only">, </span>
+            {left === 0 ? "Last day today" : left === 1 ? "1 day left" : `${left} days left`}
+          </span>
+        ) : (
+          "."
+        )}
+      </>
+    );
     action = (
       <TicketRelease
         action={actions.release}
@@ -66,10 +84,10 @@ export function ClaimPanel(props: Props) {
       />
     );
   } else if (state === "theirs") {
-    stub = "Held";
+    stub = "Claimed";
     text = (
       <>
-        {holder} holds this until {date}.
+        Claimed by {holder} until {date}.
       </>
     );
     if (props.role === "owner") {
@@ -83,11 +101,15 @@ export function ClaimPanel(props: Props) {
         />
       );
     } else {
-      hint = <>Until then only {first} can log outreach, move it or archive it.</>;
+      hint = (
+        <>
+          Until then only {first} can log outreach, move it or archive it. Need it sooner? Ask {first} to release it.
+        </>
+      );
     }
   } else {
-    stub = state === "expired-mine" ? "Lapsed" : "Free";
-    text = state === "expired-mine" ? <>Your claim expired {date}.</> : state === "expired" ? <>{holder}&rsquo;s claim expired {date}.</> : <>Nobody holds this.</>;
+    stub = state === "expired-mine" ? "Lapsed" : "Open";
+    text = state === "expired-mine" ? <>Your claim expired {date}.</> : state === "expired" ? <>{holder}&rsquo;s claim expired {date}.</> : <>Nobody has claimed this.</>;
     if (state === "expired-mine") hint = <>Claim it again to keep working, or just log outreach.</>;
     action = <ClaimButton action={actions.claim} {...ids} companyName={props.companyName} label={state === "expired-mine" ? "Claim again" : "Claim it"} />;
   }

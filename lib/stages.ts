@@ -17,7 +17,7 @@ export const TERMINAL_STAGES: Stage[] = ["COMMITTED", "DECLINED"];
 
 // What the stage form and the board ask before a move into an outcome.
 export function closeQuestion(companyName: string, to: Stage): { message: string; confirmLabel: string } {
-  return { message: `Move ${companyName} to ${STAGE_LABELS[to]}? This closes the pitch and releases any claim.`, confirmLabel: `Move to ${STAGE_LABELS[to]}` };
+  return { message: `Move ${companyName} to ${STAGE_LABELS[to]}? It leaves the queue and your claim ends.`, confirmLabel: `Move to ${STAGE_LABELS[to]}` };
 }
 
 // The stages that mean the company answered. The "replied companies with no reply marked" gap on

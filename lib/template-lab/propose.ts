@@ -1,6 +1,7 @@
 import type { Membership } from "@/lib/authz";
 import { runAi, type AiRunError } from "@/lib/ai/run";
 import { withTenant } from "@/lib/db";
+import { scriptedLab } from "@/lib/demo/scripts/lab";
 import { verifiedFacts } from "@/lib/facts";
 import { describeChange, type Change } from "@/lib/template-lab/change";
 import { checkContext, checkVariants, normaliseVariant, templateProblem, type LabVariant } from "@/lib/template-lab/check";
@@ -54,7 +55,7 @@ export async function proposeVariants(owner: Membership, templateId: string): Pr
   const prepared = (reply: LabReply) => reply.variants.map((v) => normaliseVariant({ ...v, body: fix(v.body) }));
   const accept = (reply: LabReply): AiRunError | null => (checkVariants(body, prepared(reply), context).kept.length > 0 ? null : "broke_rules");
 
-  const result = await runAi(owner, { feature: "TEMPLATE_LAB", system: LAB_SYSTEM, prompt: labPrompt(body, facts), schema: labReplySchema }, { accept });
+  const result = await runAi(owner, { feature: "TEMPLATE_LAB", system: LAB_SYSTEM, prompt: labPrompt(body, facts), schema: labReplySchema }, { accept, demo: () => scriptedLab(body, context) });
   if (!result.ok) return result;
 
   const all = prepared(result.data);

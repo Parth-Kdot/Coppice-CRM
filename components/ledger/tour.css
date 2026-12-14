@@ -2,11 +2,63 @@
    highlight on the real control. Loaded with the tour only, so ordinary pages never fetch it. */
 
 @layer components {
-  /* The highlight: a moss outline on the real control, no scrim, nothing hidden. */
-  [data-tour-focus] {
-    outline: 3px solid var(--moss) !important;
-    outline-offset: 4px;
-    border-radius: 4px;
+  /* The highlight: a moss ring drawn over the page around the real control (tour.tsx places it),
+     with the same 8px of air on every control so it never hugs or clips what it marks. No scrim,
+     nothing hidden. It arrives with two soft glows; "Show me" pulses it again. Moving to a control
+     on the same page, it slides there. */
+  .lg-tour-ring {
+    position: fixed;
+    z-index: 65;
+    box-sizing: border-box;
+    border: 2.5px solid var(--moss);
+    border-radius: var(--lg-tour-ring-r, 10px);
+    pointer-events: none;
+    opacity: 0;
+    transition:
+      left 380ms var(--ease-out),
+      top 380ms var(--ease-out),
+      width 380ms var(--ease-out),
+      height 380ms var(--ease-out),
+      opacity 200ms ease;
+  }
+  .lg-tour-ring[data-jump] {
+    transition: none;
+  }
+  .lg-tour-ring[data-on] {
+    opacity: 1;
+    animation: lg-tour-glow 1.1s var(--ease-out) 2;
+  }
+  .lg-tour-ring[data-on][data-pulse] {
+    animation: lg-tour-glow 0.9s var(--ease-out) 3;
+  }
+  /* The control the "Show me" pointer is on, as if hovered. */
+  [data-tour-hot] {
+    box-shadow:
+      0 0 0 3px var(--sheet),
+      0 0 0 5px var(--moss) !important;
+    transition: box-shadow 160ms ease;
+  }
+
+  /* The "Show me" pointer and the ring where it taps (tour-demo.ts). */
+  .lg-tour-pointer {
+    position: fixed;
+    z-index: 75;
+    width: 22px;
+    height: 24px;
+    margin: -3px 0 0 -3px;
+    pointer-events: none;
+    filter: drop-shadow(0 2px 3px rgb(31 27 20 / 0.35));
+  }
+  .lg-tour-tap {
+    position: fixed;
+    z-index: 74;
+    width: 36px;
+    height: 36px;
+    margin: -18px 0 0 -18px;
+    border: 2px solid var(--moss);
+    border-radius: 50%;
+    pointer-events: none;
+    animation: lg-tour-tap 520ms var(--ease-out) forwards;
   }
 
   .lg-tour-card,
@@ -47,10 +99,38 @@
     left: 50%;
     top: 50%;
     transform: translate(-50%, -50%);
-    animation: lg-tour-in 160ms var(--ease-out);
+    animation: lg-tour-in 220ms var(--ease-out);
   }
   .lg-tour-card[data-place="beside"] {
     transform: none;
+  }
+  /* Over a big control: wherever it covers least (tour.tsx), gliding there when it moves. */
+  .lg-tour-card[data-place="free"] {
+    transform: none;
+    transition:
+      left 260ms var(--ease-out),
+      top 260ms var(--ease-out),
+      translate 240ms var(--ease-out),
+      opacity 200ms ease;
+  }
+  /* Nowhere clear: the tip waits for Show me, so the card covers less. */
+  .lg-tour-card[data-compact] {
+    width: min(300px, calc(100vw - 32px));
+  }
+  .lg-tour-card[data-compact] .lg-tour-tip:not([data-fresh]) {
+    display: none;
+  }
+  /* Hidden while it waits for its page to arrive after a move, or while Show me has search open. */
+  .lg-tour-card[data-wait],
+  .lg-tour-card[data-away] {
+    opacity: 0;
+    pointer-events: none;
+    /* The entrance animation would otherwise show it for a frame. */
+    animation: none;
+  }
+  /* Focus returned to the page's heading when the tour closes: announced, not outlined. */
+  #main h1[tabindex="-1"]:focus {
+    outline: none;
   }
   /* A tall control (the queue, the board): the card waits in the corner. */
   .lg-tour-card[data-place="dock"] {
@@ -59,6 +139,42 @@
     right: 24px;
     bottom: 24px;
     transform: none;
+  }
+  .lg-tour-card[data-place="dock"][data-dock="left"] {
+    left: calc(var(--spine-w) + 24px);
+    right: auto;
+  }
+  /* Lifted clear of a note at the bottom right (tour.tsx measures it). */
+  .lg-tour-card,
+  .lg-tour-pill {
+    translate: 0 calc(var(--lg-tour-lift, 0px) * -1);
+    transition:
+      translate 240ms var(--ease-out),
+      opacity 200ms ease;
+  }
+  /* The notch that points at the control, on the edge nearest it. */
+  .lg-tour-card[data-arrow] {
+    overflow: visible;
+  }
+  .lg-tour-card[data-arrow]::before {
+    content: "";
+    position: absolute;
+    left: calc(var(--lg-tour-arrow-x, 28px) - 7px);
+    width: 12px;
+    height: 12px;
+    background: var(--sheet);
+    border: 1px solid var(--edge);
+    transform: rotate(45deg);
+  }
+  .lg-tour-card[data-arrow="up"]::before {
+    top: -7px;
+    border-right: 0;
+    border-bottom: 0;
+  }
+  .lg-tour-card[data-arrow="down"]::before {
+    bottom: -7px;
+    border-left: 0;
+    border-top: 0;
   }
   .lg-tour-card[data-kind="done"] {
     width: min(400px, calc(100vw - 32px));
@@ -112,6 +228,56 @@
     background: var(--moss-wash);
     color: var(--moss);
   }
+  /* The basics' done card: the design philosophy, three numbered lines under a ruled title. */
+  .lg-tour-principles {
+    margin-top: 12px;
+  }
+  .lg-tour-principles-title {
+    font-family: var(--font-display);
+    font-size: var(--fs-3);
+    font-style: italic;
+  }
+  .lg-tour-principles ol {
+    display: grid;
+    gap: 8px;
+    margin-top: 6px;
+  }
+  .lg-tour-principles li {
+    display: grid;
+    grid-template-columns: 28px minmax(0, 1fr);
+    color: var(--ink);
+    font-size: var(--fs-2);
+    line-height: 1.45;
+  }
+  /* What to do next, under the principles. */
+  .lg-tour-next {
+    margin-top: 12px;
+    color: var(--ink-2);
+    font-size: var(--fs-1);
+    line-height: 1.45;
+  }
+  .lg-tour-principles li span {
+    color: var(--moss);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .lg-tour-principles li {
+      animation: lg-tour-principle 0.4s ease-out both;
+    }
+    .lg-tour-principles li:nth-child(2) {
+      animation-delay: 0.12s;
+    }
+    .lg-tour-principles li:nth-child(3) {
+      animation-delay: 0.24s;
+    }
+  }
+  @keyframes lg-tour-principle {
+    from {
+      opacity: 0;
+      transform: translateY(4px);
+    }
+  }
   .lg-tour-note {
     margin-top: 8px;
     color: var(--ink-2);
@@ -135,7 +301,41 @@
     flex-wrap: wrap;
     gap: 6px 16px;
     align-items: center;
+    margin-top: 12px;
+  }
+  /* Show me: a quiet moss button with a play mark, so it reads as something that happens. */
+  .lg-tour-showme {
+    border-color: var(--moss);
+    color: var(--moss);
+    font-weight: 600;
+  }
+  .lg-tour-showme:hover:not(:disabled) {
+    background: var(--moss-wash) !important;
+    border-color: var(--moss) !important;
+  }
+  .lg-tour-showme[aria-pressed="true"] {
+    background: var(--moss-wash);
+  }
+  .lg-tour-showme-icon {
+    flex: none;
+  }
+  /* The tip: faint and small until Show me has played, then it is the "your turn" line. */
+  .lg-tour-tip {
     margin-top: 10px;
+    color: var(--ink-2);
+    font-size: var(--fs-1);
+    line-height: 1.45;
+    transition: color 200ms ease;
+  }
+  .lg-tour-tip-lead {
+    font-weight: 600;
+  }
+  .lg-tour-tip[data-fresh] {
+    color: var(--ink);
+    animation: lg-tour-tip 600ms var(--ease-out);
+  }
+  .lg-tour-tip[data-fresh] .lg-tour-tip-lead {
+    color: var(--moss);
   }
   .lg-tour-actions {
     display: flex;
@@ -144,8 +344,32 @@
     align-items: center;
     margin-top: 14px;
   }
+  /* The welcome: the tour button and, beside it on the same line, the quiet way out as a link. */
   .lg-tour-welcome .lg-tour-actions {
+    flex-wrap: nowrap;
+    gap: 8px 10px;
     margin-top: 20px;
+  }
+  .lg-tour-welcome {
+    animation: lg-tour-rise 260ms var(--ease-out);
+  }
+  /* "Look around on my own": a quiet button with real padding, so its hover and focus states sit
+     around the words instead of hugging them. */
+  .lg-tour-welcome .lg-tour-quiet {
+    margin-left: 0;
+    padding-inline: 14px;
+    border-color: transparent;
+    color: var(--ink-2);
+    text-decoration: none;
+  }
+  .lg-tour-welcome .lg-tour-quiet:hover:not(:disabled) {
+    background: var(--paper-2);
+    border-color: transparent;
+    color: var(--ink);
+  }
+  .lg-tour-welcome .lg-tour-quiet:focus-visible {
+    outline: 2px solid var(--moss-2);
+    outline-offset: 2px;
   }
   /* Hide / Later / End tour: quiet words at the end of the row, never the filled default. */
   .lg-tour-quiet {
@@ -175,6 +399,16 @@
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+  /* Wide screens: the pill sits in the header line beside the board year (shell.tsx's slot). */
+  .lg-tour-slot .lg-tour-pill {
+    position: static;
+    flex: none;
+    align-self: center;
+    min-height: 28px;
+    max-width: 260px;
+    padding: 0 12px;
+    box-shadow: none;
   }
   .lg-tour-pill:hover {
     background: var(--moss-wash);
@@ -254,6 +488,290 @@
   .lg-tour-art-flag {
     text-decoration: underline wavy var(--rust);
     text-underline-offset: 3px;
+    border-radius: 2px;
+  }
+  .lg-tour-art-line {
+    color: var(--ink);
+    line-height: 1.5;
+  }
+  .lg-tour-art-note {
+    color: var(--rust);
+    font-weight: 600;
+  }
+  /* Show me on the Fact check card: the flagged words light up and the note arrives again. */
+  .lg-tour-art[data-live] .lg-tour-art-flag {
+    animation: lg-tour-flag 1.2s var(--ease-out) 2;
+  }
+  .lg-tour-art[data-live] .lg-tour-art-note {
+    animation: lg-tour-tip 500ms var(--ease-out) 300ms both;
+  }
+
+  /* ---------- Moving drawings (tour-art.tsx) ----------
+     Loops (an empty workspace's claim, log and board cards) repeat while the card is open; a
+     preview (an AI card's Show me) plays once and keeps its result. Each element's resting style is
+     its finished state, so under reduced motion the finished picture shows, still. */
+  .lg-tour-card:has(.lg-tour-art[data-art="claim"], .lg-tour-art[data-art="log"], .lg-tour-art[data-art="board"], .lg-tour-art[data-play="once"]) {
+    width: min(380px, calc(100vw - 32px));
+  }
+  .lg-tour-art[data-art="claim"],
+  .lg-tour-art[data-art="log"],
+  .lg-tour-art[data-art="board"],
+  .lg-tour-art[data-play="once"] {
+    position: relative;
+    gap: 8px;
+    padding: 12px;
+    border-style: solid;
+    border-color: var(--edge);
+    background: var(--sheet);
+    font-size: var(--fs-1);
+  }
+  .lg-tour-art-name {
+    flex: 1 1 auto;
+    min-width: 0;
+    color: var(--ink);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .lg-tour-art-lead {
+    flex-wrap: nowrap;
+    padding: 4px 0;
+    border-bottom: 1px solid var(--rule);
+  }
+  .lg-tour-art-claim {
+    position: relative;
+    background: var(--moss-wash);
+  }
+  .lg-tour-art-swap {
+    display: inline-grid;
+  }
+  .lg-tour-art-swap > span {
+    grid-area: 1 / 1;
+  }
+  .lg-tour-art-was {
+    opacity: 0;
+  }
+  .lg-tour-art-hand {
+    position: absolute;
+    right: 6px;
+    top: 60%;
+    opacity: 0;
+    pointer-events: none;
+    filter: drop-shadow(0 1px 2px rgb(31 27 20 / 0.35));
+  }
+  .lg-tour-art-field {
+    display: block;
+    min-height: 26px;
+    padding: 4px 8px;
+    border: 1px solid var(--edge);
+    border-radius: 3px;
+    background: var(--paper);
+    color: var(--ink);
+  }
+  .lg-tour-art-type {
+    display: inline-block;
+    max-width: 100%;
+    white-space: nowrap;
+    overflow: hidden;
+    vertical-align: top;
+  }
+  .lg-tour-art-line.lg-tour-art-type {
+    display: block;
+  }
+  .lg-tour-art-press {
+    background: var(--moss);
+    color: var(--sheet);
+  }
+  .lg-tour-art-ok {
+    color: var(--moss);
+  }
+  .lg-tour-art-mover {
+    display: grid;
+    place-items: center;
+    padding: 0 4px;
+    border-color: var(--moss);
+    color: var(--ink);
+    font-size: 11px;
+    white-space: nowrap;
+    overflow: hidden;
+    transform: translateX(calc(100% + 6px));
+    position: relative;
+    z-index: 1;
+  }
+  .lg-tour-art-gap {
+    border-style: dashed;
+    background: transparent;
+  }
+  .lg-tour-art[data-art="board"] .lg-tour-art-slip {
+    height: 22px;
+  }
+  .lg-tour-art-card {
+    display: block;
+    height: auto;
+    padding: 5px 8px;
+    color: var(--ink);
+  }
+  .lg-tour-art-steps {
+    flex-wrap: nowrap;
+  }
+  .lg-tour-art-step {
+    border-color: var(--moss);
+    background: var(--moss-wash);
+    color: var(--moss);
+  }
+  .lg-tour-art-switch {
+    position: relative;
+    flex: none;
+    width: 30px;
+    height: 16px;
+    border-radius: 999px;
+    background: var(--moss);
+  }
+  .lg-tour-art-switch::after {
+    content: "";
+    position: absolute;
+    top: 2px;
+    left: 16px;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: var(--sheet);
+  }
+  .lg-tour-art-grow[data-short] {
+    width: 60%;
+    flex: none;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    /* The claim loop: the pointer comes to Claim, presses, and it becomes Yours. */
+    .lg-tour-art[data-art="claim"] .lg-tour-art-hand {
+      animation: lg-art-hand 5s var(--ease-out) infinite;
+    }
+    .lg-tour-art[data-art="claim"] .lg-tour-art-was {
+      animation: lg-art-was 5s linear infinite;
+    }
+    .lg-tour-art[data-art="claim"] .lg-tour-art-now {
+      animation: lg-art-now 5s linear infinite;
+    }
+    .lg-tour-art[data-art="claim"] .lg-tour-art-claim {
+      animation: lg-art-claimbtn 5s linear infinite;
+    }
+    /* The log loop: 7 days picked, a note typed, Log outreach pressed, the line says when it's back. */
+    .lg-tour-art[data-art="log"] .lg-tour-art-pick {
+      animation: lg-art-pick 6.5s linear infinite;
+    }
+    .lg-tour-art[data-art="log"] .lg-tour-art-type {
+      animation: lg-art-typeloop 6.5s steps(28) infinite;
+    }
+    .lg-tour-art[data-art="log"] .lg-tour-art-press {
+      animation: lg-art-press 6.5s linear infinite;
+    }
+    .lg-tour-art[data-art="log"] .lg-tour-art-ok {
+      animation: lg-art-okloop 6.5s linear infinite;
+    }
+    /* The board loop: a card lifts out of Contacted and drops into Replied. */
+    .lg-tour-art[data-art="board"] .lg-tour-art-mover {
+      animation: lg-art-move 4.5s var(--ease-out) infinite;
+    }
+    .lg-tour-art[data-art="board"] .lg-tour-art-gap {
+      animation: lg-art-gap 4.5s linear infinite;
+    }
+    /* A preview, once: rows arrive one after another, bars grow, lines type in, the result last. */
+    .lg-tour-art[data-play="once"] .lg-tour-art-in {
+      animation: lg-art-in 420ms var(--ease-out) both;
+    }
+    .lg-tour-art[data-play="once"] .lg-tour-art-grow {
+      transform-origin: left center;
+      animation: lg-art-grow 700ms var(--ease-out) both;
+    }
+    .lg-tour-art[data-play="once"] .lg-tour-art-type {
+      animation: lg-art-type 1.1s steps(26) both;
+    }
+    .lg-tour-art[data-play="once"] > :nth-child(2),
+    .lg-tour-art[data-play="once"] .lg-tour-art-col > :nth-child(2) {
+      animation-delay: 0.25s;
+    }
+    .lg-tour-art[data-play="once"] > :nth-child(3),
+    .lg-tour-art[data-play="once"] .lg-tour-art-col > :nth-child(3) {
+      animation-delay: 0.9s;
+    }
+    .lg-tour-art[data-play="once"] > :nth-child(4),
+    .lg-tour-art[data-play="once"] .lg-tour-art-col > :nth-child(4) {
+      animation-delay: 1.5s;
+    }
+    .lg-tour-art[data-play="once"] .lg-tour-art-row > .lg-tour-art-in:nth-child(2) {
+      animation-delay: 1.7s;
+    }
+    .lg-tour-art[data-play="once"] .lg-tour-art-row > .lg-tour-art-in:first-child {
+      animation-delay: 1.4s;
+    }
+    .lg-tour-art[data-play="once"] .lg-tour-art-ok {
+      animation: lg-art-in 420ms var(--ease-out) 2.5s both;
+    }
+    .lg-tour-art[data-play="once"] .lg-tour-art-was {
+      animation: lg-art-was 4s linear both;
+    }
+    .lg-tour-art[data-play="once"] .lg-tour-art-now {
+      animation: lg-art-now 4s linear both;
+    }
+    .lg-tour-art[data-play="once"] .lg-tour-art-step {
+      animation: lg-art-step 400ms var(--ease-out) both;
+    }
+    .lg-tour-art[data-play="once"] .lg-tour-art-step[data-n="2"] {
+      animation-delay: 0.6s;
+    }
+    .lg-tour-art[data-play="once"] .lg-tour-art-step[data-n="3"] {
+      animation-delay: 1.2s;
+    }
+    .lg-tour-art[data-play="once"] .lg-tour-art-switch,
+    .lg-tour-art[data-play="once"] .lg-tour-art-switch::after {
+      animation: lg-art-switch 500ms var(--ease-out) 0.5s both;
+    }
+    .lg-tour-art[data-play="once"] .lg-tour-art-switch::after {
+      animation-name: lg-art-knob;
+    }
+  }
+
+  /* The caption beside the Show me pointer (tour-demo.ts). */
+  .lg-tour-say {
+    position: fixed;
+    z-index: 76;
+    max-width: 240px;
+    padding: 4px 9px;
+    border-radius: 4px;
+    background: var(--ink);
+    color: var(--sheet);
+    font-size: var(--fs-1);
+    font-weight: 600;
+    line-height: 1.35;
+    pointer-events: none;
+    box-shadow: 0 4px 12px rgb(31 27 20 / 0.2);
+    animation: lg-tour-tip 220ms var(--ease-out);
+  }
+
+  /* The claim card once a real claim is made: a quiet moss line with a tick. */
+  .lg-tour-body[data-claimed] {
+    display: flex;
+    gap: 6px;
+    align-items: baseline;
+    color: var(--moss);
+    font-weight: 600;
+  }
+  .lg-tour-claimed-tick {
+    flex: none;
+    translate: 0 2px;
+  }
+
+  /* Next stays in the same place card after card, so the pointer that pressed it is often still on
+     it: its hover darkens instead of the usual lighter moss, which read as a faded, disabled Next. */
+  .lg-tour-card .lg-tour-actions .lg-btn-primary,
+  .lg-tour-card .lg-tour-actions .lg-btn-primary:hover:not(:disabled):not([aria-disabled="true"]) {
+    opacity: 1;
+    filter: none;
+  }
+  .lg-tour-card .lg-tour-actions .lg-btn-primary:hover:not(:disabled):not([aria-disabled="true"]) {
+    background: color-mix(in srgb, var(--moss) 82%, #000);
+    border-color: color-mix(in srgb, var(--moss) 82%, #000);
   }
 
   /* ---------- Phone: the card is a sheet docked above the tab bar ---------- */
@@ -265,21 +783,98 @@
     height: var(--lg-tour-sheet, 0px);
   }
   @media (max-width: 760px) {
+    /* The sheet is kept small, about a third of the screen: a short count instead of the pips,
+       a smaller title, the tip only once Show me has played, and Show me on the same row as Next. */
     .lg-tour-card,
     .lg-tour-card[data-place] {
-      left: 16px;
-      right: 16px;
+      left: 12px;
+      right: 12px;
       top: auto;
-      bottom: calc(68px + env(safe-area-inset-bottom));
+      bottom: calc(66px + env(safe-area-inset-bottom));
       width: auto;
-      max-width: calc(100vw - 32px);
-      max-height: 45vh;
+      max-width: calc(100vw - 24px);
+      max-height: 38vh;
+      padding: 10px 14px 10px;
       transform: none;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      column-gap: 8px;
+    }
+    .lg-tour-card > * {
+      flex: 1 0 100%;
+    }
+    .lg-tour-card .lg-tour-pips {
+      display: none;
+    }
+    /* The done card holds the principles and its ways on: taller than a step's sheet. */
+    .lg-tour-card[data-kind="done"],
+    .lg-tour-card[data-place][data-kind="done"] {
+      max-height: calc(100dvh - 150px);
+    }
+    .lg-tour-card .lg-tour-title {
+      font-size: var(--fs-3);
+    }
+    .lg-tour-card .lg-tour-body {
+      margin-top: 2px;
+      font-size: var(--fs-1);
+      line-height: 1.4;
+    }
+    .lg-tour-card .lg-tour-tip:not([data-fresh]) {
+      display: none;
+    }
+    .lg-tour-card .lg-tour-tip {
+      margin-top: 6px;
+    }
+    /* Its control is pinned near the bottom (the Ask box, the tab bar) or can't scroll clear of
+       the sheet: the sheet goes to the top of the screen instead, under the header. */
+    .lg-tour-card[data-place][data-dock="top"] {
+      top: calc(64px + env(safe-area-inset-top));
+      bottom: auto;
+    }
+    /* A drawing in the sheet: tighter, and without its small heading. */
+    .lg-tour-card .lg-tour-art {
+      margin-top: 6px;
+      padding: 6px 8px;
+      gap: 3px;
+      line-height: 1.35;
+    }
+    .lg-tour-card .lg-tour-art > .lg-tour-art-label:first-child {
+      display: none;
+    }
+    /* Show me and Stop take the same room, so Next beside them never moves under a finger that
+       is pressing it while a demo ends. */
+    .lg-tour-card .lg-tour-showme {
+      min-width: 7.2em;
+      justify-content: center;
+    }
+    .lg-tour-card[data-kind="coach"] .lg-tour-go {
+      flex: 0 0 auto;
+      order: 5;
+      margin-top: 8px;
+    }
+    .lg-tour-card[data-kind="coach"] .lg-tour-actions {
+      flex: 1 1 0;
+      order: 6;
+      flex-wrap: nowrap;
+      margin-top: 8px;
+      gap: 6px;
+    }
+    .lg-tour-card .lg-tour-tip {
+      order: 7;
     }
     .lg-tour-card .lg-btn,
     .lg-tour-card .lg-linkbtn,
     .lg-tour-welcome .lg-btn {
       min-height: 44px;
+    }
+    /* Room after the page's end, so the floating pill never sits on its last lines. */
+    :root:has(.lg-tour-pill) #main:not(:has(.lg-board)) {
+      padding-bottom: calc(140px + env(safe-area-inset-bottom));
+    }
+    /* The board's columns scroll on their own: each ends with room for the pill instead. */
+    :root:has(.lg-tour-pill) .lg-board .lg-slips {
+      padding-bottom: 64px;
     }
     .lg-tour-pill {
       left: 16px;
@@ -289,10 +884,30 @@
     }
   }
 
+  @media (max-width: 520px) {
+    .lg-tour-welcome .lg-tour-actions {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 8px;
+    }
+    .lg-tour-welcome .lg-tour-quiet {
+      align-self: center;
+    }
+  }
+
   /* No slide or fade under reduced motion; the outline is there at once either way. */
   @media (prefers-reduced-motion: reduce) {
-    .lg-tour-card {
+    .lg-tour-card,
+    .lg-tour-welcome,
+    .lg-tour-tip[data-fresh],
+    .lg-tour-ring[data-on],
+    .lg-tour-ring[data-on][data-pulse] {
       animation: none;
+    }
+    .lg-tour-ring,
+    .lg-tour-card,
+    .lg-tour-pill {
+      transition: none;
     }
   }
 }
@@ -300,8 +915,134 @@
 @keyframes lg-tour-in {
   from {
     opacity: 0;
+    scale: 0.97;
   }
   to {
     opacity: 1;
+    scale: 1;
   }
+}
+@keyframes lg-tour-rise {
+  from {
+    opacity: 0;
+    translate: 0 8px;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+@keyframes lg-tour-glow {
+  0% {
+    box-shadow: 0 0 0 0 rgb(47 82 51 / 0.45);
+  }
+  70% {
+    box-shadow: 0 0 0 10px rgb(47 82 51 / 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgb(47 82 51 / 0);
+  }
+}
+@keyframes lg-tour-flag {
+  0%,
+  100% {
+    background: transparent;
+  }
+  40% {
+    background: var(--rust-wash);
+  }
+}
+@keyframes lg-tour-tap {
+  from {
+    opacity: 1;
+    scale: 0.4;
+  }
+  to {
+    opacity: 0;
+    scale: 1.4;
+  }
+}
+@keyframes lg-tour-tip {
+  from {
+    opacity: 0.4;
+    translate: 0 3px;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+
+/* The tour drawings' motion (tour.css "Moving drawings"). Each ends on the resting style. */
+@keyframes lg-art-hand {
+  0% { opacity: 0; translate: -110px 34px; scale: 1; }
+  12% { opacity: 1; }
+  40% { translate: 0 0; scale: 1; }
+  46% { scale: 0.82; }
+  52% { scale: 1; }
+  80% { opacity: 1; translate: 0 0; }
+  92%, 100% { opacity: 0; translate: 0 0; }
+}
+@keyframes lg-art-was {
+  0%, 47% { opacity: 1; }
+  52%, 100% { opacity: 0; }
+}
+@keyframes lg-art-now {
+  0%, 47% { opacity: 0; }
+  52%, 100% { opacity: 1; }
+}
+@keyframes lg-art-claimbtn {
+  0%, 47% { background: var(--sheet); }
+  52%, 100% { background: var(--moss-wash); }
+}
+@keyframes lg-art-pick {
+  0%, 16% { border-color: var(--edge); background: var(--sheet); color: var(--ink-2); }
+  20%, 100% { border-color: var(--moss); background: var(--moss-wash); color: var(--moss); }
+}
+@keyframes lg-art-typeloop {
+  0%, 24% { clip-path: inset(0 100% 0 0); }
+  58%, 100% { clip-path: inset(0 0 0 0); }
+}
+@keyframes lg-art-press {
+  0%, 64% { background: var(--sheet); color: var(--moss); scale: 1; }
+  68% { scale: 0.93; }
+  72%, 100% { background: var(--moss); color: var(--sheet); scale: 1; }
+}
+@keyframes lg-art-okloop {
+  0%, 74% { opacity: 0; }
+  80%, 100% { opacity: 1; }
+}
+@keyframes lg-art-move {
+  0%, 20% { transform: translateX(0); box-shadow: none; }
+  30% { transform: translateX(0) translateY(-3px); box-shadow: 0 4px 10px rgb(31 27 20 / 0.2); }
+  62% { transform: translateX(calc(100% + 6px)) translateY(-3px); box-shadow: 0 4px 10px rgb(31 27 20 / 0.2); }
+  70%, 100% { transform: translateX(calc(100% + 6px)); box-shadow: none; }
+}
+@keyframes lg-art-gap {
+  0%, 62% { border-color: var(--moss); }
+  70%, 100% { border-color: var(--rule); }
+}
+@keyframes lg-art-in {
+  from { opacity: 0; translate: 0 5px; }
+  to { opacity: 1; translate: 0 0; }
+}
+@keyframes lg-art-grow {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+@keyframes lg-art-type {
+  from { clip-path: inset(0 100% 0 0); }
+  to { clip-path: inset(0 0 0 0); }
+}
+@keyframes lg-art-step {
+  from { border-color: var(--edge); background: var(--sheet); color: var(--ink-2); }
+  to { border-color: var(--moss); background: var(--moss-wash); color: var(--moss); }
+}
+@keyframes lg-art-switch {
+  from { background: var(--rule); }
+  to { background: var(--moss); }
+}
+@keyframes lg-art-knob {
+  from { left: 2px; }
+  to { left: 16px; }
 }

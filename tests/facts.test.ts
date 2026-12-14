@@ -345,6 +345,11 @@ describe("uploadFactSheet", () => {
       ok: false,
       error: "AI is turned off for this workspace. An owner can turn it on in Settings.",
     });
+    // With AI off the file is never parsed: a file that isn't a PDF gets the AI answer, not the PDF one.
+    expect(await facts.uploadFactSheet(OWNER, "junk.pdf", new TextEncoder().encode("not a pdf at all"))).toEqual({
+      ok: false,
+      error: "AI is turned off for this workspace. An owner can turn it on in Settings.",
+    });
     expect(calls).toHaveLength(0);
     expect(await withTenant(OWNER, (tx) => tx.factSheet.count())).toBe(0);
   });

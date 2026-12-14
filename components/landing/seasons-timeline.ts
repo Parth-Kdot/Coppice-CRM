@@ -13,6 +13,10 @@ export const PIN_END = `+=${(PIN_PERCENT_PER_UNIT * TOTAL).toFixed(1)}%`;
 // The season shown in the tabs, captions and tint: 0 to 3, then 4 while the framed queue is up.
 export const seasonAt = (progress: number) => Math.min(4, Math.floor((progress * TOTAL) / SEASON));
 
+// Where in the pinned scene a season tab jumps to: near the end of that season, once its three
+// beats have played, so the tab lands on a finished picture rather than an empty one.
+export const SEASON_PROGRESS = (i: number) => Math.min(1, ((i + 0.9) * SEASON) / TOTAL);
+
 type Gsap = typeof gsap;
 
 // Times inside a season are written as offsets from its start.

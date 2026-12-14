@@ -32,7 +32,12 @@ export function GoogleSignInButton({ className = "", next = "/workspaces" }: { c
       const result = await authClient.signIn.social({ provider: "google", callbackURL: next });
       // On success the browser is already on its way to Google; only a refusal comes back here.
       if (result?.error) {
-        setError("Google sign-in could not start. Try again in a moment.");
+        // 429: the per-address sign-in limit in lib/auth.ts, which a whole campus network can share.
+        setError(
+          result.error.status === 429
+            ? "Lots of people are signing in from your network. Wait a few seconds and try again."
+            : "Google sign-in could not start. Try again in a moment.",
+        );
         setGoing(false);
       }
     } catch {

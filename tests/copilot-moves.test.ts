@@ -91,14 +91,14 @@ describe("legalMoves (pure)", () => {
     // Your own claim is a plain release, even for an owner.
     expect(legalMoves(heldBy(OWNER, true), OWNER, NOW).RELEASE).toMatchObject({ legal: true, force: false });
     // Nothing to release.
-    expect(legalMoves(state(), OWNER, NOW).RELEASE).toMatchObject({ legal: false, reason: "You don't hold this company." });
+    expect(legalMoves(state(), OWNER, NOW).RELEASE).toMatchObject({ legal: false, reason: "You haven't claimed this company." });
   });
 
   it("an officer cannot move a stage, log or reschedule under someone else's live claim, and an owner can only move the stage", () => {
     const theirs = heldByOther(true);
     const officer = legalMoves(theirs, OFFICER, NOW);
     expect([officer.MOVE_STAGE.legal, officer.LOG.legal, officer.SET_FOLLOW_UP.legal, officer.CLAIM.legal]).toEqual([false, false, false, false]);
-    expect(officer.MOVE_STAGE.reason).toBe("Sam holds this company until Nov 20. Ask them, or an owner.");
+    expect(officer.MOVE_STAGE.reason).toBe("Sam has claimed this company until Nov 20. Ask them, or an owner.");
     const owner = legalMoves(theirs, OWNER, NOW);
     expect([owner.MOVE_STAGE.legal, owner.LOG.legal, owner.SET_FOLLOW_UP.legal, owner.CLAIM.legal]).toEqual([true, false, false, false]);
   });
@@ -106,9 +106,9 @@ describe("legalMoves (pure)", () => {
   it("states the app's own reasons", () => {
     const theirs = heldByOther(true);
     const moves = legalMoves(theirs, OFFICER, NOW);
-    expect(moves.CLAIM.reason).toBe("Sam claimed this first and holds it until Nov 20.");
-    expect(moves.LOG.reason).toBe("Sam holds this company now, until Nov 20.");
-    expect(moves.SET_FOLLOW_UP.reason).toBe("Sam holds this company until Nov 20.");
+    expect(moves.CLAIM.reason).toBe("Sam claimed this first. It's theirs until Nov 20.");
+    expect(moves.LOG.reason).toBe("Sam has claimed this company until Nov 20.");
+    expect(moves.SET_FOLLOW_UP.reason).toBe("Sam has claimed this company until Nov 20.");
     const closed = legalMoves(state({ stage: "COMMITTED" }), OFFICER, NOW);
     expect(closed.CLAIM.reason).toBe("This company is Committed, so it can't be claimed.");
     expect(closed.LOG.reason).toBe("This company is Committed.");
@@ -161,7 +161,7 @@ describe("nextBestMove", () => {
     expect(nextBestMove(state(), OFFICER, NOW)).toMatchObject({ type: "CLAIM", label: "Claim", legal: true });
     expect(nextBestMove(heldByOther(false), OFFICER, NOW)).toMatchObject({ type: "CLAIM", legal: true });
     for (const actor of [OFFICER, OWNER]) {
-      expect(nextBestMove(heldByOther(true), actor, NOW)).toMatchObject({ type: "CLAIM", legal: false, reason: "Sam claimed this first and holds it until Nov 20." });
+      expect(nextBestMove(heldByOther(true), actor, NOW)).toMatchObject({ type: "CLAIM", legal: false, reason: "Sam claimed this first. It's theirs until Nov 20." });
     }
   });
 
@@ -249,7 +249,7 @@ describe("legalMoves agree with the real actions", () => {
     for (const type of MOVE_TYPES) {
       expect(moves[type].legal).toBe(false);
       const refusal = await tryMove(type, OWNER_M, id, moves[type]);
-      // Release on an archived company nobody holds is "You don't hold this company."
+      // Release on an archived company nobody holds is "You haven't claimed this company."
       expect(refusal).not.toBeNull();
     }
   });

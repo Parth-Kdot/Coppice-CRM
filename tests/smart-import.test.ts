@@ -789,13 +789,13 @@ describe("Smart import, end to end", () => {
     // Code found Lilly in Eli Lilly; the AI's CAT pair was kept, the made-up and saved-only pairs dropped.
     expect(started.lookalikes).toEqual([
       {
-        rows: [{ row: 3, name: "Eli Lilly", website: "lilly.com" }],
+        rows: [{ row: 3, name: "Eli Lilly", website: "https://lilly.com" }],
         existing: [expect.objectContaining({ name: "Lilly" })],
         reason: "contained",
         why: '"Eli Lilly" and "Lilly" share a name',
       },
       {
-        rows: [{ row: 6, name: "CAT", website: "cat.com" }],
+        rows: [{ row: 6, name: "CAT", website: "https://cat.com" }],
         existing: [expect.objectContaining({ name: "Caterpillar" })],
         reason: "ai",
         why: "AI: CAT is Caterpillar's ticker",
@@ -1326,7 +1326,7 @@ describe("plain messages, and Continue only when it can help", () => {
   });
 
   it("without a Groq key, says plainly that Smart import isn't set up", () => {
-    expect(GROQ_NOT_CONFIGURED).toBe("Smart import isn't set up on this server yet. Ask the app admin. The normal import below still works.");
+    expect(GROQ_NOT_CONFIGURED).toBe("Smart import isn't available right now. The normal import below still works.");
     expect(GROQ_NOT_CONFIGURED).not.toMatch(/GROQ_API_KEY/);
   });
 });
@@ -1344,7 +1344,7 @@ describe("the AI budget and a chunked reading", () => {
     await fill(8);
     fakeGemini();
     // 20 rows: 2 chunks plus the look-alike call is 3, and 2 are left.
-    expect(await start("ownerA", {}, LONG)).toEqual({ ok: false, error: expect.stringContaining("Reading this sheet takes 3 AI calls, and this workspace has 2 left") });
+    expect(await start("ownerA", {}, LONG)).toEqual({ ok: false, error: expect.stringContaining("Reading this sheet takes 3 AI credits, and this workspace has 2 left") });
     expect(calls).toHaveLength(0);
     expect(await sessions()).toBe(0);
   });
@@ -1358,7 +1358,7 @@ describe("the AI budget and a chunked reading", () => {
     expect((await chunk(started.sessionId, 0, "ownerA", "a", LONG)).ok).toBe(true);
     await fill(10);
     const refused = await chunk(started.sessionId, 1, "ownerA", "a", LONG);
-    expect(refused).toMatchObject({ ok: false, rateLimited: false, error: expect.stringContaining("has used its 10 AI calls") });
+    expect(refused).toMatchObject({ ok: false, rateLimited: false, error: expect.stringContaining("has used its 10 AI credits") });
     expect((refused as { retryable?: true }).retryable).toBeUndefined();
   });
 });
@@ -1547,7 +1547,7 @@ describe("real-world sheets: columns, contacts named in notes, and planted text"
     expect(contacts).toContainEqual({ name: "Raj Patel", email: "campus@hollowmere.example.com", title: null });
     expect(contacts.map((c) => c.name)).not.toContain("campus");
     // Only the real-name row keeps its own contact; no contact is invented for the others.
-    expect(contacts.map((c) => c.name).sort()).toEqual(["Helena Varga", "Raj Patel", "info"]);
+    expect(contacts.map((c) => c.name).sort()).toEqual(["Helena Varga", "Raj Patel", "info@kestrel-ridge.example.com"]);
   });
 
   it("a contact can't replace a row's real named contact, even if the request says so", async () => {

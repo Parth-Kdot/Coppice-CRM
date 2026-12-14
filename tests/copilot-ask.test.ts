@@ -24,6 +24,10 @@ import { groqAnswer, groqError } from "./helpers/groq";
 import { NAMES, OFFICER, OWNER, seedPipeline, type Pipeline } from "./helpers/copilot";
 import { resetAndSeed } from "./helpers/seed";
 
+// Coppice's own first lines for the seeded workspace, built by code from the rows it shows.
+const OVERDUE_LINE = "3 companies are overdue; 1 is free to claim.";
+const PLAN_LINE = "Start with Bramblewick Consulting (yours and overdue), then work down the other 3.";
+
 // Ask Coppice end to end against the real database as app_user. Groq is never called: its replies
 // are recorded-style responses served by a fake fetch, in order. A test that must make no AI call
 // queues no reply, so an extra call throws.
@@ -85,7 +89,7 @@ describe("the route and the usage line", () => {
     fakeGemini(groqAnswer(list()), groqAnswer(list()));
     ok(await askCopilot(OFFICER, { threadId: null, question: "one" }));
     ok(await askCopilot(OWNER, { threadId: null, question: "two" }));
-    expect(describeAiUsage(await aiBreakdown(OWNER))).toBe("2 Ask Coppice calls.");
+    expect(describeAiUsage(await aiBreakdown(OWNER))).toBe("2 Ask Coppice credits.");
   });
 });
 
@@ -94,14 +98,16 @@ describe("one question, one AI call", () => {
     fakeGemini(groqAnswer(list({ due: "overdue" }, { reply: "These are overdue." })));
     const result = ok(await askCopilot(OFFICER, { threadId: null, question: "Who's overdue?" }));
     expect(calls).toHaveLength(1);
-    expect(result).toMatchObject({ view: "companies", reply: CODE_REPLIES.companies, question: "Who's overdue?", showStarters: false });
+    // The first line is written by code from the rows, never by the model.
+    expect(result).toMatchObject({ view: "companies", reply: OVERDUE_LINE, question: "Who's overdue?", showStarters: false });
     // Bramblewick, Globex and Aperture are the open companies whose follow-up date has arrived.
     expect(names(result)).toEqual([NAMES.bramble, NAMES.globex, NAMES.aperture]);
     expect(result.total).toBe(3);
-    expect(result.summary).toBe("3 companies match. Most overdue: Bramblewick Consulting, 12 days.");
+    // The headline already gives the count, so the summary keeps only what it adds.
+    expect(result.summary).toBe("Most overdue: Bramblewick Consulting, 12 days.");
     expect(result.chips.map((c) => c.label)).toContain("Overdue");
     expect(await turnsOf()).toEqual([
-      { id: result.turnId, question: "Who's overdue?", reply: CODE_REPLIES.companies, status: "ANSWERED", error: null, shown: [p.id.bramble, p.id.globex, p.id.aperture], threadId: result.threadId },
+      { id: result.turnId, question: "Who's overdue?", reply: OVERDUE_LINE, status: "ANSWERED", error: null, shown: [p.id.bramble, p.id.globex, p.id.aperture], threadId: result.threadId },
     ]);
     // The row's data is never stored: only ids.
     expect(JSON.stringify(await turnsOf())).not.toContain("days overdue");
@@ -241,8 +247,8 @@ describe("the model's answer is checked by code", () => {
   it("turns a reply with a number the person didn't ask about into a code-built sentence", async () => {
     fakeGemini(groqAnswer(list({ due: "overdue" }, { reply: "You have 12 overdue companies." })));
     const result = ok(await askCopilot(OFFICER, { threadId: null, question: "Who's overdue?" }));
-    expect(result.reply).toBe("Here are the companies that match.");
-    expect((await turnsOf())[0].reply).toBe("Here are the companies that match.");
+    expect(result.reply).toBe(OVERDUE_LINE);
+    expect((await turnsOf())[0].reply).toBe(OVERDUE_LINE);
   });
 
   it("shows Coppice's own sentence for every list, company, plan and stats answer, whatever the model wrote", async () => {
@@ -251,8 +257,8 @@ describe("the model's answer is checked by code", () => {
       groqAnswer(intent({ view: "plan", minutes: 30, reply: "Call Dana Whitfield before next Friday." })),
       groqAnswer(intent({ view: "stats", reply: "Your best template got 40 percent." })),
     );
-    expect(ok(await askCopilot(OFFICER, { threadId: null, question: "who is overdue?" })).reply).toBe(CODE_REPLIES.companies);
-    expect(ok(await askCopilot(OFFICER, { threadId: null, question: "plan some time" })).reply).toBe(CODE_REPLIES.plan);
+    expect(ok(await askCopilot(OFFICER, { threadId: null, question: "who is overdue?" })).reply).toBe("7 companies match; 5 are free to claim.");
+    expect(ok(await askCopilot(OFFICER, { threadId: null, question: "plan some time" })).reply).toBe(PLAN_LINE);
     expect(ok(await askCopilot(OFFICER, { threadId: null, question: "how are templates doing?" })).reply).toBe(CODE_REPLIES.stats);
   });
 
@@ -327,7 +333,7 @@ describe("the model's answer is checked by code", () => {
   it("a name that matches nothing says so in plain words", async () => {
     fakeGemini(groqAnswer(intent({ view: "company", company: { id: null, name: "Zzyzx" } })));
     const result = ok(await askCopilot(OFFICER, { threadId: null, question: "tell me about Zzyzx" }));
-    expect(result).toMatchObject({ view: "none", reply: "I couldn't find a company with that name here.", showStarters: true });
+    expect(result).toMatchObject({ view: "none", reply: "We couldn't find a company with that name here.", showStarters: true });
   });
 
   it("a company id from another workspace is never looked up", async () => {
@@ -526,7 +532,7 @@ describe("the limits", () => {
     await prisma.workspace.update({ where: { id: "a" }, data: { aiMonthlyLimit: 0 } });
     fakeGemini();
     const result = await ask();
-    expect(result).toMatchObject({ ok: false, error: expect.stringContaining("This workspace has used its 0 AI calls") });
+    expect(result).toMatchObject({ ok: false, error: expect.stringContaining("This workspace has used its 0 AI credits") });
     expect(calls).toHaveLength(0);
   });
 
@@ -696,8 +702,8 @@ describe("conversations", () => {
     const opened = await openThread(OFFICER);
     expect(opened.threadId).toBe(first.threadId);
     expect(opened.turns.map((t) => [t.question, t.reply, t.status, t.view])).toEqual([
-      ["Who's overdue?", CODE_REPLIES.companies, "ANSWERED", "companies"],
-      ["Which do I hold?", CODE_REPLIES.companies, "ANSWERED", "companies"],
+      ["Who's overdue?", OVERDUE_LINE, "ANSWERED", "companies"],
+      ["Which do I hold?", "1 company is yours.", "ANSWERED", "companies"],
     ]);
     expect(opened.turns[0].chips.map((c) => c.label)).toContain("Overdue");
     expect(opened.turns[1].chips.map((c) => c.label)).toContain("Held by me");
@@ -871,7 +877,7 @@ describe("replies recorded from the real model", () => {
     fakeGemini(groqAnswer(list({ due: "overdue" })), groqAnswer(LIVE_ONLY_MINE));
     const first = ok(await askCopilot(OFFICER, { threadId: null, question: "who's overdue?" }));
     const second = ok(await askCopilot(OFFICER, { threadId: first.threadId, question: "only mine" }));
-    expect(second).toMatchObject({ view: "companies", reply: CODE_REPLIES.companies });
+    expect(second).toMatchObject({ view: "companies", reply: "1 company is yours." });
     expect(second.filter).toEqual({ ...DEFAULT_FILTER, claim: "mine" });
     expect(second.chips.map((c) => c.label)).toEqual(["Open stages", "Held by me", "Sorted by most overdue"]);
     expect(names(second)).toEqual([NAMES.bramble]);

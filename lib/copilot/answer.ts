@@ -2,7 +2,8 @@ import type { Membership } from "@/lib/authz";
 import { cardContext, cardsFor, companyCard, type ActionCard, type ActionSpec, type CompanyCard } from "@/lib/copilot/cards";
 import { filterChips, type FilterChip } from "@/lib/copilot/chips";
 import { guideSections } from "@/lib/copilot/guide";
-import { DEFAULT_FILTER, type StoredIntent } from "@/lib/copilot/intent";
+import { companyHeadline, listHeadline, planHeadline } from "@/lib/copilot/headline";
+import { CODE_REPLIES, DEFAULT_FILTER, type StoredIntent } from "@/lib/copilot/intent";
 import { buildPlan } from "@/lib/copilot/plan";
 import { lookupCompany, runFilter, type CopilotRow } from "@/lib/copilot/query";
 import { statsSummary, type StatsSummary } from "@/lib/copilot/stats-summary";
@@ -48,7 +49,7 @@ export type BuiltView = {
 };
 
 const MANY_REPLY = "Several companies match that name.";
-const NOT_FOUND_REPLY = "I couldn't find a company with that name here.";
+const NOT_FOUND_REPLY = "We couldn't find a company with that name here.";
 
 export async function buildView(member: Membership, input: StoredIntent, notes: string[], now: Date): Promise<BuiltView> {
   let intent = input;
@@ -98,6 +99,21 @@ export async function buildView(member: Membership, input: StoredIntent, notes: 
     guide = guideSections(intent.guideTopics).map(({ id, title, body }) => ({ id, title, body }));
   }
 
+  // Where the reply is Coppice's stock sentence, say something specific instead, built by code from
+  // what was just read. The intent keeps the stock sentence, so its checks still pass on reload.
+  let reply = intent.reply;
+  if (reply === CODE_REPLIES[intent.view]) {
+    if (intent.view === "companies" && filter) {
+      reply = listHeadline(filter, rows, total);
+      // The headline already gives the count, so the summary keeps only what it adds.
+      summary = summary?.replace(/^(No companies match\.|1 company matches\.|[\d,]+ companies match\.)\s*/, "") || null;
+    } else if (intent.view === "company" && company) {
+      reply = companyHeadline(company, now);
+    } else if (intent.view === "plan") {
+      reply = planHeadline(rows);
+    }
+  }
+
   const specs: ActionSpec[] = intent.actions.flatMap((a) => a.companyIds.map((companyId) => ({ type: a.type, companyId, stage: a.stage, followUpOn: a.followUpOn })));
   const cards = specs.length === 0 ? [] : await cardsFor(specs, await cardContext(member, now));
 
@@ -105,7 +121,7 @@ export async function buildView(member: Membership, input: StoredIntent, notes: 
     intent,
     shown: company ? [company.id] : rows.map((r) => r.id),
     parts: {
-      reply: intent.reply,
+      reply,
       view: intent.view,
       notes,
       filter,

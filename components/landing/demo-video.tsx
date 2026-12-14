@@ -3,7 +3,7 @@
 import { useRef } from "react";
 import { DEMO } from "./copy";
 
-/* A secondary hero button that opens the launch video in a native modal dialog.
+/* A quiet text button under the hero's main buttons that opens the launch video in a native modal dialog.
    The video loads only when opened (preload none) and pauses when the dialog closes. */
 export function DemoVideo() {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -17,7 +17,7 @@ export function DemoVideo() {
 
   return (
     <>
-      <button type="button" className="lg-btn ld-btn-lg ld-demo-btn" onClick={open}>
+      <button type="button" className="ld-demo-btn" onClick={open}>
         <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">
           <path d="M5 3.5v9l7.5-4.5z" />
         </svg>

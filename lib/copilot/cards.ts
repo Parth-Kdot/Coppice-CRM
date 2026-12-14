@@ -125,7 +125,7 @@ export function buildCard(spec: ActionSpec, company: Known, key: string, ctx: Ca
       label = `Move to ${STAGE_LABELS[to]}`;
       text =
         confirm === "closes"
-          ? `Move ${name} to ${STAGE_LABELS[to]}. This closes the pitch and releases any claim.`
+          ? `Move ${name} to ${STAGE_LABELS[to]}. It leaves the queue and your claim ends.`
           : confirm === "reopens"
             ? `Reopen ${name} as ${STAGE_LABELS[to]}.`
             : confirm === "back"

@@ -57,7 +57,7 @@ export function summaryLine(run: Pick<RunView, "status" | "summary" | "pages">):
   const s = run.summary;
   const pages = `Read ${s.pagesRead} of ${plural(run.pages.length, "page", "pages")}.`;
   if (run.status === "NO_PAGES") return `${pages} None could be read, so the AI wasn't asked.`;
-  if (run.status === "FAILED") return `${pages} The AI call failed, so nothing new is shown.`;
+  if (run.status === "FAILED") return `${pages} The AI request failed, so nothing new is shown.`;
   const left = [
     s.alreadyInWorkspace && `${s.alreadyInWorkspace} already in the workspace`,
     s.archivedInWorkspace && `${s.archivedInWorkspace} archived here`,

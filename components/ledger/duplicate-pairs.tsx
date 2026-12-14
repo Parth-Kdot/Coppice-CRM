@@ -121,7 +121,7 @@ export function DuplicatePairs({ workspaceId, pairs, more }: Props) {
       </p>
     ) : (
       <p id={doneId} tabIndex={-1} className="lg-muted py-4">
-        No look-alike pairs right now.
+        No possible duplicates right now.
       </p>
     );
   }

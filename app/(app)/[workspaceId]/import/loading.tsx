@@ -1,6 +1,6 @@
-import { RowsSkeleton } from "@/components/ledger/skeleton";
+import { ImportSkeleton } from "@/components/ledger/skeleton";
 
-// Shown at once while the import page loads: the heading with its sub line, then the drop box.
+// Shown at once while the import page loads: the way back, the heading, the drop box and the two helps.
 export default function ImportLoading() {
-  return <RowsSkeleton title sub panels={1} />;
+  return <ImportSkeleton />;
 }

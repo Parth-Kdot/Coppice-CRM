@@ -2,6 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import type { CalendarRow, HandoffMember, OwnerView } from "@/lib/capsule";
+import { focusSoon } from "../focus";
 import { Tick } from "../marks";
 import { StepCalendar } from "./step-calendar";
 import { StepLeaving } from "./step-leaving";
@@ -60,10 +61,27 @@ export function Handoff({
     publish: true,
   };
   const current = STEPS[step];
+  // Review, Playbook, Calendar and Publish all work on the companies Relationship cards finds, so
+  // until it has run they are greyed out and say so.
+  const cardsAt = STEPS.findIndex((s) => s.key === "cards");
+  const blocked = (i: number) => !view && i > cardsAt;
   const go = (to: number) => {
     const next = Math.min(STEPS.length - 1, Math.max(0, to));
+    if (blocked(next)) return;
     setStep(next);
     setVisited((v) => (v.has(next) ? v : new Set(v).add(next)));
+  };
+  // Back and Next swap the step under them (and Back goes away on the first step), so focus moves
+  // to the new step's heading instead of falling to the page and its "Skip to content" link.
+  const turn = (to: number) => {
+    const next = Math.min(STEPS.length - 1, Math.max(0, to));
+    if (blocked(next)) return;
+    go(next);
+    const key = STEPS[next].key;
+    focusSoon(() => {
+      const box = document.querySelector<HTMLElement>(`.lg-cap-step[data-step="${key}"]`);
+      return box?.querySelector<HTMLElement>(".lg-cap-steph") ?? box;
+    });
   };
 
   return (
@@ -71,8 +89,15 @@ export function Handoff({
       <nav aria-label="Handoff steps">
         <ol className="lg-cap-steps">
           {STEPS.map((s, i) => (
-            <li key={s.key} data-state={i === step ? "now" : done[s.key] ? "done" : undefined}>
-              <button type="button" className="lg-cap-stepbtn" aria-current={i === step ? "step" : undefined} onClick={() => go(i)}>
+            <li key={s.key} data-state={i === step ? "now" : done[s.key] ? "done" : blocked(i) ? "blocked" : undefined}>
+              <button
+                type="button"
+                className="lg-cap-stepbtn"
+                aria-current={i === step ? "step" : undefined}
+                aria-disabled={blocked(i) || undefined}
+                aria-describedby={blocked(i) ? "cap-steps-blocked" : undefined}
+                onClick={() => go(i)}
+              >
                 <span className="lg-cap-stepnum lg-num" aria-hidden="true">
                   {i + 1}
                 </span>
@@ -86,6 +111,11 @@ export function Handoff({
         <p className="lg-cap-stepof lg-hint" aria-hidden="true">
           Step {step + 1} of {STEPS.length}: {current.label}
         </p>
+        {!view && (
+          <p id="cap-steps-blocked" className="lg-hint lg-cap-blocked">
+            Finish Relationship cards first. The steps after it use the companies it finds.
+          </p>
+        )}
       </nav>
 
       {locked && current.key !== "publish" && (
@@ -94,14 +124,14 @@ export function Handoff({
         </p>
       )}
 
-      <div className="lg-cap-step" key={current.key}>
+      <div className="lg-cap-step" key={current.key} data-step={current.key}>
         {current.key === "leaving" && <StepLeaving workspaceId={workspaceId} members={members} />}
         {current.key === "cards" && <StepReading workspaceId={workspaceId} year={year} view={view} locked={!!locked} />}
         {current.key === "review" && <StepReview workspaceId={workspaceId} view={view} locked={!!locked} />}
         {current.key === "playbook" && (
           <div>
             <h3 className="lg-cap-steph">The playbook</h3>
-            <p className="lg-muted lg-cap-stepsub">One page of what worked this year, made from the numbers in Template stats and the year&apos;s outreach. No AI wrote it. It goes into the capsule as it is.</p>
+            <p className="lg-muted lg-cap-stepsub">One page of what worked this year, made from the numbers in Stats and the year&apos;s outreach. No AI wrote it. It goes into the capsule as it is.</p>
             {playbook}
           </div>
         )}
@@ -111,14 +141,14 @@ export function Handoff({
 
       <div className="lg-cap-stepnav">
         {step > 0 ? (
-          <button type="button" className="lg-btn" onClick={() => go(step - 1)}>
+          <button type="button" className="lg-btn" onClick={() => turn(step - 1)}>
             Back
           </button>
         ) : (
           <span />
         )}
-        {step < STEPS.length - 1 && (
-          <button id="cap-next" type="button" className={`lg-btn ${ready[current.key] ? "lg-btn-primary" : ""}`} onClick={() => go(step + 1)}>
+        {step < STEPS.length - 1 && !blocked(step + 1) && (
+          <button id="cap-next" type="button" className={`lg-btn ${ready[current.key] ? "lg-btn-primary" : ""}`} onClick={() => turn(step + 1)}>
             Next: {STEPS[step + 1].label}
           </button>
         )}

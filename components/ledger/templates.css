@@ -174,3 +174,37 @@
     gap: 8px;
   }
 }
+
+@layer components {
+  /* The three fill-ins under a template's text, in plain words, each a press away. */
+  .lg-fillins {
+    margin-top: 6px;
+  }
+  .lg-fillins-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 6px;
+  }
+  .lg-fillin {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    min-height: 32px;
+    padding: 2px 10px;
+    border: 1px dashed var(--edge);
+    border-radius: 999px;
+    background: var(--sheet);
+    color: var(--ink);
+    font-size: var(--fs-1);
+    cursor: pointer;
+  }
+  .lg-fillin:hover {
+    border-style: solid;
+    border-color: var(--moss);
+  }
+  .lg-fillin:focus-visible {
+    outline: 2px solid var(--moss);
+    outline-offset: 2px;
+  }
+}

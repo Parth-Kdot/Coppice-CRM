@@ -143,7 +143,7 @@ export function OverflowMenu({
       });
     const message = item.confirmMessage ?? (item.danger ? `${item.label}?` : undefined);
     if (!message) return go();
-    void confirm({ message, confirmLabel: item.label }).then((ok) => {
+    void confirm({ message, confirmLabel: item.label, danger: item.danger }).then((ok) => {
       if (ok) go();
     });
   };
