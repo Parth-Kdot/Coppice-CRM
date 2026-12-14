@@ -504,7 +504,7 @@ export const FOOTER = {
 // The strip under the hero: schools whose student teams use Coppice. Edit this list to add or
 // remove one, and the carousel picks it up.
 export const PROOF = {
-  agentsTitle: "Works with the AI assistants you already use",
+  agentsTitle: "Works with your AI agents",
   agents: [
     { id: "claude", name: "Claude" },
     { id: "chatgpt", name: "ChatGPT" },
@@ -517,13 +517,15 @@ export const PROOF = {
 } as const;
 
 /* The launch video behind the hero's poster. To ship a new cut, replace the file at
-   public/video/coppice-launch.mp4 and keep this path. The poster is a still of the demo workspace's
-   queue (public/landing/video-poster.webp), so the first thing a visitor sees is made-up data. */
+   public/video/coppice-launch.mp4 and keep this path. The poster is a close crop of the demo
+   workspace's queue (public/landing/poster-brief.webp, and a tighter one for phones), taken at a zoom
+   where its text reads at hero size, so the first thing a visitor sees is made-up data. */
 export const DEMO = {
   label: "Watch Coppice in action",
   length: "77 seconds",
   title: "Coppice in 77 seconds",
   close: "Close",
   src: "/video/coppice-launch.mp4",
-  poster: "/landing/video-poster.webp",
+  posterWide: { src: "/landing/poster-brief.webp", width: 1600, height: 900 },
+  posterPhone: { src: "/landing/poster-brief-phone.webp", width: 1248, height: 702 },
 } as const;

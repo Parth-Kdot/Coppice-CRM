@@ -438,23 +438,24 @@ html.lenis body {
   height: auto;
   aspect-ratio: 16 / 9;
 }
-/* A light veil so the play mark reads against the screenshot. */
+/* A light veil in the lower right corner, so the play mark reads against the screenshot while the
+   text of the brief stays clear. */
 .ld-vid-frame::after {
   content: "";
   position: absolute;
   inset: 0;
-  background: linear-gradient(180deg, rgb(246 241 230 / 0) 30%, rgb(30 36 28 / 0.18));
+  background: radial-gradient(circle at 100% 100%, rgb(30 36 28 / 0.22), rgb(30 36 28 / 0) 34%);
 }
+/* The play mark sits in the corner, over the end of the rows, not over the words. */
 .ld-vid-play {
   position: absolute;
   z-index: 1;
-  left: 50%;
-  top: 50%;
+  right: 18px;
+  bottom: 18px;
   display: grid;
   place-items: center;
-  width: 76px;
-  height: 76px;
-  margin: -38px 0 0 -38px;
+  width: 68px;
+  height: 68px;
   border-radius: 999px;
   background: var(--moss);
   color: #fff;
@@ -509,6 +510,24 @@ html.lenis body {
     transform: none;
   }
 }
+/* A phone's poster is a tighter crop whose top bar is empty on the right, so the play mark sits there. */
+@media (max-width: 640px) {
+  .ld-vid-frame::after {
+    background: radial-gradient(circle at 100% 0%, rgb(30 36 28 / 0.16), rgb(30 36 28 / 0) 30%);
+  }
+  .ld-vid .ld-vid-play {
+    top: 7px;
+    right: 9px;
+    bottom: auto;
+    width: 42px;
+    height: 42px;
+  }
+  .ld-vid .ld-vid-play svg {
+    width: 18px;
+    height: 18px;
+    margin-left: 3px;
+  }
+}
 @media (max-width: 1100px) {
   /* The fixed nav is 64px tall; this keeps the top of the drawing clear of it. */
   .ld-hero {
@@ -534,9 +553,14 @@ html.lenis body {
     margin: 28px 0 0;
   }
   .ld-vid-play {
-    width: 60px;
-    height: 60px;
-    margin: -30px 0 0 -30px;
+    right: 12px;
+    bottom: 12px;
+    width: 52px;
+    height: 52px;
+  }
+  .ld-vid-play svg {
+    width: 22px;
+    height: 22px;
   }
 }
 
