@@ -29,8 +29,8 @@ const words = (path: string, from: string, to: string) => {
     .replace(/\{[^}]*\}/g, " ")
     .replace(/\s+/g, " ");
 };
-// Settings: the AI assistants section, and the privacy paragraph above it that mentions assistants.
-const settingsSource = words("app/(app)/[workspaceId]/settings/page.tsx", 'summary="AI assistants"', "{isOwner && (\n          <Disclosure summary=\"Workspace\"");
+// Settings: Agent access and activity, inside Connect your agents (the switch above it included).
+const settingsSource = words("app/(app)/[workspaceId]/settings/page.tsx", 'summary="Agent access and activity"', '<div className="lg-set-more">');
 const consentSource = words("app/(auth)/oauth/consent/page.tsx", 'className="lg-consent-note"', "<ConsentButtons");
 const assistantsGuide = GUIDE.find((t) => t.id === "assistants")!.body.join(" ");
 const assistantsReadme = readme.slice(readme.indexOf("### Assistants"), readme.indexOf("###", readme.indexOf("### Assistants") + 5));
@@ -80,7 +80,7 @@ describe("what people are told about assistants", () => {
     ] as const) {
       expect(text, name).toMatch(/listed (below|in Settings|for the whole)/);
     }
-    expect(settingsSource).toContain("Every member sees this list, with each assistant&apos;s name.");
+    expect(settingsSource).toContain("Every member sees this list, with each agent&apos;s name.");
     expect(settingsSource).toContain("Only you see this list.");
     expect(readme).toContain("the list of what assistants changed");
   });
@@ -96,7 +96,7 @@ describe("what people are told about assistants", () => {
     ] as const) {
       expect(text, name).toMatch(/lines about who is leaving show to owners only/i);
     }
-    expect(settingsSource).toContain("Every member sees this list, with each assistant&apos;s name. Lines about who is leaving show to owners only.");
+    expect(settingsSource).toContain("Every member sees this list, with each agent&apos;s name. Lines about who is leaving show to owners only.");
   });
 
   it("says via assistant only of claims, outreach and stage moves", () => {

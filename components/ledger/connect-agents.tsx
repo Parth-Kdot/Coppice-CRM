@@ -1,19 +1,18 @@
 import Link from "next/link";
-import { updateMcpSettings } from "@/app/(app)/[workspaceId]/settings/actions";
+import type { ReactNode } from "react";
 import { AGENT_ICON_PATHS } from "@/components/landing/agent-icons";
 import { AGENT_SKILLS } from "@/lib/agent/catalog";
 import { codeModeCost } from "@/lib/agent/code-mode";
 import { MCP_LIMITS } from "@/lib/mcp/rate-limit";
 import { CopyButton, CopyField } from "./copy-field";
-import { EnableAssistants } from "./enable-assistants";
 
 // "Connect your agents" in Settings: open on the page, right under Members, for officers and owners
-// alike, so nobody has to dig for it. It says what an assistant gets, gives the address to paste, a
-// tile for each common client with its steps and its own Copy, and beside them a short example of
-// what asking looks like. The deeper part (agent mode, skills, Code Mode, the guardrails) folds into
-// one disclosure. Managing access (the owner's switch, your connected assistants, what they changed)
-// stays in the AI assistants section further down; while assistants are off an owner can switch them
-// on right here, after a dialog that says what that means.
+// alike, so nobody has to dig for it. Everything about outside agents (Claude, ChatGPT, Cursor and
+// the like, over MCP) lives in this one section: the owner's switch at the top (`control`), the
+// address to paste, a tile for each common client with its steps and its own Copy, a short example
+// of what asking looks like, then agent access and activity (`access`: your connected agents, what
+// agents changed) and the deeper part (agent mode, skills, Code Mode, the guardrails), each folded.
+// Coppice's own AI is a separate section further down (AI features).
 //
 // In a try-it copy nothing here connects: the address and steps are shown so a visitor sees how it
 // works, with a note that their own workspace is where it happens and the way to start one.
@@ -112,14 +111,18 @@ export function ConnectAgents({
   address,
   status,
   isOwner,
-  workspaceId,
-  workspaceName,
+  control,
+  access,
+  accessHint,
 }: {
   address: string;
   status: AgentsStatus;
   isOwner: boolean;
-  workspaceId: string;
-  workspaceName: string;
+  // The owner's switch for agents in this workspace (null for officers, who see the status pill).
+  control: ReactNode;
+  // Agent access and activity, folded at the end of the section, with its one-line hint.
+  access: ReactNode;
+  accessHint: string;
 }) {
   const cost = codeModeCost();
   return (
@@ -128,14 +131,17 @@ export function ConnectAgents({
         <h2 id="set-agents" className="lg-h2 lg-set-h2">
           Connect your agents
         </h2>
-        <span className="lg-agents-pill" data-status={status}>
-          {PILL[status]}
-        </span>
+        {!control && (
+          <span className="lg-agents-pill" data-status={status}>
+            {PILL[status]}
+          </span>
+        )}
       </div>
       <p className="lg-agents-lead">
         Ask Claude, ChatGPT or Cursor about your sponsors and let it do the busywork here. It works with your permissions, claims a company
         before it logs anything, and every change it makes carries its name.
       </p>
+      {control && <div className="lg-agents-switch">{control}</div>}
 
       {status === "demo" ? (
         <div className="lg-agents-note" role="note">
@@ -144,18 +150,11 @@ export function ConnectAgents({
             Sign in with Google to connect yours
           </Link>
         </div>
-      ) : status === "off" ? (
+      ) : status === "off" && !isOwner ? (
         <div className="lg-agents-note" role="note">
-          {isOwner ? (
-            <>
-              <p>Assistants are off for this club, so a connection would be refused. Turn them on and the steps below work straight away.</p>
-              <EnableAssistants workspaceId={workspaceId} workspaceName={workspaceName} action={updateMcpSettings} />
-            </>
-          ) : (
-            <p>
-              Assistants are off for this club. <strong>Ask an owner</strong> to turn them on, then connect with the steps below.
-            </p>
-          )}
+          <p>
+            Agents are off for this club. <strong>Ask an owner</strong> to turn them on, then connect with the steps below.
+          </p>
         </div>
       ) : null}
 
@@ -175,7 +174,7 @@ export function ConnectAgents({
               <span className="lg-agents-num" aria-hidden="true">
                 2
               </span>
-              Add it to your assistant
+              Add it to your agent
             </p>
             <ul className="lg-agents-clients">
               {clients(address).map((client) => (
@@ -205,7 +204,7 @@ export function ConnectAgents({
               Sign in and approve
             </p>
             <p className="lg-agents-text">
-              Sign in with the same Google account you use here. Coppice shows what the assistant asks for, read only or read and change, and you
+              Sign in with the same Google account you use here. Coppice shows what the agent asks for, read only or read and change, and you
               allow it or deny it. There is no API key to paste.
             </p>
           </div>
@@ -235,6 +234,14 @@ export function ConnectAgents({
           </div>
         </figure>
       </div>
+
+      <details className="lg-agents-more lg-agents-accessdisc" id="mcp" data-tour="mcp">
+        <summary>
+          <span className="lg-agents-more-title">Agent access and activity</span>
+          <span className="lg-agents-more-hint">{accessHint}</span>
+        </summary>
+        {access}
+      </details>
 
       <details className="lg-agents-more" data-tour="agents-more">
         <summary>
@@ -272,7 +279,7 @@ export function ConnectAgents({
           <div className="lg-agents-fact lg-agents-fact-wide">
             <h3>Code Mode</h3>
             <p>
-              Instead of loading all {cost.tools} tools before it does anything, the assistant loads two, search_tools and call_tool, looks up the
+              Instead of loading all {cost.tools} tools before it does anything, the agent loads two, search_tools and call_tool, looks up the
               tool it needs when it needs it, and runs it with the same checks.
             </p>
             <TokenBars all={cost.allTokens} code={cost.codeModeTokens} tools={cost.tools} percent={cost.percentSaved} />
@@ -280,7 +287,7 @@ export function ConnectAgents({
           <div className="lg-agents-fact lg-agents-fact-wide">
             <h3>Guardrails</h3>
             <p>
-              An assistant can do what you can do and nothing more. It can&apos;t use Coppice&apos;s AI features, so it never spends your AI credits.
+              An agent can do what you can do and nothing more. It can&apos;t use Coppice&apos;s AI features, so it never spends your AI credits.
               It can&apos;t change members, roles, invitations, the claim window or the AI settings. Permanent deletes need your yes in the chat, and
               each person gets {MCP_LIMITS.read} reads and {MCP_LIMITS.action} changes a minute.
             </p>

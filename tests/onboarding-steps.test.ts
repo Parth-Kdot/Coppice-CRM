@@ -160,7 +160,7 @@ describe("aiSteps", () => {
     ["owner, MCP on", { role: "owner", aiConfigured: true, aiOn: true, mcpOn: true }, /are allowed here/],
     ["officer, MCP off", { role: "member", aiConfigured: true, aiOn: true, mcpOn: false }, /until an owner switches them on/],
     ["officer, MCP on", { role: "member", aiConfigured: true, aiOn: true, mcpOn: true }, /Disconnect yours here/],
-  ])("the assistants card for %s", (_, ctx, wording) => {
+  ])("the agent access card for %s", (_, ctx, wording) => {
     const mcp = aiSteps(ctx).find((s) => s.key === "mcp")!;
     expect(mcp.body).toMatch(wording);
     expect(mcp.route).toBe("settings");
@@ -224,12 +224,13 @@ describe("aiSteps", () => {
     }
   });
 
-  it("the assistants and usage cards point inside their sections, so the section opens", () => {
+  it("the agent access and usage cards point at the owner's switch or inside their sections, so the section opens", () => {
     const owner = aiSteps({ role: "owner", aiConfigured: true, aiOn: true, mcpOn: false });
-    // The whole assistants subsection is outlined; the owner's switch is the part brought into view.
-    expect(owner.find((s) => s.key === "mcp")?.anchors[0]).toBe(".lg-set-mcp");
-    // Show me rests on the switch itself, or the subsection when the switch isn't drawn.
-    expect(owner.find((s) => s.key === "mcp")?.spot).toEqual(['.lg-mcpset [role="switch"]', ".lg-mcpset"]);
+    // An owner's card points at the agents switch at the top of Connect your agents, then the
+    // access subsection if the switch isn't drawn.
+    expect(owner.find((s) => s.key === "mcp")?.anchors).toEqual(["mcp-switch", ".lg-agents-access", "mcp"]);
+    // Show me rests on the switch itself.
+    expect(owner.find((s) => s.key === "mcp")?.spot).toEqual(['[data-tour="mcp-switch"] [role="switch"]']);
     expect(owner.find((s) => s.key === "usage")?.anchors[0]).toBe(".lg-usage");
     expect(owner.find((s) => s.key === "usage")?.body).toMatch(/last 30 days/);
   });
@@ -266,11 +267,11 @@ describe("connect your agents and the principles", () => {
     expect(find({ ...base, aiConfigured: false, aiOn: true }, "search").tip).not.toMatch(/Ask Coppice/);
   });
 
-  it("the AI tour's assistant card is about access, and doesn't repeat the connecting steps", () => {
+  it("the AI tour's agent card is about access, and doesn't repeat the connecting steps", () => {
     const officer = aiSteps({ role: "member", aiConfigured: true, aiOn: true, mcpOn: true }).find((s) => s.key === "mcp")!;
-    expect(officer.title).toBe("Assistant access");
-    // The ring goes round the whole subsection, not one control inside it.
-    expect(officer.anchors[0]).toBe(".lg-set-mcp");
+    expect(officer.title).toBe("Agent access");
+    // The ring goes round the whole access subsection, not one control inside it.
+    expect(officer.anchors[0]).toBe(".lg-agents-access");
     expect(officer.tip).toMatch(/Connect your agents/);
   });
 });
@@ -459,7 +460,7 @@ describe("Show me", () => {
     expect(by(basics, "claim").say).toMatch(/Claim/);
   });
 
-  it("the demo's Assistant access card says an owner switches it on in their own workspace", () => {
+  it("the demo's Agent access card says an owner switches it on in their own workspace", () => {
     const demo = aiSteps({ role: "owner", aiConfigured: true, aiOn: true, mcpOn: false, demo: true });
     expect(by(demo, "mcp").body).toContain("In your own workspace, an owner switches this on");
     expect(by(ai, "mcp").body).not.toMatch(/demo/);

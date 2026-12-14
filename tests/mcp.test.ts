@@ -645,7 +645,7 @@ describe("tools over the current protocol (the official MCP client)", () => {
       expect(data.workspaces).toEqual([{ id: "a", name: { untrusted_text: "Org A" }, yourRole: "Owner" }]);
       // The hidden one is named, with your role there and where an owner turns it on.
       expect(data.assistantsOff).toEqual([{ name: { untrusted_text: "Org B" }, yourRole: "Officer" }]);
-      expect(data.note).toMatch(/Settings, AI assistants/);
+      expect(data.note).toMatch(/Settings, Connect your agents/);
     } finally {
       await prisma.membership.delete({ where: { id: "m-ownerA-b" } });
     }

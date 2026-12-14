@@ -13,7 +13,7 @@
 //   aiSteps(ctx)      The optional AI tour, offered after the basics when AI works here (otherwise
 //                     in Settings once an owner switches AI on, and always in the account menu), grouped by page so it moves as
 //                     little as it can: fact sheet, Smart import, Pitch Drafter, Claim Checker, Who to
-//                     contact (one company page), Ask Coppice, Explain these numbers (template stats), assistant access,
+//                     contact (one company page), Ask Coppice, Explain these numbers (template stats), agent access,
 //                     AI usage (Settings), done. With AI
 //                     unavailable or off, the AI-only cards collapse into one card that says so. With
 //                     no company yet, the company-page cards show a drawing instead of a page.
@@ -62,7 +62,7 @@ export type Illustration = "queue" | "claim" | "log" | "board" | "check" | "draf
 //           draft yet); otherwise in the card's own drawing of one.
 //   explain live: presses Explain these numbers and points at the explanation.
 //   recap   opens "Your year in Coppice" and turns a few of its pages, then closes it.
-//   mcp     walks the list of what assistants changed, then points at the owner's switch.
+//   mcp     walks the list of what agents changed (when it is open), then rests on the owner's switch.
 export type TourDemo = "point" | "walk" | "preview" | "claim" | "log" | "board" | "add" | "search" | "invite" | "ask" | "agents" | "facts" | "draft" | "check" | "explain" | "recap" | "mcp";
 
 // A done card's ways on: concrete things to try next (tour.tsx turns each into a link).
@@ -142,8 +142,8 @@ const agentsStep = (demo: boolean): TourStep => ({
   keep: [".lg-agents-head", ".lg-agents-lead", ".lg-agents-example"],
   demo: "agents",
   tip: demo
-    ? "Connecting is off in the demo. In your own workspace it takes a minute: copy the address into your assistant as a custom connector."
-    : "Copy the address and add it to your assistant as a custom connector. Then ask it something like \"What's due this week?\"",
+    ? "Connecting is off in the demo. In your own workspace it takes a minute: copy the address into your agent as a custom connector."
+    : "Copy the address and add it to your agent as a custom connector. Then ask it something like \"What's due this week?\"",
 });
 
 export type BasicsContext = {
@@ -170,13 +170,13 @@ export type AiContext = {
   aiConfigured: boolean;
   // An owner switched AI on for this workspace.
   aiOn: boolean;
-  // An owner allowed outside AI assistants (MCP) for this workspace.
+  // An owner allowed outside agents (MCP) for this workspace.
   mcpOn: boolean;
   // The workspace has no companies yet, so there is no company page to show.
   empty?: boolean;
   // The Who to contact brief is shown (lib/features.ts SHOW_RESEARCH_BRIEF). Off: no card for it.
   researchOn?: boolean;
-  // A try-it copy: assistants can't be switched on there, so the card says where they can.
+  // A try-it copy: agents can't be switched on there, so the card says where they can.
   demo?: boolean;
 };
 
@@ -527,29 +527,33 @@ export function aiSteps({ role, aiConfigured, aiOn, mcpOn, empty = false, resear
     });
   }
 
-  // Connecting is the basics' card; this one is about access: the owner's switch, and the list of
-  // what assistants changed, which every member sees.
+  // Connecting is the basics' card; this one is about access: the owner's switch (at the top of
+  // Connect your agents), and for officers the list of what agents changed, which every member sees.
   steps.push({
     key: "mcp",
     kind: "coach",
-    title: "Assistant access",
+    title: "Agent access",
     body: owner
       ? demo
-        ? "Assistants stay off in the demo. In your own workspace, an owner switches this on so members can connect Claude, ChatGPT or Cursor."
+        ? "Agents stay off in the demo. In your own workspace, an owner switches this on so members can connect Claude, ChatGPT or Cursor."
         : mcpOn
-          ? "Assistants are allowed here. Every change one makes is listed with its name, and you can switch them off for everyone."
-          : "Assistants are off here. Switch them on so members can connect Claude, ChatGPT or Cursor."
+          ? "Agents are allowed here. Every change one makes is listed with its name, and you can switch them off for everyone."
+          : "Agents are off here. Switch them on so members can connect Claude, ChatGPT or Cursor."
       : mcpOn
-        ? "Every change an assistant makes is listed here with its name. Disconnect yours here any time."
-        : "Assistants are off here until an owner switches them on. Then connect yours from Connect your agents.",
+        ? "Every change an agent makes is listed here with its name. Disconnect yours here any time."
+        : "Agents are off here until an owner switches them on. Then connect yours with the steps above.",
     route: "settings",
-    // The whole subsection, inside the collapsed section: pointing at it opens it. For an owner the
-    // switch is the part that matters: it is brought into view and the card stays off it.
-    anchors: [".lg-set-mcp", "mcp"],
-    // Show me reads down the list of what assistants changed, then (owners) rests on the switch.
-    ...(owner ? { spot: ['.lg-mcpset [role="switch"]', ".lg-mcpset"], say: demo ? "An owner switches this on" : "Allow assistants here" } : { say: "Changes assistants made show here" }),
+    // An owner: the switch at the top of Connect your agents, with the card beside it. An officer:
+    // Agent access and activity, folded at the end of that section (pointing inside it opens it).
+    anchors: owner ? ["mcp-switch", ".lg-agents-access", "mcp"] : [".lg-agents-access", "mcp"],
+    // Show me (officers) reads down the list of what agents changed; (owners) rests on the switch.
+    ...(owner
+      ? { spot: ['[data-tour="mcp-switch"] [role="switch"]'], say: demo ? "An owner switches this on" : "Allow agents here" }
+      : { say: "Changes agents made show here" }),
     demo: "mcp",
-    tip: "The address and the steps for each assistant are in Connect your agents, near the top of Settings.",
+    tip: owner
+      ? "The list of what agents changed, and your own connected agents, are under Agent access and activity at the end of this section."
+      : "The address and the steps for each agent are in Connect your agents, just above.",
   });
 
   if (aiWorks) {

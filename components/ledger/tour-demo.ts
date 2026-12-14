@@ -613,8 +613,8 @@ export async function runDemo({ step, anchor, from, signal, reduced, live }: Dem
         }
       }
     } else if (demo === "mcp") {
-      const lines = [...document.querySelectorAll<HTMLElement>(".lg-set-mcp .lg-act-line")].filter(visible).slice(0, 2);
-      for (const [i, line] of lines.entries()) await rest(line, i === 0 ? "Each change shows who and which assistant" : null, 1500);
+      const lines = [...document.querySelectorAll<HTMLElement>(".lg-agents-access .lg-act-line")].filter(visible).slice(0, 2);
+      for (const [i, line] of lines.entries()) await rest(line, i === 0 ? "Each change shows who and which agent" : null, 1500);
       hand.say(null);
       if (spot !== anchor || !lines.length) await rest(spot, caption, 2000);
     }
