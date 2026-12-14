@@ -272,6 +272,7 @@
         "route side"
         "contacts side"
         "history side"
+        "ai ai"
         "outreach outreach";
       padding: 0;
     }
@@ -303,6 +304,19 @@
        each line keeps a readable measure. */
     .lg-company[data-layout="spread"] .lg-co-outreach .lg-entrybody {
       max-width: 760px;
+    }
+    /* The drafter runs under both pages too: its form in two columns and the two letters side by
+       side, instead of a narrow column with the left page empty beside it. */
+    .lg-company[data-layout="spread"] .lg-co-ai {
+      grid-area: ai;
+      padding: 0 26px;
+      border-top: 1px solid var(--edge);
+    }
+    .lg-company[data-layout="spread"] .lg-co-ai > .lg-block {
+      border-top: 0;
+    }
+    .lg-company[data-layout="spread"] .lg-co-ai .lg-draftpanel {
+      padding: 18px 0 24px;
     }
     .lg-company[data-layout="spread"] .lg-co-side {
       grid-area: side;
@@ -511,6 +525,17 @@
   /* No "Move to" under it (a closed company): the next block's rule closes the map instead. */
   .lg-co-route > .lg-route:last-child {
     border-bottom: 0;
+  }
+  /* Move to and Draft an email, side by side under the route map; they wrap on a narrow phone. */
+  .lg-co-acts {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 10px;
+    max-width: 100%;
+  }
+  .lg-draftjump {
+    gap: 6px;
   }
   .lg-moveto {
     gap: 6px;
@@ -1130,9 +1155,10 @@
     background: var(--sheet);
   }
 
-  /* ---------- AI tools: the existing draft and research panels, collapsed ---------- */
+  /* ---------- AI tools: the draft panel (and the research brief), open on the page ---------- */
   .lg-aitools {
     padding: 4px 0;
+    container: aitools / inline-size;
   }
   /* AI off, for an owner: one line in place of the section. */
   .lg-aitools-off {
@@ -1141,10 +1167,6 @@
   }
   /* The AI tools sit in the right-hand column on a wide screen, so the panels inside are laid out by
      the width they get (container queries below), not by the window's width. */
-  .lg-aitools > .lg-disc-body {
-    padding-left: 0;
-    container: aitools / inline-size;
-  }
   .lg-tpldisc {
     margin-top: -4px;
   }
