@@ -525,7 +525,7 @@ describe("draftEmail: what the log says", () => {
   it("refused by the workspace limit: no claim is taken, and no call is made", async () => {
     await prisma.workspace.update({ where: { id: "a" }, data: { aiMonthlyLimit: 0 } });
     fakeGemini();
-    expect(await draftEmail(OFFICER, companyId, { kind: "FIRST_TOUCH", contactId: null, note: null })).toMatchObject({ ok: false, error: expect.stringContaining("AI calls") });
+    expect(await draftEmail(OFFICER, companyId, { kind: "FIRST_TOUCH", contactId: null, note: null })).toMatchObject({ ok: false, error: expect.stringContaining("AI credits") });
     expect(await claimOf(companyId)).toEqual({ claimedById: null });
     expect(calls).toHaveLength(0);
   });
@@ -545,7 +545,7 @@ describe("draftEmail: what the log says", () => {
     // The winner's drafts are saved; its claim check found the limit reached and said so.
     const saved = results[won];
     if (!saved.ok) throw new Error(saved.error);
-    expect(saved.data[0].check?.error).toMatch(/has used its 1 AI calls/);
+    expect(saved.data[0].check?.error).toMatch(/has used its 1 AI credits/);
   });
 });
 

@@ -47,6 +47,8 @@ export async function generateMetadata({ params }: PageProps<"/[workspaceId]/sta
 // "How to read this"). Everything past the verdict and the table sits one click away. A workspace
 // with no outreach yet gets one sentence and nothing else.
 
+const sentenceCase = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
 const sentence = (stat: Rated) =>
   `${formatPct(stat.rate ?? 0)} of ${formatCount(stat.counted)} sends got a reply (probably ${formatRange(stat.interval ?? { low: 0, high: 0 })})`;
 
@@ -167,7 +169,7 @@ export default async function StatsPage({ params, searchParams }: PageProps<"/[w
           {more}
         </PageHead>
         {pipelinePanel}
-        <p className="lg-stats-empty">Stats appear after about {MIN_SENDS} emails are logged with a template.</p>
+        <p className="lg-stats-empty">Ratings appear after {MIN_SENDS} emails per template.</p>
         <p className="lg-hint lg-stats-empty-what">
           A template is a reusable email you start from. Pick one when you log outreach, and this page shows which ones get replies.
         </p>
@@ -199,7 +201,8 @@ export default async function StatsPage({ params, searchParams }: PageProps<"/[w
     gaps.repliedUnmarked > 0 && `${formatCount(gaps.repliedUnmarked)} replied ${gaps.repliedUnmarked === 1 ? "company has" : "companies have"} no reply marked`,
     gaps.noTemplate > 0 && `${formatCount(gaps.noTemplate)} ${gaps.noTemplate === 1 ? "send has" : "sends have"} no template`,
     gaps.maturing > 0 && `${formatCount(gaps.maturing)} too new to count yet`,
-  ].filter(Boolean);
+  ].filter((part): part is string => typeof part === "string");
+  const gapTotal = gaps.repliedUnmarked + gaps.noTemplate + gaps.maturing;
 
   return (
     <div className="lg-page-stats">
@@ -225,7 +228,7 @@ export default async function StatsPage({ params, searchParams }: PageProps<"/[w
           changed={explained.changed}
           dropped={explained.narrative?.dropped ?? 0}
           canAsk={aiOn}
-          limitLine={aiOn && usage.used >= usage.limit ? `This workspace has used its ${usage.limit} AI requests for the last ${AI_WINDOW_DAYS} days.` : null}
+          limitLine={aiOn && usage.used >= usage.limit ? `This workspace has used its ${usage.limit} AI credits for the last ${AI_WINDOW_DAYS} days.` : null}
         />
       )}
 
@@ -233,6 +236,7 @@ export default async function StatsPage({ params, searchParams }: PageProps<"/[w
         <div className="lg-panel-head">
           <h2 id="stats-templates" className="lg-panel-title">
             Templates
+            <span className="lg-panel-scope">All time</span>
           </h2>
           <Segmented
             label="Split each template"
@@ -270,7 +274,8 @@ export default async function StatsPage({ params, searchParams }: PageProps<"/[w
       <TemplateLab view={experiment} isOwner={role === "owner"} canStart={aiOn} workspaceId={workspaceId} />
 
       {ai.sent + hand.sent > 0 && (
-        <Disclosure summary={authorship} className="lg-stats-more">
+        <Disclosure summary="AI vs hand-written" className="lg-stats-more">
+          <p>{authorship}</p>
           <p className="lg-hint">Emails only, since an AI draft is always an email.</p>
           {stats.chances.authorship !== null && <p className="lg-hint">{authorshipChanceText(stats.chances.authorship)}.</p>}
           <CompareTable
@@ -284,7 +289,8 @@ export default async function StatsPage({ params, searchParams }: PageProps<"/[w
       )}
 
       {gapParts.length > 0 && (
-        <Disclosure summary={`Gaps in the data: ${gapParts.join(", ")}`} className="lg-stats-more">
+        <Disclosure summary="Missing data" count={gapTotal} className="lg-stats-more">
+          <p className="lg-hint">{sentenceCase(gapParts.join(", "))}.</p>
           <dl className="lg-tally lg-gaps">
             <div>
               <dt>Outreach with no template</dt>

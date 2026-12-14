@@ -69,7 +69,7 @@ export default function PrivacyPage() {
 
       <LegalSection title="AI is off until an owner turns it on">
         <p>
-          AI is off by default for every workspace. The workspace owner decides whether to turn it on and how many AI calls the team may
+          AI is off by default for every workspace. The workspace owner decides whether to turn it on and how many AI credits the team may
           make in 30 days. With AI off, nothing is sent to an AI provider.
         </p>
         <p>
@@ -95,7 +95,7 @@ export default function PrivacyPage() {
         <p>
           Masking can&apos;t catch a name you type yourself. A name written into a packet, a note on a draft request, a template or a draft
           you edit and check again can reach Gemini, so leave names out of those. The full, detailed list is at the end of this page, under{" "}
-          <a href="#every-detail-by-feature">Every detail, by feature</a>. Owners also find it in Settings under AI, in &ldquo;What is sent to
+          <a href="#every-detail-by-feature">Every detail, by feature</a>. Owners also find it in Settings under AI features, in &ldquo;What is sent to
           Google and Groq&rdquo;.
         </p>
         <p>

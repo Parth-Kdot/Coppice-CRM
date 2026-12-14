@@ -173,7 +173,7 @@ export function CompanyHeader({
           {meta}
         </p>
       )}
-      {notes && !editing && <Clamp text={notes} className="lg-conotes" />}
+      {notes && !editing && <Clamp text={notes} label="Notes" className="lg-conotes" />}
       {previous && !editing && previous}
       {editing && (
         <div className="lg-coedit">

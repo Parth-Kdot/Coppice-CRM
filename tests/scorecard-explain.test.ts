@@ -580,14 +580,14 @@ describe("explainScorecard", () => {
     await prisma.workspace.update({ where: { id: "a" }, data: { aiEnabled: true, aiMonthlyLimit: 1 } });
     fakeGemini(answer(JSON.stringify(GOOD)), answer(JSON.stringify(GOOD)));
     expect((await explainScorecard(OWNER)).ok).toBe(true);
-    expect(await explainScorecard(OWNER)).toMatchObject({ ok: false, error: expect.stringContaining("has used its 1 AI calls") });
+    expect(await explainScorecard(OWNER)).toMatchObject({ ok: false, error: expect.stringContaining("has used its 1 AI credits") });
     expect(calls).toHaveLength(1);
   });
 
   it("counts against the workspace's AI limit like any other call, as a Template stats call", async () => {
     fakeGemini(answer(JSON.stringify(GOOD)));
     await explainScorecard(OWNER);
-    expect((await aiBreakdown(OWNER)).parts).toEqual([{ key: "template-stats", label: "1 Stats call", count: 1 }]);
+    expect((await aiBreakdown(OWNER)).parts).toEqual([{ key: "template-stats", label: "1 Stats credit", count: 1 }]);
   });
 
   // The replies the model must never get away with: each is logged FAILED broke_rules, nothing is stored.

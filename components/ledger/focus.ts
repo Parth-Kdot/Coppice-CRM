@@ -34,7 +34,7 @@ function resolve(target: FocusTarget): HTMLElement | null {
   return target;
 }
 
-export function focusSoon(target: FocusTarget): void {
+export function focusSoon(target: FocusTarget, options: { preventScroll?: boolean } = {}): void {
   if (typeof window === "undefined" || !target) return;
   let frames = 0;
   const attempt = () => {
@@ -44,7 +44,7 @@ export function focusSoon(target: FocusTarget): void {
       return;
     }
     if (!el.matches(NATIVELY_FOCUSABLE) && !el.hasAttribute("tabindex")) el.tabIndex = -1;
-    el.focus({ preventScroll: false });
+    el.focus({ preventScroll: options.preventScroll ?? false });
     // The element focused was from the render being replaced: look again for its successor.
     requestAnimationFrame(() => {
       if (!el.isConnected && ++frames < MAX_FRAMES) attempt();

@@ -41,3 +41,10 @@ export function contactSpan(first: string | null, last: string | null): string |
 
 // "Nov 13, 2026": a day with its year, for a footnote or a published date.
 export const longDay = (ymd: string) => formatYmd(ymd.slice(0, 10), { month: "short", day: "numeric", year: "numeric" });
+
+// The review's approve-everything button. "Approve the rest" only reads right once some cards are
+// done; before that it is every card.
+export function approveLabel(counts: { approved: number; hidden: number; pending: number }): string {
+  if (counts.approved + counts.hidden > 0) return `Approve the rest (${counts.pending})`;
+  return counts.pending === 1 ? "Approve the card" : `Approve all ${counts.pending}`;
+}

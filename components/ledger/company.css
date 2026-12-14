@@ -129,8 +129,8 @@
     padding: 10px 12px 8px;
     border: 1px solid var(--ink-2);
     border-radius: 3px;
-    background: var(--sheet);
-    box-shadow: 2px 2px 0 var(--rule);
+    background: var(--pop-bg);
+    box-shadow: var(--pop-shadow);
     animation: lg-rise var(--dur-fast) var(--ease-out) both;
   }
   .lg-cal[data-flip="up"] {
@@ -299,8 +299,10 @@
       border-top: 0;
       padding-top: 18px;
     }
-    .lg-company[data-layout="spread"] .lg-co-outreach .lg-entries {
-      max-width: 860px;
+    /* The list runs the full width, so a new entry's highlight spans the block; the text inside
+       each line keeps a readable measure. */
+    .lg-company[data-layout="spread"] .lg-co-outreach .lg-entrybody {
+      max-width: 760px;
     }
     .lg-company[data-layout="spread"] .lg-co-side {
       grid-area: side;
@@ -354,7 +356,6 @@
     color: var(--ink-2);
     font-family: var(--font-sans);
     font-size: var(--fs-2);
-    font-variant-numeric: tabular-nums;
   }
   .lg-subhead {
     margin: 6px 0 4px;
@@ -416,15 +417,35 @@
   .lg-cosite-icon {
     flex: none;
   }
+  /* The follow-up reads as one chip with its hourglass, so it stands apart from the industry and site. */
   .lg-cofollow {
     display: inline-flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 2px 12px;
+    gap: 2px 8px;
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: var(--paper-2);
+    color: var(--ink);
+    font-size: var(--fs-2);
+  }
+  .lg-cofollow > .lg-od {
+    gap: 6px;
+  }
+  .lg-cofollow[data-level="upcoming"] {
+    gap: 6px;
+    color: var(--ink-2);
   }
   .lg-conotes {
-    margin-top: 12px;
+    margin-top: 14px;
     max-width: 70ch;
+  }
+  .lg-clamp-label {
+    margin-bottom: 2px;
+  }
+  .lg-conotes .lg-clamp:not([data-open]) {
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
   }
   .lg-coedit {
     margin-top: 16px;
@@ -628,14 +649,27 @@
     line-height: 1.15;
     text-wrap: balance;
   }
-  /* A phone: the same full stage names as the board and the menus, in smaller type, on two lines
-     where they need them ("Not / contacted", "In / conversation"). */
+  /* A phone: five full names never fit on one line each, so only the current stage is named on
+     screen, on one line (the others keep their names for screen readers). At either end of the
+     line the name runs inward from its dot instead of off the page. */
   @media (max-width: 480px) {
     .lg-route-stop .lg-route-label {
-      max-width: calc(100% + 8px);
-      font-size: 0.6875rem;
-      letter-spacing: -0.005em;
-      line-height: 1.1;
+      max-width: none;
+      white-space: nowrap;
+    }
+    .lg-route-stop:not([data-state="current"]) .lg-route-name {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+    .lg-route-stop:first-child .lg-route-label {
+      align-self: flex-start;
+    }
+    .lg-route-stop:last-child .lg-route-label {
+      align-self: flex-end;
     }
   }
   .lg-route-stop[data-state="passed"] .lg-route-label {
@@ -701,7 +735,7 @@
      the stub behind for a moment. A half circle is cut out at each end of the perforation. Yours is
      a moss ticket with the gilt ribbon hanging from the stub. */
   .lg-ticket {
-    --stub: 70px;
+    --stub: 78px;
     --t-paper: var(--paper-2);
     --t-edge: var(--edge);
     position: relative;
@@ -732,16 +766,18 @@
     display: flex;
     flex-direction: column;
     align-items: center;
-    justify-content: flex-end;
-    gap: 6px;
+    justify-content: center;
+    gap: 8px;
     min-height: 84px;
-    padding: 10px 4px 12px;
+    padding: 14px 6px;
     overflow: hidden;
     border-right: 2px dashed var(--t-edge);
     border-radius: 3px 0 0 3px;
     color: var(--ink-2);
   }
   .lg-ticket[data-kind="mine"] .lg-ticket-stub {
+    justify-content: flex-end;
+    padding-bottom: 14px;
     color: var(--moss);
   }
   .lg-ticket-ribbon {
@@ -752,10 +788,12 @@
     flex: none;
   }
   .lg-ticket-word {
+    max-width: 100%;
     font-size: var(--fs-1);
     font-weight: 700;
-    letter-spacing: 0.06em;
+    letter-spacing: 0.05em;
     text-transform: uppercase;
+    white-space: nowrap;
   }
   .lg-ticket-body {
     display: flex;
@@ -812,6 +850,33 @@
   }
   .lg-ticket-text .lg-via {
     vertical-align: 3px;
+  }
+  /* The log form's place on a company nobody holds: greyed stand-ins for its fields. */
+  .lg-loglocked-fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    margin: 4px 0 10px;
+  }
+  .lg-loglocked-fields > span {
+    padding: 8px 10px;
+    border: 1px dashed var(--rule);
+    border-radius: 3px;
+    color: var(--ink-2);
+    opacity: 0.7;
+    font-size: var(--fs-2);
+  }
+  .lg-loglocked-fields > .lg-loglocked-wide {
+    grid-column: 1 / -1;
+    min-height: 64px;
+  }
+  /* "13 days left" under "Until Dec 27", in the sans at body size. */
+  .lg-ticket-left {
+    display: block;
+    margin-top: 2px;
+    color: var(--ink-2);
+    font-family: var(--font-sans);
+    font-size: var(--fs-2);
   }
   .lg-ticket-form {
     display: flex;
@@ -969,6 +1034,15 @@
     font-variant-numeric: tabular-nums;
     line-height: 1.35;
   }
+  .lg-entryday,
+  .lg-entrytime {
+    display: block;
+  }
+  .lg-entrytime {
+    font-size: var(--fs-1);
+    font-weight: 400;
+    color: var(--ink-2);
+  }
   .lg-entrybody {
     min-width: 0;
   }
@@ -997,7 +1071,6 @@
   }
   .lg-history .lg-entrybody {
     font-size: var(--fs-2);
-    font-variant-numeric: tabular-nums;
   }
   /* A small stamp on history made by someone's AI assistant (the MCP server), so the record says so. */
   .lg-via {
@@ -1367,7 +1440,7 @@
       padding-right: 16px;
     }
     .lg-ticket {
-      --stub: 58px;
+      --stub: 66px;
     }
     .lg-ticket[data-kind="archived"] {
       --stub: 80px;

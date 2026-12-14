@@ -51,6 +51,9 @@
 }
 .ld-stab {
   display: grid;
+  cursor: pointer;
+  text-align: left;
+  font: inherit;
   gap: 0;
   padding: 5px 12px 6px;
   border: 1px solid var(--edge);
@@ -61,6 +64,14 @@
   transition:
     background-color var(--dur-base) ease,
     color var(--dur-base) ease;
+}
+.ld-stab:hover {
+  border-color: var(--moss);
+  color: var(--ink);
+}
+.ld-stab:focus-visible {
+  outline: 2px solid var(--moss);
+  outline-offset: 2px;
 }
 .ld-stab-season {
   font-size: var(--fs-1);

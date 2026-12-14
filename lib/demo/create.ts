@@ -1,12 +1,13 @@
 import { randomBytes } from "node:crypto";
 import { cache } from "react";
 import type { Prisma } from "@/generated/prisma/client";
+import type { Stage } from "@/generated/prisma/enums";
 import { AuthzError } from "@/lib/authz";
-import { claimCompany, dbNow } from "@/lib/claims";
+import { claimCompany, dbNow, dbToday } from "@/lib/claims";
 import { DAY_MS } from "@/lib/dates";
 import { prisma, withTenant } from "@/lib/db";
 import { domainKey, nameKey } from "@/lib/duplicates";
-import { DEMO_SPONSORS } from "./sponsors";
+import { DEMO_FACTS, DEMO_PEOPLE, DEMO_SPONSORS, DEMO_TEMPLATES, type DemoPerson, type DemoTemplateKey, type DemoTouch } from "./sponsors";
 
 // The public try-it workspace. Every visitor who presses "Try the demo workspace" gets a fresh,
 // private copy: a throwaway user, a workspace they own, and the made-up sponsors in ./sponsors.ts.
@@ -34,9 +35,9 @@ const IP_WINDOW_MS = 60 * 60 * 1000;
 export const DEMO_REFUSAL = "This is a demo workspace, so this is switched off. Sign in with Google to start your own.";
 
 // The header marks a try-it copy with a small "Demo" badge, so the name stays a plain club name.
-const DEMO_NAME = "Electrathon Racing";
-// The dates in the sponsor list are moved so that this day lands on today. It sits three days
-// after the list's first follow-up, so a visitor's first screen always has overdue follow-ups, one
+const DEMO_NAME = "Northfield Motorsport";
+// The dates in the sponsor list are moved so that this day lands on today. It sits a few days
+// after the visitor's first follow-ups, so a visitor's first screen always has overdue follow-ups, one
 // due today and more this week, whatever their time zone (dates show in the workspace's zone,
 // which can be a day behind UTC in the evening).
 const ANCHOR_DAY = Date.UTC(2026, 11, 6);
@@ -59,8 +60,8 @@ export async function refuseInDemo(workspaceId: string): Promise<void> {
 
 // The slug of a copy made at this moment, without its tag. The time is in milliseconds, 13 digits
 // until the year 2286, so slugs sort by the time they were made and one comparison finds every
-// copy older or newer than a moment. (createdAt can't be used: it is set 60 days back, so the
-// copy's history looks lived in.)
+// copy older or newer than a moment. (createdAt can't be used: it is set back to the start of the
+// sponsor list's history, more than a year ago, so the copy looks lived in.)
 const slugAt = (ms: number) => `${DEMO_SLUG_PREFIX}${ms}`;
 
 // Deletes copies older than DEMO_TTL_MS in one statement (each copy's rows go with it through the
@@ -116,6 +117,185 @@ export async function takeDemoSlot(ip: string, now: Date): Promise<boolean> {
   return false;
 }
 
+const HOUR_MS = 60 * 60 * 1000;
+
+// The assistants named in a copy's "What assistants changed" list. They are OAuth clients only so
+// the list can show their names: shared by every copy, made once, disabled, with no secret, no
+// redirect address and no grant types, so nothing can ever sign in through them. A copy never
+// switches assistants on (mcpEnabled stays false), so no real assistant can reach a copy either.
+export const DEMO_ASSISTANTS = [
+  { clientId: "coppice-demo-claude", name: "Claude" },
+  { clientId: "coppice-demo-chatgpt", name: "ChatGPT" },
+  { clientId: "coppice-demo-cursor", name: "Cursor" },
+] as const;
+
+// What a demo member's email looks like on screen. The stored address ends with DEMO_EMAIL_DOMAIN,
+// which is how copies are found and deleted, but "visitor-x7k2@demo.coppice.invalid" looks broken
+// to a visitor; this is a made-up club address in its place (example.edu can never receive mail).
+export function demoDisplayEmail(name: string): string {
+  const parts = name.trim().toLowerCase().replace(/[^a-z\s]/g, "").split(/\s+/).filter(Boolean);
+  return `${parts.join(".") || "member"}@northfield.example.edu`;
+}
+
+type Rows = {
+  workspaceCreatedAt: Date;
+  templates: Prisma.TemplateCreateManyInput[];
+  companies: Prisma.CompanyCreateManyInput[];
+  contacts: Prisma.ContactCreateManyInput[];
+  stageChanges: Prisma.StageChangeCreateManyInput[];
+  outreach: Prisma.OutreachCreateManyInput[];
+  facts: Prisma.FactSheetItemCreateManyInput[];
+  // "What assistants changed" in Settings: a few recent changes made through connected assistants.
+  activity: Prisma.AssistantActivityCreateManyInput[];
+  // Companies each person holds when the copy is made, claimed through lib/claims.ts.
+  claims: Map<string, string[]>;
+};
+
+// Every row of a copy, built in memory from the sponsor list, with the list's dates moved so that
+// ANCHOR_DAY lands on `today` (a UTC midnight taken from the database's clock). `people` are the
+// user ids of the visitor (T) and the two teammates (R and J).
+export function demoRows(workspaceId: string, people: Record<DemoPerson, string>, today: number): Rows {
+  // A list day and a time of day, moved.
+  const at = (day: string, minutes: number) => new Date(Date.parse(`${day}T00:00:00Z`) - ANCHOR_DAY + today + minutes * 60_000);
+  const workspaceCreatedAt = at("2025-08-25", 15 * 60);
+
+  const templateIds = {} as Record<DemoTemplateKey, string>;
+  const templates: Prisma.TemplateCreateManyInput[] = [];
+  for (const [key, t] of Object.entries(DEMO_TEMPLATES) as [DemoTemplateKey, (typeof DEMO_TEMPLATES)[DemoTemplateKey]][]) {
+    templateIds[key] = id();
+    templates.push({ id: templateIds[key], workspaceId, name: t.name, body: t.body, createdAt: at(t.createdOn, 14 * 60) });
+  }
+
+  // Built first and written with one createMany per table, so the transaction is a handful of
+  // round trips to the database however long the list is.
+  const companies: Prisma.CompanyCreateManyInput[] = [];
+  const contacts: Prisma.ContactCreateManyInput[] = [];
+  const stageChanges: Prisma.StageChangeCreateManyInput[] = [];
+  const outreach: Prisma.OutreachCreateManyInput[] = [];
+  const claims = new Map<string, string[]>(DEMO_PEOPLE.map((p) => [people[p], []]));
+  // This board year's entries, for the assistant activity below.
+  const logged: { companyId: string; by: string; when: Date; claimed: boolean }[] = [];
+
+  for (const [ci, sponsor] of DEMO_SPONSORS.entries()) {
+    const companyId = id();
+    const owner = people[sponsor.owner];
+    // Entries go out during the working day, at times that differ from company to company.
+    const sentAt = (t: DemoTouch, ti: number) => at(t.day, (14 + ((ci * 3 + ti * 5) % 8)) * 60 + ((ci * 7 + ti * 13) % 60));
+    const replyLag = (t: DemoTouch) => (t.replyHours ?? 5 + ((ci * 17) % 60)) * HOUR_MS;
+
+    // Stage moves in the order they happened. Each comes at least an hour after the one before.
+    let stage: Stage = "NOT_CONTACTED";
+    let lastMove = 0;
+    const move = (to: Stage, when: number, by: string) => {
+      if (to === stage) return;
+      const changedAt = new Date(Math.max(when, lastMove + HOUR_MS));
+      stageChanges.push({ workspaceId, companyId, changedById: by, fromStage: stage, toStage: to, changedAt });
+      stage = to;
+      lastMove = changedAt.getTime();
+    };
+
+    let first: Date | null = null;
+    let last: Date | null = null;
+    const log = (touches: DemoTouch[], offset: number) =>
+      touches.map((t, i) => {
+        const when = sentAt(t, offset + i);
+        first ??= when;
+        last = when;
+        outreach.push({
+          workspaceId,
+          companyId,
+          senderId: people[t.by],
+          templateId: t.template ? templateIds[t.template] : null,
+          channel: t.channel,
+          sentAt: when,
+          note: t.note,
+          gotReply: t.reply,
+        });
+        return { touch: t, when };
+      });
+
+    // Last board year: a sponsor that said yes then, and is renewed (or not) this year.
+    const before = sponsor.lastYear ? log(sponsor.lastYear.touches, 0) : [];
+    if (sponsor.lastYear && before.length > 0) {
+      move("CONTACTED", before[0].when.getTime(), people[before[0].touch.by]);
+      const reply = before.find((b) => b.touch.reply);
+      if (reply) move("REPLIED", reply.when.getTime() + replyLag(reply.touch), people[reply.touch.by]);
+      move("COMMITTED", at(sponsor.lastYear.committed, 20 * 60).getTime(), people[before[before.length - 1].touch.by]);
+    }
+
+    const sent = log(sponsor.touches, before.length);
+    for (const s of sent) logged.push({ companyId, by: people[s.touch.by], when: s.when, claimed: !!sponsor.claim });
+    if (sent.length > 0) {
+      move("CONTACTED", sent[0].when.getTime(), people[sent[0].touch.by]);
+      const reply = sent.find((s) => s.touch.reply);
+      const closedAt = sponsor.closed ? at(sponsor.closed, 20 * 60).getTime() : 0;
+      if (reply) {
+        const repliedAt = reply.when.getTime() + replyLag(reply.touch);
+        // A no that came straight back goes to Declined without stopping at Replied.
+        if (sponsor.stage === "DECLINED" && !sponsor.talks) move("DECLINED", Math.max(repliedAt, closedAt), people[reply.touch.by]);
+        else move("REPLIED", repliedAt, people[reply.touch.by]);
+      }
+      if (sponsor.talks) move("IN_CONVERSATION", at(sponsor.talks, 19 * 60).getTime(), owner);
+      if (sponsor.closed) move(sponsor.stage, closedAt, owner);
+    }
+    if (stage !== sponsor.stage) throw new Error(`Demo sponsor ${sponsor.name} ends at ${stage}, not ${sponsor.stage}`);
+
+    // Added a few days before the first entry; leads nobody has written to yet came in lately.
+    const createdAt = first
+      ? new Date((first as Date).getTime() - (2 + (ci % 6)) * DAY_MS)
+      : new Date(today - (3 + (ci % 40)) * DAY_MS + 16 * HOUR_MS);
+    companies.push({
+      id: companyId,
+      workspaceId,
+      name: sponsor.name,
+      website: `https://${sponsor.website}`,
+      industry: sponsor.industry,
+      notes: sponsor.notes,
+      nameKey: nameKey(sponsor.name),
+      domainKey: domainKey(`https://${sponsor.website}`),
+      stage: sponsor.stage,
+      lastContactedAt: last,
+      nextFollowUpAt: sponsor.followUp ? at(sponsor.followUp, 15 * 60) : null,
+      createdAt,
+    });
+    for (const contact of sponsor.contacts) contacts.push({ workspaceId, companyId, name: contact.name, title: contact.title, email: contact.email, createdAt });
+    if (sponsor.claim) claims.get(owner)?.push(companyId);
+  }
+
+  const facts: Prisma.FactSheetItemCreateManyInput[] = DEMO_FACTS.map((text) => ({
+    workspaceId,
+    source: "MANUAL",
+    text,
+    createdById: people.T,
+    createdAt: at("2025-09-02", 16 * 60),
+    verifiedAt: at("2025-09-02", 16 * 60),
+    verifiedById: people.T,
+  }));
+
+  // The latest entries of the last two weeks, as an assistant would have logged them: each person's
+  // assistant logs the email they just sent, and on a company they hold sets the follow-up too.
+  // Rows of the same vocabulary the MCP tools write (lib/mcp/activity.ts), so Settings shows them.
+  const recent = logged
+    .filter((l) => l.when.getTime() > today - 14 * DAY_MS && l.when.getTime() < today + DAY_MS)
+    .sort((a, b) => b.when.getTime() - a.when.getTime())
+    .slice(0, 5);
+  const activity: Prisma.AssistantActivityCreateManyInput[] = recent.flatMap((l, i) => {
+    const clientId = DEMO_ASSISTANTS[i % DEMO_ASSISTANTS.length].clientId;
+    const row = (tool: string, action: string, minutes: number): Prisma.AssistantActivityCreateManyInput => ({
+      workspaceId,
+      userId: l.by,
+      clientId,
+      tool,
+      action,
+      companyId: l.companyId,
+      createdAt: new Date(l.when.getTime() + minutes * 60_000),
+    });
+    return l.claimed ? [row("log_outreach", "logged", 2), row("set_follow_up", "follow_up_set", 3)] : [row("log_outreach", "logged", 2)];
+  });
+
+  return { workspaceCreatedAt, templates, companies, contacts, stageChanges, outreach, facts, activity, claims };
+}
+
 // Makes one visitor's copy and returns the visitor's user id and the workspace id, or null when the
 // brakes above say no.
 export async function createDemoWorkspace(): Promise<{ userId: string; workspaceId: string } | null> {
@@ -130,7 +310,28 @@ export async function createDemoWorkspace(): Promise<{ userId: string; workspace
     { id: `demo-${id()}`, name: "Jordan Alvarez", email: `jordan-${tag}${DEMO_EMAIL_DOMAIN}` },
   ];
   const workspaceId = `demo-${id()}`;
-  const createdAt = new Date(now.getTime() - 60 * DAY_MS);
+  // The app's own calendar day from the database clock (lib/claims.ts dbToday), not the UTC day,
+  // so in a US evening the first screen still has its overdue follow-ups and one due today.
+  const today = Date.parse(`${await dbToday()}T00:00:00Z`);
+  const rows = demoRows(workspaceId, { T: visitor.id, R: teammates[0].id, J: teammates[1].id }, today);
+  const createdAt = rows.workspaceCreatedAt;
+
+  // The named assistants for the activity list, made once for every copy (see DEMO_ASSISTANTS).
+  await prisma.oauthClient.createMany({
+    data: DEMO_ASSISTANTS.map((a) => ({
+      id: a.clientId,
+      clientId: a.clientId,
+      name: a.name,
+      disabled: true,
+      scopes: [],
+      redirectUris: [],
+      postLogoutRedirectUris: [],
+      grantTypes: [],
+      responseTypes: [],
+      contacts: [],
+    })),
+    skipDuplicates: true,
+  });
 
   // Users, the workspace and memberships are not tenant tables, so they are written outside
   // withTenant, the same way prisma/seed-demo.ts writes them.
@@ -145,72 +346,28 @@ export async function createDemoWorkspace(): Promise<{ userId: string; workspace
     ],
   });
 
-  const today = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
-  const shift = (day: string | null) => (day ? new Date(Date.parse(`${day}T15:00:00Z`) - ANCHOR_DAY + today) : null);
-  const people = [visitor.id, ...teammates.map((t) => t.id)];
-
-  const claims = await withTenant({ userId: visitor.id, workspaceId }, async (tx) => {
-    const templates = [
-      {
-        id: id(),
-        workspaceId,
-        name: "First touch",
-        body: "Hi {{firstName}},\n\nI'm on the sponsorship team at {{orgName}}. We build and race a single-seat electric car, and we'd love to talk about a partnership this season.\n\nCould I send over our sponsorship packet?\n\n{{senderName}}\n{{orgName}}",
-      },
-      {
-        id: id(),
-        workspaceId,
-        name: "Follow-up",
-        body: "Hi {{firstName}},\n\nFollowing up on my note last week about sponsoring {{orgName}}. Happy to share the race schedule or set up a 15-minute call, whichever is easier.\n\n{{senderName}}\n{{orgName}}",
-      },
-    ];
-    await tx.template.createMany({ data: templates.map((t) => ({ ...t, createdAt })) });
-
-    // Built first and written with one createMany per table, so the transaction is a handful of
-    // round trips to the database however long the list is.
-    const companies: Prisma.CompanyCreateManyInput[] = [];
-    const contacts: Prisma.ContactCreateManyInput[] = [];
-    const stageChanges: Prisma.StageChangeCreateManyInput[] = [];
-    const outreach: Prisma.OutreachCreateManyInput[] = [];
-    const claims: { by: string; companyId: string }[] = [];
-    for (const [index, sponsor] of DEMO_SPONSORS.entries()) {
-      const owner = people[index % people.length];
-      const lastContactedAt = shift(sponsor.lastContacted);
-      const nextFollowUpAt = shift(sponsor.followUp);
-      const companyId = id();
-      // Active conversations are held by whoever is working them; the visitor holds some. Claimed
-      // after the insert through lib/claims.ts, like prisma/seed-demo.ts does.
-      if (sponsor.stage === "CONTACTED" || sponsor.stage === "REPLIED") claims.push({ by: owner, companyId });
-      companies.push({
-        id: companyId,
-        workspaceId,
-        name: sponsor.name,
-        website: `https://${sponsor.website}`,
-        industry: sponsor.industry,
-        notes: sponsor.ask > 0 ? `Ask: $${sponsor.ask.toLocaleString("en-US")}. ${sponsor.notes}` : sponsor.notes,
-        nameKey: nameKey(sponsor.name),
-        domainKey: domainKey(`https://${sponsor.website}`),
-        stage: sponsor.stage,
-        lastContactedAt,
-        nextFollowUpAt,
-        createdAt,
-      });
-      contacts.push({ workspaceId, companyId, name: sponsor.contact.name, title: sponsor.contact.title, email: sponsor.contact.email, createdAt });
-      if (sponsor.stage !== "NOT_CONTACTED") {
-        stageChanges.push({ workspaceId, companyId, changedById: owner, fromStage: "NOT_CONTACTED", toStage: sponsor.stage, changedAt: lastContactedAt ?? createdAt });
-      }
-      if (lastContactedAt) {
-        const replied = sponsor.stage === "REPLIED" || sponsor.stage === "COMMITTED" || sponsor.stage === "DECLINED";
-        outreach.push({ workspaceId, companyId, senderId: owner, templateId: templates[0].id, channel: "EMAIL", sentAt: lastContactedAt, note: sponsor.notes, gotReply: replied });
-      }
-    }
-    await tx.company.createMany({ data: companies });
-    await tx.contact.createMany({ data: contacts });
-    await tx.stageChange.createMany({ data: stageChanges });
-    await tx.outreach.createMany({ data: outreach });
-    return claims;
+  await withTenant({ userId: visitor.id, workspaceId }, async (tx) => {
+    await tx.template.createMany({ data: rows.templates });
+    await tx.company.createMany({ data: rows.companies });
+    await tx.contact.createMany({ data: rows.contacts });
+    await tx.stageChange.createMany({ data: rows.stageChanges });
+    await tx.outreach.createMany({ data: rows.outreach });
+    await tx.factSheetItem.createMany({ data: rows.facts });
   });
-  for (const claim of claims) await claimCompany({ userId: claim.by, workspaceId }, claim.companyId);
+  // An assistant's row can only be written as the person it acted for (the table's insert policy),
+  // so each person's rows go in under their own tenant.
+  for (const userId of new Set(rows.activity.map((a) => a.userId))) {
+    await withTenant({ userId, workspaceId }, (tx) => tx.assistantActivity.createMany({ data: rows.activity.filter((a) => a.userId === userId) }));
+  }
+
+  // Open companies are held by whoever is working them, the visitor included, through lib/claims.ts
+  // like prisma/seed-demo.ts does (only that file writes a claim). Each claim is its own short
+  // transaction, so the three people's claims run side by side, one after another within each.
+  await Promise.all(
+    [...rows.claims.entries()].map(async ([userId, companyIds]) => {
+      for (const companyId of companyIds) await claimCompany({ userId, workspaceId }, companyId);
+    }),
+  );
 
   return { userId: visitor.id, workspaceId };
 }

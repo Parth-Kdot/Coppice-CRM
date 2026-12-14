@@ -28,7 +28,7 @@ Template stats show each template's reply rate with a likely range, and hold bac
 
 ![Ask Coppice after the Who's overdue starter, listing overdue companies](docs/screenshots/ask.png)
 
-Ask Coppice answering a starter question. Starters run in code, with no AI call.
+Ask Coppice answering a starter question. Starters run in code and use no AI credit.
 
 ![The Monday brief at the top of the queue: last week's outreach and the coming week, every number in a chip](docs/screenshots/weekly-brief.png)
 
@@ -76,7 +76,7 @@ All of these are off until an Owner switches AI on for the workspace in Settings
 - **Research briefs.** On a company page, "Who to contact" reads only web pages an Owner approved in Settings and lists official ways in (university relations, campus recruiting, giving programs). Every line quotes and links its page. Nothing reaches the company until someone adds a line to its notes. A brief can also list campus ties, red flags such as eligibility rules, an outreach hook, and a suggested ask that quotes one of the club's verified tier facts word for word.
 - **Prospect Scout.** "Find prospects" reads pages an Owner marked for Scout in Settings, such as other clubs' sponsor pages, and lists the companies they name (Gemini), each with the line that names it. Code keeps a suggestion only if that line is really on the page, leaves out companies the workspace already has, and drops any name that could be a person's. Nothing becomes a company until a member adds it through the normal Add form.
 - **Ask Coppice.** A question in plain English at `/<workspace>/ask`. Groq turns it into a small structured intent and code reads the answer from the workspace. Anything it proposes (claim, release, log, move a stage, set a follow-up date) is a confirm card that calls the same actions as the rest of the app. Four starter chips work without a Groq key.
-- **Monday brief.** A card at the top of the queue home with last week's numbers and the coming week's (overdue, due by Sunday, claims ending), counted by code. The first time anyone opens the queue in a week, one Groq call writes a few sentences around those numbers, and every number in them is a chip code wrote; a reply with a digit, a ranking word or contact details is refused. Under it, each person sees their own claims that end this week. Hidden when AI is off; about 4 calls a month, skipped when fewer than 20 of the workspace's calls are left.
+- **Monday brief.** A card at the top of the queue home with last week's numbers and the coming week's (overdue, due by Sunday, claims ending), counted by code. The first time anyone opens the queue in a week, one Groq call writes a few sentences around those numbers, and every number in them is a chip code wrote; a reply with a digit, a ranking word or contact details is refused. Under it, each person sees their own claims that end this week. Hidden when AI is off; about 4 AI credits a month, skipped when fewer than 20 of the workspace's AI credits are left.
 - **Explain these numbers and the Template Lab.** On the stats page, Gemini puts words around numbers the page already holds, and an Owner can ask for two or three variants of a template that each change one thing and run them as an experiment. Code checks every reply.
 - **Time Capsule cards and Ask the Archive.** Groq writes relationship-card bullets and answers questions from the workspace's notes. Each bullet or sentence is kept only if code finds the note's quote behind it.
 

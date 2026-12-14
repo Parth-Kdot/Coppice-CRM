@@ -4,6 +4,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ActionForm } from "@/components/action-form";
 import { AssistantActivityList } from "@/components/ledger/assistant-activity";
+import { ConnectAgents } from "@/components/ledger/connect-agents";
 import { Disclosure } from "@/components/ledger/disclosure";
 import { LockIcon, WarningIcon } from "@/components/ledger/icons";
 import { CopyInviteButton, DeleteWorkspaceForm, InviteForm, MemberList, OpenFromHash, type MemberRow } from "@/components/ledger/invite-form";
@@ -15,7 +16,7 @@ import { ShowMore } from "@/components/ledger/show-more";
 import { Stepper } from "@/components/ledger/stepper";
 import { TemplatesSection } from "@/components/ledger/templates-section";
 import { isConfigured } from "@/lib/ai/client";
-import { isDemoWorkspace } from "@/lib/demo/create";
+import { demoDisplayEmail, isDemoEmail, isDemoWorkspace } from "@/lib/demo/create";
 import { factNumbers } from "@/lib/claim-rules";
 import { features } from "@/lib/features";
 import { AI_WINDOW_DAYS, aiUsageDetail } from "@/lib/ai/run";
@@ -147,7 +148,8 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
   const [experiment, facts, progress, needMore] = await Promise.all([getExperimentView(me), verifiedFacts(me), getProgress(me), isOwner ? needMoreState(me) : null]);
   const state = aiState(ai.enabled);
   // A try-it copy says plainly that AI is off there, so it never reads as a broken product.
-  const demo = state === "unavailable" && (await isDemoWorkspace(workspaceId));
+  const inDemo = await isDemoWorkspace(workspaceId);
+  const demo = state === "unavailable" && inDemo;
   const aiOn = state === "on";
   // The owner's feature switches (lib/features.ts). Research pages only feed the brief and Scout,
   // so with both off their section is not shown (saved pages stay saved).
@@ -161,7 +163,8 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
     .map((m) => ({
       id: m.id,
       name: m.user.name,
-      email: m.user.email ?? null,
+      // A demo member's stored address only marks the copy for cleanup; show a plain club address.
+      email: isDemoEmail(m.user.email) ? demoDisplayEmail(m.user.name) : (m.user.email ?? null),
       role: toRole(m.role),
       joined: day(m.createdAt),
       isMe: m.userId === me.userId,
@@ -170,26 +173,16 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
   const ownerCount = rows.filter((r) => r.role === "owner").length;
 
   const ids = <input type="hidden" name="workspaceId" value={workspaceId} />;
-  const connectSteps = (
-    <ol className="lg-mcp-steps">
-      <li>
-        In your assistant&apos;s settings, add a connector with this address: <span className="lg-hint">(MCP server)</span>
-        <code className="lg-mcp-url">{mcpResourceUrl()}</code>
-      </li>
-      <li>Sign in with Google, with the same account you use for Coppice.</li>
-      <li>Coppice shows what the assistant asks for. Allow it, or deny it.</li>
-    </ol>
-  );
   const atLimit = ai.used >= ai.limit;
   const claimLine = `Claims last ${workspace.claimWindowDays} ${workspace.claimWindowDays === 1 ? "day" : "days"}`;
-  const aiSummary = demo ? "Off in the demo" : state === "unavailable" ? AI_STATE_LABEL[state] : `${AI_STATE_LABEL[state]} · ${ai.used} of ${ai.limit} requests`;
+  const aiSummary = demo ? "Off in the demo" : state === "unavailable" ? AI_STATE_LABEL[state] : `${AI_STATE_LABEL[state]} · ${ai.used} of ${ai.limit} credits`;
 
   return (
     <div className="lg-page-settings lg-settings">
       <OpenFromHash />
       <PageHead title="Settings" />
 
-      <section className="lg-set-members" aria-labelledby="set-members" data-tour="settings-members" id="members">
+      <section className="lg-set-members lg-setcard" aria-labelledby="set-members" data-tour="settings-members" id="members">
         <h2 id="set-members" className="lg-h2 lg-set-h2">
           Members
           <span className="lg-set-h2-count">
@@ -209,7 +202,7 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
         />
         {isOwner && (
           <>
-            <InviteForm workspaceId={workspaceId} workspaceName={workspace.name} action={inviteMember} />
+            <InviteForm workspaceId={workspaceId} workspaceName={workspace.name} action={inviteMember} demo={inDemo} />
             {invitations.length > 0 && (
               <div className="lg-set-invites">
                 <h3 className="lg-tag">Waiting to join</h3>
@@ -254,6 +247,14 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
         )}
       </section>
 
+      <ConnectAgents
+        address={mcpResourceUrl()}
+        status={inDemo ? "demo" : workspace.mcpEnabled ? "on" : "off"}
+        isOwner={isOwner}
+        workspaceId={workspaceId}
+        workspaceName={workspace.name}
+      />
+
       <div className="lg-set-more">
         <TemplatesSection
           isOwner={isOwner}
@@ -295,7 +296,7 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
           </p>
         )}
 
-        <Disclosure summary="AI" count={aiSummary} data-tour="ai-usage" id="ai">
+        <Disclosure summary="AI features" count={aiSummary} data-tour="ai-usage" id="ai">
           {demo ? (
             <p className="mb-3">AI drafting is switched off in the demo.</p>
           ) : (
@@ -339,7 +340,7 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
           {state !== "unavailable" && (
             <div className="lg-usage">
               <p className="lg-usage-line">
-                {ai.used} of {ai.limit} AI {ai.limit === 1 ? "request" : "requests"} used in the last {AI_WINDOW_DAYS} days.
+                {ai.used} of {ai.limit} AI {ai.limit === 1 ? "credit" : "credits"} used in the last {AI_WINDOW_DAYS} days.
               </p>
               <Meter value={ai.used} max={ai.limit} full={atLimit} />
               {atLimit && ai.limit > 0 && <p className="lg-error">Limit reached. {isOwner ? "Raise it below." : "Ask an owner to raise it."}</p>}
@@ -347,7 +348,7 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
                 <Disclosure variant="inline" summary="See what used them">
                   <p className="lg-usage-detail">
                     That is {describeAiUsage(ai.breakdown)} {describeAiFailures(ai.breakdown.failed)} {NOT_COUNTED_NOTE} Everyone in the workspace is
-                    counted. One Draft click uses two requests: one to write, one to check.
+                    counted. One Draft click uses two credits: one to write, one to check.
                   </p>
                 </Disclosure>
               )}
@@ -360,18 +361,18 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
               </p>
               {needMore.answer ? (
                 <p className="mt-1">
-                  You answered {NEED_MORE_LABEL[needMore.answer].toLowerCase()} to paying for more AI requests. Thanks, that helps decide what to build.
+                  You answered {NEED_MORE_LABEL[needMore.answer].toLowerCase()} to paying for more AI credits. Thanks, that helps decide what to build.
                 </p>
               ) : (
                 <>
-                  <p className="mt-1">Would your club pay a few dollars a month for more AI requests?</p>
+                  <p className="mt-1">Would your club pay a few dollars a month for more AI credits?</p>
                   <div className="mt-2 flex flex-wrap items-center gap-2">
                     {NEED_MORE_ANSWERS.map((answer) => (
                       <ActionForm
                         key={answer}
                         action={answerNeedMore}
                         submitLabel={NEED_MORE_LABEL[answer]}
-                        submitAriaLabel={`${NEED_MORE_LABEL[answer]}, about paying for more AI requests`}
+                        submitAriaLabel={`${NEED_MORE_LABEL[answer]}, about paying for more AI credits`}
                         successMessage="Thanks. Your answer is saved."
                         small
                       >
@@ -389,7 +390,7 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
             <ActionForm
               action={updateAiSettings}
               submitLabel="Save limit"
-              submitAriaLabel="Save AI request limit"
+              submitAriaLabel="Save AI credit limit"
               successMessage="Saved."
               savedNote
               className="lg-aiform lg-aiset"
@@ -400,8 +401,8 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
               {ai.enabled && <input type="hidden" name="enabled" value="on" />}
               <div className="lg-setrow">
                 <span className="lg-label !mb-0">Limit</span>
-                <Stepper name="limit" label={`AI requests allowed per ${AI_WINDOW_DAYS} days`} defaultValue={ai.limit} min={0} max={AI_LIMIT_MAX} step={10} />
-                <span>AI requests per {AI_WINDOW_DAYS} days</span>
+                <Stepper name="limit" label={`AI credits allowed per ${AI_WINDOW_DAYS} days`} defaultValue={ai.limit} min={0} max={AI_LIMIT_MAX} step={10} />
+                <span>AI credits per {AI_WINDOW_DAYS} days</span>
               </div>
             </ActionForm>
           )}
@@ -521,7 +522,7 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
           </Disclosure>
         )}
 
-        <Disclosure summary="AI assistants" count={workspace.mcpEnabled ? "On" : "Off"} data-tour="mcp" id="mcp">
+        <Disclosure summary="AI assistants" count={inDemo ? "Demo" : workspace.mcpEnabled ? "On" : "Off"} data-tour="mcp" id="mcp">
           <div className="lg-set-mcp">
             <p className="max-w-[66ch]">
               Members can connect an AI assistant such as ChatGPT to read this workspace and, if you allow it, make changes as them. It
@@ -536,31 +537,18 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
               outreach, stage moves and follow-up dates are marked &quot;via assistant&quot; in a company&apos;s history, and every change is listed below. Lines about who is leaving show to owners only.
               </p>
             </Disclosure>
-            <p className="lg-mcp-privacy max-w-[66ch]">
-              <WarningIcon size={16} />
-              <span>
-                Everything an assistant reads here goes to the AI company behind it, under that company&apos;s terms. Coppice&apos;s own masking
-                does not apply.
-              </span>
-            </p>
+            {/* One calm line on where read data goes; the full list waits behind the disclosure. */}
+            <p className="lg-mcp-privacy max-w-[66ch]">Whatever an assistant reads here is also seen by the AI company behind it.</p>
             <Disclosure variant="inline" summary="What an assistant can read">
               <p className="max-w-[66ch]">
-                Everything an assistant reads here goes to the AI company behind it, under that company&apos;s terms: company names and
-                notes, contact names, emails and titles, the values a change replaced in the last hour, outreach notes, members&apos; names, facts, templates, stats and handoff cards. Owners&apos;
-                assistants also get members&apos; emails and unverified facts. Coppice&apos;s own masking does not apply.
+                Company names and notes, contact names, emails and titles, the values a change replaced in the last hour, outreach notes,
+                members&apos; names, facts, templates, stats and handoff cards. Owners&apos; assistants also get members&apos; emails and unverified
+                facts. It goes to the AI company under that company&apos;s terms, and Coppice&apos;s own masking does not apply.
               </p>
             </Disclosure>
-            {/* The address and steps only help once assistants are allowed: folded away while it is off. */}
-            {workspace.mcpEnabled ? (
-              <>
-                <h3 className="lg-h3 mt-4">How to connect</h3>
-                {connectSteps}
-              </>
-            ) : (
-              <Disclosure variant="inline" summary={isOwner ? "How to connect, once you allow assistants" : "How to connect, once an owner allows assistants"}>
-                {connectSteps}
-              </Disclosure>
-            )}
+            <p className="mt-3 max-w-[66ch]">
+              The address and the steps for each assistant are in <a href="#agents">Connect your agents</a>, near the top of this page.
+            </p>
             <h3 className="lg-h3 mt-4" id="set-mcp-mine">
               Your connected assistants
             </h3>
@@ -621,20 +609,18 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
             </p>
             <AssistantActivityList items={activity} />
             {isOwner ? (
-              <ActionForm
-                action={updateMcpSettings}
-                submitLabel="Save"
-                submitAriaLabel="Save AI assistant setting"
-                successMessage="Saved."
-                className="lg-aiform lg-mcpset"
-                focusAfter=".lg-mcpset button[type=submit]"
-              >
-                {ids}
-                <label className="lg-switch">
-                  <input name="enabled" type="checkbox" defaultChecked={workspace.mcpEnabled} className="lg-check" />
-                  <span>Allow AI assistants in this workspace</span>
-                </label>
-              </ActionForm>
+              // Saves the moment it is switched (the same server action, owners only, refused in a demo copy).
+              <div className="lg-mcpset">
+                <SettingSwitch
+                  title="Allow AI assistants in this workspace"
+                  description={<p>Members can connect their own assistant and work here as themselves. Turning it off blocks every one at once.</p>}
+                  enabled={workspace.mcpEnabled}
+                  fields={{ workspaceId }}
+                  action={updateMcpSettings}
+                  onText="Assistants are on. Members can connect theirs from Connect your agents."
+                  offText="Assistants are off. Every connected one is blocked here until you turn them back on."
+                />
+              </div>
             ) : (
               <p className="mt-3">
                 Assistants are {workspace.mcpEnabled ? "allowed" : "off"} in this workspace. Only owners can change this.

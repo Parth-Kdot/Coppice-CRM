@@ -28,7 +28,7 @@ export function RecapReader({ pages, label, primary }: { pages: RecapPage[]; lab
     <>
       <button
         type="button"
-        className={`lg-btn ${primary ? "lg-btn-primary" : ""}`}
+        className={`lg-btn lg-cap-yearbtn ${primary ? "lg-btn-primary" : ""}`}
         aria-haspopup="dialog"
         data-tour="capsule-recap"
         onClick={() => {
@@ -71,10 +71,14 @@ function Pages({ pages, label, onClose }: { pages: RecapPage[]; label: string; o
     primaryButton.current?.focus({ preventScroll: true });
   }, []);
 
-  // Keeps focus on the main button as it turns into Close on the last page.
+  // Keeps focus on the main button as it turns into Close on the last page, and catches it when
+  // Back goes away on the first page, so focus never drops out of the dialog.
   useEffect(() => {
-    if (last) primaryButton.current?.focus({ preventScroll: true });
-  }, [last]);
+    if (last || index === 0) {
+      const active = document.activeElement;
+      if (!active || active === document.body || !active.isConnected || last) primaryButton.current?.focus({ preventScroll: true });
+    }
+  }, [last, index]);
 
   // The big finish, once, on the last page.
   useEffect(() => {
@@ -168,11 +172,11 @@ function Pages({ pages, label, onClose }: { pages: RecapPage[]; label: string; o
 
       <div className="lg-cap-nav">
         {index > 0 ? (
-          <button type="button" className="lg-btn" onClick={() => go(index - 1)}>
+          <button type="button" className="lg-cap-back" onClick={() => go(index - 1)}>
             Back
           </button>
         ) : (
-          <span className="lg-btn lg-cap-hold" aria-hidden="true">
+          <span className="lg-cap-back lg-cap-hold" aria-hidden="true">
             Back
           </span>
         )}

@@ -3,13 +3,14 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { decodeCsvBytes } from "@/lib/csv-file";
-import { formatCount } from "@/lib/format";
+import { formatCount, plural } from "@/lib/format";
 import { Disclosure } from "@/components/ledger/disclosure";
 import { Tick } from "@/components/ledger/marks";
 import { celebrate } from "@/components/ledger/motion-kit";
 import { ShowMore } from "@/components/ledger/show-more";
 import { ErrorLine } from "@/components/ledger/shared";
 import type { ImportResult } from "@/lib/csv";
+import type { Stage } from "@/generated/prisma/enums";
 
 // The importer's result (components/importer/importer.tsx): three tallies, the names behind them
 // (folded), the rows that couldn't be imported with why and a download of just those rows, and
@@ -19,7 +20,9 @@ import type { ImportResult } from "@/lib/csv";
 
 type Named = { row: number; name: string };
 type Failed = Named & { reason: string };
-export type Done = { data: ImportResult; imported: Named[]; skipped: Named[]; failed: Failed[]; file: File };
+// stages: how many imported rows landed in each stage, when the preview's count still matches
+// what went in; followUpDays: when the already-emailed ones come back to the queue.
+export type Done = { data: ImportResult; imported: Named[]; skipped: Named[]; failed: Failed[]; file: File; stages?: Partial<Record<Stage, number>>; followUpDays?: number };
 
 const shownName = (n: Named, repeated: ReadonlySet<string>) => (repeated.has(n.name.trim().toLowerCase()) ? `${n.name} (row ${n.row})` : n.name || `Row ${n.row}`);
 
@@ -95,6 +98,30 @@ function FailedList({ failed, file }: { failed: Failed[]; file: File }) {
   );
 }
 
+const dayAfter = (days: number) => {
+  const at = new Date();
+  at.setDate(at.getDate() + days);
+  return at.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
+};
+
+// What the import did, in the words of the queue: who comes back when, what's fresh to claim,
+// and what's already settled. Only the parts that happened, joined into one sentence.
+function whatHappened(stages: Partial<Record<Stage, number>>, followUpDays: number | undefined): string | null {
+  const n = (s: Stage) => stages[s] ?? 0;
+  const open = n("CONTACTED") + n("REPLIED") + n("IN_CONVERSATION");
+  const parts: string[] = [];
+  if (open > 0) {
+    const when = followUpDays && followUpDays > 0 ? `come back to your queue on ${dayAfter(followUpDays)}` : "are in your queue";
+    parts.push(`${formatCount(open)} you already emailed ${when}`);
+  }
+  if (n("NOT_CONTACTED") > 0) parts.push(`${plural(n("NOT_CONTACTED"), "fresh lead is", "fresh leads are")} ready to claim`);
+  if (n("COMMITTED") > 0) parts.push(`${plural(n("COMMITTED"), "sponsor is", "sponsors are")} marked Committed`);
+  if (n("DECLINED") > 0) parts.push(`${formatCount(n("DECLINED"))} that declined stay on file`);
+  if (parts.length < 2) return null;
+  const last = parts.pop();
+  return `${parts.join(", ")} and ${last}.`;
+}
+
 export function ImportDone({ workspaceId, result, again }: { workspaceId: string; result: Done; again: () => void }) {
   const tallyRef = useRef<HTMLDListElement>(null);
   const sealRef = useRef<HTMLSpanElement>(null);
@@ -112,6 +139,13 @@ export function ImportDone({ workspaceId, result, again }: { workspaceId: string
   const repeated = new Set([...count].filter(([, n]) => n > 1).map(([key]) => key));
 
   const added = result.data.imported;
+  const summary = result.stages ? whatHappened(result.stages, result.followUpDays) : null;
+  // Zero tiles say nothing, so only the counts that happened are shown; Imported always is.
+  const tiles = [
+    { key: "imported", label: "Imported", value: result.data.imported, tone: "ok" as const, always: true },
+    { key: "skipped", label: "Skipped", value: result.data.skipped, tone: undefined, always: false },
+    { key: "failed", label: "Couldn’t import", value: result.data.errored, tone: "bad" as const, always: false },
+  ].filter((t) => t.always || t.value > 0);
   return (
     <div className="lg-importdone">
       <p className="lg-importdone-head">
@@ -120,24 +154,17 @@ export function ImportDone({ workspaceId, result, again }: { workspaceId: string
         </span>
         <span className="lg-importdone-words">
           <span className="lg-tag">Import finished</span>
-          <span className="lg-importdone-line">
-            {added === 0 ? "Nothing new on the board" : `${formatCount(added)} ${added === 1 ? "company is" : "companies are"} on the board`}
-          </span>
+          <span className="lg-importdone-line">{added === 0 ? "Nothing new on the board" : `${formatCount(added)} ${added === 1 ? "company is" : "companies are"} in`}</span>
         </span>
       </p>
-      <dl className="lg-tally" role="status" tabIndex={-1} ref={tallyRef}>
-        <div>
-          <dt className="lg-tag">Imported</dt>
-          <dd data-tone="ok">{formatCount(result.data.imported)}</dd>
-        </div>
-        <div>
-          <dt className="lg-tag">Skipped</dt>
-          <dd>{formatCount(result.data.skipped)}</dd>
-        </div>
-        <div>
-          <dt className="lg-tag">Couldn&apos;t import</dt>
-          <dd data-tone={result.data.errored > 0 ? "bad" : undefined}>{formatCount(result.data.errored)}</dd>
-        </div>
+      {summary && <p className="lg-importdone-what">{summary}</p>}
+      <dl className="lg-tally" role="status" tabIndex={-1} ref={tallyRef} data-count={tiles.length}>
+        {tiles.map((t) => (
+          <div key={t.key}>
+            <dt className="lg-tag">{t.label}</dt>
+            <dd data-tone={t.value > 0 ? t.tone : undefined}>{formatCount(t.value)}</dd>
+          </div>
+        ))}
       </dl>
       <div className="lg-resultlists">
         <NameList title="Imported" names={result.imported} repeated={repeated} />

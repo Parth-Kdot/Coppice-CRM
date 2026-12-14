@@ -69,8 +69,19 @@ export function BulletBody({ bullet, workspaceId, companyId }: { bullet: CardBul
   );
 }
 
-export function Bullets({ bullets, workspaceId, companyId }: { bullets: readonly CardBullet[]; workspaceId: string; companyId: string }): ReactNode {
-  if (bullets.length === 0) return <p className="lg-hint lg-cap-factsonly">Facts only. No notes were read for this card.</p>;
+// A card with no bullets: the company's own notes, word for word, or a plain line when it has none.
+export function CompanyNotes({ notes }: { notes: string | null }): ReactNode {
+  if (!notes) return <p className="lg-hint lg-cap-factsonly">No notes on this company yet.</p>;
+  return (
+    <div className="lg-cap-notes">
+      <p className="lg-cap-notes-label">From the company&apos;s notes</p>
+      <p className="lg-cap-notes-body">{notes}</p>
+    </div>
+  );
+}
+
+export function Bullets({ bullets, notes, workspaceId, companyId }: { bullets: readonly CardBullet[]; notes: string | null; workspaceId: string; companyId: string }): ReactNode {
+  if (bullets.length === 0) return <CompanyNotes notes={notes} />;
   return (
     <ul className="lg-cap-bullets">
       {bySection(bullets).map((bullet, i) => (

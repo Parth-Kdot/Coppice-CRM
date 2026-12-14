@@ -1,6 +1,6 @@
-import { RowsSkeleton } from "@/components/ledger/skeleton";
+import { FactsSkeleton } from "@/components/ledger/skeleton";
 
-// Shown at once while the fact sheet loads: the heading with its sub line, then two boxed sections.
+// Shown at once while the fact sheet loads: the packet box, then the verified facts.
 export default function FactsLoading() {
-  return <RowsSkeleton title sub panels={2} narrow />;
+  return <FactsSkeleton />;
 }

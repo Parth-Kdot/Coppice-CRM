@@ -213,10 +213,10 @@ describe("mappingChanges: what turning Smart import on changed", () => {
   const before: ImportMapping = { name: 0, industry: 1, website: 2, notes: null, contactName: null, contactEmail: null };
 
   it("names each changed field and its new column", () => {
-    expect(mappingChanges(before, { ...before, notes: 3 }, headers)).toEqual(['Smart import set Notes to "Status notes"']);
+    expect(mappingChanges(before, { ...before, notes: 3 }, headers)).toEqual(['Smart import set Notes to “Status notes”']);
     expect(mappingChanges(before, { ...before, website: null, contactName: 4 }, headers)).toEqual([
-      'Smart import set Website to "Not in this file"',
-      'Smart import set Contact name to "Column 5"',
+      'Smart import set Website to “Not in this file”',
+      'Smart import set Contact name to “Column 5”',
     ]);
     expect(mappingChanges(before, { ...before }, headers)).toEqual([]);
   });

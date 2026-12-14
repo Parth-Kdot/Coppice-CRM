@@ -39,7 +39,7 @@ export function PublishedCapsule({ workspaceId, view, playbook }: { workspaceId:
                   <StageChip stage={card.stage} />
                 </div>
                 <FactsLine facts={card.facts} />
-                <Bullets bullets={card.bullets} workspaceId={workspaceId} companyId={card.companyId} />
+                <Bullets bullets={card.bullets} notes={card.notes} workspaceId={workspaceId} companyId={card.companyId} />
               </li>
             ))}
           </ShowMore>

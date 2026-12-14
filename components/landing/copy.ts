@@ -7,6 +7,7 @@ import { WEEKLY_BRIEF_PRIVACY } from "@/lib/weekly-brief/privacy";
 export const NAV_LINKS = [
   { href: "#how", label: "How it works" },
   { href: "#ai", label: "AI drafting" },
+  { href: "#agents", label: "Your agents" },
   { href: "#features", label: "Features" },
   { href: "#faq", label: "FAQ" },
 ];
@@ -182,7 +183,7 @@ export const SEASONS = {
   freeChip: "Claim",
 };
 
-// The AI section: what an owner and an officer do with a packet, and what the claim check marks.
+// The AI section: what an owner and an officer do with a packet, and what the fact check marks.
 export const AI = {
   headline: "AI drafts that only use facts your club checked",
   body: "An owner uploads the sponsorship packet as a PDF. Coppice lists the facts in it, each with the sentence and page it came from. Only facts an owner has verified can be used in a draft, and every draft is checked against them before you send it.",
@@ -192,7 +193,7 @@ export const AI = {
     { title: "Draft two emails", body: "An officer picks first email or follow-up. The AI writes two versions from verified facts only, with placeholders for names that Coppice fills in afterwards." },
     { title: "Check the claims", body: "As you type, Coppice underlines any number your fact sheet doesn't back up, any link, and lines like \"thanks for sponsoring us before\". An AI check reads the rest." },
   ],
-  optional: "AI is optional. An owner switches it on for the workspace and sets how many calls it may make in 30 days.",
+  optional: "AI is optional. An owner switches it on for the workspace and sets how many AI credits it may use in 30 days.",
   mock: {
     label: "Example, made-up packet and company",
     fact: {
@@ -209,9 +210,62 @@ export const AI = {
       { text: " people came to our showcase. We would value a 10-minute call about sponsoring this year's build." },
     ],
     finding: { quote: "1,200", reason: "No verified fact has this number." },
-    checkLine: "Checked as you type. Press Check again with AI for a second read.",
+    checkLine: "The rules check as you type. Press Check with AI for a second read against your facts.",
     compose: ["Open in Gmail", "Open in Outlook", "Copy"],
   },
+};
+
+// Your agents: connecting Claude, ChatGPT, Cursor or another assistant over MCP, then the design
+// philosophy from the launch talk. The tool count is the one /agent shows, and Code Mode's numbers match the Settings page, measured in lib/agent/code-mode.ts (about 14,000 tokens for every tool, about 350 for Code Mode's two).
+export const AGENTS = {
+  eyebrow: "Connect your agents",
+  headline: "Your agent gets the same doors you do.",
+  body: "Officers already work in Claude, ChatGPT and Cursor, so Coppice meets them there. Its MCP server gives an assistant 54 tools, everything an officer can do: claim a company, log the email you just sent, set the follow-up, read the queue, build the handoff.",
+  points: [
+    { title: "Same rules as a person", body: "An assistant claims before it logs, and a company someone else holds stays blocked for it too." },
+    { title: "Marked and listed", body: "Its changes carry a via assistant stamp, and Settings lists each one with the assistant and the person it worked for." },
+    { title: "Off until an owner says so", body: "An owner switches assistants on for the workspace. Each member picks read only, or read and change as them." },
+  ],
+  link: { href: "/agent", label: "See agent mode", hint: "The page your agent reads: every tool in plain text." },
+  more: {
+    summary: "How it stays light on your agent",
+    items: [
+      { title: "Agent mode", body: "The whole site as a list of tools, at /agent, /agent.json and /llms.txt. An agent reads one page and knows how to connect and what each tool takes." },
+      { title: "Code Mode", body: "Two of the 54, search_tools and call_tool, reach all the others with the same checks. Loading every tool definition costs an agent about 14,000 tokens before it does anything. The two Code Mode tools cost about 350, roughly 97% less." },
+      { title: "Skills", body: "Four downloadable skills teach an agent the club's habits: claim first, log after sending, ask before marking a sponsor committed or declined." },
+      { title: "Short answers", body: "Lists come back 50 at a time with a cursor for the rest, so one answer never floods the agent's context." },
+    ],
+  },
+  mock: {
+    label: "Example, made-up company",
+    assistant: "Claude",
+    ask: "I just emailed Dunmore Engineering about the race car. Log it and remind me in a week.",
+    calls: [
+      { tool: "claim_company", detail: "Dunmore Engineering" },
+      { tool: "log_outreach", detail: "Email, follow up in 7 days" },
+    ],
+    reply: "Done. You hold Dunmore Engineering for 14 days, and it comes back to your queue in a week.",
+    row: { name: "Dunmore Engineering", stage: "Contacted", via: "via assistant" },
+  },
+};
+
+export const PHILOSOPHY = {
+  eyebrow: "Our design philosophy",
+  headline: ["Built for agents.", "Answerable to people."],
+  tenets: [
+    {
+      line: "Every door a person has, an agent has too.",
+      body: "Whatever an officer can do in the app, their assistant can do over MCP, under the same claim rules. Members, roles and the AI budget stay with people.",
+    },
+    {
+      line: "The model writes the words. Code writes the facts.",
+      body: "In Ask Coppice, the Monday brief and the stats explainer, every count, date and company on screen is read from your workspace. The AI only writes the sentence around them.",
+    },
+    {
+      line: "AI proposes. A person commits.",
+      body: "Drafts open in your own mail, and suggestions wait as cards for your yes. Coppice never sends an email, and AI stays off until an owner switches it on.",
+    },
+  ],
 };
 
 export const FEATURES = {
@@ -279,10 +333,10 @@ export const FEATURES = {
     },
     {
       icon: "draft",
-      title: "Drafts with the Claim Checker",
+      title: "Drafts with a fact check",
       short: "Two drafts from verified facts, checked before you send.",
       tag: "AI, optional",
-      detail: "The draft opens in your own Gmail or Outlook, or you can copy it. Under each draft the Claim Checker marks numbers, links and history lines that no fact supports. It also accepts research brief items your team added to the company's notes and the company's own logged history, such as a move to Committed last year.",
+      detail: "The draft opens in your own Gmail or Outlook, or you can copy it. Under each draft a fact check marks, as you type, numbers, links and “we worked together before” lines your verified facts don't back up. Press Check with AI and it also reads the draft against the research brief items your team accepted for the company and the company's own logged history, such as a move to Committed last year.",
     },
     {
       icon: "brief",
@@ -317,7 +371,7 @@ export const FEATURES = {
       icon: "ask",
       title: "Ask Coppice",
       short: "Ask about your pipeline in plain words and get the matching companies, read from your workspace.",
-      detail: "One short AI call turns your question into a filter. Coppice then reads the answer from your own workspace, so every row, date and number on screen comes from your data. Anything it suggests changing waits as a card for you to confirm.",
+      detail: "One short AI request (one AI credit) turns your question into a filter. Coppice then reads the answer from your own workspace, so every row, date and number on screen comes from your data. Anything it suggests changing waits as a card for you to confirm.",
     },
     {
       icon: "capsule",
@@ -355,7 +409,7 @@ export const TRUST = {
   // The short notes shown on the landing page. Each one is a summary of the full notes in `privacy`
   // below, which the Privacy page prints in full under "Every detail, by feature".
   privacyShort: [
-    { title: "AI is optional", body: "An owner turns it on for the whole workspace and sets how many AI calls it may make in 30 days. With AI off, nothing is sent to an AI provider." },
+    { title: "AI is optional", body: "An owner turns it on for the whole workspace and sets how many AI credits it may use in 30 days. With AI off, nothing is sent to an AI provider." },
     { title: "Names are held back", body: "Drafts are written with placeholders for names, and email addresses and phone numbers are masked. A name typed into a note, a packet or a template can still reach the provider, so leave those out." },
     { title: "Two AI providers", body: "Most AI features use Google's Gemini, which may use what it receives to improve its products. Text most likely to hold names goes to Groq, which says it doesn't keep it by default, apart from logs it may hold for up to 30 days. When Google's free daily quota runs out, the shorter Gemini features go to Groq instead, with the same text." },
     { title: "Assistants you connect are separate", body: "Whatever a connected assistant reads goes to the company behind it. Assistants have their own switch in Settings, off by default." },
@@ -368,7 +422,7 @@ export const TRUST = {
   // The full notes, one per subject. Printed on the Privacy page (app/privacy/page.tsx). Every
   // sentence here is a fact someone relied on, so add to these and never drop one.
   privacy: [
-    { title: "AI is optional", body: "The owner turns it on or off for the whole workspace and sets how many AI calls the workspace may make in a 30-day period. With AI off, none of the text below is sent anywhere." },
+    { title: "AI is optional", body: "The owner turns it on or off for the whole workspace and sets how many AI credits the workspace may use in a 30-day period. With AI off, none of the text below is sent anywhere." },
     { title: "What is kept from the AI", body: "Google's free Gemini tier may use what it receives to improve Google's products. So a draft is written with placeholders for first name, sender name and organization name, and Coppice fills in the real names after it comes back. Email addresses and phone numbers in US or international (+) format are masked in drafts, packets and claim checks. Other names can't be caught that way: a name in your packet, in a note, or typed into a draft you check again does reach the provider, so leave those out. The same goes for a template you base a draft on, so keep names out of templates. Smart import, if you turn it on for a CSV import, sends Gemini the sheet's headers only when they are plain spreadsheet words (like “Last contacted”), and otherwise their shape (like “2 words”), the company names and industries from columns plainly labeled as such (like “Company” or “Industry”), and, for up to 15 sample rows, only the shape of its other cells (like “6 words, has a date”). To spot look-alikes it also sends Gemini the sheet's company names and the names of the companies already saved in this workspace, archived ones included, each cut before any note (“Acme (ask Dana)” is sent as “Acme”) or left out if it is only a note; with more than 600 names in all, that check is skipped. It sends its free-text cells, which can include names, to Groq instead, with email addresses and phone numbers in US or international (+) format masked; Groq says it doesn't keep what it's sent by default, apart from logs it may hold for up to 30 days to look into errors or abuse. A research brief sends Gemini only the public text and addresses of pages an owner approved, with email addresses and phone numbers masked (numbers of 7 or more digits written in groups with spaces, dashes, dots, slashes or brackets, as in most countries, and numbers of 10 or more digits written in one run, in any script's digits, fullwidth ones included; a date, or a run of dates and years, standing on its own is left alone), plus the company's name and website and your verified facts that name a sponsorship tier or price, so the brief can suggest which tier to ask for, never your notes or contacts. Prospect Scout sends Gemini only the public text of pages an owner marked for Scout, image descriptions included, with email addresses and phone numbers masked the same way, never your companies, notes or contacts. An AI assistant you connect to Coppice yourself is different: whatever it reads, including contact names and emails, notes, the values a change replaced in the last hour and outreach, members' names, facts, templates, stats and handoff cards, goes to the company behind that assistant, whether or not Coppice's own AI is on. Assistants have their own switch in Settings, off by default." },
     { title: "The Time Capsule and Ask the Archive", body: CAPSULE_PRIVACY },
     { title: "The Monday brief", body: WEEKLY_BRIEF_PRIVACY },
@@ -416,7 +470,7 @@ export const FAQ = [
   },
   {
     q: "What are the AI limits?",
-    a: "AI is off until an owner turns it on. It works as soon as it is on. Each person can own one workspace with AI on. A workspace then gets 300 AI calls in every 30 days unless the owner changes that number, and each person has a daily limit on drafts, research briefs and questions. Everything else in Coppice works with AI off.",
+    a: "AI is off until an owner turns it on. It works as soon as it is on. Each person can own one workspace with AI on. A workspace then gets 300 AI credits in every 30 days unless the owner changes that number, and each person has a daily limit on drafts, research briefs and questions. Everything else in Coppice works with AI off.",
   },
   {
     q: "Can we leave, and what happens to our data?",
@@ -461,8 +515,8 @@ export const PROOF = {
 /* The launch video behind the hero's video button. To ship a new cut, replace the
    file at public/video/coppice-launch.mp4 (and the poster) and keep these paths. */
 export const DEMO = {
-  label: "Watch the 78-second video",
-  title: "Coppice in 78 seconds",
+  label: "Watch the 77-second video",
+  title: "Coppice in 77 seconds",
   close: "Close",
   src: "/video/coppice-launch.mp4",
   poster: "/video/coppice-launch-poster.jpg",

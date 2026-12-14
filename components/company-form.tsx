@@ -47,6 +47,12 @@ const stored = (form: FormData): CompanyValues => {
 // What the duplicate check looks at: the name and the website.
 const matchKey = (v: CompanyValues) => `${v.name.trim().toLowerCase()}\n${v.website.trim().toLowerCase()}`;
 
+// Which box a refusal is about, from the message the server sends, so the error shows under that
+// box with the box marked invalid, rather than at the foot of the form.
+type ErrorField = "name" | "website" | "contactEmail";
+const fieldOf = (error: string): ErrorField | null =>
+  /company name/i.test(error) ? "name" : /website/i.test(error) ? "website" : /email/i.test(error) ? "contactEmail" : null;
+
 const reason = (matchedOn: ("name" | "website")[]) => (matchedOn.length === 2 ? "same name and website" : `same ${matchedOn[0]}`);
 
 // Add and edit form for a company. The boxes are controlled (kept in React state) so nothing
@@ -104,11 +110,22 @@ export function CompanyForm(props: Props) {
     }
   }, [result, props.mode, notify, editor]);
 
-  const set = (field: keyof CompanyValues) => (value: string) => setValues((v) => ({ ...v, [field]: value }));
+  const set = (field: keyof CompanyValues) => (value: string) => {
+    setValues((v) => ({ ...v, [field]: value }));
+    if (shownError?.field === field) setHidden(state);
+  };
+  // The server's refusal, shown under its box until that box is changed (hidden then, until the
+  // next save brings a new answer).
+  const [hidden, setHidden] = useState<typeof state>(null);
+  const refusal = state && !state.ok && hidden !== state ? state.error : null;
+  const shownError = refusal ? { field: fieldOf(refusal), text: refusal } : null;
+  const errorFor = (field: ErrorField) => (shownError?.field === field ? shownError.text : null);
+  const invalid = (field: ErrorField) =>
+    errorFor(field) ? { "aria-invalid": true as const, "aria-describedby": `${id}-${field}-err` } : {};
   const asking = result?.status === "possible-duplicates" && checked === matchKey(values);
 
   return (
-    <form action={formAction} className={props.mode === "create" ? "lg-newform" : "lg-detailsform"} aria-label={props.mode === "create" ? "Add a company" : "Company details"}>
+    <form noValidate action={formAction} className={props.mode === "create" ? "lg-newform" : "lg-detailsform"} aria-label={props.mode === "create" ? "Add a company" : "Company details"}>
       <input type="hidden" name="workspaceId" value={props.workspaceId} />
       {props.mode === "create" && props.prospectId && <input type="hidden" name="prospectId" value={props.prospectId} />}
       {props.mode === "edit" && (
@@ -133,7 +150,9 @@ export function CompanyForm(props: Props) {
           value={values.name}
           onChange={(e) => set("name")(e.target.value)}
           autoFocus={props.mode === "create"}
+          {...invalid("name")}
         />
+        <ErrorLine id={`${id}-name-err`}>{errorFor("name")}</ErrorLine>
       </div>
       <div className="lg-row2">
         <div>
@@ -149,7 +168,9 @@ export function CompanyForm(props: Props) {
             maxLength={COMPANY_LIMITS.website}
             value={values.website}
             onChange={(e) => set("website")(e.target.value)}
+            {...invalid("website")}
           />
+          <ErrorLine id={`${id}-website-err`}>{errorFor("website")}</ErrorLine>
         </div>
         <IndustryField value={values.industry} onChange={set("industry")} suggestions={props.industries} maxLength={COMPANY_LIMITS.industry} />
       </div>
@@ -181,8 +202,13 @@ export function CompanyForm(props: Props) {
               autoComplete="off"
               inputMode="email"
               value={contact.email}
-              onChange={(e) => setContact((c) => ({ ...c, email: e.target.value }))}
+              onChange={(e) => {
+                setContact((c) => ({ ...c, email: e.target.value }));
+                if (shownError?.field === "contactEmail") setHidden(state);
+              }}
+              {...invalid("contactEmail")}
             />
+            <ErrorLine id={`${id}-contactEmail-err`}>{errorFor("contactEmail")}</ErrorLine>
           </div>
         </div>
       )}
@@ -287,7 +313,7 @@ export function CompanyForm(props: Props) {
           </span>
         )}
       </div>
-      {state && !state.ok && <ErrorLine>{state.error}</ErrorLine>}
+      {shownError && !shownError.field && <ErrorLine>{shownError.text}</ErrorLine>}
     </form>
   );
 }

@@ -1,7 +1,11 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { aiGate } from "@/lib/ai/run";
 import { checkMembership, AuthzError } from "@/lib/authz";
-import { dbNow } from "@/lib/claims";
+import { dbNow, dbToday } from "@/lib/claims";
+import { currentBoardYear, loadRecap } from "@/lib/capsule";
+import { addDays, dayString } from "@/lib/dates";
+import { getQueueHome } from "@/lib/queue";
+import { pipelineCounts, workspaceStats } from "@/lib/stats";
 import { prisma, withTenant } from "@/lib/db";
 import { previewImport as previewAction } from "@/app/(app)/[workspaceId]/import/actions";
 import { suggestColumns } from "@/app/(app)/[workspaceId]/import/smart-actions";
@@ -61,6 +65,74 @@ describe("try-it demo workspace", () => {
     expect(seen).toBe(0);
   });
 
+  it("fills every screen: a full board, a busy queue, rated templates and a whole year to look back on", async () => {
+    const copy = await createDemoWorkspace();
+    if (!copy) throw new Error("no copy");
+    const { workspaceId } = copy;
+
+    // Lots of invented companies, every address on example.com, and a board with every stage in use.
+    expect(DEMO_SPONSORS.length).toBeGreaterThanOrEqual(60);
+    const companies = await withTenant(copy, (tx) =>
+      tx.company.findMany({ where: { workspaceId }, select: { website: true, contacts: { select: { email: true } } } }),
+    );
+    expect(companies).toHaveLength(DEMO_SPONSORS.length);
+    const emails = companies.flatMap((c) => c.contacts.map((k) => k.email ?? ""));
+    expect(emails.length).toBeGreaterThan(companies.length);
+    expect(emails.every((e) => /@[a-z0-9]+\.example\.com$/.test(e))).toBe(true);
+    const stages = await pipelineCounts(copy);
+    expect(stages.NOT_CONTACTED).toBeGreaterThanOrEqual(10);
+    expect(stages.CONTACTED).toBeGreaterThanOrEqual(15);
+    for (const stage of ["REPLIED", "IN_CONVERSATION", "COMMITTED", "DECLINED"] as const) expect(stages[stage]).toBeGreaterThanOrEqual(5);
+
+    // The visitor's first screen: overdue follow-ups, one due today and more this week, others'
+    // claims, some up for grabs, and fresh leads to claim on the tour.
+    const today = await dbToday();
+    const home = await getQueueHome(copy);
+    const due = home.yours.rows.map((r) => dayString(r.nextFollowUpAt as Date));
+    expect(due.filter((d) => d < today).length).toBeGreaterThanOrEqual(3);
+    const upcoming = await withTenant(copy, (tx) =>
+      tx.company.findMany({ where: { workspaceId, claimedById: copy.userId }, select: { nextFollowUpAt: true } }),
+    );
+    const days = upcoming.map((c) => (c.nextFollowUpAt ? dayString(c.nextFollowUpAt) : ""));
+    expect(days.filter((d) => d === today)).toHaveLength(1);
+    expect(days.filter((d) => d > today && d <= addDays(today, 6)).length).toBeGreaterThanOrEqual(2);
+    expect(home.heldByOthers.count).toBeGreaterThanOrEqual(3);
+    expect(home.grabs.count).toBeGreaterThanOrEqual(2);
+    expect(home.freshCount).toBeGreaterThanOrEqual(5);
+    expect(home.needsOwner).toBeGreaterThanOrEqual(1);
+
+    // Stats rate every template used enough and can name a best one.
+    const stats = await workspaceStats(copy);
+    expect(stats.templates.filter((t) => t.stat.status === "rated").length).toBeGreaterThanOrEqual(3);
+    expect(stats.templates.find((t) => t.key === stats.activeVerdict.best)?.name).toBe("Career fair thank-you");
+
+    // "Open your year": every page has something real to say.
+    const recap = await loadRecap(copy);
+    expect(recap.empty).toBe(false);
+    expect(recap.team.companiesContacted).toBeGreaterThanOrEqual(45);
+    expect(recap.team.outreachLogged).toBeGreaterThanOrEqual(120);
+    expect(recap.team.companiesCommitted).toBeGreaterThanOrEqual(5);
+    expect(recap.team.busiestMonth).not.toBeNull();
+    expect(recap.story.months.filter((m) => m.count > 0).length).toBeGreaterThanOrEqual(5);
+    expect(recap.team.longestThread?.count).toBeGreaterThanOrEqual(5);
+    expect(recap.team.fastestReply).not.toBeNull();
+    expect(recap.team.bestTemplate?.name).toBe("Career fair thank-you");
+    expect(recap.story.channels).toHaveLength(4);
+    expect(recap.story.people).toBe(3);
+    expect(recap.story.open).toBeGreaterThanOrEqual(10);
+    expect(recap.you.outreachLogged).toBeGreaterThan(0);
+    expect(recap.you.committed).toBeGreaterThan(0);
+    expect(recap.you.holding).toBeGreaterThanOrEqual(5);
+    // Last board year has the renewed sponsors' history.
+    const lastYear = await loadRecap(copy, (await currentBoardYear()) - 1);
+    expect(lastYear.empty).toBe(false);
+    expect(lastYear.team.companiesCommitted).toBeGreaterThanOrEqual(5);
+
+    // Drafts have verified facts to draw on.
+    const facts = await withTenant(copy, (tx) => tx.factSheetItem.count({ where: { workspaceId, verifiedAt: { not: null } } }));
+    expect(facts).toBeGreaterThanOrEqual(5);
+  });
+
   it("answers drafts from the script and never calls a model", async () => {
     fakeGemini();
     const copy = await createDemoWorkspace();
@@ -77,8 +149,10 @@ describe("try-it demo workspace", () => {
   it("refuses AI features that have no script, before they fetch anything", async () => {
     const copy = await createDemoWorkspace();
     if (!copy) throw new Error("no copy");
-    expect(await aiGate(copy, "RESEARCH_READ")).toEqual({ ok: false, error: DEMO_AI_MESSAGE });
-    expect(await aiGate(copy, "SCOUT_READ")).toEqual({ ok: false, error: DEMO_AI_MESSAGE });
+    // Research and Scout have scripts (tests/demo-scripts.test.ts); Smart import and fact sheet reads
+    // are switched off in the demo before they get here, and have none.
+    expect(await aiGate(copy, "IMPORT_ROWS")).toEqual({ ok: false, error: DEMO_AI_MESSAGE });
+    expect(await aiGate(copy, "FACT_EXTRACTION")).toEqual({ ok: false, error: DEMO_AI_MESSAGE });
   });
 
   it("deletes expired copies and their users, and nothing else", async () => {
@@ -175,7 +249,7 @@ describe("what a demo copy keeps switched off", () => {
     expect(await uploadFactSheet({ ...copy, role: "owner" }, "packet.pdf", new Uint8Array([1, 2, 3]))).toEqual(refused);
 
     const after = await prisma.workspace.findUniqueOrThrow({ where: { id: workspaceId }, select: { name: true, mcpEnabled: true, aiMonthlyLimit: true } });
-    expect(after).toEqual({ name: "Electrathon Racing", mcpEnabled: false, aiMonthlyLimit: 300 });
+    expect(after).toEqual({ name: "Northfield Motorsport", mcpEnabled: false, aiMonthlyLimit: 300 });
     expect(await prisma.invitation.count({ where: { workspaceId } })).toBe(0);
   });
 });

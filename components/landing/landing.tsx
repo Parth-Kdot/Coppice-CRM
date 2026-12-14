@@ -2,6 +2,7 @@ import { dayString } from "@/lib/dates";
 import "../ledger/ledger.css";
 import "./landing.css";
 import "./mini.css";
+import { AgentsSection } from "./agents";
 import { AiSection } from "./ai";
 import { Features } from "./features";
 import { Final } from "./final";
@@ -35,6 +36,7 @@ export function Landing({ visitor, demoBusy = false }: { visitor: Visitor; demoB
         <Problem />
         <Seasons miniRows={rows} />
         <AiSection />
+        <AgentsSection />
         <Features />
         <WhoAndName />
         <Trust />

@@ -5,6 +5,8 @@ import { AI_ERROR_MESSAGES, aiGate, runAi, type AiRunError } from "@/lib/ai/run"
 import { dbNow, dbToday, heldBy } from "@/lib/claims";
 import { addDays, day, formatYmd, localMidnight, TIME_ZONE } from "@/lib/dates";
 import { withTenant } from "@/lib/db";
+import { isDemoWorkspace } from "@/lib/demo/create";
+import { scriptedWeeklyBrief } from "@/lib/demo/scripts/narrative";
 import { acceptNarrative, filterNarrative, resolveParagraphs, STORED_MAX_PARAGRAPHS, STORED_MAX_SEGMENTS, type NarrativeParagraph } from "@/lib/scorecard/explain";
 import type { FactTable } from "@/lib/scorecard/facts";
 import { TERMINAL_STAGES } from "@/lib/stages";
@@ -159,9 +161,10 @@ const countsNow = (member: Membership, weekStart: string, clock: Clock): Promise
 
 // Whether a call could be made right now, without reserving one: Groq set up, and the gate passes
 // (AI on, the 30-day limit, and more than 20 calls left).
+// The try-it workspace needs no key: its brief is scripted (lib/demo/scripts/narrative.ts).
 async function callable(member: Membership): Promise<boolean> {
-  if (!isConfigured("groq")) return false;
-  return (await aiGate(member, "WEEKLY_BRIEF")).ok;
+  if (!isConfigured("groq") && !(await isDemoWorkspace(member.workspaceId))) return false;
+  return (await aiGate(member, "WEEKLY_BRIEF", { scripted: true })).ok;
 }
 
 // The card for this person this week, or null when AI is off (no card, and nothing else is read).
@@ -277,7 +280,7 @@ export async function ensureWeeklyBrief(member: Membership): Promise<EnsureOutco
     result = await runAi(
       member,
       { feature: "WEEKLY_BRIEF", system: WEEKLY_SYSTEM, prompt: weeklyPrompt(table), schema: weeklyBriefReplySchema },
-      { accept: acceptNarrative(table, { verdictSentence: false }), messages: MESSAGES },
+      { accept: acceptNarrative(table, { verdictSentence: false }), messages: MESSAGES, demo: () => scriptedWeeklyBrief(table) },
     );
   } catch (error) {
     console.error("weekly brief: the AI call crashed", error instanceof Error ? error.name : "unknown");

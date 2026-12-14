@@ -51,7 +51,7 @@ export function RunPanel<R>({ workspaceId, scoutPages, runsLeft, callsLeft, star
         </h2>
         <p className="lg-hint">
           Coppice reads only pages you marked for Scout in Settings, masks emails and phone numbers, and asks Google&apos;s AI which
-          organizations they name. One AI call per run. {plural(runsLeft, "run", "runs")} left for you today.
+          organizations they name. Uses one AI credit per run. {plural(runsLeft, "run", "runs")} left for you today.
         </p>
       </div>
       {scoutPages.length === 0 ? (
@@ -103,7 +103,7 @@ export function RunPanel<R>({ workspaceId, scoutPages, runsLeft, callsLeft, star
               {pending ? "Reading... (up to a few minutes)" : "Look for prospects"}
             </button>
           </div>
-          {callsLeft < 1 && <ErrorLine>This workspace has no AI calls left for the last 30 days. An owner can raise the limit in Settings.</ErrorLine>}
+          {callsLeft < 1 && <ErrorLine>This workspace has no AI credits left for the last 30 days. An owner can raise the limit in Settings.</ErrorLine>}
           {state && !state.ok && <ErrorLine>{state.error}</ErrorLine>}
         </form>
       )}

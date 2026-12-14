@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { ActionForm } from "@/components/action-form";
+import { isEmailName } from "@/lib/placeholders";
 import { CONTACT_LIMITS } from "@/lib/limits";
 import type { PreviousItem } from "@/lib/previous-versions-copy";
 import { Disclosure, LazyDisclosure, useLazyDisclosure } from "../disclosure";
@@ -71,9 +72,13 @@ function ContactRow({
     <li id={rowId} className="lg-contact">
       <div className="lg-contact-line">
         <p className="lg-contact-who">
-          <strong className="lg-trunc" title={contact.name}>
-            {contact.name}
-          </strong>
+          {isEmailName(contact) ? (
+            <span className="lg-muted">No name yet</span>
+          ) : (
+            <strong className="lg-trunc" title={contact.name}>
+              {contact.name}
+            </strong>
+          )}
           {contact.title && (
             <span className="lg-trunc lg-muted" title={contact.title}>
               {contact.title}
@@ -225,9 +230,13 @@ export function ArchivedContacts({ contacts }: { contacts: ContactData[] }) {
             <li key={c.id} className="lg-contact">
               <div className="lg-contact-line">
                 <p className="lg-contact-who">
-                  <strong className="lg-trunc" title={c.name}>
-                    {c.name}
-                  </strong>
+                  {isEmailName(c) ? (
+                    <span className="lg-muted">No name yet</span>
+                  ) : (
+                    <strong className="lg-trunc" title={c.name}>
+                      {c.name}
+                    </strong>
+                  )}
                   {c.title && (
                     <span className="lg-trunc lg-muted" title={c.title}>
                       {c.title}

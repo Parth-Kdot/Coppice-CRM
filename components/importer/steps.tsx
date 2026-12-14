@@ -87,13 +87,15 @@ export function UnusedColumns({ view, read = [], smartOffered }: { view: ImportP
   const used = new Set([...IMPORT_FIELDS.map((f) => view.mapping[f]), ...(view.mapping.moreNotes ?? []), view.mapping.stage ?? null].filter((c) => c !== null));
   const unused = view.headers.map((_, i) => i).filter((i) => !used.has(i) && !read.includes(i));
   if (unused.length === 0) return null;
-  const names = unused.map((i) => `"${columnName(view.headers, i)}"`).join(", ");
+  const names = unused.map((i) => `“${columnName(view.headers, i)}”`).join(", ");
   return (
     <p className="lg-hint lg-unusedcols" role="note">
       Not imported: {names}.{" "}
       {smartOffered
         ? "Smart import below can read stages, dates and notes out of columns like these."
-        : "Choose one of them as Notes under Change, or keep them in the notes below."}
+        : unused.length === 1
+          ? "Choose it as Notes under Change, or tick it below to keep it in the notes."
+          : "Choose one of them as Notes under Change, or tick them below to keep them in the notes."}
     </p>
   );
 }
@@ -140,12 +142,12 @@ export function swapColumn(mapping: ImportMapping, headers: string[], field: Imp
   let note: string | null = null;
   const holder = column === null ? undefined : IMPORT_FIELDS.find((f) => f !== field && mapping[f] === column);
   if (holder) {
-    const named = `"${columnName(headers, column)}"`;
+    const named = `“${columnName(headers, column)}”`;
     if (holder === "name") {
       const old = mapping[field];
       if (old === null) return { error: `${named} is the company name. Choose another column for Company name first.` };
       next.name = old;
-      note = `${named} now fills ${FIELD_LABELS[field]}; Company name takes "${columnName(headers, old)}".`;
+      note = `${named} now fills ${FIELD_LABELS[field]}; Company name takes “${columnName(headers, old)}”.`;
     } else {
       next[holder] = null;
       note = `${named} now fills ${FIELD_LABELS[field]}. ${FIELD_LABELS[holder]} is set to Not in this file.`;

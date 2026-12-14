@@ -62,7 +62,7 @@ export function TemplateCheck({ workspaceId, templateId, templateName, body, con
             {checking ? "Checking..." : "Check with AI"}
           </button>
           <span className="lg-hint" id={`tpl-${templateId}-aihint`}>
-            Reads the saved text against your verified facts. Uses one AI call.
+            Reads the saved text against your verified facts. Uses one AI credit.
           </span>
         </form>
       )}

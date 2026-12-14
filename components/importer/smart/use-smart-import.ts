@@ -180,7 +180,7 @@ export function useSmartImport({
       // Notes taken off its column because Smart import reads that column instead.
       const why =
         notes !== null && res.data.mapping.notes === null && res.data.freeText.includes(notes)
-          ? `It reads "${current.headers[notes]?.trim() || `Column ${notes + 1}`}" with AI instead and proposes a line for each company's notes from it, which you can use, change or leave out. Undo keeps the column as plain notes.`
+          ? `It reads “${current.headers[notes]?.trim() || `Column ${notes + 1}`}” with AI instead and proposes a line for each company's notes from it, which you can use, change or leave out. Undo keeps the column as plain notes.`
           : null;
       setMappingNote({ changes, why, before: current.mapping, after: res.data.mapping });
       applyMapping(res.data.mapping);

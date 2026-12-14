@@ -7,7 +7,7 @@ import { MiniQueue } from "./mini-queue";
 import { PIN_OK, setupGsap } from "./motion";
 import { Captions, RightPage } from "./seasons-book";
 import { Scene } from "./seasons-scene";
-import { PIN_END, buildSeasonsTimeline, seasonAt } from "./seasons-timeline";
+import { PIN_END, SEASON_PROGRESS, buildSeasonsTimeline, seasonAt } from "./seasons-timeline";
 import "./seasons.css";
 
 // How it works, as one pinned scene (wide screens only; a phone gets the static page), scrubbed by the
@@ -32,6 +32,22 @@ import "./seasons.css";
 
 export function Seasons({ miniRows }: { miniRows: MiniRow[] }) {
   const root = useRef<HTMLElement>(null);
+  // The pinned scene's scroll range while it runs, so a season tab can jump the scene to that season.
+  const range = useRef<{ start: number; end: number } | null>(null);
+
+  // A tab scrolls to the moment its season's beats are done (pinned scene), or, on the static page
+  // (a phone, reduced motion), to that season's caption.
+  const jump = (i: number) => {
+    const el = root.current;
+    if (!el) return;
+    const instant = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const r = range.current;
+    if (r) {
+      window.scrollTo({ top: r.start + (r.end - r.start) * SEASON_PROGRESS(i), behavior: instant ? "auto" : "smooth" });
+      return;
+    }
+    el.querySelector(`.ld-caption[data-i="${i}"]`)?.scrollIntoView({ behavior: instant ? "auto" : "smooth", block: "center" });
+  };
 
   useEffect(() => {
     const el = root.current;
@@ -44,7 +60,7 @@ export function Seasons({ miniRows }: { miniRows: MiniRow[] }) {
       el.dataset.season = "0";
       const ctx = gsap.context(() => {
         const tl = buildSeasonsTimeline(el, gsap);
-        ScrollTrigger.create({
+        const trigger = ScrollTrigger.create({
           trigger: el,
           start: "top top",
           end: PIN_END,
@@ -52,14 +68,19 @@ export function Seasons({ miniRows }: { miniRows: MiniRow[] }) {
           scrub: true,
           animation: tl,
           anticipatePin: 1,
+          onRefresh: (self) => {
+            range.current = { start: self.start, end: self.end };
+          },
           onUpdate: (self) => {
             const season = String(seasonAt(self.progress));
             if (el.dataset.season !== season) el.dataset.season = season;
           },
         });
+        range.current = { start: trigger.start, end: trigger.end };
       }, el);
       return () => {
         ctx.revert();
+        range.current = null;
         delete el.dataset.motion;
         el.dataset.season = "3";
       };
@@ -85,11 +106,13 @@ export function Seasons({ miniRows }: { miniRows: MiniRow[] }) {
             </h2>
             <p className="ld-sub ld-seasons-sub">{SEASONS.subhead}</p>
           </div>
-          <ol className="ld-season-tabs" aria-hidden="true">
+          <ol className="ld-season-tabs" aria-label="Jump to a season">
             {SEASONS.steps.map((s, i) => (
-              <li key={s.season} className="ld-stab" data-i={i}>
-                <span className="lg-sc ld-stab-season">{s.season}</span>
-                <span className="ld-stab-step">{s.tab}</span>
+              <li key={s.season}>
+                <button type="button" className="ld-stab" data-i={i} onClick={() => jump(i)}>
+                  <span className="lg-sc ld-stab-season">{s.season}</span>
+                  <span className="ld-stab-step">{s.tab}</span>
+                </button>
               </li>
             ))}
           </ol>

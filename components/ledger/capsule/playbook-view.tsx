@@ -29,6 +29,21 @@ export function PlaybookView({ playbook }: { playbook: Playbook }) {
   const { ai, hand, lead } = authorship;
   const touchRows = byTouch.filter((p) => p.stat.sent > 0);
   const tooEarly = !best && !worst;
+  const usual = Boolean(monthWithMostReplies || touchesBeforeReply || daysToReply);
+  // Nothing qualifies yet: one plain page instead of headings over "Too early" and "Not enough yet".
+  if (tooEarly && touchRows.length === 0 && ai.sent + hand.sent === 0 && !usual) {
+    return (
+      <div className="lg-cap-playbook lg-cap-pbempty">
+        <p>
+          <strong>Nothing for the playbook yet.</strong>
+        </p>
+        <p className="lg-muted">
+          It fills in from the year&apos;s outreach: which template gets replies, which touch usually works and how long a reply takes. A send counts once it is {MATURITY_DAYS} days old, and replies count once
+          they are marked on the outreach or the company moves to Replied.
+        </p>
+      </div>
+    );
+  }
   return (
     <div className="lg-cap-playbook">
       <section aria-labelledby="pb-templates">
@@ -77,25 +92,27 @@ export function PlaybookView({ playbook }: { playbook: Playbook }) {
         </section>
       )}
 
-      <section aria-labelledby="pb-usual">
-        <h3 id="pb-usual" className="lg-cap-pbh">
-          What usually happens
-        </h3>
-        <dl className="lg-tally">
-          <div>
-            <dt>Month with the most replies</dt>
-            <dd>{monthWithMostReplies && month ? `${month}, ${plural(monthWithMostReplies.count, "reply", "replies")}` : "No replies marked yet"}</dd>
-          </div>
-          <div>
-            <dt>Usual touch that got the reply</dt>
-            <dd>{touchesBeforeReply ? `Number ${days(touchesBeforeReply.median)}, from ${plural(touchesBeforeReply.n, "company", "companies")}` : "Not enough yet"}</dd>
-          </div>
-          <div>
-            <dt>Usual days from first outreach to Replied</dt>
-            <dd>{daysToReply ? `${days(daysToReply.median)}, from ${plural(daysToReply.n, "company", "companies")}` : "Not enough yet"}</dd>
-          </div>
-        </dl>
-      </section>
+      {usual && (
+        <section aria-labelledby="pb-usual">
+          <h3 id="pb-usual" className="lg-cap-pbh">
+            What usually happens
+          </h3>
+          <dl className="lg-tally">
+            <div>
+              <dt>Month with the most replies</dt>
+              <dd>{monthWithMostReplies && month ? `${month}, ${plural(monthWithMostReplies.count, "reply", "replies")}` : "No replies marked yet"}</dd>
+            </div>
+            <div>
+              <dt>Usual touch that got the reply</dt>
+              <dd>{touchesBeforeReply ? `Number ${days(touchesBeforeReply.median)}, from ${plural(touchesBeforeReply.n, "company", "companies")}` : "Not enough yet"}</dd>
+            </div>
+            <div>
+              <dt>Usual days from first outreach to Replied</dt>
+              <dd>{daysToReply ? `${days(daysToReply.median)}, from ${plural(daysToReply.n, "company", "companies")}` : "Not enough yet"}</dd>
+            </div>
+          </dl>
+        </section>
+      )}
     </div>
   );
 }

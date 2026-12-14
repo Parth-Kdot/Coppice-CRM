@@ -1,12 +1,14 @@
 "use client";
 
-import { useActionState, useEffect, useId, useMemo, useRef, useState } from "react";
+import Link from "next/link";
+import { startTransition, useActionState, useEffect, useId, useMemo, useRef, useState } from "react";
 import { ChipGroup } from "@/components/ledger/chips";
 import { focusSoon } from "@/components/ledger/focus";
 import { OverflowMenu, type OverflowItem } from "@/components/ledger/overflow-menu";
 import { useNotify } from "@/components/ledger/providers";
 import { ErrorLine } from "@/components/ledger/shared";
 import { ShowMore } from "@/components/ledger/show-more";
+import { CopyLabel, useCopied } from "@/components/ledger/copy-field";
 import { roleLabel } from "@/lib/roles";
 import type { ActionResult } from "@/lib/validation";
 import "./company.css";
@@ -46,7 +48,6 @@ function useCopyInvite(workspaceName: string) {
   return async (invite: { email: string; role: InviteRole; until: string }): Promise<boolean> => {
     try {
       await navigator.clipboard.writeText(inviteMessage({ origin: window.location.origin, workspaceName, ...invite }));
-      notify(`Invite message for ${invite.email} copied. Paste it into a text or an email to them.`);
       return true;
     } catch {
       notify(`Could not copy. Tell them to sign in at ${window.location.origin}/signin with Google as ${invite.email}, then press Join.`, "error");
@@ -58,28 +59,47 @@ function useCopyInvite(workspaceName: string) {
 // "Copy invite" on a row of Settings > Members > Waiting to join.
 export function CopyInviteButton({ email, role, until, workspaceName }: { email: string; role: InviteRole; until: string; workspaceName: string }) {
   const copy = useCopyInvite(workspaceName);
-  const [copied, setCopied] = useState(false);
-  useEffect(() => {
-    if (!copied) return;
-    const t = window.setTimeout(() => setCopied(false), 2000);
-    return () => window.clearTimeout(t);
-  }, [copied]);
+  const [copied, setCopied] = useCopied();
+  // The button says "Copied"; the hidden status line tells a screen reader what to do with it.
   return (
-    <button type="button" className="lg-btn lg-btn-primary lg-btn-sm" aria-label={`Copy invite message for ${email}`} onClick={async () => setCopied(await copy({ email, role, until }))}>
-      {copied ? "Copied" : "Copy invite message"}
-    </button>
+    <>
+      <button type="button" className="lg-btn lg-btn-primary lg-btn-sm" aria-label={`Copy invite message for ${email}`} onClick={async () => setCopied(await copy({ email, role, until }))}>
+        <CopyLabel copied={copied}>Copy invite message</CopyLabel>
+      </button>
+      <span className="lg-sr" role="status">
+        {copied ? `Invite message for ${email} copied. Paste it into a text or an email to them.` : ""}
+      </span>
+    </>
   );
 }
 
-export function InviteForm({ workspaceId, action }: { workspaceId: string; workspaceName: string; action: Action<InviteResult> }) {
+// A plain shape check before anything is sent, in the app's own words (the browser's bubble is
+// turned off with noValidate). The server checks again.
+const EMAIL_SHAPE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const emailProblem = (value: string): string | null =>
+  !value.trim() ? "Enter their Google email address." : EMAIL_SHAPE.test(value.trim()) ? null : "That doesn't look like an email address. Check for a typo.";
+
+export function InviteForm({ workspaceId, action, demo = false }: { workspaceId: string; workspaceName: string; action: Action<InviteResult>; demo?: boolean }) {
   const id = useId();
   const notify = useNotify();
   const [role, setRole] = useState<InviteRole>("member");
+  // The typed address's problem, shown under the box after a press of Create invite, until it is edited.
+  const [problem, setProblem] = useState<string | null>(null);
   // One short note. The new invitation appears under Waiting to join, and its row's Copy invite is the
   // one place to copy the message from, so nothing here repeats it.
-  const [state, formAction, pending] = useActionState(async (prev: ActionResult<InviteResult> | null, data: FormData) => {
+  const [, formAction, pending] = useActionState(async (prev: ActionResult<InviteResult> | null, data: FormData) => {
     const result = await action(prev, data);
+    // A refusal is about the address (taken, already a member, not a Google account): said under the
+    // box, which keeps what was typed because the form is sent from onSubmit, not as its action.
+    if (!result.ok) {
+      // The sign-in library's own wording, said in the app's words.
+      const typed = String(data.get("email") ?? "").trim();
+      setProblem(/already a member/i.test(result.error) ? `${typed || "That person"} is already in this workspace.` : result.error);
+      focusSoon(`#${CSS.escape(`${id}-email`)}`);
+    }
     if (result.ok) {
+      inviteRef.current?.reset();
+      setRole("member");
       notify(
         result.data.renewed
           ? `${result.data.email} was already invited. The invite now runs until ${result.data.until}. Copy the message and send it to them.`
@@ -89,18 +109,35 @@ export function InviteForm({ workspaceId, action }: { workspaceId: string; works
     return result;
   }, null);
 
+  const inviteRef = useRef<HTMLFormElement>(null);
   return (
     <div className="lg-invite">
+      <h3 id={`${id}-h`} className="lg-invite-h">
+        Invite an officer
+      </h3>
       <form
-        action={formAction}
+        aria-labelledby={`${id}-h`}
+        ref={inviteRef}
         className="lg-inviteform"
         data-tour="invite"
         // The tour can outline this form (it adds data-tour-focus) before this part of the page has
         // hydrated, when the Invite card is the one it resumes on. That attribute is expected.
         suppressHydrationWarning
+        noValidate
         onSubmit={(e) => {
           // A second press while the first is on its way does nothing (the button stays focusable).
-          if (pending) e.preventDefault();
+          // In a demo copy invites are off, which the note under the form says before any press.
+          if (pending || demo) return e.preventDefault();
+          const email = new FormData(e.currentTarget).get("email");
+          const bad = emailProblem(String(email ?? ""));
+          e.preventDefault();
+          if (bad) {
+            setProblem(bad);
+            focusSoon(`#${CSS.escape(`${id}-email`)}`);
+            return;
+          }
+          const data = new FormData(e.currentTarget);
+          startTransition(() => formAction(data));
         }}
       >
         <input type="hidden" name="workspaceId" value={workspaceId} />
@@ -114,11 +151,22 @@ export function InviteForm({ workspaceId, action }: { workspaceId: string; works
             type="email"
             required
             maxLength={254}
-            placeholder="officer@school.edu"
+            placeholder="name@gmail.com"
             autoComplete="off"
             className="lg-input"
-            aria-describedby={`${id}-help`}
+            aria-describedby={`${problem ? `${id}-err ` : ""}${id}-any${demo ? ` ${id}-help` : ""}`}
+            aria-invalid={problem ? true : undefined}
+            onChange={() => problem && setProblem(null)}
           />
+        </div>
+        {/* Right under the email box, so nobody reads "Google email" as a school address only. */}
+        <div className="lg-inviteform-any">
+          <ErrorLine id={`${id}-err`}>{problem}</ErrorLine>
+          <p id={`${id}-any`} className="lg-hint">
+            {demo
+              ? "Any Google account works, school ones too."
+              : "Any Google account works, school ones too. Coppice doesn't email invites, so create one and send the message yourself."}
+          </p>
         </div>
         {/* A segmented control, so the chosen role never looks like a second Invite button. */}
         <ChipGroup
@@ -132,18 +180,18 @@ export function InviteForm({ workspaceId, action }: { workspaceId: string; works
             { value: "owner", label: "Owner" },
           ]}
         />
-        <button type="submit" className="lg-btn lg-btn-primary" aria-disabled={pending || undefined}>
+        <button type="submit" className="lg-btn lg-btn-primary" aria-disabled={pending || demo || undefined}>
           {pending ? "Creating..." : "Create invite"}
         </button>
         {/* Its own row under the controls, so Role and Create invite line up with the email box. */}
-        <p id={`${id}-help`} className="lg-hint lg-inviteform-hint">
-          Coppice doesn&apos;t email invites. Create one, then copy the message and send it yourself.
-        </p>
-        {state && !state.ok && (
-          <div className="lg-inviteform-error">
-            <ErrorLine>{state.error}</ErrorLine>
+        {demo ? (
+          <div id={`${id}-help`} className="lg-inviteform-demo">
+            <p className="lg-hint">Invites are off in the demo, since nothing here is kept. In your own workspace you invite each officer here.</p>
+            <Link href="/signin" className="lg-btn lg-btn-sm lg-btn-primary">
+              Sign in with Google to start yours
+            </Link>
           </div>
-        )}
+        ) : null}
       </form>
     </div>
   );

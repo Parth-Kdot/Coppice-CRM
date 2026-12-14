@@ -7,6 +7,7 @@ import { applyCalendar, fillBlankDates, reopenForNextYear, saveRecontactDates } 
 import { ActionForm } from "@/components/action-form";
 import type { AppliedDates, CalendarRow, OwnerView } from "@/lib/capsule";
 import { addDays, formatYmd } from "@/lib/dates";
+import { Disclosure } from "../disclosure";
 import { ErrorLine } from "../shared";
 import { StageChip } from "./card-parts";
 import { plural } from "./format";
@@ -24,6 +25,9 @@ import { plain, useRun } from "./use-run";
 const day = (ymd: string) => formatYmd(ymd, { month: "short", day: "numeric", year: "numeric" });
 
 type Entry = { companyId: string; date: string | null };
+
+// How many date-less rows it takes before they fold together.
+const QUIET_FOLD = 3;
 
 export function StepCalendar({ workspaceId, view, rows, today, locked }: { workspaceId: string; view: OwnerView | null; rows: CalendarRow[]; today: string; locked: boolean }) {
   if (!view || rows.length === 0) {
@@ -111,6 +115,75 @@ function CalendarRows({ workspaceId, reportId, rows, today, locked, report }: { 
     router.refresh();
   };
 
+  // An open row with no proposal and no saved date has nothing to decide (at most the follow-up it
+// already has). With a few
+  // of them, they fold into one line under the rest instead of repeating "Nothing proposed." each.
+  const isQuiet = (row: CalendarRow) => !row.closed && !row.proposed && !row.date;
+  const quietRows = rows.filter(isQuiet);
+  const quiet = quietRows.length >= QUIET_FOLD ? quietRows : [];
+  const shown = quiet.length > 0 ? rows.filter((row) => !isQuiet(row)) : rows;
+  const drawRow = (row: CalendarRow) => {
+    const value = dates[row.companyId] ?? "";
+    return (
+      <li key={row.cardId} className="lg-cap-calrow" data-closed={row.closed ?? undefined} data-card={row.cardId}>
+        <div className="lg-cap-calname">
+          <Link className="lg-link" href={`/${workspaceId}/companies/${row.companyId}`}>
+            {row.name}
+          </Link>
+          <StageChip stage={row.stage} />
+        </div>
+        <div className="lg-cap-calctl">
+          {row.closed === "DECLINED" && <p className="lg-hint">Declined. Left alone, so it gets no date.</p>}
+          {row.closed === "COMMITTED" && (
+            <>
+              <p className="lg-hint">Closed deals take no date until reopened.{row.date ? ` Its date, ${day(row.date)}, waits.` : ""}</p>
+              {!locked && (
+                <ActionForm
+                  action={plain(reopenForNextYear)}
+                  submitLabel="Reopen for next year"
+                  submitAriaLabel={`Reopen ${row.name} for next year`}
+                  small
+                  confirmMessage={`Move ${row.name} back to Contacted so it can take a follow-up date? The move is recorded in its history.`}
+                  successMessage={`${row.name} is Contacted again.`}
+                  className="lg-cap-inline"
+                  focusAfter={`[data-card="${row.cardId}"] input[type=date]`}
+                >
+                  <input type="hidden" name="workspaceId" value={workspaceId} />
+                  <input type="hidden" name="cardId" value={row.cardId} />
+                </ActionForm>
+              )}
+            </>
+          )}
+          {!row.closed && (
+            <>
+              {locked ? (
+                <p className="lg-num">{row.date ? day(row.date) : "No date"}</p>
+              ) : (
+                <input
+                  type="date"
+                  className="lg-input lg-cap-date"
+                  aria-label={`Re-contact date for ${row.name}`}
+                  min={today}
+                  max={max}
+                  value={value}
+                  onChange={(e) => {
+                    setApplied(null);
+                    setDates((d) => ({ ...d, [row.companyId]: e.target.value }));
+                  }}
+                />
+              )}
+              <p className="lg-hint lg-cap-calhint">
+                {row.proposed ? `Proposed ${day(row.proposed)}.` : row.followUp ? "" : "Nothing proposed."}
+                {row.proposed && row.date && row.proposed !== row.date ? ` Saved ${day(row.date)}.` : ""}
+                {row.followUp ? `${row.proposed ? " " : ""}On the company now: ${day(row.followUp)}.` : ""}
+              </p>
+            </>
+          )}
+        </div>
+      </li>
+    );
+  };
+
   return (
     <div>
       <h3 className="lg-cap-steph">Re-contact calendar</h3>
@@ -177,69 +250,14 @@ function CalendarRows({ workspaceId, reportId, rows, today, locked, report }: { 
         </div>
       )}
 
-      <ul className="lg-cap-calrows">
-        {rows.map((row) => {
-          const value = dates[row.companyId] ?? "";
-          return (
-            <li key={row.cardId} className="lg-cap-calrow" data-closed={row.closed ?? undefined} data-card={row.cardId}>
-              <div className="lg-cap-calname">
-                <Link className="lg-link" href={`/${workspaceId}/companies/${row.companyId}`}>
-                  {row.name}
-                </Link>
-                <StageChip stage={row.stage} />
-              </div>
-              <div className="lg-cap-calctl">
-                {row.closed === "DECLINED" && <p className="lg-hint">Declined. Left alone, so it gets no date.</p>}
-                {row.closed === "COMMITTED" && (
-                  <>
-                    <p className="lg-hint">Closed deals take no date until reopened.{row.date ? ` Its date, ${day(row.date)}, waits.` : ""}</p>
-                    {!locked && (
-                      <ActionForm
-                        action={plain(reopenForNextYear)}
-                        submitLabel="Reopen for next year"
-                        submitAriaLabel={`Reopen ${row.name} for next year`}
-                        small
-                        confirmMessage={`Move ${row.name} back to Contacted so it can take a follow-up date? The move is recorded in its history.`}
-                        successMessage={`${row.name} is Contacted again.`}
-                        className="lg-cap-inline"
-                        focusAfter={`[data-card="${row.cardId}"] input[type=date]`}
-                      >
-                        <input type="hidden" name="workspaceId" value={workspaceId} />
-                        <input type="hidden" name="cardId" value={row.cardId} />
-                      </ActionForm>
-                    )}
-                  </>
-                )}
-                {!row.closed && (
-                  <>
-                    {locked ? (
-                      <p className="lg-num">{row.date ? day(row.date) : "No date"}</p>
-                    ) : (
-                      <input
-                        type="date"
-                        className="lg-input lg-cap-date"
-                        aria-label={`Re-contact date for ${row.name}`}
-                        min={today}
-                        max={max}
-                        value={value}
-                        onChange={(e) => {
-                          setApplied(null);
-                          setDates((d) => ({ ...d, [row.companyId]: e.target.value }));
-                        }}
-                      />
-                    )}
-                    <p className="lg-hint lg-cap-calhint">
-                      {row.proposed ? `Proposed ${day(row.proposed)}.` : "Nothing proposed."}
-                      {row.proposed && row.date && row.proposed !== row.date ? ` Saved ${day(row.date)}.` : ""}
-                      {row.followUp ? ` On the company now: ${day(row.followUp)}.` : ""}
-                    </p>
-                  </>
-                )}
-              </div>
-            </li>
-          );
-        })}
-      </ul>
+      <ul className="lg-cap-calrows">{shown.map((row) => drawRow(row))}</ul>
+      {quiet.length > 0 && (
+        // Rows that would each say only "Nothing proposed." sit together, one press away.
+        <Disclosure variant="inline" summary={`${plural(quiet.length, "more company", "more companies")} with nothing proposed`} className="lg-cap-calquiet">
+          <p className="lg-hint">No card named a month for these, so they keep the follow-up they have. Set every blank to one date above, or give each its own date here.</p>
+          <ul className="lg-cap-calrows">{quiet.map((row) => drawRow(row))}</ul>
+        </Disclosure>
+      )}
     </div>
   );
 }

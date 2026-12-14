@@ -33,7 +33,8 @@ export type YearData = {
   now: Date;
   window: YearWindow;
   outreach: RecapOutreach[];
-  // This year's moves into Replied or Committed.
+  // This year's moves into Replied or Committed, plus companies added this year already at
+  // Committed (changedById "" since nobody moved them).
   changes: RecapStageChange[];
   companies: Map<string, string>;
   templates: TemplateInfo[];
@@ -61,14 +62,30 @@ export async function loadYearData(tenant: Tenant, start: number): Promise<YearD
       where: { workspaceId, toStage: { in: MOVES_READ }, changedAt: inYear },
       select: { companyId: true, changedById: true, toStage: true, changedAt: true },
     });
+    // Companies added this year already at Committed (an import of a tracker that had the yes
+    // written down) have no move to read, yet the board shows them as Committed. They count from the
+    // day they were added, with nobody as the mover, so the team's total matches the board and no
+    // officer is credited with a move they didn't make.
+    const committedOnArrival = await tx.company.findMany({
+      where: { workspaceId, archivedAt: null, stage: "COMMITTED", createdAt: inYear, stageChanges: { none: { toStage: "COMMITTED" } } },
+      select: { id: true, createdAt: true },
+    });
     const companies = await tx.company.findMany({
-      where: { workspaceId, OR: [{ outreach: { some: { sentAt: inYear } } }, { stageChanges: { some: { toStage: { in: MOVES_READ }, changedAt: inYear } } }] },
+      where: {
+        workspaceId,
+        OR: [
+          { outreach: { some: { sentAt: inYear } } },
+          { stageChanges: { some: { toStage: { in: MOVES_READ }, changedAt: inYear } } },
+          { id: { in: committedOnArrival.map((c) => c.id) } },
+        ],
+      },
       select: { id: true, name: true },
     });
     const templates = await tx.template.findMany({ where: { workspaceId }, select: { id: true, name: true, archivedAt: true }, orderBy: [{ name: "asc" }, { id: "asc" }] });
     const held = await tx.company.count({ where: { workspaceId, archivedAt: null, ...heldBy(tenant.userId, now) } });
     const open = await tx.company.count({ where: { workspaceId, archivedAt: null, stage: { in: OPEN_STAGES } } });
-    return { outreach, changes, companies, templates, held, open };
+    const arrived = committedOnArrival.map((c) => ({ companyId: c.id, changedById: "", toStage: "COMMITTED" as Stage, changedAt: c.createdAt }));
+    return { outreach, changes: [...changes, ...arrived], companies, templates, held, open };
   });
   return {
     now,
@@ -111,9 +128,9 @@ export type Recap = {
 export type RecapStory = {
   // Outreach per month in board order, July first (12 entries).
   months: { month: number; count: number }[];
-  // Replies marked over outreach logged, 0 to 1; null when nothing was logged.
+  // Companies that replied over companies contacted, 0 to 1; null when nothing was logged.
   replyRate: number | null;
-  // Distinct companies with an outreach marked as the one that got a reply.
+  // Companies that replied this year (see repliedCompanies).
   companiesReplied: number;
   // The three companies with the most outreach this year.
   topThreads: { companyId: string; name: string; count: number }[];
@@ -206,6 +223,19 @@ export function recap(data: YearData, userId: string): Recap {
   };
 }
 
+// The one meaning of "replied" in the hero, the recap and the playbook's reply figures: a company
+// contacted this year replied when one of this year's outreach entries to it is marked as the one
+// that got a reply, or when someone moved it to Replied this year. A company that only arrived at
+// Committed (an imported tracker, with no reply ever logged) is not counted as a reply: nothing
+// says it answered this board's outreach. "Companies this year" is the companies with outreach
+// logged this year, so the reply rate is replied over contacted and never passes 100%.
+export function repliedCompanies(rows: readonly RecapOutreach[], changes: readonly RecapStageChange[]): Set<string> {
+  const contacted = new Set(rows.map((o) => o.companyId));
+  const replied = new Set(rows.filter((o) => o.gotReply).map((o) => o.companyId));
+  for (const c of changes) if (c.toStage === "REPLIED" && c.changedById !== "" && contacted.has(c.companyId)) replied.add(c.companyId);
+  return replied;
+}
+
 // Monday first, so a tie between Sunday and Monday goes to Monday.
 const weekOrder = (day: number) => (day + 6) % 7;
 const weekdayOf = (date: Date) => new Date(`${dayString(date)}T12:00:00Z`).getUTCDay();
@@ -241,11 +271,11 @@ function storyOf(data: YearData, rows: RecapOutreach[], committed: RecapStageCha
   }
   const channels = [...perChannel.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([channel, count]) => ({ channel, count }));
   const day = [...perDay.entries()].sort((a, b) => b[1] - a[1] || weekOrder(a[0]) - weekOrder(b[0]))[0];
-  const replies = rows.filter((o) => o.gotReply);
+  const replied = repliedCompanies(rows, data.changes);
   return {
     months,
-    replyRate: rows.length > 0 ? replies.length / rows.length : null,
-    companiesReplied: new Set(replies.map((o) => o.companyId)).size,
+    replyRate: perCompany.size > 0 ? replied.size / perCompany.size : null,
+    companiesReplied: replied.size,
     topThreads,
     wins,
     channels,

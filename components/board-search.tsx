@@ -100,7 +100,9 @@ export function BoardSearch({ filters, industries, showFilter, renderEnd }: Prop
       setText("");
       go({ q: "" });
     }
-    toggle.current?.focus();
+    // The toggle only shows on a phone; elsewhere focus stays in the emptied field.
+    if (isPhone()) toggle.current?.focus();
+    else input.current?.focus();
   };
   const industryItems: OverflowItem[] =
     phone && showFilter ? options.map((o) => ({ key: `industry-${o.value || "all"}`, label: o.label, group: "Industry", checked: o.value === industry, onSelect: () => pickIndustry(o.value) })) : [];
@@ -165,7 +167,7 @@ export function BoardSearch({ filters, industries, showFilter, renderEnd }: Prop
         />
         <button type="button" className="lg-bsearch-clear" onClick={closeSearch}>
           <CloseIcon size={16} />
-          <span className="lg-sr">Clear the search and close it</span>
+          <span className="lg-sr">Clear the search</span>
         </button>
       </form>
       {showFilter && (
