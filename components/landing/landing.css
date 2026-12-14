@@ -134,7 +134,7 @@ html.lenis body {
   font-size: var(--fs-2);
 }
 .ld-sec {
-  padding: clamp(48px, 5.5vw, 80px) 0;
+  padding: clamp(44px, 4.5vw, 64px) 0;
 }
 .ld .lg-btn {
   font-size: var(--fs-2);
@@ -1836,7 +1836,7 @@ html.lenis body {
 }
 .ld-final {
   position: relative;
-  padding-top: clamp(56px, 7vw, 96px);
+  padding-top: clamp(48px, 5vw, 72px);
   background: var(--paper-2);
   border-top: 1px solid var(--edge);
 }
@@ -1846,11 +1846,11 @@ html.lenis body {
 .ld-final-art {
   grid-column: 1 / span 5;
   justify-self: center;
-  width: 300px;
+  width: 230px;
   max-width: 100%;
 }
 .ld-final-stool {
-  max-width: 300px;
+  max-width: 230px;
   margin: 0 auto;
 }
 .ld-final-copy {
