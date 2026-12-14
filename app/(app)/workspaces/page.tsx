@@ -6,6 +6,7 @@ import { SignOutButton } from "@/components/auth-buttons";
 import { Disclosure } from "@/components/ledger/disclosure";
 import { LogoMark } from "@/components/brand/logo";
 import { requireUser, roleLabel, type Role } from "@/lib/authz";
+import { shownEmail } from "@/lib/demo/display";
 import { prisma } from "@/lib/db";
 import { WORKSPACE_NAME_MAX, WORKSPACES_SHOWN } from "@/lib/limits";
 import { toRole } from "@/lib/roles";
@@ -79,7 +80,7 @@ export default async function WorkspacesPage({ searchParams }: { searchParams: P
           <span className="font-display text-[length:var(--fs-4)] font-medium tracking-[0.01em] text-ink">Coppice</span>
         </Link>
         <div className="lg-wsme">
-          <p className="lg-wsme-name lg-trunc" title={user.email}>
+          <p className="lg-wsme-name lg-trunc" title={shownEmail(user.name, user.email)}>
             {user.name}
           </p>
           <SignOutButton />
