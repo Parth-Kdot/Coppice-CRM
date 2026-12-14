@@ -314,8 +314,8 @@ describe("Plan my 30 minutes", () => {
   it("puts overdue companies you hold first, then free overdue ones, then fresh leads", async () => {
     const plan = await buildPlan(OFFICER, 30);
     expect(plan.rows.map((r) => [r.name, r.why])).toEqual([
-      [NAMES.bramble, "Yours and overdue"],
-      [NAMES.aperture, "Free and overdue"],
+      [NAMES.bramble, "Yours and due"],
+      [NAMES.aperture, "Free and due"],
       // Fresh leads: never contacted, no date, not held by someone else, newest first.
       ["100% Pure", "Never contacted"],
       [NAMES.acme, "Never contacted"],
@@ -350,7 +350,7 @@ describe("Plan my 30 minutes", () => {
 
   it("is different for the owner: Globex is theirs", async () => {
     const plan = await buildPlan(OWNER, 30);
-    expect(plan.rows[0]).toMatchObject({ name: NAMES.globex, why: "Yours and overdue" });
+    expect(plan.rows[0]).toMatchObject({ name: NAMES.globex, why: "Yours and due" });
     expect(plan.rows.map((r) => r.name)).not.toContain(NAMES.bramble);
   });
 

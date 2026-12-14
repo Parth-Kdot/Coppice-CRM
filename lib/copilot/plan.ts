@@ -5,8 +5,8 @@ import { getFreshLeads, getQueueHome } from "@/lib/queue";
 import { ROW_SELECT, toRow, type CopilotRow } from "@/lib/copilot/query";
 import { formatCount } from "@/lib/stats-math";
 
-// "Plan my 30 minutes": pure code, no model. From the queue (lib/queue.ts): the overdue companies
-// the person holds come first, then free overdue ones, then fresh leads nobody has contacted. About
+// "Plan my 30 minutes": pure code, no model. From the queue (lib/queue.ts): the companies due (today or before)
+// the person holds come first, then free due ones, then fresh leads nobody has contacted. About
 // five minutes each, so minutes divided by five companies, at most ten, each with its next move.
 
 export const MINUTES_PER_ITEM = 5;
@@ -22,8 +22,8 @@ export async function buildPlan(member: Membership, minutes: number, now?: Date)
   const queue = await getQueueHome(member, { now: at });
 
   const picks: { id: string; why: string }[] = [
-    ...queue.yours.rows.map((r) => ({ id: r.id, why: "Yours and overdue" })),
-    ...queue.grabs.rows.map((r) => ({ id: r.id, why: "Free and overdue" })),
+    ...queue.yours.rows.map((r) => ({ id: r.id, why: "Yours and due" })),
+    ...queue.grabs.rows.map((r) => ({ id: r.id, why: "Free and due" })),
   ].slice(0, items);
   if (picks.length < items && queue.freshCount > 0) {
     const fresh = await getFreshLeads(member, 0, at);

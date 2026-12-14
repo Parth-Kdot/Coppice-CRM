@@ -28,7 +28,7 @@ import { resetAndSeed } from "./helpers/seed";
 // Bramblewick (yours) and Globex (held by ownerA) are past their date; Aperture is due today, so
 // it is due but not overdue (the Monday brief's reading).
 const OVERDUE_LINE = "2 companies are overdue.";
-const PLAN_LINE = "Start with Bramblewick Consulting (yours and overdue), then work down the other 3.";
+const PLAN_LINE = "Start with Bramblewick Consulting (yours and due), then work down the other 3.";
 
 // Ask Coppice end to end against the real database as app_user. Groq is never called: its replies
 // are recorded-style responses served by a fake fetch, in order. A test that must make no AI call
@@ -351,9 +351,9 @@ describe("the model's answer is checked by code", () => {
     const result = ok(await askCopilot(OFFICER, { threadId: null, question: "plan my next 15 minutes" }));
     expect(result.view).toBe("plan");
     expect(result.rows).toHaveLength(3);
-    expect(result.rows[0]).toMatchObject({ name: NAMES.bramble, why: "Yours and overdue", next: { type: "LOG" } });
+    expect(result.rows[0]).toMatchObject({ name: NAMES.bramble, why: "Yours and due", next: { type: "LOG" } });
     // Then the free overdue one, then a fresh lead nobody has contacted (the newest one).
-    expect(result.rows[1]).toMatchObject({ name: NAMES.aperture, why: "Free and overdue" });
+    expect(result.rows[1]).toMatchObject({ name: NAMES.aperture, why: "Free and due" });
     expect(result.rows[2]).toMatchObject({ name: NAMES.pure, why: "Never contacted" });
     expect(result.summary).toContain("A plan for 15 minutes: 3 companies, about 5 minutes each.");
   });

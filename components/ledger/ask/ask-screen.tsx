@@ -283,12 +283,10 @@ export function AskScreen({
               entry={entry}
               workspaceId={workspaceId}
               today={today}
-              starters={starters}
               busy={working}
               onShowAgain={(e) => void again(e)}
               onRemoveChip={(e, key) => void dropChip(e, key)}
               onRetry={(e) => void ask(e.question, e)}
-              onStarter={(s) => void starter(s)}
               onCardLeft={cardLeft}
               onChanged={(e) => void refresh(e)}
             />
@@ -322,6 +320,15 @@ export function AskScreen({
             Ask
           </button>
         </div>
+        {/* The starter questions stay one tap away after the first answer, smaller than at the start. */}
+        {!empty && (
+          <div className="lg-asknext">
+            <span className="lg-asknext-lead" id={`${hintId}-more`}>
+              Or try
+            </span>
+            <StarterChips starters={starters} onPick={(s) => void starter(s)} disabled={working} compact labelledBy={`${hintId}-more`} />
+          </div>
+        )}
         {!groqConfigured && (
           <p id={`${hintId}-hint`} className="lg-hint">
             Typed questions aren&apos;t available right now. The starter chips still work.
