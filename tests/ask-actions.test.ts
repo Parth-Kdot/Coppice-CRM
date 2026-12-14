@@ -95,14 +95,15 @@ describe("a question, and what the screen does with the answer", () => {
     // Take the industry off: the same list without it, from the stored turn, no AI call.
     const edited = await officer(() => removeChip({ workspaceId: "a", turnId: answer.turnId, filter: answer.filter as CopilotFilter, remove: "industry" }));
     expect(edited.ok && edited.data.chips.map((c) => c.key)).toEqual(["stages", "due", "sort"]);
-    expect(edited.ok && edited.data.rows.map((r) => r.name)).toEqual([NAMES.bramble, NAMES.globex, NAMES.aperture]);
+    // Aperture is due today, which is due but not overdue.
+    expect(edited.ok && edited.data.rows.map((r) => r.name)).toEqual([NAMES.bramble, NAMES.globex]);
     // It is saved, so the next question builds on what the person sees.
     const stored = await withTenant(OFFICER, (tx) => tx.copilotTurn.findUniqueOrThrow({ where: { id: answer.turnId }, select: { intent: true } }));
     expect((stored.intent as { filter: CopilotFilter }).filter.industry).toBeNull();
 
     // Show again: the stored intent, run fresh.
     const again = await officer(() => showAgain({ workspaceId: "a", turnId: answer.turnId, filter: null }));
-    expect(again.ok && again.data.rows).toHaveLength(3);
+    expect(again.ok && again.data.rows).toHaveLength(2);
 
     const fresh = await officer(() => startConversation("a"));
     expect(fresh.ok && fresh.data.threadId).toEqual(expect.any(String));

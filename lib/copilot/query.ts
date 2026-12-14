@@ -18,9 +18,10 @@ import type { CopilotFilter } from "@/lib/validation";
 // came back full. Claim rules stay in lib/claims.ts: this only combines its filters.
 
 export const COPILOT_ROWS = 25;
-// "Due this week" means the follow-up date falls on today or the next 7 days. Companies due today
-// count as overdue too (like the queue), and they show under both: someone asking what is due this
-// week expects today in the answer. Committed and Declined companies are never overdue or due: a
+// "Overdue" means the follow-up date has passed: before today in West Lafayette, the same reading
+// as the Monday brief (lib/weekly-brief/facts.ts), so the two never give different counts. A company
+// due today is due, not overdue. "Due this week" means the follow-up date falls on today or the
+// next 7 days. Committed and Declined companies are never overdue or due: a
 // closed company keeps its old follow-up date (it can't be changed once closed), so it is left out.
 export const WEEK_DAYS = 7;
 
@@ -62,7 +63,8 @@ export const companyHref = (workspaceId: string, companyId: string) => `/${works
 
 export function dueText(next: Date | null, now: Date): { label: string; overdue: boolean } {
   if (!next) return { label: "No follow-up date", overdue: false };
-  if (daysBetween(next, now) >= 0) return { label: overdueText(daysBetween(next, now)), overdue: true };
+  const days = daysBetween(next, now);
+  if (days >= 0) return { label: overdueText(days), overdue: days > 0 };
   return { label: `Due ${day(next)}`, overdue: false };
 }
 
@@ -116,7 +118,7 @@ export function filterClauses(filter: FilterPieces, member: Membership, now: Dat
   const all: Prisma.CompanyWhereInput[] = [];
   if (filter.industry) all.push({ industry: { equals: filter.industry, mode: "insensitive" } });
   const notClosed = { stage: { notIn: TERMINAL_STAGES } };
-  if (filter.due === "overdue") all.push({ nextFollowUpAt: { lte: now }, ...notClosed });
+  if (filter.due === "overdue") all.push({ nextFollowUpAt: { lt: localMidnight(today) }, ...notClosed });
   if (filter.due === "due_this_week") all.push({ nextFollowUpAt: { gte: localMidnight(today), lt: localMidnight(addDays(today, WEEK_DAYS + 1)) }, ...notClosed });
   if (filter.due === "no_date") all.push({ nextFollowUpAt: null });
   if (filter.claim === "mine") all.push(heldBy(member.userId, now));

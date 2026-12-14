@@ -25,7 +25,9 @@ import { NAMES, OFFICER, OWNER, seedPipeline, type Pipeline } from "./helpers/co
 import { resetAndSeed } from "./helpers/seed";
 
 // Coppice's own first lines for the seeded workspace, built by code from the rows it shows.
-const OVERDUE_LINE = "3 companies are overdue; 1 is free to claim.";
+// Bramblewick (yours) and Globex (held by ownerA) are past their date; Aperture is due today, so
+// it is due but not overdue (the Monday brief's reading).
+const OVERDUE_LINE = "2 companies are overdue.";
 const PLAN_LINE = "Start with Bramblewick Consulting (yours and overdue), then work down the other 3.";
 
 // Ask Coppice end to end against the real database as app_user. Groq is never called: its replies
@@ -100,14 +102,14 @@ describe("one question, one AI call", () => {
     expect(calls).toHaveLength(1);
     // The first line is written by code from the rows, never by the model.
     expect(result).toMatchObject({ view: "companies", reply: OVERDUE_LINE, question: "Who's overdue?", showStarters: false });
-    // Bramblewick, Globex and Aperture are the open companies whose follow-up date has arrived.
-    expect(names(result)).toEqual([NAMES.bramble, NAMES.globex, NAMES.aperture]);
-    expect(result.total).toBe(3);
+    // Bramblewick and Globex are the open companies whose follow-up date has passed.
+    expect(names(result)).toEqual([NAMES.bramble, NAMES.globex]);
+    expect(result.total).toBe(2);
     // The headline already gives the count, so the summary keeps only what it adds.
     expect(result.summary).toBe("Most overdue: Bramblewick Consulting, 12 days.");
     expect(result.chips.map((c) => c.label)).toContain("Overdue");
     expect(await turnsOf()).toEqual([
-      { id: result.turnId, question: "Who's overdue?", reply: OVERDUE_LINE, status: "ANSWERED", error: null, shown: [p.id.bramble, p.id.globex, p.id.aperture], threadId: result.threadId },
+      { id: result.turnId, question: "Who's overdue?", reply: OVERDUE_LINE, status: "ANSWERED", error: null, shown: [p.id.bramble, p.id.globex], threadId: result.threadId },
     ]);
     // The row's data is never stored: only ids.
     expect(JSON.stringify(await turnsOf())).not.toContain("days overdue");
@@ -295,7 +297,7 @@ describe("the model's answer is checked by code", () => {
     const result = ok(await askCopilot(OFFICER, { threadId: null, question: "overdue aerospace companies" }));
     expect(result.filter?.industry).toBeNull();
     expect(result.notes).toEqual(["Coppice couldn't match that industry, so the list isn't filtered by it."]);
-    expect(names(result)).toEqual([NAMES.bramble, NAMES.globex, NAMES.aperture]);
+    expect(names(result)).toEqual([NAMES.bramble, NAMES.globex]);
   });
 
   it("matches an industry without regard to case", async () => {
@@ -553,10 +555,10 @@ describe("starter chips make no AI call", () => {
     fakeGemini();
   });
 
-  it("Who's overdue? lists the companies whose date has arrived", async () => {
+  it("Who's overdue? lists the companies whose date has passed, not the one due today", async () => {
     const result = ok(await runStarter(OFFICER, { threadId: null, starter: "overdue" }));
     expect(result).toMatchObject({ view: "companies", question: "Who's overdue?" });
-    expect(names(result)).toEqual([NAMES.bramble, NAMES.globex, NAMES.aperture]);
+    expect(names(result)).toEqual([NAMES.bramble, NAMES.globex]);
   });
 
   it("Plan my 30 minutes plans six companies' worth, at most", async () => {
@@ -611,20 +613,20 @@ describe("Show again and chip edits run the stored intent fresh", () => {
     await withTenant(OWNER, (tx) => tx.company.update({ where: { id: p.id.globex }, data: { archivedAt: new Date() } }));
     const again = ok(await rerunTurn(OFFICER, first.turnId));
     expect(names(first)).toContain(NAMES.globex);
-    expect(names(again)).toEqual([NAMES.bramble, NAMES.aperture]);
+    expect(names(again)).toEqual([NAMES.bramble]);
     expect(again).toMatchObject({ turnId: first.turnId, threadId: first.threadId, question: "Who's overdue?" });
     expect(calls).toHaveLength(0);
   });
 
   it("a chip edit runs the new filter and saves it, so the next question builds on what is on screen", async () => {
     const first = ok(await runStarter(OFFICER, { threadId: null, starter: "overdue" }));
-    const edited = ok(await rerunTurn(OFFICER, first.turnId, { ...DEFAULT_FILTER, due: "overdue", claim: "free" }));
-    expect(names(edited)).toEqual([NAMES.aperture]);
-    expect(edited.chips.map((c) => c.label)).toContain("Free to claim");
-    expect((await turnsOf())[0].shown).toEqual([p.id.aperture]);
+    const edited = ok(await rerunTurn(OFFICER, first.turnId, { ...DEFAULT_FILTER, due: "overdue", claim: "mine" }));
+    expect(names(edited)).toEqual([NAMES.bramble]);
+    expect(edited.chips.map((c) => c.label)).toContain("Held by me");
+    expect((await turnsOf())[0].shown).toEqual([p.id.bramble]);
     const reopened = await openThread(OFFICER, first.threadId);
-    expect(reopened.latest?.filter).toMatchObject({ due: "overdue", claim: "free" });
-    expect(names(reopened.latest as CopilotAnswer)).toEqual([NAMES.aperture]);
+    expect(reopened.latest?.filter).toMatchObject({ due: "overdue", claim: "mine" });
+    expect(names(reopened.latest as CopilotAnswer)).toEqual([NAMES.bramble]);
   });
 
   it("an edited filter is checked like the model's: an unknown industry is dropped", async () => {
