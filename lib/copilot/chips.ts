@@ -16,7 +16,12 @@ export type FilterChip = {
 
 const SORT_LABELS: Record<CopilotFilter["sort"], string> = { most_overdue: "most overdue", name: "name", recently_contacted: "recently contacted" };
 const DUE_LABELS: Record<Exclude<CopilotFilter["due"], "any">, string> = { overdue: "Overdue", due_this_week: "Due this week", no_date: "No follow-up date" };
-const CLAIM_LABELS: Record<Exclude<CopilotFilter["claim"], "any">, string> = { mine: "Held by me", free: "Free to claim", held_by_others: "Held by others" };
+const CLAIM_LABELS: Record<Exclude<CopilotFilter["claim"], "any">, string> = {
+  mine: "Held by me",
+  free: "Free to claim",
+  held_by_others: "Held by others",
+  ending: "Claim ends this week",
+};
 
 export function filterChips(filter: CopilotFilter): FilterChip[] {
   const chips: FilterChip[] = [
@@ -26,6 +31,7 @@ export function filterChips(filter: CopilotFilter): FilterChip[] {
   ];
   if (filter.due !== "any") chips.push({ key: "due", label: DUE_LABELS[filter.due], removable: true });
   if (filter.claim !== "any") chips.push({ key: "claim", label: CLAIM_LABELS[filter.claim], removable: true });
+  if (filter.heldBy) chips.push({ key: "heldBy", label: `Held by ${filter.heldBy}`, removable: true });
   if (filter.industry) chips.push({ key: "industry", label: `Industry: ${filter.industry}`, removable: true });
   if (filter.neverContacted) chips.push({ key: "neverContacted", label: "Never contacted", removable: true });
   if (filter.nameOrSite) chips.push({ key: "nameOrSite", label: `Name or website has "${filter.nameOrSite}"`, removable: true });

@@ -37,7 +37,7 @@ function claimTail(rows: readonly CopilotRow[], total: number): string {
 }
 
 export function listHeadline(filter: CopilotFilter, rows: readonly CopilotRow[], total: number): string {
-  if (total === 0) return "Nothing matches that right now.";
+  if (total === 0) return filter.claim === "ending" && !filter.heldBy ? "No claim ends within a week right now." : "Nothing matches that right now.";
   const one = total === 1;
   const n = (plural: string, singular: string) => (one ? singular : plural);
   let subject = one ? "1 company" : `${formatCount(total)} companies`;
@@ -55,9 +55,13 @@ export function listHeadline(filter: CopilotFilter, rows: readonly CopilotRow[],
   if (filter.claim === "mine") clauses.push(n("are yours", "is yours"));
   else if (filter.claim === "free") clauses.push(n("are free to claim", "is free to claim"));
   else if (filter.claim === "held_by_others") clauses.push(n("are held by someone else", "is held by someone else"));
+  else if (filter.claim === "ending") clauses.push(n("have a claim that ends within a week", "has a claim that ends within a week"));
+  if (filter.heldBy) clauses.push(`${n("are", "is")} held by ${filter.heldBy}`);
 
   const body = clauses.length > 0 ? `${subject} ${joinAnd(clauses)}` : `${subject} match`.replace(/^1 company match$/, "1 company matches");
-  return `${body}${filter.claim === "any" ? claimTail(rows, total) : ""}.`;
+  // Who may claim a company that already committed or declined doesn't matter, so no tail for those.
+  const closed = filter.stages.length > 0 && filter.stages.every((s) => s === "COMMITTED" || s === "DECLINED");
+  return `${body}${filter.claim === "any" && !filter.heldBy && !closed ? claimTail(rows, total) : ""}.`;
 }
 
 const DAY_MS = 86_400_000;

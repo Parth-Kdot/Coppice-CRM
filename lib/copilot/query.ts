@@ -2,7 +2,7 @@ import type { Stage } from "@/generated/prisma/enums";
 import type { Prisma } from "@/generated/prisma/client";
 import type { Membership } from "@/lib/authz";
 import { literal } from "@/lib/board";
-import { claimState, dbNow, dbToday, heldBy, notHeldByOthers, type ClaimState } from "@/lib/claims";
+import { claimEndingBefore, claimEndingFirst, claimState, dbNow, dbToday, heldBy, heldByNamed, notHeldByOthers, type ClaimState } from "@/lib/claims";
 import { addDays, daysBetween, day, localMidnight, overdueText } from "@/lib/dates";
 import { withTenant } from "@/lib/db";
 import { nextBestMove, type CompanyState, type NextMove } from "@/lib/copilot/moves";
@@ -124,6 +124,7 @@ export function filterClauses(filter: FilterPieces, member: Membership, now: Dat
   if (filter.claim === "mine") all.push(heldBy(member.userId, now));
   if (filter.claim === "free") all.push(notHeldByOthers(NOBODY, now));
   if (filter.claim === "held_by_others") all.push({ NOT: notHeldByOthers(member.userId, now) });
+  if (filter.claim === "ending") all.push(claimEndingBefore(now, new Date(now.getTime() + WEEK_DAYS * 86_400_000)));
   if (filter.neverContacted) all.push({ lastContactedAt: null, outreach: { none: {} } });
   if (filter.notesMention) {
     const contains = { contains: literal(filter.notesMention), mode: "insensitive" } as const;
@@ -142,6 +143,7 @@ export function filterWhere(filter: CopilotFilter, member: Membership, now: Date
     const contains = { contains: literal(filter.nameOrSite), mode: "insensitive" } as const;
     all.push({ OR: [{ name: contains }, { website: contains }] });
   }
+  if (filter.heldBy) all.push(heldByNamed(literal(filter.heldBy), now));
   return { AND: all };
 }
 
@@ -171,7 +173,9 @@ export async function runFilter(member: Membership, filter: CopilotFilter, now?:
   const today = await dbToday();
   const where = filterWhere(filter, member, at, today);
   const { sources, total } = await withTenant(member, async (tx) => {
-    const sources = await tx.company.findMany({ where, select: ROW, orderBy: ORDER[filter.sort], take: COPILOT_ROWS });
+    // Claims that end soon are listed soonest first, whatever the sort says: that is the question.
+    const orderBy = filter.claim === "ending" ? [claimEndingFirst, ...ORDER[filter.sort]] : ORDER[filter.sort];
+    const sources = await tx.company.findMany({ where, select: ROW, orderBy, take: COPILOT_ROWS });
     // A count is only asked for when the page came back full; otherwise the rows are all of them.
     const total = sources.length < COPILOT_ROWS ? sources.length : await tx.company.count({ where });
     return { sources, total };

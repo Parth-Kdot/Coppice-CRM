@@ -284,11 +284,12 @@ describe("filter chips", () => {
       { key: "sort", label: "Sorted by most overdue", removable: false },
     ]);
     expect(
-      filterChips({ stages: ["CONTACTED", "IN_CONVERSATION"], industry: "Technology", due: "overdue", claim: "mine", neverContacted: true, nameOrSite: "acme", notesMention: "zebra", sort: "name" }).map((c) => c.label),
+      filterChips({ stages: ["CONTACTED", "IN_CONVERSATION"], industry: "Technology", due: "overdue", claim: "mine", neverContacted: true, nameOrSite: "acme", notesMention: "zebra", sort: "name", heldBy: "Riley" }).map((c) => c.label),
     ).toEqual([
       "Stage: Contacted, In conversation",
       "Overdue",
       "Held by me",
+      "Held by Riley",
       "Industry: Technology",
       "Never contacted",
       'Name or website has "acme"',

@@ -37,6 +37,8 @@ export type ViewParts = {
   applyAll: boolean;
   // The view is "none": show the reply and the starter chips.
   showStarters: boolean;
+  // For a "none" answer: questions Coppice can answer from the outreach log, to ask with one press.
+  suggestions: string[];
 };
 
 export type BuiltView = {
@@ -49,6 +51,10 @@ export type BuiltView = {
 };
 
 const MANY_REPLY = "Several companies match that name.";
+
+// What a "none" answer offers instead: three questions the outreach log does answer, worded the way
+// the demo's script and the model both read well.
+export const SUGGESTED_QUESTIONS = ["Who should I email today?", "Who is still waiting on a reply?", "Which template gets the most replies?"] as const;
 const NOT_FOUND_REPLY = "We couldn't find a company with that name here.";
 
 export async function buildView(member: Membership, input: StoredIntent, notes: string[], now: Date): Promise<BuiltView> {
@@ -135,6 +141,7 @@ export async function buildView(member: Membership, input: StoredIntent, notes: 
       cards,
       applyAll: cards.length >= 2 && cards.every((c) => c.type === "SET_FOLLOW_UP"),
       showStarters: intent.view === "none",
+      suggestions: intent.view === "none" ? [...SUGGESTED_QUESTIONS] : [],
     },
   };
 }

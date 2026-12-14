@@ -11,7 +11,7 @@ import { DEMO_FACTS } from "@/lib/demo/sponsors";
 import { PLANTED_CLAIM } from "@/lib/demo/scripts/draft";
 import { listActivity } from "@/lib/mcp/activity-list";
 import { DEMO_AI_MESSAGE, SCRIPTED_MODEL } from "@/lib/demo/scripted-ai";
-import { scriptedCopilot } from "@/lib/demo/scripts/copilot";
+import { CANT_ANSWER_MONEY, scriptedCopilot } from "@/lib/demo/scripts/copilot";
 import { scriptedScorecard, scriptedWeeklyBrief } from "@/lib/demo/scripts/narrative";
 import { draftEmail } from "@/lib/drafts";
 import { requestBrief } from "@/lib/research/brief";
@@ -138,6 +138,89 @@ describe("scripted AI in the demo workspace", () => {
     expect(scriptedCopilot({ ...input, question: "what's due this week" }).filter?.due).toBe("due_this_week");
     expect(scriptedCopilot({ ...input, question: "how do I release a company?" }).guideTopics).toContain("release");
     expect(scriptedCopilot({ ...input, question: "hello there" }).view).toBe("none");
+  });
+
+  it("answers common questions with their own intents, and money questions honestly", () => {
+    const input = {
+      industries: ["Battery cells", "Software"],
+      shown: [],
+      guideIds: ["claims", "release", "templates-stats"],
+      companies: [
+        { id: "c1", name: "Voltline Motors" },
+        { id: "c2", name: "Brightcell Batteries" },
+        { id: "c3", name: "Brightcell Batteries Inc" },
+        { id: "c4", name: "Pitlane Parts Co" },
+      ],
+      people: [
+        { id: "u1", name: "Taylor Brooks" },
+        { id: "u2", name: "Riley Chen" },
+        { id: "u3", name: "Jordan Alvarez" },
+      ],
+    };
+    const ask = (question: string) => scriptedCopilot({ ...input, question });
+    // Nothing in the log records money: an honest sentence, never a list of companies.
+    for (const question of ["Which sponsors gave us the most money last year?", "How much did Voltline pay?", "What's our total budget?", "Tell me a joke"]) {
+      const answer = ask(question);
+      expect(answer.view, question).toBe("none");
+      expect(answer.filter, question).toBeNull();
+    }
+    expect(ask("Which sponsors gave us the most money last year?").reply).toBe(CANT_ANSWER_MONEY);
+    // A question the script doesn't understand is not answered with the default list either.
+    expect(ask("Is the club doing well?").view).toBe("none");
+    expect(ask("What is the meaning of all this?").view).toBe("none");
+    // What to do now is a plan.
+    for (const question of ["Who should I email today?", "What should I do today?", "What should I work on first?"]) expect(ask(question).view, question).toBe("plan");
+    // Replies, and the ones still waiting on one.
+    expect(ask("Who has replied?").filter?.stages).toEqual(["REPLIED", "IN_CONVERSATION"]);
+    expect(ask("Who is waiting on a reply?").filter?.stages).toEqual(["CONTACTED"]);
+    expect(ask("Which companies haven't replied yet?").filter?.stages).toEqual(["CONTACTED"]);
+    // Commitments, newest first.
+    for (const question of ["Who committed?", "Who are our sponsors this year?"]) {
+      expect(ask(question).filter, question).toMatchObject({ stages: ["COMMITTED"], sort: "recently_contacted" });
+    }
+    expect(ask("Show me fresh leads").filter?.neverContacted).toBe(true);
+    // A company named anywhere in the workspace, by its full name or a word only it starts with.
+    expect(ask("How is Voltline Motors doing?")).toMatchObject({ view: "company", company: { id: null, name: "Voltline Motors" } });
+    expect(ask("what's the latest on voltline")).toMatchObject({ view: "company", company: { name: "Voltline Motors" } });
+    expect(ask("Brightcell Batteries Inc")).toMatchObject({ view: "company", company: { name: "Brightcell Batteries Inc" } });
+    // Two companies share "Brightcell": a name to look up, which lists both.
+    expect(ask("tell me about brightcell")).toMatchObject({ view: "company", company: { name: "brightcell" } });
+    // Templates that work best are the numbers, not the guide.
+    expect(ask("What templates work best?").view).toBe("stats");
+    expect(ask("Which template gets the most replies?").view).toBe("stats");
+    // Claims that run out soon, and one teammate's companies.
+    expect(ask("Whose claims are expiring?").filter?.claim).toBe("ending");
+    expect(ask("Which claims run out this week?").filter).toMatchObject({ claim: "ending", due: "any" });
+    expect(ask("What does Riley have?").filter?.heldBy).toBe("Riley");
+    expect(ask("Jordan's claims").filter?.heldBy).toBe("Jordan");
+    expect(ask("What does Priya have?")).toMatchObject({ view: "none", filter: null });
+    expect(ask("what do I have?").filter?.claim).toBe("mine");
+  });
+
+  it("runs the new intents against the demo's own data", async () => {
+    const asked = async (question: string) => {
+      const result = await askCopilot(owner, { threadId: null, question });
+      if (!result.ok) throw new Error(result.error);
+      return result.data;
+    };
+    const money = await asked("Which sponsors gave us the most money last year?");
+    expect(money).toMatchObject({ view: "none", rows: [], total: 0 });
+    expect(money.reply).toBe(CANT_ANSWER_MONEY);
+    expect(money.suggestions).toHaveLength(3);
+    const riley = await asked("What does Riley have?");
+    expect(riley.view).toBe("companies");
+    expect(riley.total).toBeGreaterThan(0);
+    expect(riley.rows.every((r) => r.claim.holderName?.startsWith("Riley"))).toBe(true);
+    expect(riley.chips.map((c) => c.label)).toContain("Held by Riley");
+    const today = await asked("Who should I email today?");
+    expect(today.view).toBe("plan");
+    expect(today.rows.length).toBeGreaterThan(0);
+    const waiting = await asked("Who is waiting on a reply?");
+    expect(waiting.rows.every((r) => r.stage === "CONTACTED")).toBe(true);
+    const named = await asked("How is Voltline Motors doing?");
+    expect(named.view).toBe("company");
+    expect(named.company?.name).toBe("Voltline Motors");
+    expect(calls).toHaveLength(0);
   });
 
   it("builds Time Capsule cards from each company's notes", async () => {

@@ -3,7 +3,7 @@ import { GUIDE, guideIndex } from "@/lib/copilot/guide";
 import { DEFAULT_FILTER, NONE_INTENT, type StoredIntent } from "@/lib/copilot/intent";
 import { ROUTES } from "@/lib/ai/client";
 import { toGroqSchema } from "@/lib/ai/schema";
-import { copilotIntentSchema } from "@/lib/validation";
+import { copilotModelIntentSchema } from "@/lib/validation";
 import { buildPrompt, compactIntent, estimateTokens, PROMPT_LIMITS, SYSTEM, weekdayOf, type PromptInput } from "@/lib/copilot/prompt";
 
 // What Groq is sent for one question: contents, labelling and size. Pure.
@@ -102,6 +102,8 @@ describe("what the prompt holds", () => {
     // the rules say to pick the closest listed name and never to refuse a question about companies.
     expect(SYSTEM).toMatch(/industry: the closest name in the industries list \("tech" means the most technology-like one\), or null/);
     expect(SYSTEM).toMatch(/Never refuse a company question over a word not in a list: pick the closest match/);
+    // Money is not in the log: the model says so instead of listing companies.
+    expect(SYSTEM).toMatch(/none \(off topic, money or amounts, which Coppice doesn't track.*say so in reply, not a list\)/);
   });
 });
 
@@ -203,6 +205,7 @@ describe("size: under about 2,350 tokens a request (system, prompt and schema) h
       nameOrSite: long(100, "n"),
       notesMention: long(100, "m"),
       sort: "recently_contacted",
+      heldBy: long(60, "h"),
     },
     actions: Array.from({ length: 10 }, () => ({ type: "MOVE_STAGE" as const, companyIds: ["cm1"], stage: "COMMITTED" as const, followUpOn: null })),
   });
@@ -219,7 +222,8 @@ describe("size: under about 2,350 tokens a request (system, prompt and schema) h
     const { system, prompt } = buildPrompt(worst());
     // What Groq bills as prompt tokens is the system text, the prompt and the strict JSON schema it is
     // sent. About 3.5 characters a token is a cautious count (English nearer 4, ids and JSON nearer 3).
-    const schema = JSON.stringify(toGroqSchema(copilotIntentSchema));
+    // The schema the model is actually sent (without heldBy, lib/validation.ts).
+    const schema = JSON.stringify(toGroqSchema(copilotModelIntentSchema));
     expect(estimateTokens(system + prompt + schema)).toBeLessThanOrEqual(REQUEST_TOKEN_BUDGET);
     // And with the answer cap on top, one call stays under half of Groq's 8,000 a minute.
     expect(estimateTokens(system + prompt + schema) + (ROUTES.COPILOT as { maxTokens: number }).maxTokens).toBeLessThanOrEqual(4000);

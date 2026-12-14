@@ -43,7 +43,10 @@ export type Turn = {
 const TURN_SELECT = { id: true, question: true, intent: true, reply: true, shown: true, status: true, error: true, createdAt: true } as const;
 
 export function parseIntent(json: unknown): StoredIntent | null {
-  const parsed = copilotIntentSchema.safeParse(json);
+  // Turns saved before the filter had heldBy lack it: read as "nobody named".
+  const filter = json && typeof json === "object" && "filter" in json ? (json as { filter: unknown }).filter : null;
+  const upgraded = filter && typeof filter === "object" && !("heldBy" in filter) ? { ...(json as object), filter: { ...filter, heldBy: null } } : json;
+  const parsed = copilotIntentSchema.safeParse(upgraded);
   return parsed.success ? parsed.data : null;
 }
 

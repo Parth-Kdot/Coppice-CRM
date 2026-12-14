@@ -8,12 +8,14 @@ import {
   followUpOk,
   matchIndustry,
   MAX_ACTION_COMPANIES,
+  NONE_INTENT,
   questionProblem,
   recheckStored,
   replyProblem,
   type CheckContext,
 } from "@/lib/copilot/intent";
-import { copilotFilterSchema, copilotIntentSchema, type CopilotIntent } from "@/lib/validation";
+import { parseIntent } from "@/lib/copilot/memory";
+import { copilotFilterSchema, copilotIntentSchema, copilotModelIntentSchema, fromModelIntent, type CopilotIntent } from "@/lib/validation";
 
 // What code does with the model's intent, one rule at a time. Pure: no database, no AI.
 const TODAY = "2026-11-13";
@@ -404,5 +406,28 @@ describe("the question", () => {
     ["a NUL character", "who\0is", "This text has a character Coppice can't save."],
   ] as const)("%s", ([, question, problem]) => {
     expect(questionProblem(question)).toBe(problem);
+  });
+});
+
+describe("questions the outreach log can't answer", () => {
+  it("falls back to an honest sentence, never a list", () => {
+    expect(CODE_REPLIES.none).toMatch(/^I can't answer that from your outreach log\./);
+    expect(CODE_REPLIES.none).not.toMatch(/\p{Nd}/u);
+    // The stock sentence passes its own check, so it survives a reload.
+    expect(replyProblem(CODE_REPLIES.none, "which sponsors gave the most money?")).toBe(false);
+  });
+
+  it("the model's schema leaves out heldBy, which only the screen's own intents use", () => {
+    const sent = JSON.stringify(toGroqSchema(copilotModelIntentSchema));
+    expect(sent).not.toContain("heldBy");
+    expect(fromModelIntent({ ...NONE_INTENT, view: "companies", filter: { ...DEFAULT_FILTER } }).filter?.heldBy).toBeNull();
+    // A scripted intent parsed with the full schema keeps its name.
+    expect(fromModelIntent(copilotIntentSchema.parse({ ...NONE_INTENT, view: "companies", filter: { ...DEFAULT_FILTER, heldBy: "Riley" } })).filter?.heldBy).toBe("Riley");
+  });
+
+  it("reads a turn saved before the filter had heldBy", () => {
+    const { heldBy: _unused, ...old } = DEFAULT_FILTER;
+    void _unused;
+    expect(parseIntent({ ...NONE_INTENT, view: "companies", filter: { ...old, due: "overdue" } })?.filter).toEqual({ ...DEFAULT_FILTER, due: "overdue" });
   });
 });

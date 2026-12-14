@@ -94,6 +94,15 @@ export function claimView(claim: { claimedById: string | null; claimExpiresAt: D
 // Query filters for "who holds it", so claim rules stay in this file. `now` comes from dbNow().
 // Companies this person holds with a claim that hasn't expired:
 export const heldBy = (userId: string, now: Date): Prisma.CompanyWhereInput => ({ claimedById: userId, claimExpiresAt: { gt: now } });
+// Companies held right now by a member whose name contains `name` ("Riley" finds Riley Chen):
+export const heldByNamed = (name: string, now: Date): Prisma.CompanyWhereInput => ({
+  claimedBy: { name: { contains: name, mode: "insensitive" } },
+  claimExpiresAt: { gt: now },
+});
+// Companies whose live claim ends after `now` and before `until`, whoever holds it:
+export const claimEndingBefore = (now: Date, until: Date): Prisma.CompanyWhereInput => ({ claimedById: { not: null }, claimExpiresAt: { gt: now, lt: until } });
+// The claim that ends soonest first.
+export const claimEndingFirst: Prisma.CompanyOrderByWithRelationInput = { claimExpiresAt: { sort: "asc", nulls: "last" } };
 // Companies nobody else holds right now (free, expired, or held by this person):
 // Holder's newest claim first: a claim's end moves forward with each claim and log. Kept here so
 // claim fields are only ever named in this file.

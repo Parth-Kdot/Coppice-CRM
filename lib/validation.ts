@@ -1041,11 +1041,12 @@ export const setFollowUpSchema = companyRefSchema.extend({ followUpOn: z.iso.dat
 
 export const COPILOT_QUESTION_MAX = 500;
 // The four starter chips (lib/copilot/starters.ts). Each is a fixed intent and makes no AI call.
-export const COPILOT_STARTERS = ["overdue", "plan", "claims", "how-claims-work"] as const;
+export const COPILOT_STARTERS = ["overdue", "plan", "claims", "replied", "fresh", "week", "templates", "how-claims-work"] as const;
 export const COPILOT_VIEWS = ["companies", "company", "plan", "stats", "guide", "none"] as const;
 export const COPILOT_ACTION_TYPES = ["CLAIM", "RELEASE", "LOG", "MOVE_STAGE", "SET_FOLLOW_UP"] as const;
 export const COPILOT_DUE = ["overdue", "due_this_week", "no_date", "any"] as const;
-export const COPILOT_CLAIMS = ["mine", "free", "held_by_others", "any"] as const;
+// "ending" is any live claim that ends within the next week, whoever holds it.
+export const COPILOT_CLAIMS = ["mine", "free", "held_by_others", "ending", "any"] as const;
 export const COPILOT_SORTS = ["most_overdue", "name", "recently_contacted"] as const;
 
 // What the model's intent says to look for among the companies. Also what a person's chip edit
@@ -1061,6 +1062,9 @@ export const copilotFilterSchema = z.object({
   nameOrSite: clamped(100).nullable(),
   notesMention: clamped(100).nullable(),
   sort: z.enum(COPILOT_SORTS),
+  // A teammate's name ("Riley"): companies that person holds right now. Matched by code against the
+  // workspace's members (lib/copilot/query.ts), never trusted as an id.
+  heldBy: clamped(60).nullable(),
 });
 export type CopilotFilter = z.infer<typeof copilotFilterSchema>;
 
@@ -1085,6 +1089,17 @@ export const copilotIntentSchema = z.object({
   actions: z.array(copilotActionSchema),
 });
 export type CopilotIntent = z.infer<typeof copilotIntentSchema>;
+// What the model itself is sent and answers with: the intent without filter.heldBy, which only the
+// screen's own intents use (the demo's scripted answers). Each schema field costs prompt tokens
+// against Groq's per-minute limit (tests/copilot-prompt.test.ts holds the request to its budget).
+export const copilotModelIntentSchema = copilotIntentSchema.extend({ filter: copilotFilterSchema.omit({ heldBy: true }).nullable() });
+export type CopilotModelIntent = z.infer<typeof copilotModelIntentSchema>;
+// A model's intent as the full intent: nobody named. (A scripted demo intent, parsed with the full
+// schema, keeps the name it has.)
+export const fromModelIntent = (raw: CopilotModelIntent): CopilotIntent => ({
+  ...raw,
+  filter: raw.filter ? { ...raw.filter, heldBy: (raw.filter as Partial<CopilotFilter>).heldBy ?? null } : null,
+});
 
 const copilotQuestion = z
   .string()
@@ -1101,7 +1116,7 @@ export const copilotStarterSchema = z.object({ workspaceId: id, threadId: id.nul
 export const rerunTurnSchema = z.object({ workspaceId: id, turnId: id, filter: copilotFilterSchema.nullable() });
 export const openThreadSchema = z.object({ workspaceId: id, threadId: id.nullable() });
 // Taking one chip off a list: the filter as the screen shows it and the field to put back to its default.
-export const COPILOT_FILTER_KEYS = ["stages", "industry", "due", "claim", "neverContacted", "nameOrSite", "notesMention", "sort"] as const;
+export const COPILOT_FILTER_KEYS = ["stages", "industry", "due", "claim", "neverContacted", "nameOrSite", "notesMention", "sort", "heldBy"] as const;
 export const copilotChipSchema = z.object({ workspaceId: id, turnId: id, filter: copilotFilterSchema, remove: z.enum(COPILOT_FILTER_KEYS) });
 // A next-move chip: the card for one action on one company, checked against the company as it is now.
 export const copilotMoveSchema = z.object({

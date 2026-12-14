@@ -391,7 +391,7 @@ describe("when the call can't be made or fails", () => {
     fakeGemini();
     expect(await ask()).toEqual({ ok: false, error: COPILOT_NOT_CONFIGURED, retryable: false, rateLimited: false, threadId: null, turnId: null });
     expect(COPILOT_NOT_CONFIGURED).not.toMatch(/GROQ_API_KEY/);
-    expect(COPILOT_NOT_CONFIGURED).toContain("starter chips still work");
+    expect(COPILOT_NOT_CONFIGURED).toContain("starter questions still work");
     expect(calls).toHaveLength(0);
     expect(await turnsOf()).toEqual([]);
     expect(await aiRuns()).toEqual([]);
