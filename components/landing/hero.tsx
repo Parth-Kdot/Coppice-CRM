@@ -6,20 +6,17 @@ import { SHOOTS_THREE, Stool } from "../brand/stool";
 import { HERO } from "./copy";
 import type { Visitor } from "./landing";
 import { DemoVideo } from "./demo-video";
-import type { MiniRow } from "./mini-data";
-import { MiniQueue } from "./mini-queue";
 import { MOTION_OK, setupGsap } from "./motion";
 
 // The hero: the headline and the main button are on the page from the first paint. The engraved
 // stool beside them draws itself once in about two seconds (the stump strokes in, three shoots
-// grow, leaves open along the stems) and then stays. On the right, the product in its finished
-// state: a queue made of made-up rows (the window's own title says it is an example), cropped to
-// its first few rows and fading into the paper. Under it sits whatever the page passes in (the
-// schools strip), so the whole first screen fits without scrolling.
+// grow, leaves open along the stems) and then stays. On the right, the launch video as a large
+// poster (a still of the demo workspace's queue) that opens the player. Under it sits whatever the
+// page passes in (the assistants and schools strip), so the whole first screen fits without scrolling.
 //
 // The buttons follow who is visiting: a stranger gets sign-in and the demo, someone already in a
 // demo copy gets sign-in and a way back to it, and a signed-in member gets their workspaces.
-export function Hero({ visitor, demoBusy = false, miniRows, children }: { visitor: Visitor; demoBusy?: boolean; miniRows: MiniRow[]; children?: ReactNode }) {
+export function Hero({ visitor, demoBusy = false, children }: { visitor: Visitor; demoBusy?: boolean; children?: ReactNode }) {
   const root = useRef<HTMLElement>(null);
   const stool = useRef<SVGSVGElement>(null);
 
@@ -103,17 +100,10 @@ export function Hero({ visitor, demoBusy = false, miniRows, children }: { visito
                 {HERO.demoBusy}
               </p>
             )}
-            <div className="ld-cta-more">
-              <DemoVideo />
-            </div>
           </div>
         </div>
         <div className="ld-hero-side">
-          <figure className="ld-hero-window" aria-label={HERO.exampleLabel}>
-            <div className="ldm-wrap">
-              <MiniQueue rows={miniRows} />
-            </div>
-          </figure>
+          <DemoVideo />
           {children}
         </div>
       </div>

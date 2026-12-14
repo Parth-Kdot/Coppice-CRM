@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useTransition, type DragEvent } from "react";
 import { fileProblem } from "@/lib/csv-file";
+import { SAMPLE_COUNT, SAMPLE_CSV, SAMPLE_FILE_NAME } from "@/lib/import-sample";
 import { DuplicateGroups, groupHeadingId } from "@/components/importer/duplicates";
 import { ImportDone, type Done } from "@/components/importer/result";
 import { SampleRows } from "@/components/importer/sample";
@@ -29,10 +30,16 @@ import "@/components/ledger/import.css";
 
 type Props = {
   workspaceId: string;
+  // A demo copy: only the sample sheet can be imported (the actions refuse any other file).
+  demo?: boolean;
+  // Opened from "Try it with sample companies" (?sample=1): the sample sheet is loaded at once.
+  startWithSample?: boolean;
   preview: (prev: ActionResult<ImportPreview> | null, form: FormData) => Promise<ActionResult<ImportPreview>>;
   run: (prev: ActionResult<ImportResult> | null, form: FormData) => Promise<ActionResult<ImportResult>>;
   // Smart import, offered only while AI is on for the workspace.
   smart?: SmartActions;
+  // "Remove the sample companies" on the result screen, after the sample sheet was imported.
+  removeSamples?: (workspaceId: string) => Promise<ActionResult<{ archived: number; kept: number }>>;
 };
 
 // A problem the server reported (a refusal) reads as is; one it couldn't answer (the network, a
@@ -46,7 +53,7 @@ const UNREACHABLE = "Coppice couldn't check the file just now. Try again.";
 //
 // Each chosen file gets a generation number. A preview, a Smart import suggestion or a reading
 // chunk that comes back for an older file is dropped, so the page never mixes two files.
-export function CsvImporter({ workspaceId, preview, run, smart }: Props) {
+export function CsvImporter({ workspaceId, preview, run, smart, demo = false, startWithSample = false, removeSamples }: Props) {
   const notify = useNotify();
   const [file, setFile] = useState<File | null>(null);
   const [view, setView] = useState<ImportPreview | null>(null);
@@ -74,10 +81,13 @@ export function CsvImporter({ workspaceId, preview, run, smart }: Props) {
   // What the review looked like at the last render, so a new preview can keep its decisions.
   const latest = useRef<{ groups: ReviewGroup[]; skips: Set<number>; confirmed: Set<string> }>({ groups: [], skips: new Set(), confirmed: new Set() });
 
+  // The sample sheet's File, made once: sent with sample=1, so the server reads its own copy.
+  const [sampleFile] = useState(() => new File([SAMPLE_CSV], SAMPLE_FILE_NAME, { type: "text/csv" }));
   const send = (chosen: File, fields: Record<string, string>) => {
     const form = new FormData();
     form.set("workspaceId", workspaceId);
     form.set("file", chosen);
+    if (chosen === sampleFile) form.set("sample", "1");
     for (const [key, value] of Object.entries(fields)) form.set(key, value);
     return form;
   };
@@ -213,6 +223,16 @@ export function CsvImporter({ workspaceId, preview, run, smart }: Props) {
   };
 
   const busy = pending || smartState.busy;
+  // Opened from "Try it with sample companies": the sample sheet goes straight into the review.
+  const sampleStarted = useRef(false);
+  useEffect(() => {
+    if (!startWithSample || sampleStarted.current) return;
+    sampleStarted.current = true;
+    pick(sampleFile);
+    // Once, on the first render only; pick is a fresh function every render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [startWithSample, sampleFile]);
+  const usingSample = file === sampleFile;
   // The drop zone (and the input in it) gives way to the review, or the review to the drop zone:
   // focus that fell to <body> goes to the file input, so the keyboard carries on from there.
   // Not on the first load, though: the page opens with nothing focused, so "Choose a CSV file"
@@ -248,6 +268,8 @@ export function CsvImporter({ workspaceId, preview, run, smart }: Props) {
 
   const importNow = (chosen: File, shown: ImportPreview) => {
     const at = gens.current();
+    // Said the same way as the summary bar: "1 skipped as duplicates" there is "Skipped as duplicates 1" after.
+    const skipsAreDuplicates = skips.size > 0 && [...skips].every((row) => groups.some((g) => g.rows.some((r) => r.row === row)));
     startTransition(async () => {
       setImportError(null);
       const fields = { mapping: JSON.stringify({ ...shown.mapping, followUpDays: followUpDays(shown.mapping) }), skip: JSON.stringify([...skips]), seen: JSON.stringify(shown.seen) };
@@ -272,11 +294,17 @@ export function CsvImporter({ workspaceId, preview, run, smart }: Props) {
         focusSoon(`#${CSS.escape(errorId)}`);
         return;
       }
-      // The preview's stage counts are for every importable row; they describe the import only
-      // when nothing was skipped or refused since.
-      const stageTotal = Object.values(shown.stageCounts).reduce((a, b) => a + (b ?? 0), 0);
-      const stages = stageTotal > 0 && stageTotal === res.data.imported ? shown.stageCounts : undefined;
-      setResult({ data: res.data, ...names, file: chosen, stages, followUpDays: followUpDays(shown.mapping) });
+      // The stages come from the import itself (the rows it wrote), never from the preview, whose
+      // counts include the rows skipped as duplicates.
+      setResult({
+        data: res.data,
+        ...names,
+        file: chosen,
+        stages: res.data.stages,
+        followUpDays: followUpDays(shown.mapping),
+        skippedAsDuplicates: skipsAreDuplicates,
+        sample: chosen === sampleFile,
+      });
       gens.next();
       fileNow.current = null;
       setView(null);
@@ -310,6 +338,7 @@ export function CsvImporter({ workspaceId, preview, run, smart }: Props) {
         <ImportDone
           workspaceId={workspaceId}
           result={result}
+          removeSamples={removeSamples}
           again={() => {
             setResult(null);
             focusSoon(`#${CSS.escape(inputId)}`);
@@ -342,7 +371,9 @@ export function CsvImporter({ workspaceId, preview, run, smart }: Props) {
           <ImportIcon size={28} className="lg-dropzone-icon" />
           <p className="lg-dropzone-text">
             {pending && file ? (
-              <span role="status">Reading {file.name}...</span>
+              <span role="status">Reading {usingSample ? "the sample sheet" : file.name}...</span>
+            ) : demo ? (
+              <span className="lg-dropwords-demo">Try the import with a sample sheet of {SAMPLE_COUNT} made-up companies.</span>
             ) : (
               <>
                 {/* A touch screen has nothing to drop from: only the button shows there (import.css). */}
@@ -356,6 +387,18 @@ export function CsvImporter({ workspaceId, preview, run, smart }: Props) {
               </>
             )}
           </p>
+          {!(pending && file) && (
+            <div className="lg-dropzone-sample" data-demo={demo || undefined}>
+              <button type="button" className={`lg-btn${demo ? " lg-btn-primary" : ""}`} disabled={busy} onClick={() => pick(sampleFile)} data-tour="import-sample">
+                Use a sample sheet
+              </button>
+              <p className="lg-hint">
+                {demo
+                  ? "You'll check the columns, see what the review catches and import, like with your own file. Importing your own sheet works once you sign in with Google."
+                  : `No sheet to hand? Try it with ${SAMPLE_COUNT} made-up companies, marked as samples. You can remove them in one step later.`}
+              </p>
+            </div>
+          )}
           {smart && !(pending && file) && (
             <p className="lg-hint lg-dropzone-hint">Messy notes or a status column? Smart import can read them once you choose a file.</p>
           )}
@@ -366,7 +409,7 @@ export function CsvImporter({ workspaceId, preview, run, smart }: Props) {
             </button>
           )}
         </div>
-        <PasteBox disabled={busy} onUse={(text) => pick(new File([text], "pasted-from-sheets.csv", { type: "text/csv" }))} />
+        {!demo && <PasteBox disabled={busy} onUse={(text) => pick(new File([text], "pasted-from-sheets.csv", { type: "text/csv" }))} />}
         <Disclosure variant="inline" summary="How to export from Sheets or Excel" className="mt-3">
           <ul className="lg-howto">
             <li>Google Sheets: File, Download, Comma-separated values (.csv).</li>
@@ -406,16 +449,20 @@ export function CsvImporter({ workspaceId, preview, run, smart }: Props) {
             {validRows === 1 ? "This row is already in Coppice." : `All ${validRows.toLocaleString("en-US")} rows are already in Coppice.`}
           </h2>
           <p className="lg-hint lg-wrap-any">
-            Nothing new to add from <strong>{file.name}</strong>. Each row matches a company you already have, so importing it again would only make duplicates.
+            Nothing new to add from <strong>{usingSample ? "the sample sheet" : file.name}</strong>. Each row matches a company you already have, so importing it again would only make duplicates.
           </p>
           <div className="lg-impnothing-actions">
             <a href={`/${workspaceId}/board`} className="lg-btn lg-btn-primary">
               Open the board
             </a>
-            {input}
-            <label htmlFor={inputId} className="lg-btn">
-              Choose another file
-            </label>
+            {!demo && (
+              <>
+                {input}
+                <label htmlFor={inputId} className="lg-btn">
+                  Choose another file
+                </label>
+              </>
+            )}
             <button type="button" className="lg-linkbtn" onClick={() => setReviewAnyway(true)}>
               Review the rows anyway
             </button>
@@ -430,7 +477,7 @@ export function CsvImporter({ workspaceId, preview, run, smart }: Props) {
       <ImportSummary
         importing={importing}
         skipping={skips.size}
-        skippingDuplicates={[...skips].every((row) => groups.some((g) => g.rows.some((r) => r.row === row)))}
+        skippingDuplicates={skips.size > 0 && [...skips].every((row) => groups.some((g) => g.rows.some((r) => r.row === row)))}
         toReview={open.length}
         undecidedSkips={undecidedSkips}
         errored={view.errors.length}
@@ -485,11 +532,16 @@ export function CsvImporter({ workspaceId, preview, run, smart }: Props) {
           <div className="lg-filerow">
             <span className="lg-filename lg-wrap-any">
               <strong>{file.name}</strong> · {view.rowCount.toLocaleString("en-US")} {view.rowCount === 1 ? "row" : "rows"}
+              {usingSample && <span className="lg-tag lg-sampletag">Sample</span>}
             </span>
-            {input}
-            <label htmlFor={inputId} className="lg-linkbtn lg-filelabel">
-              Choose another file
-            </label>
+            {!demo && (
+              <>
+                {input}
+                <label htmlFor={inputId} className="lg-linkbtn lg-filelabel">
+                  Choose another file
+                </label>
+              </>
+            )}
           </div>
           {view.encodingGuess && (
             <p className="lg-impwarn" role="note">

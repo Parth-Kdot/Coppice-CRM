@@ -2,40 +2,37 @@
 
 import { useCallback } from "react";
 import { ErrorLine } from "@/components/ledger/shared";
-import { FailedLine, FilterChips, GuideSections, StarterChips, StatsLines } from "./answer-parts";
+import { FailedLine, FilterChips, GuideSections, StatsLines } from "./answer-parts";
 import { CardList } from "./cards";
 import { CompanyCard } from "./company-card";
 import { RowList } from "./rows";
-import type { ActionCard, Entry, FilterChip, Starter } from "./types";
+import type { ActionCard, Entry, FilterChip } from "./types";
 import { useCardRunner } from "./use-card-runner";
 
 // One question in the thread and what came back for it: the question, one sentence, then (for the
 // turn whose rows are on screen) the filter chips, the code-built summary, the rows or the company
 // or the stats or the guide sections, and the cards to confirm. An older turn is its question, its
 // sentence and its chips, with "Show again" to read it fresh. Nothing here asks the AI anything.
+// The starter questions stay under the thread, by the question box (ask-screen.tsx).
 
 export function Turn({
   entry,
   workspaceId,
   today,
-  starters,
   busy,
   onShowAgain,
   onRemoveChip,
   onRetry,
-  onStarter,
   onCardLeft,
   onChanged,
 }: {
   entry: Entry;
   workspaceId: string;
   today: string;
-  starters: Starter[];
   busy: boolean;
   onShowAgain: (entry: Entry) => void;
   onRemoveChip: (entry: Entry, key: FilterChip["key"]) => void;
   onRetry: (entry: Entry) => void;
-  onStarter: (starter: Starter) => void;
   onCardLeft: (entry: Entry, card: ActionCard) => void;
   onChanged: (entry: Entry) => void;
 }) {
@@ -91,7 +88,6 @@ export function Turn({
               {answer.view === "stats" && answer.stats && <StatsLines stats={answer.stats} />}
               {answer.view === "guide" && <GuideSections sections={answer.guide} />}
               <CardList cards={cards} applyAll={answer.applyAll && cards.length >= 2} runner={runner} workspaceId={workspaceId} today={today} />
-              {answer.showStarters && <StarterChips starters={starters} onPick={onStarter} disabled={busy} />}
             </>
           ) : (
             <>

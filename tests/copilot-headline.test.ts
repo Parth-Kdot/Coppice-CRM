@@ -57,7 +57,7 @@ describe("listHeadline", () => {
 
 describe("planHeadline", () => {
   it("names where to start and why", () => {
-    expect(planHeadline([row("Acme", "mine", "Yours and overdue"), row("B", "free"), row("C", "free")])).toBe("Start with Acme (yours and overdue), then work down the other 2.");
+    expect(planHeadline([row("Acme", "mine", "Yours and due"), row("B", "free"), row("C", "free")])).toBe("Start with Acme (yours and due), then work down the other 2.");
     expect(planHeadline([])).toBe("There's nothing to plan right now.");
   });
 });

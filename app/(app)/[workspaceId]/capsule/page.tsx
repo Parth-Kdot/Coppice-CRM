@@ -88,7 +88,7 @@ export default async function CapsulePage({ params, searchParams }: PageProps<"/
             // Only the figures the year has: a 0% or a 0 committed reads as a verdict, not a story.
             <dl className="lg-cap-teaser">
               <div>
-                <dt>{team.companiesContacted === 1 ? "company" : "companies"}</dt>
+                <dt>{team.companiesContacted === 1 ? "company contacted this year" : "companies contacted this year"}</dt>
                 <dd className="lg-num">{team.companiesContacted.toLocaleString("en-US")}</dd>
               </div>
               {rate !== null && (

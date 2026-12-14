@@ -30,11 +30,23 @@ export function FilterChips({ chips, onRemove, busy }: { chips: FilterChip[]; on
   );
 }
 
-// The starter chips of an empty conversation, and under an answer that is only a sentence. Each is
-// a fixed question in code: no AI call.
-export function StarterChips({ starters, onPick, disabled }: { starters: Starter[]; onPick: (starter: Starter) => void; disabled: boolean }) {
+// The starter chips: large in an empty conversation, and a compact row under the question box once
+// the thread has answers. Each is a fixed question in code: no AI call.
+export function StarterChips({
+  starters,
+  onPick,
+  disabled,
+  compact = false,
+  labelledBy,
+}: {
+  starters: Starter[];
+  onPick: (starter: Starter) => void;
+  disabled: boolean;
+  compact?: boolean;
+  labelledBy?: string;
+}) {
   return (
-    <ul className="lg-askstarters" aria-label="Questions to start with">
+    <ul className="lg-askstarters" data-compact={compact || undefined} aria-label={labelledBy ? undefined : "Questions to start with"} aria-labelledby={labelledBy}>
       {starters.map((s) => (
         <li key={s.id}>
           <button type="button" className="lg-askstarter" aria-disabled={disabled || undefined} onClick={() => !disabled && onPick(s)}>

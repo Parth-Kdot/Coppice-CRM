@@ -91,7 +91,9 @@ export function scriptedWeeklyBrief(table: FactTable): ScorecardReply {
     count(table, "last.outreach") > 0
       ? [
           ["Last week the team logged ", f("last.outreach"), " outreach entries to ", f("last.companies"), " companies (", f("trend.outreach"), ")."],
-          ["Companies that answered: ", f("last.answers"), ", with ", f("last.committed"), " moving to Committed."],
+          count(table, "last.committed") > 0
+            ? ["Companies that answered: ", f("last.answers"), ", and ", f("last.committed"), " moved to Committed."]
+            : ["Companies that answered: ", f("last.answers"), "."],
         ]
       : [["Nobody logged outreach last week, and ", f("now.open"), " companies are still open."]];
 

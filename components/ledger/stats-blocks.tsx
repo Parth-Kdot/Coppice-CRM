@@ -1,6 +1,7 @@
 import { Fragment, type ReactNode } from "react";
-import { formatCount, formatPct, formatRange, MATURITY_DAYS, MIN_SENDS, topParts, vsOthersText, type Part, type Rated, type TemplateLine } from "@/lib/stats-math";
+import { formatChance, formatCount, formatPct, formatRange, MATURITY_DAYS, MIN_SENDS, topParts, vsOthersText, type Part, type Rated, type TemplateLine } from "@/lib/stats-math";
 import { Disclosure } from "./disclosure";
+import { vsOthersWords } from "./stats-words";
 import "./pages.css";
 import "./stats.css";
 
@@ -90,10 +91,22 @@ function StatCells({ stat, standing = null, rated = true, chance }: { stat: Rate
       <td data-label="Rating" className="lg-c-standing">
         <span className="lg-cell">
           {rated ? standingOf(stat, standing) : <span className="lg-muted">Never ranked</span>}
-          {chance !== undefined && <span className="lg-hint lg-chance">{vsOthersText(chance)}</span>}
+          {chance !== undefined && <ChanceLine chance={chance} className="lg-hint lg-chance" />}
         </span>
       </td>
     </>
+  );
+}
+
+// A template's chance against the others: a plain sentence first, then the figure, smaller.
+function ChanceLine({ chance, className }: { chance: number; className: string }) {
+  return (
+    <span className={className}>
+      <span className="lg-chance-words">{vsOthersWords(chance)}.</span> <span className="lg-chance-math" title={vsOthersText(chance)}>
+        {formatChance(chance)}
+        <span className="lg-sr"> it gets more replies than your other templates</span>
+      </span>
+    </span>
   );
 }
 
@@ -133,7 +146,7 @@ function NameCell({ label, children, stat, sub = false, chance }: { label: strin
           <span className="lg-statdetails">
             <Disclosure variant="inline" summary="Details">
               <span className="lg-cellsub">{countsText(stat)}</span>
-              {chance !== undefined && <span className="lg-cellsub">{vsOthersText(chance)}</span>}
+              {chance !== undefined && <ChanceLine chance={chance} className="lg-cellsub" />}
             </Disclosure>
           </span>
         )}

@@ -11,8 +11,8 @@ import { monthName, plural, spanWords } from "./format";
 export type RecapTheme = "moss" | "paper" | "ink" | "rust" | "gold" | "wash";
 
 export type RecapViz =
-  // One dot per company contacted; the first `filled` dots are the ones that committed.
-  | { type: "dots"; count: number; filled: number; capped: boolean }
+  // Where the companies went, a step at a time: each step a bar as long as its share of the first.
+  | { type: "steps"; steps: { label: string; value: number }[] }
   // A bar per month, July first; `peak` marks the busiest.
   | { type: "bars"; bars: { label: string; value: number; peak: boolean }[] }
   // A ring filled to `pct` (0 to 100).
@@ -45,8 +45,6 @@ export type RecapPage = {
 const n = (x: number) => x.toLocaleString("en-US");
 const pct = (x: number) => Math.round(x * 100);
 const DAYS = ["Sundays", "Mondays", "Tuesdays", "Wednesdays", "Thursdays", "Fridays", "Saturdays"] as const;
-// More dots than this stop reading as companies and start reading as texture.
-export const MAX_DOTS = 120;
 // Below this many outreach entries the year is too thin for a dozen story cards ("1 company,
 // 0% replied" reads as a judgement, not a story): the recap is one page that says it fills in.
 export const RECAP_MIN_ENTRIES = 20;
@@ -98,7 +96,7 @@ export function recapPages(recap: Recap): RecapPage[] {
       kicker: "Your year in Coppice",
       value: year.label,
       word: true,
-      line: `${plural(team.companiesContacted, "company", "companies")}, ${plural(team.outreachLogged, "outreach entry", "outreach entries")} and ${plural(team.companiesCommitted, "sponsor", "sponsors")} this year. Here is how this board got there.`,
+      line: `${plural(team.companiesContacted, "company", "companies")} contacted, ${plural(team.outreachLogged, "outreach entry", "outreach entries")} and ${plural(team.companiesCommitted, "sponsor", "sponsors")} this year. Here is how this board got there.`,
     },
     {
       key: "contacted",
@@ -107,8 +105,17 @@ export function recapPages(recap: Recap): RecapPage[] {
       kicker: "The team reached out",
       value: n(team.companiesContacted),
       line: `${team.companiesContacted === 1 ? "company" : "companies"} heard from this board this year.`,
-      note: `${plural(team.outreachLogged, "outreach entry", "outreach entries")} from ${plural(story.people, "person", "people")}. Each dot is a company; the filled ones said yes.`,
-      viz: { type: "dots", count: Math.min(team.companiesContacted, MAX_DOTS), filled: Math.min(team.companiesCommitted, team.companiesContacted, MAX_DOTS), capped: team.companiesContacted > MAX_DOTS },
+      note: `${plural(team.outreachLogged, "outreach entry", "outreach entries")} from ${plural(story.people, "person", "people")}. A sponsorship takes many first emails: this is where they led.`,
+      // Where the year's outreach led, step by step, so the sponsors read as what the reaching out
+      // turned into rather than a share of dots left empty. A step with nobody in it is left out.
+      viz: {
+        type: "steps",
+        steps: [
+          { label: "Reached out to", value: team.companiesContacted },
+          { label: "Wrote back", value: Math.min(story.companiesReplied, team.companiesContacted) },
+          { label: "Became sponsors", value: Math.min(team.companiesCommitted, team.companiesContacted) },
+        ].filter((step, i) => i === 0 || step.value > 0),
+      },
     },
   ];
 

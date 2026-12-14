@@ -54,10 +54,10 @@ describe("recapPages", () => {
     const pages = recapPages(recap());
     expect(pages.map((p) => p.key)).toEqual(["cover", "contacted", "busiest", "replies", "longest", "fastest", "channels", "template", "wins", "you", "next", "close"]);
     expect(pages[0]).toMatchObject({ kind: "cover", value: "2026-27", theme: "moss" });
-    expect(pages[0].line).toBe("30 companies, 81 outreach entries and 5 sponsors this year. Here is how this board got there.");
+    expect(pages[0].line).toBe("30 companies contacted, 81 outreach entries and 5 sponsors this year. Here is how this board got there.");
     expect(pages.at(-1)).toMatchObject({ kind: "close" });
     for (const p of pages.filter((p) => p.kind === "figure" && !["template", "fastest", "next", "replies"].includes(p.key))) expect(p.line, p.key).toMatch(/this year/);
-    expect(pages.find((p) => p.key === "contacted")).toMatchObject({ value: "30", line: "companies heard from this board this year.", viz: { type: "dots", count: 30, filled: 5, capped: false } });
+    expect(pages.find((p) => p.key === "contacted")).toMatchObject({ value: "30", line: "companies heard from this board this year.", viz: { type: "steps", steps: [{ label: "Reached out to", value: 30 }, { label: "Wrote back", value: 9 }, { label: "Became sponsors", value: 5 }] } });
     expect(pages.find((p) => p.key === "busiest")).toMatchObject({ value: "October", word: true, note: "Most of it went out on Tuesdays." });
     expect(pages.find((p) => p.key === "replies")).toMatchObject({ value: "30%", line: "of the companies contacted this year replied: 9 of 30.", viz: { type: "ring", pct: 30 } });
     expect(pages.find((p) => p.key === "fastest")).toMatchObject({ value: "25 hours" });
@@ -82,9 +82,9 @@ describe("recapPages", () => {
     expect(none?.viz).toBeUndefined();
   });
 
-  it("caps the dots and leaves out a picture with one part", () => {
+  it("keeps the real count in the steps however many companies, and leaves out a picture with one part", () => {
     const pages = recapPages(recap({ companiesContacted: 400 }, {}, false, { channels: [{ channel: "EMAIL", count: 81 }], aiDrafted: 0 }));
-    expect(pages.find((p) => p.key === "contacted")?.viz).toMatchObject({ count: 120, capped: true });
+    expect(pages.find((p) => p.key === "contacted")?.viz).toMatchObject({ type: "steps", steps: [{ label: "Reached out to", value: 400 }, { label: "Wrote back" }, { label: "Became sponsors" }] });
     const channels = pages.find((p) => p.key === "channels");
     expect(channels).toMatchObject({ value: "Email", line: "carried 100% of the outreach this year." });
     expect(channels?.viz).toBeUndefined();

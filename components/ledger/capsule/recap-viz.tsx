@@ -7,10 +7,10 @@ import type { RecapViz } from "./recap-pages";
 
 export function RecapVizView({ viz }: { viz: RecapViz }) {
   switch (viz.type) {
-    case "dots":
-      return <Dots count={viz.count} filled={viz.filled} />;
     case "bars":
       return <Bars bars={viz.bars} />;
+    case "steps":
+      return <Steps steps={viz.steps} />;
     case "ring":
       return <Ring pct={viz.pct} />;
     case "list":
@@ -54,17 +54,23 @@ export function RecapVizView({ viz }: { viz: RecapViz }) {
   }
 }
 
-// A grid of dots, ten to a row, the committed ones filled.
-function Dots({ count, filled }: { count: number; filled: number }) {
-  const cols = 10;
-  const rows = Math.max(1, Math.ceil(count / cols));
-  const gap = 22;
+// Where the companies went: a labelled bar per step, each as long as its share of the first, with
+// its number at the end. The last step (the sponsors) takes the accent colour.
+function Steps({ steps }: { steps: { label: string; value: number }[] }) {
+  const first = Math.max(1, steps[0]?.value ?? 1);
   return (
-    <svg className="lg-cap-dots" viewBox={`0 0 ${cols * gap} ${rows * gap}`} aria-hidden="true" focusable="false">
-      {Array.from({ length: count }, (_, i) => (
-        <circle key={i} cx={(i % cols) * gap + gap / 2} cy={Math.floor(i / cols) * gap + gap / 2} r="7.5" data-filled={i < filled || undefined} data-i={i % 24} />
+    <ol className="lg-cap-funnel">
+      {steps.map((step, i) => (
+        <li key={step.label} className="lg-cap-rise" data-last={i === steps.length - 1 || undefined}>
+          <span className="lg-cap-funnelname">{step.label}</span>
+          <svg viewBox="0 0 100 10" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+            <rect x="0" y="0" width="100" height="10" rx="1.5" className="lg-cap-funneltrack" />
+            <rect x="0" y="0" width={Math.max(2, (step.value / first) * 100)} height="10" rx="1.5" className="lg-cap-funnelbar" data-i={i} />
+          </svg>
+          <span className="lg-cap-funnelval lg-num">{step.value.toLocaleString("en-US")}</span>
+        </li>
       ))}
-    </svg>
+    </ol>
   );
 }
 

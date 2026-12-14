@@ -217,7 +217,7 @@ describe("rows that look malformed", () => {
     expect(preview.defaultSkips).toEqual([3]);
 
     // With the suggested skip, only the good row goes in.
-    expect(ok(await runImport(OWNER, text, nameSite, preview.defaultSkips, preview.seen))).toEqual({ imported: 1, skipped: 1, errored: 0 });
+    expect(ok(await runImport(OWNER, text, nameSite, preview.defaultSkips, preview.seen))).toEqual({ imported: 1, skipped: 1, errored: 0, stages: { NOT_CONTACTED: 1 } });
     expect((await companies()).map((c) => c.name)).toEqual(["Good Co", "Initech"]);
   });
 
@@ -301,7 +301,7 @@ describe("previewImport: names inside other names", () => {
   it("imports both rows of a contained-name pair with the suggested choices", async () => {
     const text = "Name,Website\nAvum,avum.example.com\nAvum Space,avumspace.example.com\n";
     const preview = ok(await previewImport(OWNER, text, nameSite));
-    expect(await runImport(OWNER, text, nameSite, preview.defaultSkips, preview.seen)).toEqual({ ok: true, data: { imported: 2, skipped: 0, errored: 0 } });
+    expect(await runImport(OWNER, text, nameSite, preview.defaultSkips, preview.seen)).toEqual({ ok: true, data: { imported: 2, skipped: 0, errored: 0, stages: { NOT_CONTACTED: 2 } } });
     expect((await companies()).map((c) => c.name)).toEqual(["Avum", "Avum Space", "Initech"]);
   });
 });
@@ -313,7 +313,7 @@ describe("runImport", () => {
 
   it("imports the messy 40-row sheet with the suggested choices", async () => {
     const p = await preview();
-    expect(await runImport(OWNER, MESSY, MAPPING, p.defaultSkips, p.seen)).toEqual({ ok: true, data: { imported: 36, skipped: 2, errored: 2 } });
+    expect(await runImport(OWNER, MESSY, MAPPING, p.defaultSkips, p.seen)).toEqual({ ok: true, data: { imported: 36, skipped: 2, errored: 2, stages: { NOT_CONTACTED: 36 } } });
 
     const all = await companies();
     expect(all).toHaveLength(37); // Initech already there, plus 36
@@ -335,7 +335,7 @@ describe("runImport", () => {
   it("imports look-alikes the person chose to keep, and remembers them as separate", async () => {
     const p = await preview();
     const result = ok(await runImport(OWNER, MESSY, MAPPING, [], p.seen));
-    expect(result).toEqual({ imported: 38, skipped: 0, errored: 2 });
+    expect(result).toEqual({ imported: 38, skipped: 0, errored: 2, stages: { NOT_CONTACTED: 38 } });
     expect((await companies()).filter((c) => c.name === "Initech")).toHaveLength(2);
     // Acme Corp and ACME, Inc. are one pair; the two Initechs another.
     expect(await withTenant(OWNER, (tx) => tx.companyPairDecision.count())).toBe(2);
@@ -380,7 +380,7 @@ describe("runImport", () => {
   it("skipping every row imports nothing and still succeeds", async () => {
     const nameOnly: ImportMapping = { name: 0, industry: null, website: null, notes: null, contactName: null, contactEmail: null };
     const p = ok(await previewImport(OWNER, "Name\nInitech\n", nameOnly));
-    expect(await runImport(OWNER, "Name\nInitech\n", nameOnly, [2], p.seen)).toEqual({ ok: true, data: { imported: 0, skipped: 1, errored: 0 } });
+    expect(await runImport(OWNER, "Name\nInitech\n", nameOnly, [2], p.seen)).toEqual({ ok: true, data: { imported: 0, skipped: 1, errored: 0, stages: {} } });
     expect(await companies()).toHaveLength(1);
   });
 });
@@ -404,7 +404,7 @@ describe("import actions", () => {
       skip: JSON.stringify(preview.defaultSkips),
       seen: JSON.stringify(preview.seen),
     });
-    expect(await asUser("officerA", () => runAction(null, run))).toEqual({ ok: true, data: { imported: 36, skipped: 2, errored: 2 } });
+    expect(await asUser("officerA", () => runAction(null, run))).toEqual({ ok: true, data: { imported: 36, skipped: 2, errored: 2, stages: { NOT_CONTACTED: 36 } } });
   });
 
   test.for([
@@ -497,7 +497,7 @@ describe("reading files in other encodings", () => {
     expect(preview.errors).toEqual([]);
     // And imports the same names.
     const run = formOf(bytesFile(new Uint8Array(bytes)), { mapping: JSON.stringify(preview.mapping), skip: "[]", seen: "[]" });
-    expect(await asUser("ownerA", () => runAction(null, run))).toEqual({ ok: true, data: { imported: 2, skipped: 0, errored: 0 } });
+    expect(await asUser("ownerA", () => runAction(null, run))).toEqual({ ok: true, data: { imported: 2, skipped: 0, errored: 0, stages: { NOT_CONTACTED: 2 } } });
     expect(await company("Café Olé Roasters")).toMatchObject({ notes: "Résumé review" });
   });
 
@@ -534,14 +534,14 @@ describe("contacts never sink a company", () => {
     expect(preview.errors).toEqual([]);
     expect(preview.warnings).toEqual(warnings.length ? [{ row: 2, name: line.split(",")[0], messages: warnings }] : []);
     expect(ok(checkRows(ok(parseCsv(text)), twoColumns))[0].contact).toEqual(contact);
-    expect(ok(await runImport(OWNER, text, twoColumns, [], preview.seen))).toEqual({ imported: 1, skipped: 0, errored: 0 });
+    expect(ok(await runImport(OWNER, text, twoColumns, [], preview.seen))).toEqual({ imported: 1, skipped: 0, errored: 0, stages: { NOT_CONTACTED: 1 } });
   });
 
   it("imports every row of a Company, Email sheet", async () => {
     const text = "Company,Email\nOrbit Labs,hello@orbitlabs.com\nNova Foods,not-an-email\nPlain Co,\n";
     const preview = ok(await previewImport(OWNER, text, null));
     expect(preview.mapping).toMatchObject({ name: 0, contactEmail: 1 });
-    expect(ok(await runImport(OWNER, text, preview.mapping, [], preview.seen))).toEqual({ imported: 3, skipped: 0, errored: 0 });
+    expect(ok(await runImport(OWNER, text, preview.mapping, [], preview.seen))).toEqual({ imported: 3, skipped: 0, errored: 0, stages: { NOT_CONTACTED: 3 } });
   });
 });
 
@@ -553,14 +553,14 @@ describe("look-alikes imported anyway are remembered as a star, not every pair",
     const text = `Company,Website\n${Array.from({ length: 300 }, (_, i) => `Shared ${i},shared-site.com`).join("\n")}\n`;
     const preview = ok(await previewImport(OWNER, text, siteOnly));
     expect(preview.groups).toHaveLength(1);
-    expect(ok(await runImport(OWNER, text, siteOnly, [], preview.seen))).toEqual({ imported: 300, skipped: 0, errored: 0 });
+    expect(ok(await runImport(OWNER, text, siteOnly, [], preview.seen))).toEqual({ imported: 300, skipped: 0, errored: 0, stages: { NOT_CONTACTED: 300 } });
     expect(await pairs()).toBe(299);
   });
 
   it("pairs each imported row with every saved company it looked like", async () => {
     const text = "Company,Website\nInitech,\nInitech,\n";
     const preview = ok(await previewImport(OWNER, text, siteOnly));
-    expect(ok(await runImport(OWNER, text, siteOnly, [], preview.seen))).toEqual({ imported: 2, skipped: 0, errored: 0 });
+    expect(ok(await runImport(OWNER, text, siteOnly, [], preview.seen))).toEqual({ imported: 2, skipped: 0, errored: 0, stages: { NOT_CONTACTED: 2 } });
     // Row 2 and row 3 each with the saved Initech, and row 3 with row 2.
     expect(await pairs()).toBe(3);
   });
@@ -599,7 +599,7 @@ describe("two imports of the same file at once", () => {
       await new Promise((resolve) => setTimeout(resolve, 500));
       expect(finished).toBe(false);
       await holder.query("COMMIT");
-      expect(await running).toEqual({ ok: true, data: { imported: 1, skipped: 0, errored: 0 } });
+      expect(await running).toEqual({ ok: true, data: { imported: 1, skipped: 0, errored: 0, stages: { NOT_CONTACTED: 1 } } });
     } finally {
       await holder.end();
     }
@@ -662,6 +662,29 @@ describe("Status column, extra notes columns and mixed contact cells", () => {
       { name: "Aturapower", stage: "COMMITTED", claimedById: null },
       { name: "Multimatic", stage: "DECLINED", claimedById: null },
     ]);
+  });
+
+  // The result screen once hid its "what happened" line whenever the preview's stage counts (every
+  // importable row, skipped duplicates included) didn't add up to what went in: one skipped duplicate
+  // made them 114 against 113. The import now counts the stages of exactly the rows it wrote.
+  it("counts the stages of the rows it imported, not of the duplicates it skipped", async () => {
+    const sheet = [
+      "Organization,Status",
+      "Wrenmoor Tooling,Ghosted",
+      "Wrenmoor Tooling Inc,Ghosted",
+      "Pelling Fabrication,To do",
+      "Osterly Signs,In talks",
+    ].join("\n");
+    const table = ok(parseCsv(sheet));
+    const mapping = guessMapping(table.headers, table.rows);
+    const preview = ok(await previewImport(OWNER, sheet, mapping));
+    // The preview counts every importable row, the look-alike included.
+    expect(preview.stageCounts).toEqual({ CONTACTED: 2, NOT_CONTACTED: 1, IN_CONVERSATION: 1 });
+    expect(preview.defaultSkips).toEqual([3]);
+    const result = ok(await runImport(OWNER, sheet, mapping, preview.defaultSkips, preview.seen));
+    expect(result).toEqual({ imported: 3, skipped: 1, errored: 0, stages: { CONTACTED: 1, NOT_CONTACTED: 1, IN_CONVERSATION: 1 } });
+    const total = Object.values(result.stages).reduce((a, b) => a + (b ?? 0), 0);
+    expect(total).toBe(result.imported);
   });
 
   it("a value left out of stageValues stays at Not contacted, and unread columns are listed", async () => {

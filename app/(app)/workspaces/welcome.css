@@ -1,0 +1,77 @@
+/* ==========================================================================================
+   The first screen after sign-in for someone with no workspace and no invitation: one centered
+   column, the welcome, one card to start a workspace (the page's one primary button), and the
+   quieter way in for an officer waiting on an invite. Plain CSS in a file, for the strict
+   style-src policy.
+   ========================================================================================== */
+
+@layer components {
+  .lg-wsmain.lg-welcome-main {
+    max-width: 600px;
+    padding-top: clamp(28px, 8vh, 88px);
+  }
+  .lg-welcome-title {
+    font-size: var(--fs-6);
+  }
+  .lg-welcome-lead {
+    margin: 10px 0 0;
+    color: var(--ink-2);
+    font-size: var(--fs-3);
+    line-height: 1.55;
+  }
+  .lg-welcome-card {
+    margin-top: 28px;
+    padding: 24px 26px 22px;
+    border: 1px solid var(--edge);
+    border-radius: 3px;
+    background: var(--sheet);
+  }
+  .lg-welcome-card > .lg-welcome-h {
+    margin: 0;
+    font-size: var(--fs-4);
+  }
+  .lg-welcome-card .lg-welcome-form {
+    margin-top: 12px;
+  }
+  .lg-welcome-form .lg-label {
+    font-size: var(--fs-2);
+  }
+  .lg-welcome-form .lg-input {
+    min-height: 48px;
+    font-size: var(--fs-3);
+  }
+  .lg-welcome-form > .lg-btn {
+    min-height: 48px;
+    font-size: var(--fs-3);
+  }
+  .lg-welcome-after {
+    margin-top: 10px;
+    font-size: var(--fs-2);
+  }
+  .lg-welcome-join {
+    display: grid;
+    gap: 10px;
+    margin-top: 44px;
+    padding: 20px 22px;
+    border: 1px solid var(--rule);
+    border-radius: 3px;
+    color: var(--ink-2);
+    font-size: var(--fs-2);
+    line-height: 1.55;
+  }
+  .lg-welcome-join h2 {
+    color: var(--ink);
+  }
+  .lg-welcome-join strong {
+    color: var(--ink);
+  }
+  @media (max-width: 480px) {
+    .lg-welcome-title {
+      font-size: var(--fs-5);
+    }
+    .lg-welcome-join,
+    .lg-welcome-card {
+      padding: 18px 16px;
+    }
+  }
+}

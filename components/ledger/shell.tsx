@@ -17,7 +17,7 @@ import "./shell.css";
 // switcher, and the search that opens the palette); and the page. Feedback is written in a fixed
 // lane at the bottom that is empty when idle. On a phone the spine gives way to a bottom bar:
 // Queue, Board, Search, + Add (Add a company and the Add group) and More (the account, then the
-// Insights and Setup groups). A company page lights Board, the list of every company.
+// Insights and Setup groups). A company page lights the list it was opened from.
 
 type Screen = "queue" | "board" | "company" | "newCompany" | "import" | "prospects" | "facts" | "stats" | "ask" | "capsule" | "settings" | "other";
 
@@ -153,12 +153,12 @@ function navGroups({ askOn, scoutOn }: { askOn: boolean; scoutOn: boolean }): Na
   ];
 }
 
-// The spine tab a screen lights. A company page and the Add a company form have no tab of their
-// own, so they always light Board, the page that lists every company: the same tab whichever page
-// (Queue, Stats, search) the company was opened from, and the same on the server's first render as
-// after it. The page's own "Back to" link still goes back to the list you came from.
-function litTab(screen: Screen): Screen {
-  return screen === "company" || screen === "newCompany" ? "board" : screen;
+// The spine tab a screen lights. A company page has no tab of its own, so it lights the list the
+// visitor came from (Queue or Board), the same one its "Back to" link names (BackToList), so the
+// spine and the breadcrumb always agree. The Add a company form lights Board, the list of every company.
+function litTab(screen: Screen, list: ListTab): Screen {
+  if (screen === "company") return list;
+  return screen === "newCompany" ? "board" : screen;
 }
 
 // A tab dims and pulses while its page is on the way (useLinkStatus), so a slow click is never silent.
@@ -168,8 +168,8 @@ function TabPending() {
 }
 
 // The spine: every group, the first without a heading (Queue and Board need no introduction).
-// `onTab`: the page shown is the lit tab's own page (false on a company page, which lights Board
-// without being it, so aria-current never says "Board" there).
+// `onTab`: the page shown is the lit tab's own page (false on a company page, which lights a list tab
+// without being it, so aria-current never names that list there).
 function SpineTabs({ workspaceId, groups, lit, onTab = true }: { workspaceId: string; groups: NavGroup[]; lit: Screen; onTab?: boolean }) {
   // The tab just clicked lights at once, before its page arrives, so the click is never silent and
   // the spine agrees with the skeleton that shows. It holds only while the address is the one it was
@@ -352,8 +352,9 @@ function PhoneTabs({
   const addButton = useRef<HTMLButtonElement>(null);
   const moreButton = useRef<HTMLButtonElement>(null);
   const href = (path: string) => `/${workspaceId}${path}`;
-  // The bar lights Board on a company page; the Add a company form lights Add instead.
-  const lit = screen === "newCompany" ? screen : litTab(screen);
+  // The bar lights the list a company page came from; the Add a company form lights Add instead.
+  const list = useSyncExternalStore(subscribeNothing, readListTab, () => "queue" as ListTab);
+  const lit = screen === "newCompany" ? screen : litTab(screen, list);
   const group = (key: NavGroup["key"]) => groups.find((g) => g.key === key) as NavGroup;
   const [queueTab, boardTab] = group("work").items;
 
@@ -384,7 +385,7 @@ function PhoneTabs({
       <Link
         href={href(tab.path)}
         className="lg-tabbar-item"
-        // A company page is not the Board: the Board tab is only outlined
+        // A company page is not the list it came from: that tab is only outlined
         // (data-from), so the bar never says you are on the queue while you are on a company.
         aria-current={lit === tab.key && screen !== "company" ? "page" : undefined}
         data-from={lit === tab.key && screen === "company" ? "" : undefined}
@@ -524,9 +525,10 @@ export type ShellProps = {
 export function WorkspaceShell({ workspaceId, workspaceName, workspaces, volume, demo = false, me, overlay, accountItems, askOn = false, scoutOn = false, children }: ShellProps) {
   const pathname = usePathname();
   const screen = screenOf(pathname, workspaceId);
-  // Remembers the list last shown, for a company page's "Back to" link (BackToList).
-  useListTab(screen);
-  const lit = litTab(screen);
+  // Remembers the list last shown, for a company page's "Back to" link (BackToList), and lights
+  // that list's tab on a company page.
+  const list = useListTab(screen);
+  const lit = litTab(screen, list);
   const groups = navGroups({ askOn, scoutOn });
   const queueHref = `/${workspaceId}`;
   useFocusHeadingOnRouteChange(pathname);
@@ -566,6 +568,7 @@ export function WorkspaceShell({ workspaceId, workspaceName, workspaces, volume,
                 <LogoMark size={34} />
               </Link>
               <WorkspaceSwitcher current={workspaceId} name={workspaceName} workspaces={workspaces} variant="bar" />
+              <span id="lg-tour-slot-bar" className="lg-tour-slot lg-tour-slot-bar" />
             </div>
             <div className="lg-head-line">
               <div className="lg-book">

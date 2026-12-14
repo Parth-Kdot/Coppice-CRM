@@ -486,10 +486,45 @@
   .lg-askform .lg-hint {
     margin-top: 6px;
   }
+  /* The starter questions after the first answer: one quiet row under the question box. */
+  .lg-asknext {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 8px;
+    min-width: 0;
+  }
+  .lg-asknext-lead {
+    flex: none;
+    color: var(--ink-2);
+    font-size: var(--fs-1);
+  }
+  .lg-askstarters[data-compact] {
+    flex-wrap: nowrap;
+    gap: 6px;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .lg-askstarters[data-compact] > li {
+    flex: none;
+  }
+  .lg-askstarters[data-compact] .lg-askstarter {
+    min-height: 34px;
+    padding: 0 12px;
+    border-radius: 999px;
+    font-size: var(--fs-1);
+    white-space: nowrap;
+  }
 
   /* The margin notes ("Claimed Acme.") sit above the pinned question box, not over it. */
   .lg-pagecol:has(.lg-page-ask) .lg-notes-lane {
     bottom: 92px;
+  }
+  .lg-pagecol:has(.lg-page-ask .lg-asknext) .lg-notes-lane {
+    bottom: 136px;
   }
 
   /* ---------- A phone ---------- */

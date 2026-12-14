@@ -22,7 +22,7 @@ export const STARTERS: readonly Starter[] = [
   {
     id: "overdue",
     label: "Who's overdue?",
-    intent: intent({ view: "companies", reply: "These are the companies whose follow-up date has arrived.", filter: { ...DEFAULT_FILTER, due: "overdue" } }),
+    intent: intent({ view: "companies", reply: "These are the companies whose follow-up date has passed. Ones due today aren't overdue yet.", filter: { ...DEFAULT_FILTER, due: "overdue" } }),
   },
   {
     id: "plan",

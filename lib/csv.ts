@@ -523,7 +523,9 @@ const CLOSED_UNCONFIRMED = "Some rows would import as Committed or Declined. Tic
 export const closedUnconfirmed = (rows: CheckedRow[], mapping: ImportMapping) =>
   !mapping.closedConfirmed && rows.some((r) => r.stage === "COMMITTED" || r.stage === "DECLINED");
 
-export type ImportResult = { imported: number; skipped: number; errored: number };
+// `stages` counts the companies written, by the stage each one landed in (a mapped status, else
+// Smart import's reading, else Not contacted), so the result screen describes exactly what went in.
+export type ImportResult = { imported: number; skipped: number; errored: number; stages: Partial<Record<Stage, number>> };
 
 // Smart import (lib/smart-import/) passes a hook that, inside the import's transaction, checks
 // what the person accepted from the AI's reading and returns it per row: a stage, dates, a line
@@ -636,7 +638,12 @@ export async function runImport(
       (data) => tx.companyPairDecision.createMany({ data, skipDuplicates: true }),
     );
 
-    return { ok: true, data: { imported: toImport.length, skipped: skipped.size, errored } };
+    const stages: Partial<Record<Stage, number>> = {};
+    for (const r of toImport) {
+      const stage = r.stage ?? extra(r.row)?.stage ?? "NOT_CONTACTED";
+      stages[stage] = (stages[stage] ?? 0) + 1;
+    }
+    return { ok: true, data: { imported: toImport.length, skipped: skipped.size, errored, stages } };
   });
 }
 

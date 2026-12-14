@@ -10,11 +10,11 @@ import { MoveToButton, StageMover } from "@/components/stage-form";
 import { Block } from "@/components/ledger/company/block";
 import { ArchivedContacts, ContactsBlock } from "@/components/ledger/company/contacts";
 import { HistoryBlock, OutreachBlock } from "@/components/ledger/company/entries";
+import { DraftJump } from "@/components/ledger/company/draft-jump";
 import { CompanyHeader } from "@/components/ledger/company/header";
 import { LogHashFocus } from "@/components/ledger/company/log-hash-focus";
 import { PreviousVersions } from "@/components/ledger/company/previous-versions";
 import { AiOffNotice } from "@/components/ledger/ai-off-notice";
-import { LazyDisclosure } from "@/components/ledger/disclosure";
 import { ChevronLeftIcon, HourglassIcon, ReleaseIcon } from "@/components/ledger/icons";
 import { LogOutreachForm } from "@/components/ledger/log-form";
 import { isLongOverdue, OverdueMark } from "@/components/ledger/overdue";
@@ -263,7 +263,8 @@ export default async function CompanyPage({ params, searchParams }: PageProps<"/
       <AiOffNotice isOwner workspaceId={workspaceId} lead="AI drafting is off for this workspace." className="lg-hint lg-aitools-off" id="draft-email" />
     ) : null
   ) : (
-    <LazyDisclosure summary="AI tools" className="lg-block lg-aitools" data-tour="ai-tools">
+    // Open, under both pages on a wide screen: the drafts get the full width, two letters side by side.
+    <section className="lg-block lg-aitools" data-tour="ai-tools" aria-label="AI tools">
       {canDraft &&
         (!configured ? (
           <p id="draft-email" className="lg-hint">
@@ -306,8 +307,12 @@ export default async function CompanyPage({ params, searchParams }: PageProps<"/
           />
         </div>
       )}
-    </LazyDisclosure>
+    </section>
   );
+
+  // "Draft an email" near the top jumps down to the drafter, when there is one to jump to.
+  const canJumpToDraft = canDraft && configured && !aiOff && !demoAiOff && Boolean(ai?.enabled);
+  const showMove = canControl && !closed && claim !== "theirs";
 
   const history = (
     <HistoryBlock
@@ -418,7 +423,12 @@ export default async function CompanyPage({ params, searchParams }: PageProps<"/
         <div className="lg-co-head">{header}</div>
         <div className="lg-co-route">
           <RouteMap stage={company.stage} stageChanges={company.stageChanges} hasOutreach={company.outreachTotal > 0} />
-          {canControl && !closed && claim !== "theirs" && <MoveToButton />}
+          {(showMove || canJumpToDraft) && (
+            <div className="lg-co-acts">
+              {showMove && <MoveToButton />}
+              {canJumpToDraft && <DraftJump />}
+            </div>
+          )}
         </div>
         <div className="lg-co-side">
           {archived ? (
@@ -457,10 +467,11 @@ export default async function CompanyPage({ params, searchParams }: PageProps<"/
                   <p className="lg-hint">Claim it to log your emails and calls here.</p>
                 </Block>
               )}
-              {aiTools}
             </>
           )}
         </div>
+        {/* After the side page (so on a phone it follows the log form), under both pages on a wide screen. */}
+        {!archived && aiTools && <div className="lg-co-ai">{aiTools}</div>}
         {/* After the side page in the markup (so on a phone it still follows the log form), under both pages on a wide screen. */}
         {!archived && <div className="lg-co-outreach">{outreach}</div>}
         <div className="lg-co-contacts">{contacts}</div>

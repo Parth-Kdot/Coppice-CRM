@@ -222,16 +222,16 @@ export function ConnectAgents({
             <p>Three follow-ups are due:</p>
             <ul>
               <li>
-                <strong>Harbor Hardware</strong>, second email due Monday. You claimed it.
+                <strong>Voltline Motors</strong>, follow-up overdue. You claimed it.
               </li>
               <li>
-                <strong>Lakeside Dental</strong>, follow-up due Wednesday. Priya has it.
+                <strong>Halvorsen Robotics</strong>, follow-up due Friday. Riley has it.
               </li>
               <li>
-                <strong>Northfield Credit Union</strong>, reply waiting since Thursday.
+                <strong>Thornbury Steel Supply</strong> replied, and nobody holds it yet.
               </li>
             </ul>
-            <p>Want me to draft the Harbor Hardware email?</p>
+            <p>Want me to draft the Voltline Motors follow-up?</p>
           </div>
         </figure>
       </div>

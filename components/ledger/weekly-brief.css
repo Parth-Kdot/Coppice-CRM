@@ -6,22 +6,78 @@
    ========================================================================================== */
 
 @layer components {
+  /* Compact, so the queue under it stays on the first screen of a laptop: a smaller summary than
+     a page section, and the paragraphs side by side where there is room (last week, then the
+     coming week), in body-size text. */
   .lg-wbrief {
-    margin: 4px 0 18px;
+    margin: 0 0 14px;
+  }
+  .lg-wbrief[data-variant="section"] > .lg-disc-summary {
+    min-height: 40px;
+    font-size: var(--fs-3);
   }
   .lg-wbrief-body {
     display: grid;
-    gap: 10px;
-    max-width: 70ch;
+    gap: 6px;
   }
-  /* The chip stays a chip in a line of text, whatever other page's styles are loaded. */
-  .lg-wbrief .lg-fact {
-    display: inline;
-    padding: 1px 4px;
-    border-bottom: 1px dotted var(--moss);
+  .lg-wbrief[data-variant="section"] > .lg-disc-body {
+    padding: 0 0 12px 24px;
   }
-  .lg-wbrief-text {
+  .lg-wbrief .lg-wbrief-text {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 34ch), 1fr));
+    gap: 6px 32px;
+    max-width: none;
     font-size: var(--fs-2);
+    line-height: 1.55;
+    overflow-wrap: normal;
+  }
+  .lg-wbrief .lg-wbrief-text p {
+    margin: 0;
+  }
+  /* A chip and the characters touching it ("(", ")." ) stay on one line. */
+  .lg-wbrief-glue {
+    white-space: nowrap;
+  }
+  /* The chip reads as part of the sentence: a little weight and a dotted underline, no box. Every
+     property is set here, because the fact sheet's rows use the same class name (facts.css) and
+     its styles stay loaded after a visit there. */
+  .lg-wbrief .lg-wbrief-text .lg-fact {
+    display: inline;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-bottom: 1px dotted var(--moss);
+    border-radius: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    font-weight: 600;
+    line-height: inherit;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  .lg-wbrief .lg-wbrief-text .lg-fact:hover,
+  .lg-wbrief .lg-wbrief-text .lg-fact[aria-pressed="true"] {
+    border-bottom-style: solid;
+    color: var(--moss);
+  }
+  .lg-wbrief .lg-wbrief-text .lg-fact:focus-visible {
+    outline: 2px solid var(--moss-2);
+    outline-offset: 2px;
+  }
+  .lg-wbrief-foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 16px;
+  }
+  .lg-wbrief-foot > .lg-wbrief-numbers[open] {
+    flex-basis: 100%;
+  }
+  .lg-wbrief-foot > .lg-wbrief-numbers > .lg-disc-summary {
+    min-height: 32px;
+    font-size: var(--fs-1);
   }
   .lg-wbrief-lines {
     display: grid;
@@ -38,6 +94,11 @@
   }
   .lg-wbrief-numbers {
     margin: 0;
+  }
+  @media (max-width: 640px) {
+    .lg-wbrief[data-variant="section"] > .lg-disc-body {
+      padding-left: 0;
+    }
   }
   .lg-wbrief-mine {
     margin: 4px 0 0;

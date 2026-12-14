@@ -10,6 +10,8 @@ import { celebrate } from "@/components/ledger/motion-kit";
 import { ShowMore } from "@/components/ledger/show-more";
 import { ErrorLine } from "@/components/ledger/shared";
 import type { ImportResult } from "@/lib/csv";
+import type { ActionResult } from "@/lib/validation";
+import { RemoveSamples } from "./remove-samples";
 import type { Stage } from "@/generated/prisma/enums";
 
 // The importer's result (components/importer/importer.tsx): three tallies, the names behind them
@@ -22,7 +24,19 @@ type Named = { row: number; name: string };
 type Failed = Named & { reason: string };
 // stages: how many imported rows landed in each stage, when the preview's count still matches
 // what went in; followUpDays: when the already-emailed ones come back to the queue.
-export type Done = { data: ImportResult; imported: Named[]; skipped: Named[]; failed: Failed[]; file: File; stages?: Partial<Record<Stage, number>>; followUpDays?: number };
+// skippedAsDuplicates: every skipped row was a possible duplicate (the summary bar said so too);
+// sample: the sample sheet went in, so the screen offers to remove it again.
+export type Done = {
+  data: ImportResult;
+  imported: Named[];
+  skipped: Named[];
+  failed: Failed[];
+  file: File;
+  stages?: Partial<Record<Stage, number>>;
+  followUpDays?: number;
+  skippedAsDuplicates?: boolean;
+  sample?: boolean;
+};
 
 const shownName = (n: Named, repeated: ReadonlySet<string>) => (repeated.has(n.name.trim().toLowerCase()) ? `${n.name} (row ${n.row})` : n.name || `Row ${n.row}`);
 
@@ -117,12 +131,23 @@ function whatHappened(stages: Partial<Record<Stage, number>>, followUpDays: numb
   if (n("NOT_CONTACTED") > 0) parts.push(`${plural(n("NOT_CONTACTED"), "fresh lead is", "fresh leads are")} ready to claim`);
   if (n("COMMITTED") > 0) parts.push(`${plural(n("COMMITTED"), "sponsor is", "sponsors are")} marked Committed`);
   if (n("DECLINED") > 0) parts.push(`${formatCount(n("DECLINED"))} that declined stay on file`);
-  if (parts.length < 2) return null;
+  if (parts.length === 0) return null;
+  if (parts.length === 1) return `${parts[0].charAt(0).toUpperCase()}${parts[0].slice(1)}.`;
   const last = parts.pop();
   return `${parts.join(", ")} and ${last}.`;
 }
 
-export function ImportDone({ workspaceId, result, again }: { workspaceId: string; result: Done; again: () => void }) {
+export function ImportDone({
+  workspaceId,
+  result,
+  again,
+  removeSamples,
+}: {
+  workspaceId: string;
+  result: Done;
+  again: () => void;
+  removeSamples?: (workspaceId: string) => Promise<ActionResult<{ archived: number; kept: number }>>;
+}) {
   const tallyRef = useRef<HTMLDListElement>(null);
   const sealRef = useRef<HTMLSpanElement>(null);
   useEffect(() => {
@@ -143,7 +168,7 @@ export function ImportDone({ workspaceId, result, again }: { workspaceId: string
   // Zero tiles say nothing, so only the counts that happened are shown; Imported always is.
   const tiles = [
     { key: "imported", label: "Imported", value: result.data.imported, tone: "ok" as const, always: true },
-    { key: "skipped", label: "Skipped", value: result.data.skipped, tone: undefined, always: false },
+    { key: "skipped", label: result.skippedAsDuplicates ? "Skipped as duplicates" : "Skipped", value: result.data.skipped, tone: undefined, always: false },
     { key: "failed", label: "Couldn’t import", value: result.data.errored, tone: "bad" as const, always: false },
   ].filter((t) => t.always || t.value > 0);
   return (
@@ -166,6 +191,7 @@ export function ImportDone({ workspaceId, result, again }: { workspaceId: string
           </div>
         ))}
       </dl>
+      {result.sample && added > 0 && removeSamples && <SampleNote workspaceId={workspaceId} remove={removeSamples} />}
       <div className="lg-resultlists">
         <NameList title="Imported" names={result.imported} repeated={repeated} />
         <NameList title="Skipped" names={result.skipped} repeated={repeated} />
@@ -189,6 +215,18 @@ export function ImportDone({ workspaceId, result, again }: { workspaceId: string
           Import another file
         </button>
       </div>
+    </div>
+  );
+}
+
+// After the sample sheet: say plainly these are made up, and offer to take them off again.
+function SampleNote({ workspaceId, remove }: { workspaceId: string; remove: (workspaceId: string) => Promise<ActionResult<{ archived: number; kept: number }>> }) {
+  return (
+    <div className="lg-importdone-sample">
+      <p>
+        These are <strong>sample companies</strong>, made up so you can see how Coppice works. Each one&apos;s notes say so. Claim one, log an email, try the board.
+      </p>
+      <RemoveSamples workspaceId={workspaceId} remove={remove} />
     </div>
   );
 }

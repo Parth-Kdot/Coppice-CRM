@@ -6,6 +6,7 @@ import { releaseDepartingClaims, setDeparting } from "@/app/(app)/[workspaceId]/
 import type { HandoffMember, ReleasedClaims } from "@/lib/capsule";
 import { useConfirm } from "../providers";
 import { ErrorLine } from "../shared";
+import { shownEmail } from "@/lib/demo/display";
 import { plural } from "./format";
 import { useRun } from "./use-run";
 
@@ -54,7 +55,7 @@ export function StepLeaving({ workspaceId, members }: { workspaceId: string; mem
               <input type="checkbox" className="lg-check" checked={!!m.departingAt} onChange={(event) => toggle(m, event.target.checked)} aria-describedby={`claims-${m.userId}`} />
               <span className="lg-cap-pname">
                 {m.name}
-                <span className="lg-hint"> {m.role === "owner" ? "Owner" : "Officer"}, {m.email}</span>
+                <span className="lg-hint"> {m.role === "owner" ? "Owner" : "Officer"}, {shownEmail(m.name, m.email)}</span>
               </span>
             </label>
             <span id={`claims-${m.userId}`} className="lg-hint lg-cap-pclaims">

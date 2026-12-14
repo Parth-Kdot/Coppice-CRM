@@ -299,8 +299,8 @@ describe("list_companies", () => {
     await logOutreach(OWNER_A, late, { channel: "EMAIL", note: "Mentioned a scholarship fund", followUpOn: today });
     await patch(soon, { nextFollowUpAt: new Date(Date.now() + 3 * 86_400_000) });
     await patch(far, { nextFollowUpAt: new Date(Date.now() + 30 * 86_400_000) });
-    expect(ids((await json("ownerA", "list_companies", { followUp: "overdue" })).companies)).toEqual([late]);
-    // Due today counts as overdue and as due this week.
+    // Due today is due this week, not overdue (the Monday brief and Ask Coppice read it the same way).
+    expect(ids((await json("ownerA", "list_companies", { followUp: "overdue" })).companies)).toEqual([]);
     expect(ids((await json("ownerA", "list_companies", { followUp: "due_this_week" })).companies)).toEqual([late, soon]);
     expect(ids((await json("ownerA", "list_companies", { followUp: "none" })).companies)).toEqual([undated]);
     expect(ids((await json("ownerA", "list_companies", { neverContacted: true })).companies)).toEqual([far, soon, undated]);
@@ -309,6 +309,9 @@ describe("list_companies", () => {
     // A percent sign is the character itself, not a wildcard.
     expect(ids((await json("ownerA", "list_companies", { notesMention: "%" })).companies)).toEqual([]);
     expect(ids((await json("ownerA", "list_companies", { industry: "RETAIL" })).companies)).toEqual([late, soon]);
+    // A day later it is overdue.
+    await patch(late, { nextFollowUpAt: new Date(Date.now() - 2 * 86_400_000) });
+    expect(ids((await json("ownerA", "list_companies", { followUp: "overdue" })).companies)).toEqual([late]);
   });
 
   it("sorts by name, follow_up, last_contact and created", async () => {

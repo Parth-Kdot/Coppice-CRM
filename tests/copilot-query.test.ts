@@ -55,7 +55,8 @@ describe("the default filter", () => {
     expect(rows.find((r) => r.id === p.id.globex)!.claim.label).toMatch(/^ownerA until /);
     expect(rows.find((r) => r.id === p.id.initech)!.claim).toMatchObject({ state: "expired", label: "Free" });
     expect(rows.find((r) => r.id === p.id.acme)).toMatchObject({ dueLabel: "No follow-up date", overdue: false, nextFollowUpAt: null, claim: { state: "free", label: "Free" } });
-    expect(rows.find((r) => r.id === p.id.aperture)).toMatchObject({ dueLabel: "Due today", overdue: true });
+    // Due today is due, not overdue (the Monday brief reads it the same way).
+    expect(rows.find((r) => r.id === p.id.aperture)).toMatchObject({ dueLabel: "Due today", overdue: false });
     expect(rows.find((r) => r.id === p.id.umbrella)!.dueLabel).toMatch(/^Due [A-Z][a-z]{2} \d{1,2}$/);
     expect(rows.every((r) => r.why === null)).toBe(true);
   });
@@ -94,12 +95,12 @@ describe("each filter field on its own", () => {
     expect((await run({ industry: "Tech" })).total).toBe(0);
   });
 
-  it("due overdue: the follow-up date has arrived (today counts, like the queue)", async () => {
-    expect(names((await run({ due: "overdue" })).rows)).toEqual([NAMES.bramble, NAMES.globex, NAMES.aperture]);
+  it("due overdue: the follow-up date has passed (due today is not overdue, as in the Monday brief)", async () => {
+    expect(names((await run({ due: "overdue" })).rows)).toEqual([NAMES.bramble, NAMES.globex]);
   });
 
   it("due this week: today and the next 7 days, closed companies left out", async () => {
-    // Aperture is due today, so it is overdue and due this week both.
+    // Aperture is due today: due this week, not overdue.
     expect(names((await run({ due: "due_this_week" })).rows)).toEqual([NAMES.aperture, NAMES.initech]);
     // A company due in exactly 7 days counts and one due in 8 does not.
     await withTenant(OWNER, async (tx) => {
@@ -222,7 +223,7 @@ describe("bounds and counts", () => {
 describe("the summary line", () => {
   it("counts the matches and names the most overdue", async () => {
     const result = await run({ due: "overdue" });
-    expect(result.summary).toBe("3 companies match. Most overdue: Bramblewick Consulting, 12 days.");
+    expect(result.summary).toBe("2 companies match. Most overdue: Bramblewick Consulting, 12 days.");
   });
 
   it("is singular for one, says none for none, and names no most-overdue when nothing is overdue", async () => {
@@ -241,8 +242,9 @@ describe("the summary line", () => {
   it("only names the most overdue when sorted that way, and not when the first row is due today", async () => {
     const rows = (await run({ due: "overdue" })).rows;
     const now = await dbNow();
-    expect(summaryLine(3, rows, { ...DEFAULT_FILTER, sort: "name" }, now)).toBe("3 companies match.");
-    expect(summaryLine(1, rows.filter((r) => r.dueLabel === "Due today"), DEFAULT_FILTER, now)).toBe("1 company matches.");
+    expect(summaryLine(2, rows, { ...DEFAULT_FILTER, sort: "name" }, now)).toBe("2 companies match.");
+    const dueSoon = (await run({ due: "due_this_week" })).rows;
+    expect(summaryLine(1, dueSoon.filter((r) => r.dueLabel === "Due today"), DEFAULT_FILTER, now)).toBe("1 company matches.");
   });
 });
 
@@ -312,8 +314,8 @@ describe("Plan my 30 minutes", () => {
   it("puts overdue companies you hold first, then free overdue ones, then fresh leads", async () => {
     const plan = await buildPlan(OFFICER, 30);
     expect(plan.rows.map((r) => [r.name, r.why])).toEqual([
-      [NAMES.bramble, "Yours and overdue"],
-      [NAMES.aperture, "Free and overdue"],
+      [NAMES.bramble, "Yours and due"],
+      [NAMES.aperture, "Free and due"],
       // Fresh leads: never contacted, no date, not held by someone else, newest first.
       ["100% Pure", "Never contacted"],
       [NAMES.acme, "Never contacted"],
@@ -348,7 +350,7 @@ describe("Plan my 30 minutes", () => {
 
   it("is different for the owner: Globex is theirs", async () => {
     const plan = await buildPlan(OWNER, 30);
-    expect(plan.rows[0]).toMatchObject({ name: NAMES.globex, why: "Yours and overdue" });
+    expect(plan.rows[0]).toMatchObject({ name: NAMES.globex, why: "Yours and due" });
     expect(plan.rows.map((r) => r.name)).not.toContain(NAMES.bramble);
   });
 
