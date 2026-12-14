@@ -7,7 +7,8 @@ import { rate, type Part, type TemplateLine } from "@/lib/stats-math";
 // The templates table rendered on the server: the chance line appears only on the main row of a
 // rated template in use that has one, never on the No template row, a split row or a retired row.
 
-const PHRASE = "chance it gets more replies than your other templates";
+// The plain sentence leads; the exact chance follows, smaller ("&gt;99% chance").
+const PHRASE = "gets more replies than your other templates";
 
 const line = (key: string, replies: number, counted: number, archived = false, parts: Part[] = []): TemplateLine => ({
   key,
@@ -41,10 +42,12 @@ describe("the chance line in the templates table", () => {
   it("shows on rated templates in use that have a value, beside the standing and in Details", () => {
     const html = render({ lines: [a, b, old, thin], chances: { Alumni: 0.99456, Career: 0.00544 } });
     const [alumni] = rowOf(html, "Alumni");
-    expect(alumni).toContain(`&gt;99% ${PHRASE}`);
+    expect(alumni).toContain(`Clearly ${PHRASE}.`);
+    expect(alumni).toContain("&gt;99% chance");
     // Once beside the standing (wide screens) and once in Details (phones).
-    expect(alumni.split(PHRASE)).toHaveLength(3);
-    expect(rowOf(html, "Career")[0]).toContain(`&lt;1% ${PHRASE}`);
+    expect(alumni.split(`Clearly ${PHRASE}.`)).toHaveLength(3);
+    expect(rowOf(html, "Career")[0]).toContain("Clearly gets fewer replies than your other templates.");
+    expect(rowOf(html, "Career")[0]).toContain("&lt;1% chance");
     expect(rowOf(html, "Thin")[0]).not.toContain(PHRASE);
   });
 

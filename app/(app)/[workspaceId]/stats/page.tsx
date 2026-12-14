@@ -17,6 +17,7 @@ import { readNarrative } from "@/lib/scorecard/explain";
 import { pipelineCounts, workspaceStats } from "@/lib/stats";
 import {
   authorshipChanceText,
+  formatChance,
   formatCount,
   formatPct,
   formatRange,
@@ -31,6 +32,7 @@ import {
 } from "@/lib/stats-math";
 import { getExperimentView } from "@/lib/template-lab/lab";
 import { statsFiltersSchema } from "@/lib/validation";
+import { authorshipWords, pairWords, replyWords } from "@/components/ledger/stats-words";
 import "@/components/ledger/pages.css";
 import "@/components/ledger/stats.css";
 import { pageTitle } from "../page-title";
@@ -49,8 +51,10 @@ export async function generateMetadata({ params }: PageProps<"/[workspaceId]/sta
 
 const sentenceCase = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
-const sentence = (stat: Rated) =>
-  `${formatPct(stat.rate ?? 0)} of ${formatCount(stat.counted)} sends got a reply (probably ${formatRange(stat.interval ?? { low: 0, high: 0 })})`;
+// The exact figures behind a named template's plain sentence: "67% of 27 sends got a reply; the real
+// rate is likely 48% to 81%".
+const figures = (stat: Rated) =>
+  `${formatPct(stat.rate ?? 0)} of ${formatCount(stat.counted)} sends got a reply; the real rate is likely ${formatRange(stat.interval ?? { low: 0, high: 0 })}`;
 
 // When in a company's outreach a template was mostly sent, in plain words.
 const TOUCH_WORDS: Record<Touch, string> = { "1": "mostly sent as a first email", "2": "mostly sent as a first follow-up", "3+": "mostly sent as a later follow-up" };
@@ -79,14 +83,21 @@ function Verdict({
   const inUse = templates.filter((t) => !t.archived).length;
   // Each named template says when it was mostly sent, so a follow-up and a first email aren't read
   // as like for like: follow-ups usually get fewer replies whatever the wording.
+  // Each leads with one plain sentence; the figures follow, smaller.
   const named = (label: "Best" | "Worst", line: TemplateLine) => (
-    <p className="lg-verdict-line" data-standing={label === "Best" ? "best" : "worst"}>
+    <div className="lg-verdict-line" data-standing={label === "Best" ? "best" : "worst"}>
       <span className={`lg-badge ${label === "Best" ? "lg-best" : "lg-worst"}`}>{label}</span>
-      <span>
-        <strong className="lg-verdict-name">{line.name}</strong>
-        {mainTouch[line.key] && <span className="lg-muted"> ({TOUCH_WORDS[mainTouch[line.key]]})</span>}: {sentence(line.stat)}.
-      </span>
-    </p>
+      <div>
+        <p>
+          <strong className="lg-verdict-name">{line.name}</strong> {label === "Best" ? "gets the most replies" : "gets the fewest replies"}:{" "}
+          {replyWords(line.stat.rate ?? 0).replace(/^./, (c) => c.toLowerCase())}.
+        </p>
+        <p className="lg-hint lg-verdict-math">
+          {mainTouch[line.key] && <>{sentenceCase(TOUCH_WORDS[mainTouch[line.key]])}. </>}
+          {figures(line.stat)}.
+        </p>
+      </div>
+    </div>
   );
   const mixed = b && w && mainTouch[b.key] && mainTouch[w.key] && mainTouch[b.key] !== mainTouch[w.key];
   let why: string | null = null;
@@ -125,7 +136,13 @@ function Verdict({
         {rated >= 2 && b && !w && <p className="lg-muted">No clear worst: the others&apos; ranges overlap.</p>}
         {rated >= 2 && w && !b && <p className="lg-muted">No clear best: the others&apos; ranges overlap.</p>}
         {why && <p>{why}</p>}
-        {pair && first && second && <p className="lg-hint">{pairText(first.name, second.name, pair.chance)}.</p>}
+        {pair && first && second && (
+          <p>
+            {pairWords(first.name, second.name, pair.chance)}. <span className="lg-hint" title={pairText(first.name, second.name, pair.chance)}>
+              ({formatChance(pair.chance)})
+            </span>
+          </p>
+        )}
         {verdict.retiredBetter && (
           <p className="lg-hint">
             A retired template did better: {verdict.retiredBetter.name} ({formatPct(verdict.retiredBetter.rate)}).
@@ -277,7 +294,13 @@ export default async function StatsPage({ params, searchParams }: PageProps<"/[w
         <Disclosure summary="AI vs hand-written" className="lg-stats-more">
           <p>{authorship}</p>
           <p className="lg-hint">Emails only, since an AI draft is always an email.</p>
-          {stats.chances.authorship !== null && <p className="lg-hint">{authorshipChanceText(stats.chances.authorship)}.</p>}
+          {stats.chances.authorship !== null && (
+            <p>
+              {authorshipWords(stats.chances.authorship)}. <span className="lg-hint" title={authorshipChanceText(stats.chances.authorship)}>
+                ({formatChance(stats.chances.authorship)})
+              </span>
+            </p>
+          )}
           <CompareTable
             first="Email"
             rows={[

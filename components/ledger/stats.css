@@ -123,9 +123,17 @@
   .lg-verdict-line + .lg-verdict-line {
     margin-top: 8px;
   }
-  .lg-verdict-line > span:last-child {
+  .lg-verdict-line > span:last-child,
+  .lg-verdict-line > div {
     min-width: 0;
     overflow-wrap: anywhere;
+  }
+  .lg-verdict-line p {
+    margin: 0;
+  }
+  /* The figures behind the plain sentence: smaller, under it. */
+  .lg-verdict-line .lg-verdict-math {
+    margin-top: 2px;
   }
   .lg-verdict .lg-panel-body > p + p {
     margin-top: 8px;
@@ -255,6 +263,15 @@
   .lg-chance {
     display: block;
     margin-top: 2px;
+  }
+  /* The rating's plain sentence leads; its exact chance follows in a quieter, smaller line. */
+  .lg-chance-words {
+    color: var(--ink);
+  }
+  .lg-chance-math {
+    display: block;
+    color: var(--ink-2);
+    font-size: var(--fs-1);
   }
   .lg-standing {
     display: grid;
