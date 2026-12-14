@@ -568,6 +568,7 @@ export function WorkspaceShell({ workspaceId, workspaceName, workspaces, volume,
                 <LogoMark size={34} />
               </Link>
               <WorkspaceSwitcher current={workspaceId} name={workspaceName} workspaces={workspaces} variant="bar" />
+              <span id="lg-tour-slot-bar" className="lg-tour-slot lg-tour-slot-bar" />
             </div>
             <div className="lg-head-line">
               <div className="lg-book">

@@ -909,13 +909,27 @@
     .lg-tour-welcome .lg-btn {
       min-height: 44px;
     }
-    /* Room after the page's end, so the floating pill never sits on its last lines. */
-    :root:has(.lg-tour-pill) #main:not(:has(.lg-board)) {
+    /* Room after the page's end, so a floating pill never sits on its last lines. */
+    :root:has(.lg-tour-pill:not(.lg-tour-slot .lg-tour-pill)) #main:not(:has(.lg-board)) {
       padding-bottom: calc(140px + env(safe-area-inset-bottom));
     }
     /* The board's columns scroll on their own: each ends with room for the pill instead. */
-    :root:has(.lg-tour-pill) .lg-board .lg-slips {
+    :root:has(.lg-tour-pill:not(.lg-tour-slot .lg-tour-pill)) .lg-board .lg-slips {
       padding-bottom: 64px;
+    }
+    /* The top bar's slot: the pill at its right end, shrinking before the workspace name does. */
+    .lg-tour-slot-bar {
+      display: flex;
+      flex: 0 1 auto;
+      min-width: 0;
+      max-width: 48%;
+      margin-left: auto;
+    }
+    .lg-tour-slot-bar .lg-tour-pill {
+      flex: 0 1 auto;
+      min-height: 36px;
+      max-width: 100%;
+      min-width: 0;
     }
     .lg-tour-pill {
       left: 16px;

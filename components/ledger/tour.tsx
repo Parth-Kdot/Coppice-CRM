@@ -973,13 +973,17 @@ export function Tour(props: TourProps) {
     const label = run.offer
       ? `AI tour · ${progress.aiStep > 0 ? "Resume" : "Start"}`
       : step.kind === "welcome" ? "Basics · Start" : step.kind === "done" ? `${run.tour === "ai" ? "AI tour" : "Basics"} · Finish` : `${run.tour === "ai" ? "AI tour" : "Basics"} ${coachNumber} of ${coachTotal} · Resume`;
+    // The phone's top bar has room for a few words beside the workspace name: a shorter label
+    // there, with the full one for screen readers.
+    const inBar = pillSlot?.id === "lg-tour-slot-bar";
+    const short = run.offer ? "AI tour" : step.kind === "welcome" ? "Start tour" : step.kind === "done" ? "Finish tour" : `Tour ${coachNumber}/${coachTotal}`;
     const pill = (
-      <button type="button" className="lg-tour-pill" onClick={resume} aria-keyshortcuts="Alt+T">
-        {label}
+      <button type="button" className="lg-tour-pill" onClick={resume} aria-keyshortcuts="Alt+T" aria-label={inBar ? label : undefined}>
+        {inBar ? short : label}
       </button>
     );
-    // On a wide screen the pill sits in the header beside the board year, so it never covers the
-    // page; on a phone it floats above the tab bar and the page gets room under it (tour.css).
+    // The pill sits in the header (beside the board year on a wide screen, at the end of the top
+    // bar on a phone), so it never covers the page. Without the header it floats (tour.css).
     return pillSlot ? createPortal(pill, pillSlot) : pill;
   }
 
@@ -1284,8 +1288,9 @@ export function Tour(props: TourProps) {
   );
 }
 
-// The header's slot for the Resume pill (shell.tsx), or null on a phone, where the header line is
-// hidden and the pill floats instead.
+// The header's slot for the Resume pill (shell.tsx): beside the board year on a wide screen, and
+// at the right end of the phone's top bar, where it never sits on the page's own lines. Null
+// before the header is there; the pill then floats.
 function subscribePhone(onChange: () => void) {
   const query = window.matchMedia(PHONE);
   query.addEventListener("change", onChange);
@@ -1294,7 +1299,7 @@ function subscribePhone(onChange: () => void) {
 function usePillSlot(): HTMLElement | null {
   return useSyncExternalStore(
     subscribePhone,
-    () => (matches(PHONE) ? null : document.getElementById("lg-tour-slot")),
+    () => document.getElementById(matches(PHONE) ? "lg-tour-slot-bar" : "lg-tour-slot"),
     () => null,
   );
 }
