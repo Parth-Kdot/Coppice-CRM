@@ -72,8 +72,7 @@ html.lenis body {
 }
 /* Body-length headings in the lists wrap without leaving one word alone on the last line. */
 .ld-entry-title,
-.ld-trust-list .ld-h3,
-.ld-prob-title .ld-h3 {
+.ld-trust-list .ld-h3 {
   text-wrap: pretty;
 }
 .ld-h1 {
@@ -564,426 +563,6 @@ html.lenis body {
   }
 }
 
-/* ---------- The problem: one sheet, five rows ---------- */
-/* The heading runs across the top and the sheet under it, two problems to a row on a wide screen,
-   so neither column sits empty beside a long list. */
-.ld-problem-head .ld-sub {
-  margin-top: 12px;
-}
-.ld-sheetfile {
-  margin-top: 28px;
-  min-width: 0;
-  border: 1px solid var(--edge);
-  background: var(--sheet);
-}
-.ld-sheetfile-name {
-  padding: 9px 20px;
-  border-bottom: 1px solid var(--edge);
-  background: var(--paper-2);
-  color: var(--ink-2);
-  font-size: var(--fs-2);
-}
-.ld-probs {
-  list-style: none;
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-.ld-prob {
-  min-width: 0;
-  padding: 18px 20px 20px;
-  border-top: 1px solid var(--rule);
-}
-.ld-prob:nth-child(-n + 2) {
-  border-top: 0;
-}
-.ld-prob:nth-child(2n) {
-  border-left: 1px solid var(--rule);
-}
-.ld-prob-closing {
-  display: flex;
-  align-items: center;
-  background: var(--paper-2);
-}
-.ld-prob-closing p {
-  color: var(--ink);
-  font-family: var(--font-display);
-  font-size: var(--fs-4);
-  line-height: 1.3;
-  text-wrap: pretty;
-}
-.ld-sheet-row {
-  position: relative;
-  display: grid;
-  grid-template-columns: 44px minmax(0, 1.7fr) repeat(3, minmax(0, 1fr));
-  border: 1px solid var(--edge);
-  background: #fff;
-  font-size: var(--fs-2);
-  line-height: 1.25;
-  color: var(--ink);
-}
-.ld-sheet-num {
-  padding: 8px 6px;
-  background: var(--paper-2);
-  color: var(--ink-2);
-  text-align: center;
-  font-variant-numeric: tabular-nums;
-}
-/* Each cell stays on one line, the way a spreadsheet cell does, so the strike runs through the text. */
-.ld-sheet-cell {
-  min-width: 0;
-  padding: 8px;
-  border-left: 1px solid var(--rule);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.ld-strike {
-  position: absolute;
-  left: 4px;
-  right: 4px;
-  top: 50%;
-  height: 2px;
-  margin-top: -1px;
-  background: var(--rust);
-  transform-origin: left center;
-  transition: transform var(--dur-slow) var(--ease-out);
-}
-.ld-prob-title {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 2px 16px;
-  margin-top: 12px;
-}
-.ld-prob-title .ld-h3 {
-  font-size: var(--fs-4);
-}
-/* The margin note beside the title: plain, upright, in the ink of everything else. */
-.ld-prob-note {
-  color: var(--ink-2);
-  font-size: var(--fs-2);
-}
-.ld-prob-fix {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  margin-top: 8px;
-  color: var(--moss);
-  font-weight: 500;
-}
-.ld-prob-fix svg {
-  flex: none;
-  margin-top: 4px;
-}
-[data-js="on"] .ld-prob:not(.is-in) .ld-strike {
-  transform: scaleX(0);
-}
-@media (max-width: 900px) {
-  .ld-probs {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .ld-prob:nth-child(2) {
-    border-top: 1px solid var(--rule);
-  }
-  .ld-prob:nth-child(2n) {
-    border-left: 0;
-  }
-}
-/* On a phone the row stays one line: the number, the company and the next two cells. */
-@media (max-width: 560px) {
-  .ld-prob {
-    padding: 14px 14px 16px;
-  }
-  .ld-prob-note {
-    display: none;
-  }
-  .ld-sheet-row {
-    grid-template-columns: 34px minmax(0, 1.7fr) minmax(0, 1fr) minmax(0, 1fr);
-  }
-  .ld-sheet-num {
-    padding-inline: 4px;
-  }
-  .ld-sheet-cell {
-    padding-inline: 6px;
-  }
-  .ld-sheet-cell:nth-child(5) {
-    display: none;
-  }
-}
-
-/* Light reveal for a few key objects: hidden only once script has marked the section. */
-[data-js="on"] .ld-reveal:not(.is-in) {
-  opacity: 0;
-  transform: translateY(8px);
-}
-.ld-reveal.is-in {
-  transition:
-    opacity var(--dur-slow) var(--ease-out),
-    transform var(--dur-slow) var(--ease-out);
-}
-
-/* ---------- Live example: Maya and Dev, two facing ledger pages ---------- */
-.ld-example-head {
-  align-items: end;
-}
-.ld-example-title {
-  grid-column: 1 / span 7;
-}
-.ld-example-title .ld-h2 {
-  margin-top: 10px;
-}
-.ld-setting {
-  grid-column: 1 / span 7;
-  margin-top: 16px;
-  color: var(--ink);
-}
-.ld-race-bar {
-  grid-column: 9 / -1;
-  grid-row: 1 / span 2;
-  align-self: end;
-  display: flex;
-  justify-content: flex-end;
-}
-.ld-replay {
-  flex: none;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity var(--dur-base) ease;
-}
-.ld-replay[data-shown="true"] {
-  opacity: 1;
-  pointer-events: auto;
-}
-.ld-race {
-  position: relative;
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  margin-top: 28px;
-  border: 1px solid var(--edge);
-  background: var(--sheet);
-}
-.ld-rpage {
-  position: relative;
-  padding: 20px 28px 22px;
-}
-.ld-rpage[data-who="Dev"] {
-  border-left: 1px solid var(--edge);
-}
-.ld-rpage-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
-  padding-bottom: 8px;
-  border-bottom: 1px solid var(--ink-2);
-}
-.ld-officer {
-  font-family: var(--font-display);
-  font-weight: 400;
-  font-size: var(--fs-5);
-  line-height: 1.1;
-}
-.ld-rpage-sub {
-  color: var(--ink-2);
-}
-.ld-rrows {
-  list-style: none;
-}
-.ld-rr {
-  position: relative;
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  grid-template-rows: var(--pitch) 0;
-  column-gap: 10px;
-  align-items: center;
-  border-bottom: 1px solid var(--rule);
-}
-/* Only the first row has room for the refusal note on Dev's page; both pages reserve it so they line up. */
-.ld-rr[data-row="0"] {
-  grid-template-rows: var(--pitch) 30px;
-}
-.ld-rr-name {
-  font-weight: 600;
-}
-.ld-rr-claim {
-  display: flex;
-  justify-content: flex-end;
-  min-width: 0;
-}
-.ld-rr-btn,
-.ld-rr-chip {
-  position: relative;
-  display: none;
-  align-items: center;
-  min-height: 32px;
-  padding: 0 12px;
-  border: 1px solid var(--ink);
-  border-radius: 2px;
-  font-size: var(--fs-2);
-  font-weight: 600;
-  line-height: 1.1;
-  white-space: nowrap;
-}
-.ld-rr-btn {
-  background: var(--paper);
-  color: var(--ink);
-}
-.ld-rr-mine {
-  padding-left: 26px;
-  background: var(--ink);
-  color: var(--paper);
-}
-.ld-rr-ribbon {
-  left: 9px;
-  top: 0;
-}
-/* Held by someone else: a solid, quiet chip. */
-.ld-rr-theirs {
-  border-color: var(--rule);
-  background: var(--paper-2);
-  font-weight: 500;
-}
-.ld-rr[data-state="free"] .ld-rr-btn,
-.ld-rr[data-state="mine"] .ld-rr-mine,
-.ld-rr[data-state="theirs"] .ld-rr-theirs {
-  display: inline-flex;
-}
-.ld-rr-note {
-  grid-column: 2 / -1;
-  grid-row: 2;
-  align-self: start;
-  color: var(--rust);
-  font-weight: 600;
-  line-height: 1.3;
-  opacity: 0;
-  transform: translateX(-6px);
-}
-.ld-rr.has-note .ld-rr-note {
-  opacity: 1;
-  transform: none;
-  transition:
-    opacity var(--dur-base) ease var(--dur-fast),
-    transform var(--dur-base) var(--ease-out) var(--dur-fast);
-}
-.ld-rpage-foot {
-  margin-top: 16px;
-  color: var(--ink);
-  opacity: 0;
-  transition: opacity var(--dur-base) ease;
-}
-.ld-rpage:has(.ld-rr[data-state="mine"]) .ld-rpage-foot {
-  opacity: 1;
-}
-.ld-shaking {
-  animation: lg-shake 140ms ease-in-out 2;
-}
-.ld-rcursor {
-  position: absolute;
-  top: 0;
-  left: 0;
-  z-index: 6;
-  display: flex;
-  align-items: flex-start;
-  opacity: 0;
-  pointer-events: none;
-}
-.ld-rcursor-name {
-  margin: 14px 0 0 -2px;
-  padding: 1px 8px;
-  border-radius: 2px;
-  background: var(--ink);
-  color: var(--paper);
-  font-size: var(--fs-1);
-  font-weight: 600;
-  line-height: 1.4;
-}
-/* What happens next: dates in the margin, then the entry. One ruled column. */
-.ld-after {
-  list-style: none;
-  margin-top: 36px;
-}
-.ld-after li {
-  display: grid;
-  grid-template-columns: repeat(12, minmax(0, 1fr));
-  column-gap: 24px;
-  padding: 18px 0;
-  border-top: 1px solid var(--edge);
-}
-.ld-after li:last-child {
-  border-bottom: 1px solid var(--edge);
-}
-.ld-after-when {
-  grid-column: 1 / span 2;
-  color: var(--moss);
-  font-weight: 600;
-}
-.ld-after .ld-h3 {
-  grid-column: 3 / span 4;
-  font-size: var(--fs-4);
-}
-.ld-after p:last-child {
-  grid-column: 7 / -1;
-  color: var(--ink-2);
-}
-@media (max-width: 860px) {
-  .ld-example-title,
-  .ld-setting {
-    grid-column: 1 / -1;
-  }
-  .ld-race-bar {
-    grid-column: 1 / -1;
-    grid-row: auto;
-    justify-content: flex-start;
-    margin-top: 8px;
-  }
-  .ld-race {
-    grid-template-columns: 1fr;
-  }
-  .ld-rpage {
-    padding: 16px 18px 18px;
-  }
-  .ld-rpage[data-who="Dev"] {
-    border-left: 0;
-    border-top: 1px solid var(--edge);
-  }
-  .ld-after li {
-    display: block;
-  }
-  .ld-after .ld-h3 {
-    margin: 2px 0 6px;
-  }
-}
-@media (max-width: 460px) {
-  .ld-rr {
-    grid-template-columns: minmax(0, 1fr) auto;
-  }
-  .ld-rr .lg-margin {
-    display: none;
-  }
-  .ld-rr-note {
-    grid-column: 1 / -1;
-  }
-  .ld-rr[data-row="0"] {
-    grid-template-rows: var(--pitch) 48px;
-  }
-  .ld-rr-btn,
-  .ld-rr-chip {
-    padding: 0 8px;
-  }
-  .ld-rr-mine {
-    padding-left: 22px;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .ld-shaking {
-    animation: none;
-  }
-  .ld-rr.has-note .ld-rr-note {
-    transition: none;
-  }
-}
-
 /* ---------- The app: real screenshots of the demo workspace ---------- */
 .ld-screens {
   background: var(--paper-2);
@@ -1000,10 +579,6 @@ html.lenis body {
 .ld-screen {
   margin: 0;
   min-width: 0;
-}
-.ld-screen + .ld-screen,
-.ld-screen + .ld-screens-pair {
-  margin-top: clamp(40px, 5vw, 64px);
 }
 .ld-screen-board {
   margin-top: 32px;
@@ -1041,16 +616,14 @@ html.lenis body {
   outline: 2px solid var(--moss);
   outline-offset: 3px;
 }
-/* The board and the drafts: the caption on the left, the screenshots on the right. */
-.ld-screen-board,
-.ld-screen-drafts {
+/* The board: the caption on the left, the screenshot on the right. */
+.ld-screen-board {
   display: grid;
   grid-template-columns: repeat(12, minmax(0, 1fr));
   column-gap: 24px;
   align-items: start;
 }
-.ld-screen-board .ld-screen-cap,
-.ld-screen-drafts .ld-screen-cap {
+.ld-screen-board .ld-screen-cap {
   grid-column: 1 / span 3;
   padding-top: 4px;
 }
@@ -1058,9 +631,25 @@ html.lenis body {
   grid-column: 4 / -1;
   margin-top: 0;
 }
+/* Under the board: the drafts on the left, Ask Coppice and the Time Capsule stacked on the right,
+   each with its caption above it. */
+.ld-screens-grid {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  column-gap: 24px;
+  align-items: start;
+  margin-top: clamp(40px, 5vw, 56px);
+}
+.ld-screen-drafts {
+  grid-column: 1 / span 7;
+}
+.ld-screens-side {
+  grid-column: 8 / -1;
+  display: grid;
+  gap: 36px;
+}
 .ld-screen-drafts .ld-swipe {
-  grid-column: 4 / -1;
-  max-width: 680px;
+  margin-top: 16px;
 }
 .ld-swipe {
   display: grid;
@@ -1074,29 +663,16 @@ html.lenis body {
 .ld-swipe-hint {
   display: none;
 }
-/* Ask Coppice and the Time Capsule share the last row. */
-.ld-screens-pair {
-  display: grid;
-  grid-template-columns: repeat(12, minmax(0, 1fr));
-  column-gap: 24px;
-  align-items: start;
-}
-.ld-screen-ask {
-  grid-column: 1 / span 7;
-}
-.ld-screen-capsule {
-  grid-column: 8 / -1;
-}
 /* Three recap cards, fanned a little the way the cards sit in the reader's deck. */
 .ld-cards {
   display: flex;
   justify-content: center;
   gap: 0;
-  margin-top: 22px;
+  margin-top: 14px;
   padding: 8px 0 12px;
 }
 .ld-card {
-  flex: 0 1 46%;
+  flex: 0 1 38%;
   min-width: 0;
   border-radius: 14px;
   overflow: hidden;
@@ -1118,18 +694,16 @@ html.lenis body {
 @media (max-width: 960px) {
   .ld-screen-board .ld-screen-cap,
   .ld-screen-board .ld-shotframe,
-  .ld-screen-drafts .ld-screen-cap,
-  .ld-screen-drafts .ld-swipe,
-  .ld-screen-ask,
-  .ld-screen-capsule {
+  .ld-screen-drafts,
+  .ld-screens-side {
     grid-column: 1 / -1;
   }
-  .ld-screen-board .ld-screen-cap,
-  .ld-screen-drafts .ld-screen-cap {
+  .ld-screen-board .ld-screen-cap {
     margin-bottom: 14px;
   }
-  .ld-screen-capsule {
+  .ld-screens-side {
     margin-top: 40px;
+    gap: 40px;
   }
   .ld-cards {
     max-width: 520px;
@@ -1429,17 +1003,31 @@ html.lenis body {
 }
 
 /* ---------- Features: a grid of short cards, each detail opening on request ---------- */
-/* A slim band: the heading, one line and the toggle, with the grid folded under them. */
+/* The last part of the app section: one ruled line with the heading, a line and the toggle, with the
+   grid folded under them. */
 .ld-features {
+  margin-top: 48px;
+  padding-top: 22px;
   border-top: 1px solid var(--edge);
+  scroll-margin-top: 88px;
 }
-.ld-features-head .ld-sub {
-  margin-top: 8px;
+.ld-features-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 16px;
+}
+.ld-features-head p {
+  color: var(--ink-2);
+  font-size: var(--fs-2);
 }
 .ld-features .ld-more {
-  margin-top: 10px;
+  margin-top: 6px;
 }
 .ld-features .ld-index {
+  margin-top: 16px;
+}
+.ld-index {
   margin-top: 16px;
 }
 .ld-index {
@@ -2114,7 +1702,7 @@ html.lenis body {
     transform: translateX(-50%);
   }
 }
-/* Reduced motion: no loop, just the names once, side by side. */
+/* Reduced motion: no loop, just the names once, side by side in a compact run that wraps. */
 @media (prefers-reduced-motion: reduce) {
   .ld-marquee {
     mask-image: none;
@@ -2132,11 +1720,11 @@ html.lenis body {
     display: none;
   }
   .ld-marquee .ld-marquee-item {
-    padding: 0 20px 0 0;
-    font-size: var(--fs-3);
+    padding: 0 12px 0 0;
+    font-size: var(--fs-2);
   }
   .ld-marquee .ld-marquee-item::after {
-    margin-left: 20px;
+    margin-left: 12px;
   }
   .ld-marquee-item[data-last="true"]::after {
     display: none;

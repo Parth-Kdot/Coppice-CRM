@@ -21,7 +21,7 @@ function Poster() {
   return (
     <picture>
       <source media="(max-width: 640px)" srcSet={phone} sizes="92vw" />
-      {/* eslint-disable-next-line @next/next/no-img-element, jsx-a11y/alt-text */}
+      {/* eslint-disable-next-line jsx-a11y/alt-text */}
       <img {...rest} className="ld-vid-img" />
     </picture>
   );
