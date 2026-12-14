@@ -1,4 +1,5 @@
 import { CAPSULE_PRIVACY } from "@/lib/capsule/limits";
+import { DEMO_LIMITS } from "@/lib/demo/limits";
 import { WEEKLY_BRIEF_PRIVACY } from "@/lib/weekly-brief/privacy";
 
 // Landing copy for Coppice. Items that are announced and not yet built are labeled "Coming next"
@@ -21,8 +22,16 @@ export const HERO = {
   tryDemo: "Try the demo workspace",
   // For a visitor who already opened a demo copy: their copy is still there.
   backToDemo: "Back to the demo",
-  // Shown under the buttons when /try could not make a demo copy.
-  demoBusy: "The demo is full right now. Try again in a minute, or watch the video.",
+  // Shown under the buttons when /try could not make a demo copy. Two different refusals: the
+  // site-wide brake clears within a minute; a network's hourly allowance (shared by everyone on the
+  // same wifi) only when its hour is up, so that one says how long. lib/demo/limits.ts has the numbers.
+  demoBusy: {
+    sitewide: "Lots of people are starting the demo right now. Try again in a minute, or watch the video.",
+    network: (minutes: number | null) =>
+      `Your network has started ${DEMO_LIMITS.perNetworkPerHour} demo copies in the last hour, the most one network can. You can start another ${
+        minutes === null ? "later this hour" : `in about ${minutes} ${minutes === 1 ? "minute" : "minutes"}`
+      }. The video shows the same tour.`,
+  },
 };
 
 export const PROBLEM = {

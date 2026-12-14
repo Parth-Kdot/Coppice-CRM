@@ -25,7 +25,7 @@ export type Visitor = "guest" | "demo" | "member";
 // year in seasons, the sheet it replaces, features, trust, setup and the
 // closing call with the name. Each section with motion is a client component with its own scroll
 // choreography, cleaned up with gsap.context. Smooth scrolling (Lenis) runs on this page only.
-export function Landing({ visitor, demoBusy = false }: { visitor: Visitor; demoBusy?: boolean }) {
+export function Landing({ visitor, demoBusy = null }: { visitor: Visitor; demoBusy?: string | null }) {
   // The example queue's dates in the seasons scene, counted from today here on the server (see mini-data.ts).
   const rows = miniRows(dayString(new Date()));
   return (

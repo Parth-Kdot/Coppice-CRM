@@ -8,6 +8,7 @@ import { DAY_MS } from "@/lib/dates";
 import { prisma, withTenant } from "@/lib/db";
 import { domainKey, nameKey } from "@/lib/duplicates";
 import { DEMO_EMAIL_DOMAIN } from "./display";
+import { DEMO_LIMITS } from "./limits";
 import { DEMO_FACTS, DEMO_PEOPLE, DEMO_SPONSORS, DEMO_TEMPLATES, type DemoPerson, type DemoTemplateKey, type DemoTouch } from "./sponsors";
 
 // The public try-it workspace. Every visitor who presses "Try the demo workspace" gets a fresh,
@@ -22,13 +23,16 @@ import { DEMO_FACTS, DEMO_PEOPLE, DEMO_SPONSORS, DEMO_TEMPLATES, type DemoPerson
 
 export const DEMO_SLUG_PREFIX = "try-demo-";
 export const DEMO_TTL_MS = 45 * 60 * 1000;
-// Brakes on a public button that writes rows: at most this many copies alive at once, at most this
-// many started in the last minute across everyone, and at most DEMO_MAX_PER_IP_HOUR new copies an
-// hour from one address (POST /try).
-export const DEMO_MAX_LIVE = 300;
-export const DEMO_MAX_PER_MINUTE = 60;
-export const DEMO_MAX_PER_IP_HOUR = 5;
-const IP_WINDOW_MS = 60 * 60 * 1000;
+// The brakes on making copies live in ./limits.ts.
+export { DEMO_LIMITS };
+export const DEMO_MAX_LIVE = DEMO_LIMITS.sitewideLive;
+export const DEMO_MAX_PER_MINUTE = DEMO_LIMITS.sitewidePerMinute;
+export const DEMO_MAX_PER_IP_HOUR = DEMO_LIMITS.perNetworkPerHour;
+const IP_WINDOW_MS = DEMO_LIMITS.networkWindowMs;
+
+// Why no copy was made, so the landing page can say what is true: the site-wide brake clears within
+// a minute, the per-network one only when that network's hour is up.
+export type DemoRefusal = { kind: "sitewide" } | { kind: "network"; retryAfterMs: number };
 
 // What a demo visitor reads when they try something a demo copy keeps switched off: anything that
 // reaches outside the copy (invites, assistants), changes the workspace itself, or takes in a file.
@@ -91,32 +95,42 @@ export async function liveDemoCopy(userId: string, now: Date): Promise<string | 
   return membership?.workspaceId ?? null;
 }
 
-// Takes one of an address's DEMO_MAX_PER_IP_HOUR new copies, counted in the rateLimit table Better
-// Auth's limits use (key "try:<address>", lastRequest is when the hour started). False when the
-// hour's copies are used up. Each step is one conditional update, so two presses at the same
-// moment can't both take the last one.
-export async function takeDemoSlot(ip: string, now: Date): Promise<boolean> {
+// Takes one of an address's DEMO_LIMITS.perNetworkPerHour new copies, counted in the rateLimit
+// table Better Auth's limits use (key "try:<address>", lastRequest is when the hour started).
+// Refuses with how long until that hour is up when its copies are used up. Each step is one
+// conditional update, so two presses at the same moment can't both take the last one.
+export async function takeDemoSlot(ip: string, now: Date): Promise<{ ok: true } | ({ ok: false } & DemoRefusal)> {
   const key = `try:${ip}`;
   const start = BigInt(now.getTime());
   const windowOpen = BigInt(now.getTime() - IP_WINDOW_MS);
   for (let attempt = 0; attempt < 2; attempt++) {
     const counted = await prisma.rateLimit.updateMany({
-      where: { key, lastRequest: { gt: windowOpen }, count: { lt: DEMO_MAX_PER_IP_HOUR } },
+      where: { key, lastRequest: { gt: windowOpen }, count: { lt: DEMO_LIMITS.perNetworkPerHour } },
       data: { count: { increment: 1 } },
     });
-    if (counted.count) return true;
+    if (counted.count) return { ok: true };
     const restarted = await prisma.rateLimit.updateMany({ where: { key, lastRequest: { lte: windowOpen } }, data: { count: 1, lastRequest: start } });
-    if (restarted.count) return true;
-    if (await prisma.rateLimit.findUnique({ where: { key }, select: { id: true } })) return false;
+    if (restarted.count) return { ok: true };
+    const row = await prisma.rateLimit.findUnique({ where: { key }, select: { lastRequest: true } });
+    if (row) return { ok: false, ...networkRefusal(row.lastRequest, now) };
     try {
       await prisma.rateLimit.create({ data: { id: id(), key, count: 1, lastRequest: start } });
-      return true;
+      return { ok: true };
     } catch {
       // Someone from the same address made the row first: count against it.
     }
   }
-  return false;
+  return { ok: false, kind: "network", retryAfterMs: IP_WINDOW_MS };
 }
+
+// The per-network refusal for an hour that started at `startedAt` (ms since the epoch).
+function networkRefusal(startedAt: bigint, now: Date): DemoRefusal {
+  const left = Number(startedAt) + IP_WINDOW_MS - now.getTime();
+  return { kind: "network", retryAfterMs: Math.min(IP_WINDOW_MS, Math.max(60_000, left)) };
+}
+
+// Whole minutes until a refused visitor can try again, rounded up, at least 1.
+export const retryMinutes = (ms: number) => Math.max(1, Math.ceil(ms / 60_000));
 
 const HOUR_MS = 60 * 60 * 1000;
 
@@ -292,7 +306,7 @@ export function demoRows(workspaceId: string, people: Record<DemoPerson, string>
 export async function createDemoWorkspace(): Promise<{ userId: string; workspaceId: string } | null> {
   const now = await dbNow();
   const { live, lastMinute } = await sweepDemoWorkspaces(now);
-  if (live >= DEMO_MAX_LIVE || lastMinute >= DEMO_MAX_PER_MINUTE) return null;
+  if (live >= DEMO_LIMITS.sitewideLive || lastMinute >= DEMO_LIMITS.sitewidePerMinute) return null;
 
   const tag = id().toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 10);
   const visitor = { id: `demo-${id()}`, name: "Taylor Brooks", email: `visitor-${tag}${DEMO_EMAIL_DOMAIN}` };

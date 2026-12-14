@@ -1,4 +1,5 @@
 import { headers } from "next/headers";
+import { HERO } from "@/components/landing/copy";
 import { Landing } from "@/components/landing/landing";
 import { auth } from "@/lib/auth";
 import { isDemoEmail } from "@/lib/demo/create";
@@ -6,10 +7,18 @@ import { isDemoEmail } from "@/lib/demo/create";
 // The landing page. A visitor who is already signed in sees the same page with its buttons
 // pointing at their workspaces instead of at sign-in. Someone in a demo copy still sees sign-in,
 // with a way back to their copy beside it.
-// "?demo=busy" is where /try sends a visitor when no demo copy could be made just now.
-export default async function Home({ searchParams }: { searchParams: Promise<{ demo?: string | string[] }> }) {
+// "?demo=busy" and "?demo=network&wait=<minutes>" are where /try sends a visitor when no demo copy
+// could be made just now (app/try/route.ts says which is which).
+export default async function Home({ searchParams }: { searchParams: Promise<{ demo?: string | string[]; wait?: string | string[] }> }) {
   const session = await auth.api.getSession({ headers: await headers() });
-  const { demo } = await searchParams;
+  const { demo, wait } = await searchParams;
   const visitor = !session ? "guest" : isDemoEmail(session.user.email) ? "demo" : "member";
-  return <Landing visitor={visitor} demoBusy={demo === "busy"} />;
+  return <Landing visitor={visitor} demoBusy={demoBusyNotice(demo, wait)} />;
+}
+
+function demoBusyNotice(demo: string | string[] | undefined, wait: string | string[] | undefined): string | null {
+  if (demo === "busy") return HERO.demoBusy.sitewide;
+  if (demo !== "network") return null;
+  const minutes = typeof wait === "string" && /^\d{1,2}$/.test(wait) ? Number(wait) : NaN;
+  return HERO.demoBusy.network(minutes >= 1 && minutes <= 60 ? minutes : null);
 }
