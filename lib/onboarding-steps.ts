@@ -5,9 +5,11 @@
 //   basicsSteps(ctx)  The basics, taken once on the first visit (someone who finished them in another
 //                     workspace skips them; everyone else, existing members included, takes them once):
 //                     welcome, queue, claim, log with a follow-up, board, add or import, search,
-//                     connect your agents, (owners) invite, done. Officers get 9 cards, owners 10.
-//                     The done card closes on the design philosophy (PRINCIPLES). An officer who finished
-//                     them and is now an owner gets only the invite card.
+//                     (owners) invite, connect your agents, done. Officers get 9 cards, owners 10; a
+//                     demo copy leaves out the invite card, since invites are off there. The done card
+//                     goes back to the queue and closes on the design philosophy (PRINCIPLES) and a few
+//                     concrete things to try next. An officer who finished them and is now an owner
+//                     gets only the invite card.
 //   aiSteps(ctx)      The optional AI tour, offered after the basics when AI works here (otherwise
 //                     in Settings once an owner switches AI on, and always in the account menu), grouped by page so it moves as
 //                     little as it can: fact sheet, Smart import, Pitch Drafter, Claim Checker, Who to
@@ -28,29 +30,48 @@ export type TourRole = "owner" | "member";
 // Where a card's control lives. "company" is a company page the tour picks (yours first).
 export type TourRoute = "queue" | "board" | "company" | "import" | "facts" | "ask" | "stats" | "capsule" | "settings";
 
-export type Illustration = "queue" | "claim" | "log" | "board" | "check" | "draft" | "brief" | "facts" | "smart" | "explain" | "capsule" | "mcp";
+export type Illustration = "queue" | "claim" | "log" | "board" | "check" | "draft" | "brief" | "smart";
 
-// What "Show me" acts out on the real page (components/ledger/tour-demo.ts). Every one of them
-// moves a pointer to the control, pulses it and puts the page back the way it was: nothing is
-// submitted, saved or claimed, and anything typed is cleared again. A pointer never taps a button
-// whose press would do nothing you can see: it rests on it, with a short caption (`say`).
+// What "Show me" acts out on the real page (components/ledger/tour-demo.ts), with a pointer that
+// glides from the card to each control. It does the real thing wherever that leaves nothing behind;
+// anything it types is cleared again and anything it opens is closed. In a demo copy (`live`), the
+// AI cards press the real AI buttons too (the demo's AI is scripted, free and instant), so the
+// visitor sees a real result; in a real workspace they stop short of spending credits or claiming,
+// and the pointer rests on the button with a short caption (`say`).
 //   point   rests on the button the card is about, with its caption.
 //   walk    (the queue) moves down the first rows, saying how due each one is, and ends on Log
 //           outreach.
-//   preview rests on the button, and the card plays what pressing it gives you (`preview`): two
-//           drafts writing themselves, an explanation typing in. No AI request is made.
+//   preview rests on the button while the card plays a drawing of what it gives you (`preview`).
+//           Only for what can't be run on the page (Smart import needs your file).
+//   claim   live, presses Claim on the first fresh lead (the card then says whose it is and until
+//           when); otherwise rests on it with its caption.
 //   log     picks another follow-up date and types a note, then puts both back.
-//   board   opens a card's stage menu, then closes it.
-//   add     opens the Add menu, then closes it.
+//   board   opens a card's stage menu and points at another stage, then shows the card moving to
+//           that column (a copy of it, so nothing is saved), and closes the menu.
+//   add     opens the Add menu, then Add a company, types the name of a company already here and
+//           presses Save (live): the duplicate check stops it before anything is saved. Then back.
 //   search  opens search and types the start of a real company name (or a page), so a result
 //           shows, then closes it.
 //   invite  types an example address into the invite field, then clears it.
-//   ask     types an example question into Ask Coppice, then clears it.
-//   agents  taps the connector address's Copy button (nothing is copied), opens "How it works
-//           under the hood" for a moment, then folds it away again.
-//   check   (Fact check) points at a flagged line: in a draft's check when there is one, otherwise in
-//           the card's own drawing of one, which plays its flag.
-export type TourDemo = "point" | "walk" | "preview" | "log" | "board" | "add" | "search" | "invite" | "ask" | "agents" | "check";
+//   ask     types a question into Ask Coppice; live, it asks it and points at the answer.
+//   agents  points at the example chat ("Then just ask"), then opens "How it works under the hood"
+//           for a moment, and folds it away again.
+//   facts   points at a verified fact, then at the packet upload.
+//   draft   live: presses Draft two emails and points at the drafts when they arrive.
+//   check   points at a flagged line in a draft's fact check (live, it drafts first if there is no
+//           draft yet); otherwise in the card's own drawing of one.
+//   explain live: presses Explain these numbers and points at the explanation.
+//   recap   opens "Your year in Coppice" and turns a few of its pages, then closes it.
+//   mcp     walks the list of what assistants changed, then points at the owner's switch.
+export type TourDemo = "point" | "walk" | "preview" | "claim" | "log" | "board" | "add" | "search" | "invite" | "ask" | "agents" | "facts" | "draft" | "check" | "explain" | "recap" | "mcp";
+
+// A done card's ways on: concrete things to try next (tour.tsx turns each into a link).
+//   fresh   the queue's Fresh leads, opened, with the first Claim button focused
+//   draft   the tour's company page, at Draft an email
+//   ask     Ask Coppice
+//   new     Add a company
+//   signin  sign in to make your own workspace (demo copies)
+export type TryNext = { label: string; to: "fresh" | "draft" | "ask" | "new" | "signin" };
 
 export type TourStep = {
   key: string;
@@ -86,12 +107,17 @@ export type TourStep = {
   spot?: string[];
   // A short faint line under the body: what to try yourself after "Show me".
   tip?: string;
+  // Desktop: scroll the control to the top of the window rather than centring it, so the card's
+  // corner sits on the less important end of the page (the log form: the contacts stay in view).
+  alignTop?: boolean;
   // The data-tour of a collapsed disclosure to open when the card shows (the company page's AI tools).
   open?: string;
   // A link inside the card, for a card that sends you somewhere else (AI off: Settings).
   link?: { route: TourRoute; label: string };
   // A done card's short closing list: the ideas Coppice is built on (PRINCIPLES).
   principles?: { title: string; lines: readonly string[] };
+  // A done card's concrete next things to try.
+  tryNext?: TryNext[];
 };
 
 // The design philosophy, as the basics' done card states it: the one idea the features come from.
@@ -100,22 +126,23 @@ export const PRINCIPLES = {
   lines: ["Every door a person has, an agent has too.", "The model writes the words. Code writes the facts.", "AI proposes. A person commits."],
 } as const;
 
-// Connect your agents: for everyone, right after search. It points at the block under Members in
-// Settings, which every member sees (a try-it copy shows it too, with connecting switched off, so
-// its tip says where connecting works).
+// Connect your agents: for everyone, the last card before the done card. It shows what an agent
+// does here rather than the connect steps: the ring goes round the example chat ("Then just ask"),
+// and Show me opens "How it works under the hood". A try-it copy shows the block too, with
+// connecting switched off, so its tip says where connecting works.
 const agentsStep = (demo: boolean): TourStep => ({
   key: "agents",
   kind: "coach",
   title: "Connect your agents",
-  body: "Use Coppice from Claude, ChatGPT or Cursor. Your assistant follows your rules, and its changes show its name.",
+  body: "Ask Claude, ChatGPT or Cursor about your sponsors. It works with your permissions, and its changes show its name.",
   route: "settings",
-  anchors: ["connect-agents"],
-  spot: ["agents-copy"],
-  // The steps on the left; the example chat on the right is only a picture, so the card may sit there.
-  keep: [".lg-agents-head", ".lg-agents-lead", ".lg-agents-steps", ".lg-agents-more"],
+  anchors: [".lg-agents-example", "connect-agents"],
+  // The example's question and answer; the card keeps off them and off the section's heading.
+  spot: [".lg-agents-ask", ".lg-agents-reply"],
+  keep: [".lg-agents-head", ".lg-agents-lead", ".lg-agents-example"],
   demo: "agents",
   tip: demo
-    ? "Connecting is off in the demo. In your own workspace, copy the address, add it to your assistant as a custom connector, then ask it \"What's due this week?\""
+    ? "Connecting is off in the demo. In your own workspace it takes a minute: copy the address into your assistant as a custom connector."
     : "Copy the address and add it to your assistant as a custom connector. Then ask it something like \"What's due this week?\"",
 });
 
@@ -226,7 +253,7 @@ export function basicsSteps({ role, empty, basicsRole, claimWindowDays = 14, aiC
       ...(empty
         ? {}
         : {
-            demo: "point" as const,
+            demo: "claim" as const,
             spot: ['#fresh [data-tour="queue-claim"]', "queue-claim"],
             say: "Press Claim to take it",
             tip: "Press Claim on any fresh lead. It moves up to Yours, and your teammates see it's taken.",
@@ -243,6 +270,7 @@ export function basicsSteps({ role, empty, basicsRole, claimWindowDays = 14, aiC
       route: empty ? null : "company",
       anchors: empty ? [] : ["log-outreach", "log-followup", "company-claim"],
       anchorBody: { anchor: "company-claim", body: "Claim it, then log your email here and pick a follow-up date. It comes back to your queue that day." },
+      alignTop: true,
       illustration: "log",
       ...(empty
         ? {}
@@ -277,7 +305,8 @@ export function basicsSteps({ role, empty, basicsRole, claimWindowDays = 14, aiC
       route: "queue",
       // An owner's first-run checklist: the card points at its steps as a whole and sits under them,
       // so it never covers "Add a company" while it describes it.
-      anchors: empty ? (role === "owner" ? ["firstrun-steps", "firstrun-import"] : ["firstrun-add"]) : ["add-menu"],
+      // Ending on the panel itself, so the card still has its place if the panel's inner hooks change.
+      anchors: empty ? (role === "owner" ? ["firstrun-steps", "firstrun-import", "firstrun"] : ["firstrun-add", "firstrun"]) : ["add-menu"],
       phoneAnchors: empty ? undefined : ["tab-add"],
       demo: empty ? "point" : "add",
       ...(empty ? { spot: ["firstrun-import", "firstrun-add"], say: "Start here: your spreadsheet as it is" } : {}),
@@ -299,9 +328,11 @@ export function basicsSteps({ role, empty, basicsRole, claimWindowDays = 14, aiC
           ? 'Type the start of a company name and press Enter. Search for "Ask Coppice" to jump to the chatbot.'
           : "Type the start of a company name and press Enter, or a page like Stats or Settings.",
     },
-    agentsStep(demo),
   ];
-  if (role === "owner") steps.push(inviteStep);
+  // Invites are off in a demo copy: no card that only says so.
+  if (role === "owner" && !demo) steps.push(inviteStep);
+  steps.push(agentsStep(demo));
+  const aiWorks = aiConfigured && aiOn;
   steps.push({
     key: "done",
     kind: "done",
@@ -309,18 +340,24 @@ export function basicsSteps({ role, empty, basicsRole, claimWindowDays = 14, aiC
     body:
       role === "owner" && empty
         ? "Next: bring in your sponsor list. Replay this tour any time from the account menu."
-        : aiConfigured && aiOn
+        : aiWorks
         ? aiCards
           ? `Recommended next: the AI tour, ${aiCards} short cards.`
           : "Recommended next: the AI tour."
         : aiConfigured && role === "owner"
           ? "When you switch AI on in Settings, you'll be offered a short tour of what it does."
           : "Replay this tour any time from the account menu.",
-    // Shown on whatever page the last card left you (often Settings with the invite form open), so
-    // finishing never takes away what you were just doing.
-    route: null,
+    // Back on the queue, where the work is, with something concrete to try.
+    route: "queue",
     anchors: [],
     principles: PRINCIPLES,
+    tryNext: empty
+      ? [{ label: "Add one company by hand", to: "new" as const }, ...(demo ? [{ label: "Make your own workspace", to: "signin" as const }] : [])]
+      : [
+          { label: "Claim a fresh lead", to: "fresh" as const },
+          ...(aiWorks ? [{ label: "Draft an email with AI", to: "draft" as const }, { label: "Ask who's overdue", to: "ask" as const }] : []),
+          ...(demo ? [{ label: "Make your own workspace", to: "signin" as const }] : []),
+        ],
   });
   return steps;
 }
@@ -341,10 +378,11 @@ export function aiSteps({ role, aiConfigured, aiOn, mcpOn, empty = false, resear
       route: "facts",
       anchors: owner ? (aiWorks ? ["facts-upload", "facts-verify-all", "facts-add"] : ["facts-add", "facts-verify-all"]) : [],
       // The verified facts' own buttons (Unverify) stay usable beside the card.
-      keep: ['[aria-label^="Unverify"]', '[aria-label^="Verify"]'],
+      keep: [".lg-facts-list > li", '[aria-label^="Unverify"]', '[aria-label^="Verify"]'],
       ...(owner
         ? {
-            ...(aiWorks ? { demo: "preview" as const, preview: "facts" as const, say: "Upload and read" } : { demo: "point" as const, say: "Add a fact by hand" }),
+            // A verified fact first (what drafts may use), then the upload that adds more.
+            ...(aiWorks ? { demo: "facts" as const, say: "Upload your packet here" } : { demo: "point" as const, say: "Add a fact by hand" }),
             tip: aiWorks
               ? "Choose your packet PDF, then press Upload and read. Each fact AI finds waits here until you verify it, and drafts use only verified facts."
               : "Add a fact like your team's member count or a sponsor tier, then verify it.",
@@ -381,8 +419,10 @@ export function aiSteps({ role, aiConfigured, aiOn, mcpOn, empty = false, resear
         anchors: ["#draft-email", "ai-tools"],
         open: "ai-tools",
         illustration: "draft",
-        demo: "preview",
-        preview: "draft",
+        // The drafts, once they arrive below the button, stay clear of the card.
+        keep: [".lg-letters", ".lg-letters-slot"],
+        spot: ['#draft-email button[type="submit"]'],
+        demo: "draft",
         say: "Draft two emails",
         tip: "Press Draft two emails. Two versions appear, written from your fact sheet, ready to copy into your own email.",
       }),
@@ -391,12 +431,14 @@ export function aiSteps({ role, aiConfigured, aiOn, mcpOn, empty = false, resear
         title: "Fact check",
         body: "Every draft is checked; anything not backed by a verified fact is flagged.",
         emptyBody: "Every draft is checked; anything not backed by a verified fact is flagged.",
-        anchors: [".lg-claimcheck", "#draft-email", "ai-tools"],
+        // The check that found something first (the planted claim in a demo copy's draft 2).
+        anchors: [".lg-claimcheck:has(.lg-flag)", ".lg-claimcheck", "#draft-email", "ai-tools"],
         open: "ai-tools",
         illustration: "check",
         // Until there is a draft to check, the card shows what a flagged line looks like, and Show
         // me points at it there instead of pressing Draft again like the card before.
         drawUnless: ".lg-claimcheck",
+        keep: [".lg-letters", ".lg-claimcheck", ".lg-preview"],
         demo: "check",
         tip: "After you draft, anything underlined isn't backed by a verified fact. Fix it or cut it before you send.",
       }),
@@ -424,6 +466,8 @@ export function aiSteps({ role, aiConfigured, aiOn, mcpOn, empty = false, resear
         body: "Ask about your pipeline in plain words. Anything it proposes waits for you to confirm.",
         route: "ask",
         anchors: ["ask-coppice"],
+        // The answer appears above the box: the card keeps off it.
+        keep: [".lg-askturn:last-child"],
         demo: "ask",
         tip: 'Try "Who\'s overdue?", "Which companies replied but have no follow-up?" or "Plan my 30 minutes".',
       },
@@ -434,9 +478,8 @@ export function aiSteps({ role, aiConfigured, aiOn, mcpOn, empty = false, resear
         body: "Your stats in plain words. It uses one AI credit, only when you press the button.",
         route: "stats",
         anchors: ["explain-stats", "stats-verdict"],
-        keep: ["stats-verdict"],
-        demo: "preview",
-        preview: "explain",
+        keep: ["stats-verdict", ".lg-explain-text"],
+        demo: "explain",
         say: "Explain these numbers",
         tip: "Press Explain these numbers for a short read on which templates get replies and what to try next.",
       },
@@ -470,15 +513,16 @@ export function aiSteps({ role, aiConfigured, aiOn, mcpOn, empty = false, resear
       kind: "coach",
       title: "Time Capsule",
       body: aiWorks
-        ? "At turnover, hand the year on: AI reads notes into cards, and you approve each before officers see it."
-        : "At turnover, hand the year on with cards made from facts. With AI on, it also reads your notes.",
+        ? "Your year as story cards, and the hand-off: AI reads notes into cards you approve before officers see them."
+        : "Your year as story cards, and the hand-off to next year's board, with cards made from your facts.",
       route: "capsule",
-      anchors: ["#handoff", "capsule-handoff", "capsule-recap"],
-      keep: [".lg-cap-teaser", "#handoff nav", ".lg-cap-pname", ".lg-cap-pclaims", "#handoff .lg-btn-primary"],
-      demo: "preview",
-      preview: "capsule",
-      say: "Start the hand-off here",
-      tip: "Start with Who is leaving, then let Coppice make a card for each sponsor. Open your year shows the recap.",
+      // The year's recap first (Show me opens it); the hand-off when the year has too little logged.
+      anchors: ["capsule-recap-card", "#handoff", "capsule-handoff"],
+      spot: ["capsule-recap"],
+      keep: [".lg-cap-herobody"],
+      demo: "recap",
+      say: "Open your year",
+      tip: "Press Open your year for the recap. At turnover, start the hand-off below with Who is leaving.",
     });
   }
 
@@ -501,7 +545,9 @@ export function aiSteps({ role, aiConfigured, aiOn, mcpOn, empty = false, resear
     // The whole subsection, inside the collapsed section: pointing at it opens it. For an owner the
     // switch is the part that matters: it is brought into view and the card stays off it.
     anchors: [".lg-set-mcp", "mcp"],
-    ...(owner ? { spot: ['.lg-mcpset [role="switch"]', ".lg-mcpset"], demo: "preview" as const, preview: "mcp" as const, say: demo ? "An owner switches this on" : "Allow assistants here" } : { say: "Changes assistants made show here" }),
+    // Show me reads down the list of what assistants changed, then (owners) rests on the switch.
+    ...(owner ? { spot: ['.lg-mcpset [role="switch"]', ".lg-mcpset"], say: demo ? "An owner switches this on" : "Allow assistants here" } : { say: "Changes assistants made show here" }),
+    demo: "mcp",
     tip: "The address and the steps for each assistant are in Connect your agents, near the top of Settings.",
   });
 
@@ -523,9 +569,14 @@ export function aiSteps({ role, aiConfigured, aiOn, mcpOn, empty = false, resear
     kind: "done",
     title: "That is the AI tour.",
     body: "Replay either tour from the account menu.",
-    // Stays on the page of the last card, like the basics' done card.
+    // Stays on the page of the last card.
     route: null,
     anchors: [],
+    tryNext: [
+      ...(aiWorks && !empty ? [{ label: "Draft an email with AI", to: "draft" as const }] : []),
+      ...(aiWorks ? [{ label: "Ask who's overdue", to: "ask" as const }] : []),
+      ...(demo ? [{ label: "Make your own workspace", to: "signin" as const }] : []),
+    ],
   });
   return steps;
 }

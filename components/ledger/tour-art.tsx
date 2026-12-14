@@ -7,9 +7,10 @@ import { STAGE_LABELS } from "@/lib/stages";
 //   An empty workspace has no row to claim, no log form and no board yet: the claim, log and board
 //   cards show a small moving picture of each instead (a row being claimed, the log form filling
 //   in, a card moving to the next column), looping while the card is open.
-//   The AI cards never press a real AI button on Show me (that would spend a credit, or do nothing
-//   you can see): the card plays what pressing it gives you instead (two drafts writing themselves,
-//   an explanation typing in, the hand-off moving through its steps), once, and keeps the result.
+//   The drawings never name a company or state a number as if it were yours: rows are plain bars.
+//   On a page with the real control, Show me runs the real thing instead (tour-demo.ts); a drawing
+//   plays only what can't be run there (Smart import needs your file, and a company page with no
+//   company yet has nothing to draft from).
 //
 // Under reduced motion nothing moves: each drawing shows its finished state.
 
@@ -42,9 +43,9 @@ export function Drawing({ kind, days = 14, play = "loop" }: { kind: Illustration
       {kind === "claim" && (
         <>
           <span className="lg-tour-art-label">Fresh leads</span>
-          {["Harbor Bikes", "Lumen Circuits", "Northgate Credit Union"].map((name, i) => (
-            <span key={name} className="lg-tour-art-row lg-tour-art-lead" data-first={i === 0 || undefined}>
-              <span className="lg-tour-art-name">{name}</span>
+          {[0, 1, 2].map((i) => (
+            <span key={i} className="lg-tour-art-row lg-tour-art-lead" data-first={i === 0 || undefined}>
+              <span className="lg-tour-art-bar" />
               {i === 0 ? (
                 <span className="lg-tour-art-btn lg-tour-art-claim">
                   <Swap from="Claim" to={`Yours · ${days} ${days === 1 ? "day" : "days"}`} />
@@ -60,7 +61,7 @@ export function Drawing({ kind, days = 14, play = "loop" }: { kind: Illustration
 
       {kind === "log" && (
         <>
-          <span className="lg-tour-art-label">Log outreach · Harbor Bikes</span>
+          <span className="lg-tour-art-label">Log outreach</span>
           <span className="lg-tour-art-row">
             <span className="lg-tour-art-chip">3 days</span>
             <span className="lg-tour-art-chip lg-tour-art-pick">7 days</span>
@@ -82,7 +83,7 @@ export function Drawing({ kind, days = 14, play = "loop" }: { kind: Illustration
             <span key={label} className="lg-tour-art-col">
               <span className="lg-tour-art-label">{label}</span>
               {/* The card moves from Contacted into the gap in Replied. */}
-              {i === 0 && <span className="lg-tour-art-slip lg-tour-art-mover">Harbor Bikes</span>}
+              {i === 0 && <span className="lg-tour-art-slip lg-tour-art-mover" />}
               {i === 1 && <span className="lg-tour-art-slip lg-tour-art-gap" />}
               <span className="lg-tour-art-slip" />
               {i !== 1 && <span className="lg-tour-art-slip" />}
@@ -130,19 +131,6 @@ export function Drawing({ kind, days = 14, play = "loop" }: { kind: Illustration
         </>
       )}
 
-      {kind === "facts" && (
-        <>
-          <span className="lg-tour-art-label">sponsorship-packet.pdf, read</span>
-          {["42 students on the team", "Raced 6 events last season", "Gold tier: $1,500"].map((fact, i) => (
-            <span key={fact} className="lg-tour-art-row lg-tour-art-in">
-              <span className="lg-tour-art-name">{fact}</span>
-              <span className="lg-tour-art-btn">{i === 0 ? <Swap from="Verify" to="Verified" /> : "Verify"}</span>
-            </span>
-          ))}
-          <span className="lg-tour-art-note lg-tour-art-ok">Drafts use a fact only once you verify it.</span>
-        </>
-      )}
-
       {kind === "smart" && (
         <>
           <span className="lg-tour-art-label">Your notes column</span>
@@ -158,47 +146,6 @@ export function Drawing({ kind, days = 14, play = "loop" }: { kind: Illustration
         </>
       )}
 
-      {kind === "explain" && (
-        <>
-          <span className="lg-tour-art-label">Explain these numbers</span>
-          <span className="lg-tour-art-line lg-tour-art-type">Short intro gets the most replies: 4 of 9 emails.</span>
-          <span className="lg-tour-art-line lg-tour-art-type">The long pitch went unanswered all month.</span>
-          <span className="lg-tour-art-line lg-tour-art-type">Try Short intro on your next five emails.</span>
-          <span className="lg-tour-art-note lg-tour-art-ok">Counted by Coppice, worded by AI.</span>
-        </>
-      )}
-
-      {kind === "capsule" && (
-        <>
-          <span className="lg-tour-art-row lg-tour-art-steps">
-            {["Who is leaving", "Cards", "Review"].map((label, i) => (
-              <span key={label} className="lg-tour-art-chip lg-tour-art-step" data-n={i + 1}>
-                {i + 1}. {label}
-              </span>
-            ))}
-          </span>
-          {["Harbor Bikes: warm, ask again in March", "Lumen Circuits: gave $500, send photos"].map((card) => (
-            <span key={card} className="lg-tour-art-slip lg-tour-art-card lg-tour-art-in">
-              {card}
-            </span>
-          ))}
-          <span className="lg-tour-art-note lg-tour-art-ok">You approve each card before officers see it.</span>
-        </>
-      )}
-
-      {kind === "mcp" && (
-        <>
-          <span className="lg-tour-art-row">
-            <span className="lg-tour-art-switch" />
-            <span className="lg-tour-art-name">Allow AI assistants</span>
-          </span>
-          <span className="lg-tour-art-row lg-tour-art-in">
-            <span className="lg-tour-art-chip">Claude</span>
-            <span className="lg-tour-art-name">logged outreach for Harbor Bikes</span>
-          </span>
-          <span className="lg-tour-art-note lg-tour-art-ok">Every change shows the assistant&apos;s name.</span>
-        </>
-      )}
     </div>
   );
 }

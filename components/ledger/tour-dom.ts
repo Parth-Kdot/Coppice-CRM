@@ -55,7 +55,7 @@ function phoneBand(card: HTMLElement | null, viewTop: number): { viewTop: number
   return { viewTop, viewBottom: r.top - 8 };
 }
 
-export function scrollIntoBand(el: HTMLElement, card: HTMLElement | null) {
+export function scrollIntoBand(el: HTMLElement, card: HTMLElement | null, atTop = false) {
   if (pinned(el)) return;
   const head = document.querySelector<HTMLElement>(".lg-head");
   const headPos = head ? getComputedStyle(head).position : "";
@@ -64,7 +64,7 @@ export function scrollIntoBand(el: HTMLElement, card: HTMLElement | null) {
   // it, when the sheet is docked at the top).
   const { viewTop: sheetTop, viewBottom } = phoneBand(card, viewTop);
   const r = el.getBoundingClientRect();
-  const top = scrollTarget({ top: r.top, height: r.height, scrollY: window.scrollY, viewTop: sheetTop, viewBottom });
+  const top = scrollTarget({ top: r.top, height: r.height, scrollY: window.scrollY, viewTop: sheetTop, viewBottom, atTop: atTop && !matches(PHONE) });
   if (top !== null) window.scrollTo({ top, behavior: prefersReducedMotion() ? "auto" : "smooth" });
 }
 

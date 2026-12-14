@@ -23,9 +23,9 @@ export function TourGate({ pending, ...props }: TourGateProps) {
   const tour: TourName | null = asked === "basics" || asked === "ai" ? asked : null;
 
   // Due at the first load only: once the layout is up, a later change never opens it by itself.
-  // A workspace with no companies yet opens on its setup steps instead, which offer the tour as a
-  // link; the basics then open by themselves on the first load after companies are in.
-  const [autoStart] = useState(pending && !props.empty);
+  // A brand-new workspace (no companies yet) opens it too: its cards then point at the setup steps
+  // and draw what isn't there yet, and the last one sends an owner to import (lib/onboarding-steps.ts).
+  const [autoStart] = useState(pending);
   // The basics are finished but the AI tour, offered on their last card, was neither taken nor put
   // off (the page was reloaded on that card): it stays on offer as the small pill until it is.
   const [offerAi] = useState(

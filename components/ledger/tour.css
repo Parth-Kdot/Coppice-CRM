@@ -49,6 +49,39 @@
     pointer-events: none;
     filter: drop-shadow(0 2px 3px rgb(31 27 20 / 0.35));
   }
+  /* In the top layer over a modal (the year's recap), as a manual popover: none of a popover's
+     own box. */
+  .lg-tour-pointer[popover],
+  .lg-tour-say[popover] {
+    inset: auto;
+    overflow: visible;
+    border: 0;
+    background: transparent;
+  }
+  .lg-tour-pointer[popover] {
+    margin: -3px 0 0 -3px;
+    padding: 0;
+  }
+  .lg-tour-say[popover] {
+    margin: 0;
+    background: var(--ink);
+  }
+  /* The board's Show me: a copy of a card gliding to the next column (nothing is saved); the
+     card itself fades back meanwhile. */
+  .lg-tour-ghost {
+    position: fixed;
+    z-index: 72;
+    margin: 0;
+    pointer-events: none;
+    box-shadow: 0 12px 26px rgb(31 27 20 / 0.22);
+    outline: 2px solid var(--moss);
+    outline-offset: -1px;
+    background: var(--sheet);
+  }
+  [data-tour-moving] {
+    opacity: 0.35;
+    transition: opacity 200ms ease;
+  }
   .lg-tour-tap {
     position: fixed;
     z-index: 74;
@@ -253,7 +286,7 @@
   .lg-tour-next {
     margin-top: 12px;
     color: var(--ink-2);
-    font-size: var(--fs-1);
+    font-size: var(--fs-2);
     line-height: 1.45;
   }
   .lg-tour-principles li span {
@@ -277,6 +310,56 @@
       opacity: 0;
       transform: translateY(4px);
     }
+  }
+  /* The done card's "Try one now": a short list of real next steps, each a full-width row. */
+  .lg-tour-try {
+    margin-top: 14px;
+    padding-top: 10px;
+    border-top: 1px solid var(--rule);
+  }
+  .lg-tour-try-h {
+    color: var(--ink-2);
+    font-size: var(--fs-1);
+    font-weight: 600;
+    letter-spacing: 0.02em;
+  }
+  .lg-tour-try ul {
+    display: grid;
+    margin-top: 4px;
+  }
+  .lg-tour-trybtn {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    width: 100%;
+    min-height: 32px;
+    padding: 3px 8px;
+    margin-inline: -8px;
+    box-sizing: content-box;
+    max-width: 100%;
+    border-radius: 4px;
+    background: transparent;
+    color: var(--moss);
+    font-size: var(--fs-2);
+    font-weight: 600;
+    text-align: left;
+    cursor: pointer;
+    transition: background 140ms ease;
+  }
+  .lg-tour-trybtn svg {
+    flex: none;
+    transition: translate 160ms var(--ease-out);
+  }
+  .lg-tour-trybtn:hover {
+    background: var(--moss-wash);
+  }
+  .lg-tour-trybtn:hover svg {
+    translate: 2px 0;
+  }
+  .lg-tour-trybtn:focus-visible {
+    outline: 2px solid var(--moss-2);
+    outline-offset: 1px;
   }
   .lg-tour-note {
     margin-top: 8px;
@@ -319,18 +402,24 @@
   .lg-tour-showme-icon {
     flex: none;
   }
-  /* The tip: faint and small until Show me has played, then it is the "your turn" line. */
+  /* The tip: what to try yourself, at the body's size, set off by a rule on its left. Quiet until
+     Show me has played, then it is the "your turn" line. */
   .lg-tour-tip {
-    margin-top: 10px;
+    margin-top: 12px;
+    padding-left: 10px;
+    border-left: 2px solid var(--rule);
     color: var(--ink-2);
-    font-size: var(--fs-1);
+    font-size: var(--fs-2);
     line-height: 1.45;
-    transition: color 200ms ease;
+    transition:
+      color 200ms ease,
+      border-color 200ms ease;
   }
   .lg-tour-tip-lead {
     font-weight: 600;
   }
   .lg-tour-tip[data-fresh] {
+    border-left-color: var(--moss);
     color: var(--ink);
     animation: lg-tour-tip 600ms var(--ease-out);
   }
@@ -605,38 +694,6 @@
   .lg-tour-art[data-art="board"] .lg-tour-art-slip {
     height: 22px;
   }
-  .lg-tour-art-card {
-    display: block;
-    height: auto;
-    padding: 5px 8px;
-    color: var(--ink);
-  }
-  .lg-tour-art-steps {
-    flex-wrap: nowrap;
-  }
-  .lg-tour-art-step {
-    border-color: var(--moss);
-    background: var(--moss-wash);
-    color: var(--moss);
-  }
-  .lg-tour-art-switch {
-    position: relative;
-    flex: none;
-    width: 30px;
-    height: 16px;
-    border-radius: 999px;
-    background: var(--moss);
-  }
-  .lg-tour-art-switch::after {
-    content: "";
-    position: absolute;
-    top: 2px;
-    left: 16px;
-    width: 12px;
-    height: 12px;
-    border-radius: 50%;
-    background: var(--sheet);
-  }
   .lg-tour-art-grow[data-short] {
     width: 60%;
     flex: none;
@@ -714,22 +771,6 @@
     .lg-tour-art[data-play="once"] .lg-tour-art-now {
       animation: lg-art-now 4s linear both;
     }
-    .lg-tour-art[data-play="once"] .lg-tour-art-step {
-      animation: lg-art-step 400ms var(--ease-out) both;
-    }
-    .lg-tour-art[data-play="once"] .lg-tour-art-step[data-n="2"] {
-      animation-delay: 0.6s;
-    }
-    .lg-tour-art[data-play="once"] .lg-tour-art-step[data-n="3"] {
-      animation-delay: 1.2s;
-    }
-    .lg-tour-art[data-play="once"] .lg-tour-art-switch,
-    .lg-tour-art[data-play="once"] .lg-tour-art-switch::after {
-      animation: lg-art-switch 500ms var(--ease-out) 0.5s both;
-    }
-    .lg-tour-art[data-play="once"] .lg-tour-art-switch::after {
-      animation-name: lg-art-knob;
-    }
   }
 
   /* The caption beside the Show me pointer (tour-demo.ts). */
@@ -741,7 +782,7 @@
     border-radius: 4px;
     background: var(--ink);
     color: var(--sheet);
-    font-size: var(--fs-1);
+    font-size: var(--fs-2);
     font-weight: 600;
     line-height: 1.35;
     pointer-events: none;
@@ -793,7 +834,7 @@
       bottom: calc(66px + env(safe-area-inset-bottom));
       width: auto;
       max-width: calc(100vw - 24px);
-      max-height: 38vh;
+      max-height: 42vh;
       padding: 10px 14px 10px;
       transform: none;
       display: flex;
@@ -817,7 +858,7 @@
     }
     .lg-tour-card .lg-tour-body {
       margin-top: 2px;
-      font-size: var(--fs-1);
+      font-size: var(--fs-2);
       line-height: 1.4;
     }
     .lg-tour-card .lg-tour-tip:not([data-fresh]) {
@@ -1034,15 +1075,4 @@
   from { clip-path: inset(0 100% 0 0); }
   to { clip-path: inset(0 0 0 0); }
 }
-@keyframes lg-art-step {
-  from { border-color: var(--edge); background: var(--sheet); color: var(--ink-2); }
-  to { border-color: var(--moss); background: var(--moss-wash); color: var(--moss); }
-}
-@keyframes lg-art-switch {
-  from { background: var(--rule); }
-  to { background: var(--moss); }
-}
-@keyframes lg-art-knob {
-  from { left: 2px; }
-  to { left: 16px; }
-}
+

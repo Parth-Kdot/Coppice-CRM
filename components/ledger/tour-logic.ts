@@ -52,8 +52,25 @@ export function isEditable(el: { tagName: string; type?: string; isContentEditab
 }
 
 // Where to scroll so a control sits in the visible band [viewTop, viewBottom] (window coordinates),
-// centred when it fits; null when it is already in view.
-export function scrollTarget({ top, height, scrollY, viewTop, viewBottom }: { top: number; height: number; scrollY: number; viewTop: number; viewBottom: number }): number | null {
+// centred when it fits; null when it is already in view. `atTop`: its top at the band's top instead,
+// so what follows it on the page is in view too and the card's corner holds the less important end
+// of the page (the company page: the log form at the top, its contacts above the card).
+export function scrollTarget({
+  top,
+  height,
+  scrollY,
+  viewTop,
+  viewBottom,
+  atTop = false,
+}: {
+  top: number;
+  height: number;
+  scrollY: number;
+  viewTop: number;
+  viewBottom: number;
+  atTop?: boolean;
+}): number | null {
+  if (atTop) return Math.abs(top - viewTop) <= 4 ? null : Math.max(0, Math.round(scrollY + top - viewTop));
   if (top >= viewTop && top + height <= viewBottom) return null;
   const band = Math.max(0, viewBottom - viewTop);
   const offset = height >= band ? viewTop : viewTop + (band - height) / 2;
