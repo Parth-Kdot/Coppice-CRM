@@ -1,0 +1,12 @@
+@layer components {
+  /* A box's own refusal, written right under that box by ActionForm (FieldError). It takes the
+     whole row of a wrapping form, so it never squeezes in beside the button. */
+  .lg-fielderror {
+    flex-basis: 100%;
+    width: 100%;
+    min-width: 0;
+  }
+  .lg-fielderror .lg-error {
+    margin-top: 6px;
+  }
+}

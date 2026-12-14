@@ -62,12 +62,15 @@ export function scriptedCards(companies: readonly PromptCompany[], sent: Readonl
 // contact at Voltline Motors" finds Voltline's notes and never "Motorsport". Only the best-matching
 // notes are used: when any note holds two or more of the words, notes holding just one are left
 // out, so a stray word ("contact", "test") can't pull in another company. It opens with one sentence
-// that says whose notes these are, then quotes the sentence of each note that holds the most of the
+// that says whose notes these are (unless code already leads with a direct answer), then quotes the sentence of each note that holds the most of the
 // words. A note that only flags a possible duplicate is skipped. Nothing that passes means "the
 // notes don't answer that".
-export function scriptedArchive(terms: readonly string[], notes: readonly SentNote[]): ArchiveReadOutput {
+export function scriptedArchive(terms: readonly string[], notes: readonly SentNote[], options: { hasLead?: boolean; prefer?: readonly string[] } = {}): ArchiveReadOutput {
   const byId = new Map(notes.map((n) => [n.id, n]));
   const textHits = (text: string) => terms.filter((t) => holdsWord(text, t)).length;
+  // A sentence that names one of the people asked about ("Dana answers email on Mondays") is worth a
+  // word more than one that doesn't.
+  const sentenceHits = (text: string) => textHits(text) + ((options.prefer ?? []).some((w) => holdsWord(text, w)) ? 1 : 0);
   const scored = notes
     .filter((note) => !isDuplicateFlag(note.text))
     .map((note) => ({ note, score: terms.filter((t) => holdsWord(note.text, t) || holdsWord(note.companyName ?? "", t)).length }))
@@ -78,16 +81,16 @@ export function scriptedArchive(terms: readonly string[], notes: readonly SentNo
   const picked: { note: SentNote; sentence: string }[] = [];
   for (const { note } of best) {
     if (picked.length >= ARCHIVE_SENTENCES_MAX - 1) break;
-    const options = sentencesOf(note.text, 200).filter((x) => x.length >= 20);
+    const choices = sentencesOf(note.text, 200).filter((x) => x.length >= 20);
     // The sentence holding most of the words; a note found by its company's name alone gives its
     // first full sentence.
-    const sentence = options.map((x) => ({ x, n: textHits(x) })).sort((a, b) => b.n - a.n)[0]?.x;
+    const sentence = choices.map((x) => ({ x, n: sentenceHits(x) })).sort((a, b) => b.n - a.n)[0]?.x;
     if (sentence) picked.push({ note, sentence });
   }
 
   const sentences: ArchiveReadOutput["sentences"] = [];
   const companies = [...new Set(picked.flatMap((p) => (p.note.companyName ? [p.note.companyName] : [])))];
-  if (picked.length > 0 && companies.length > 0) {
+  if (!options.hasLead && picked.length > 0 && companies.length > 0) {
     const named = companies.length === 1 ? companies[0] : companies.length === 2 ? `${companies[0]} and ${companies[1]}` : `${companies.slice(0, -1).join(", ")} and ${companies.at(-1)}`;
     const lead = {
       text: `The closest notes are about ${named}.`,

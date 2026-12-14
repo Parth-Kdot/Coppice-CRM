@@ -10,9 +10,11 @@ import { ErrorLine } from "../shared";
 import { useRun } from "./use-run";
 
 // Ask the Archive: a question box over what past boards wrote down. Retrieval is by code, one model
-// call reads the best matching notes, and code checks every sentence against them, so each sentence
-// carries numbered footnotes that show the quote, the company, the date, and link to the company
-// page. Nothing is stored. The answer sits under the box; "no match" and "unclear" are plain lines.
+// call reads the best matching notes, and code checks every sentence against them. The answer opens
+// with one direct sentence (code's own from the records when it has one, else the first checked
+// sentence), then the rest as a list, each with its source under it: the quote when the sentence
+// doesn't already say it word for word, the kind of note, the date and a link to the company.
+// Nothing is stored. Enter asks; Shift+Enter starts a new line. "No match" and "unclear" are plain lines.
 
 export function ArchiveAsk({ workspaceId, perDay }: { workspaceId: string; perDay: number }) {
   const id = useId();
@@ -51,7 +53,7 @@ export function ArchiveAsk({ workspaceId, perDay }: { workspaceId: string; perDa
           aria-describedby={`${id}-hint`}
           onChange={(event) => setText(event.target.value)}
           onKeyDown={(event) => {
-            if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
+            if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
               event.preventDefault();
               void submit();
             }
@@ -75,8 +77,36 @@ export function ArchiveAsk({ workspaceId, perDay }: { workspaceId: string; perDa
   );
 }
 
+type Sentence = Extract<ArchiveAnswer, { status: "answered" }>["sentences"][number];
+type Note = Extract<ArchiveAnswer, { status: "answered" }>["footnotes"][number];
+
+const squash = (t: string) => t.toLowerCase().replace(/\s+/g, " ").trim();
+
+// Where one sentence came from, as a quiet line under it.
+function Sources({ workspaceId, sentence, notes }: { workspaceId: string; sentence: Sentence; notes: Map<number, Note> }) {
+  const cited = sentence.footnotes.flatMap((n) => notes.get(n) ?? []);
+  if (cited.length === 0) return null;
+  return (
+    <p className="lg-cap-source">
+      {cited.map((f, i) => (
+        <span key={f.n}>
+          {i > 0 && "; "}
+          {f.quote && !squash(sentence.text).includes(squash(f.quote)) && (
+            <>
+              <q className="lg-quote">{f.quote}</q>{" "}
+            </>
+          )}
+          {f.kind === "company" ? "Company notes" : "Outreach note"}, {formatYmd(f.date, { month: "short", day: "numeric", year: "numeric" })},{" "}
+          <Link className="lg-link" href={`/${workspaceId}/companies/${f.companyId}`}>
+            {f.companyName}
+          </Link>
+        </span>
+      ))}
+    </p>
+  );
+}
+
 function Answer({ workspaceId, question, data }: { workspaceId: string; question: string; data: ArchiveAnswer }) {
-  const id = useId();
   if (data.status === "none") {
     return (
       <div className="lg-cap-answer" data-status="none">
@@ -85,42 +115,25 @@ function Answer({ workspaceId, question, data }: { workspaceId: string; question
       </div>
     );
   }
+  const notes = new Map(data.footnotes.map((f) => [f.n, f]));
+  // Code's own direct answer leads when there is one; otherwise the first checked sentence does.
+  const first = data.lead ? null : (data.sentences[0] ?? null);
+  const rest = data.lead ? data.sentences : data.sentences.slice(1);
   return (
     <div className="lg-cap-answer" data-status="answered">
       <p className="lg-cap-answerq">{question}</p>
-      <p className="lg-cap-sentences">
-        {data.sentences.map((s, i) => (
-          <span key={i} className="lg-cap-sentence">
-            {s.text}
-            {s.footnotes.map((n) => (
-              <sup key={n}>
-                <a className="lg-link lg-cap-fnref" href={`#${id}-fn${n}`} aria-label={`Footnote ${n}`}>
-                  {n}
-                </a>
-              </sup>
-            ))}{" "}
-          </span>
-        ))}
-      </p>
-      <ol className="lg-cap-footnotes" aria-label="Where this came from">
-        {data.footnotes.map((f) => (
-          <li key={f.n} id={`${id}-fn${f.n}`} value={f.n}>
-            <span className="lg-cap-fnnum lg-num" aria-hidden="true">
-              {f.n}
-            </span>
-            <p>
-              {f.quote ? <q className="lg-quote">{f.quote}</q> : <span className="lg-hint">Also cited, no quote of its own.</span>}
-              <span className="lg-hint">
-                {" "}
-                {f.kind === "company" ? "Company notes" : "Outreach note"}, {formatYmd(f.date, { month: "short", day: "numeric", year: "numeric" })}.{" "}
-              </span>
-              <Link className="lg-link" href={`/${workspaceId}/companies/${f.companyId}`}>
-                {f.companyName}
-              </Link>
-            </p>
-          </li>
-        ))}
-      </ol>
+      <p className="lg-cap-lead">{data.lead ?? first?.text}</p>
+      {first && <Sources workspaceId={workspaceId} sentence={first} notes={notes} />}
+      {rest.length > 0 && (
+        <ul className="lg-cap-sentences" aria-label="What the notes say">
+          {rest.map((s, i) => (
+            <li key={i}>
+              <p className="lg-cap-sentence">{s.text}</p>
+              <Sources workspaceId={workspaceId} sentence={s} notes={notes} />
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }

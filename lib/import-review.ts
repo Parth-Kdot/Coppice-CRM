@@ -183,7 +183,7 @@ const FIELD_NAMES: Record<ImportField, string> = {
 };
 export function mappingChanges(before: ImportMapping, after: ImportMapping, headers: string[]): string[] {
   const column = (index: number | null) => (index === null ? "Not in this file" : headers[index]?.trim() || `Column ${index + 1}`);
-  return IMPORT_FIELDS.filter((f) => before[f] !== after[f]).map((f) => `Smart import set ${FIELD_NAMES[f]} to "${column(after[f])}"`);
+  return IMPORT_FIELDS.filter((f) => before[f] !== after[f]).map((f) => `Smart import set ${FIELD_NAMES[f]} to “${column(after[f])}”`);
 }
 
 // Undoing what Smart import changed in the columns, without touching what the person changed by

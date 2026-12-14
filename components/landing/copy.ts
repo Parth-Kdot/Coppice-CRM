@@ -183,7 +183,7 @@ export const SEASONS = {
   freeChip: "Claim",
 };
 
-// The AI section: what an owner and an officer do with a packet, and what the claim check marks.
+// The AI section: what an owner and an officer do with a packet, and what the fact check marks.
 export const AI = {
   headline: "AI drafts that only use facts your club checked",
   body: "An owner uploads the sponsorship packet as a PDF. Coppice lists the facts in it, each with the sentence and page it came from. Only facts an owner has verified can be used in a draft, and every draft is checked against them before you send it.",
@@ -210,7 +210,7 @@ export const AI = {
       { text: " people came to our showcase. We would value a 10-minute call about sponsoring this year's build." },
     ],
     finding: { quote: "1,200", reason: "No verified fact has this number." },
-    checkLine: "Checked as you type. Press Check again with AI for a second read.",
+    checkLine: "The rules check as you type. Press Check with AI for a second read against your facts.",
     compose: ["Open in Gmail", "Open in Outlook", "Copy"],
   },
 };
@@ -333,10 +333,10 @@ export const FEATURES = {
     },
     {
       icon: "draft",
-      title: "Drafts with the Claim Checker",
+      title: "Drafts with a fact check",
       short: "Two drafts from verified facts, checked before you send.",
       tag: "AI, optional",
-      detail: "The draft opens in your own Gmail or Outlook, or you can copy it. Under each draft the Claim Checker marks numbers, links and history lines that no fact supports. It also accepts research brief items your team added to the company's notes and the company's own logged history, such as a move to Committed last year.",
+      detail: "The draft opens in your own Gmail or Outlook, or you can copy it. Under each draft a fact check marks, as you type, numbers, links and “we worked together before” lines your verified facts don't back up. Press Check with AI and it also reads the draft against the research brief items your team accepted for the company and the company's own logged history, such as a move to Committed last year.",
     },
     {
       icon: "brief",

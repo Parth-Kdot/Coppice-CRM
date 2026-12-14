@@ -51,7 +51,7 @@ function standingOf(stat: Rated, standing: Standing): ReactNode {
   if (stat.status === "too_few") {
     return (
       <span className="lg-standing">
-        <span className="lg-badge lg-badge-stale">Too few yet</span>
+        <span className="lg-badge lg-badge-stale">Not rated yet</span>
         <span className="lg-hint">
           {formatCount(stat.counted)} of {MIN_SENDS} sends
         </span>
@@ -71,15 +71,12 @@ function StatCells({ stat, standing = null, rated = true, chance }: { stat: Rate
     <>
       <td data-label="Reply rate" className="lg-num lg-c-rate">
         {stat.rate === null ? (
-          <span className="lg-muted">
-            <span aria-hidden="true">-</span>
-            <span className="lg-sr">None yet</span>
-          </span>
+          <span className="lg-muted">None yet</span>
         ) : (
           <span className={stat.status === "rated" ? "" : "lg-muted"}>{formatPct(stat.rate)}</span>
         )}
       </td>
-      <td data-label="Probably between" className="lg-c-range" title={stat.interval ? `${formatRange(stat.interval)}. ${counts}.` : counts}>
+      <td data-label="Likely range" className="lg-c-range" title={stat.interval ? `${formatRange(stat.interval)}. ${counts}.` : counts}>
         {stat.interval ? (
           <span className="lg-range">
             <span className="lg-num lg-range-text">{formatRange(stat.interval)}</span>
@@ -118,7 +115,7 @@ function Head({ first }: { first: string }) {
       <tr>
         <th scope="col">{first}</th>
         <th scope="col">Reply rate</th>
-        <th scope="col">Probably between</th>
+        <th scope="col">Likely range</th>
         <th scope="col">Rating</th>
       </tr>
     </thead>

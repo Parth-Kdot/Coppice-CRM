@@ -180,7 +180,7 @@ describe("scripted AI in the demo workspace", () => {
     expect(first.data[0].body).not.toContain(PLANTED_CLAIM);
     expect(first.data[1].body).toContain(PLANTED_CLAIM);
     expect(first.data[0].check?.ai ?? []).toHaveLength(0);
-    expect(first.data[1].check?.ai.some((f) => f.quote.includes("podium"))).toBe(true);
+    expect(first.data[1].check?.ai.some((f) => f.quote.includes("regional race"))).toBe(true);
     expect(calls).toHaveLength(0);
   });
 
@@ -191,6 +191,24 @@ describe("scripted AI in the demo workspace", () => {
     expect(result.data.footnotes.length).toBeGreaterThan(0);
     expect(result.data.footnotes.every((f) => f.companyName === "Voltline Motors")).toBe(true);
     expect(result.data.sentences[0].text).toContain("Voltline Motors");
+    // Code leads with the contacts themselves, from the Contact table, and the last touch.
+    expect(result.data.lead).toMatch(/^Your contacts at Voltline Motors are Dana Whitfield \(University Relations Lead\) and Jonah Feld \(Powertrain Engineer\)\. .+ last reached out on LinkedIn on [A-Z][a-z]{2} \d{1,2}, with no reply yet\.$/);
+    expect(result.data.sentences.some((x) => x.text.includes("Dana answers email on Mondays"))).toBe(true);
+  });
+
+  it("answers when companies answer with timing from the outreach dates, not a list of who was met", async () => {
+    const result = await askArchive(owner, "When do companies answer about the career fair?");
+    if (!result.ok) throw new Error(result.error);
+    if (result.data.status !== "answered") throw new Error(result.data.status);
+    expect(result.data.lead).toMatch(/^Companies usually answered \d+ days? after these notes: \d+ of the \d+ companies they cover answered/);
+    expect(result.data.sentences.every((x) => !x.text.startsWith("The closest notes"))).toBe(true);
+  });
+
+  it("suggests what to say next to one company from its real history", async () => {
+    const result = await askCopilot(owner, { threadId: null, question: "What should I say to Voltline Motors next?" });
+    if (!result.ok) throw new Error(result.error);
+    expect(result.data.view).toBe("company");
+    expect(result.data.reply).toMatch(/^The last touch was a LinkedIn message from .+ on [A-Z][a-z]{2} \d{1,2}, with no reply yet\. A short follow-up email to Dana Whitfield that adds one new detail is a good next step\./);
   });
 
   it("shows a few recent changes made by named assistants", async () => {

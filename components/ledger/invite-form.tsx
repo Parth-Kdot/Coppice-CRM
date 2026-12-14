@@ -1,13 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useEffect, useId, useMemo, useRef, useState } from "react";
+import { startTransition, useActionState, useEffect, useId, useMemo, useRef, useState } from "react";
 import { ChipGroup } from "@/components/ledger/chips";
 import { focusSoon } from "@/components/ledger/focus";
 import { OverflowMenu, type OverflowItem } from "@/components/ledger/overflow-menu";
 import { useNotify } from "@/components/ledger/providers";
 import { ErrorLine } from "@/components/ledger/shared";
 import { ShowMore } from "@/components/ledger/show-more";
+import { CopyLabel, useCopied } from "@/components/ledger/copy-field";
 import { roleLabel } from "@/lib/roles";
 import type { ActionResult } from "@/lib/validation";
 import "./company.css";
@@ -47,7 +48,6 @@ function useCopyInvite(workspaceName: string) {
   return async (invite: { email: string; role: InviteRole; until: string }): Promise<boolean> => {
     try {
       await navigator.clipboard.writeText(inviteMessage({ origin: window.location.origin, workspaceName, ...invite }));
-      notify(`Invite message for ${invite.email} copied. Paste it into a text or an email to them.`);
       return true;
     } catch {
       notify(`Could not copy. Tell them to sign in at ${window.location.origin}/signin with Google as ${invite.email}, then press Join.`, "error");
@@ -59,16 +59,17 @@ function useCopyInvite(workspaceName: string) {
 // "Copy invite" on a row of Settings > Members > Waiting to join.
 export function CopyInviteButton({ email, role, until, workspaceName }: { email: string; role: InviteRole; until: string; workspaceName: string }) {
   const copy = useCopyInvite(workspaceName);
-  const [copied, setCopied] = useState(false);
-  useEffect(() => {
-    if (!copied) return;
-    const t = window.setTimeout(() => setCopied(false), 2000);
-    return () => window.clearTimeout(t);
-  }, [copied]);
+  const [copied, setCopied] = useCopied();
+  // The button says "Copied"; the hidden status line tells a screen reader what to do with it.
   return (
-    <button type="button" className="lg-btn lg-btn-primary lg-btn-sm" aria-label={`Copy invite message for ${email}`} onClick={async () => setCopied(await copy({ email, role, until }))}>
-      {copied ? "Copied" : "Copy invite message"}
-    </button>
+    <>
+      <button type="button" className="lg-btn lg-btn-primary lg-btn-sm" aria-label={`Copy invite message for ${email}`} onClick={async () => setCopied(await copy({ email, role, until }))}>
+        <CopyLabel copied={copied}>Copy invite message</CopyLabel>
+      </button>
+      <span className="lg-sr" role="status">
+        {copied ? `Invite message for ${email} copied. Paste it into a text or an email to them.` : ""}
+      </span>
+    </>
   );
 }
 
@@ -86,9 +87,19 @@ export function InviteForm({ workspaceId, action, demo = false }: { workspaceId:
   const [problem, setProblem] = useState<string | null>(null);
   // One short note. The new invitation appears under Waiting to join, and its row's Copy invite is the
   // one place to copy the message from, so nothing here repeats it.
-  const [state, formAction, pending] = useActionState(async (prev: ActionResult<InviteResult> | null, data: FormData) => {
+  const [, formAction, pending] = useActionState(async (prev: ActionResult<InviteResult> | null, data: FormData) => {
     const result = await action(prev, data);
+    // A refusal is about the address (taken, already a member, not a Google account): said under the
+    // box, which keeps what was typed because the form is sent from onSubmit, not as its action.
+    if (!result.ok) {
+      // The sign-in library's own wording, said in the app's words.
+      const typed = String(data.get("email") ?? "").trim();
+      setProblem(/already a member/i.test(result.error) ? `${typed || "That person"} is already in this workspace.` : result.error);
+      focusSoon(`#${CSS.escape(`${id}-email`)}`);
+    }
     if (result.ok) {
+      inviteRef.current?.reset();
+      setRole("member");
       notify(
         result.data.renewed
           ? `${result.data.email} was already invited. The invite now runs until ${result.data.until}. Copy the message and send it to them.`
@@ -98,10 +109,15 @@ export function InviteForm({ workspaceId, action, demo = false }: { workspaceId:
     return result;
   }, null);
 
+  const inviteRef = useRef<HTMLFormElement>(null);
   return (
     <div className="lg-invite">
+      <h3 id={`${id}-h`} className="lg-invite-h">
+        Invite an officer
+      </h3>
       <form
-        action={formAction}
+        aria-labelledby={`${id}-h`}
+        ref={inviteRef}
         className="lg-inviteform"
         data-tour="invite"
         // The tour can outline this form (it adds data-tour-focus) before this part of the page has
@@ -114,11 +130,14 @@ export function InviteForm({ workspaceId, action, demo = false }: { workspaceId:
           if (pending || demo) return e.preventDefault();
           const email = new FormData(e.currentTarget).get("email");
           const bad = emailProblem(String(email ?? ""));
+          e.preventDefault();
           if (bad) {
-            e.preventDefault();
             setProblem(bad);
             focusSoon(`#${CSS.escape(`${id}-email`)}`);
+            return;
           }
+          const data = new FormData(e.currentTarget);
+          startTransition(() => formAction(data));
         }}
       >
         <input type="hidden" name="workspaceId" value={workspaceId} />
@@ -135,7 +154,7 @@ export function InviteForm({ workspaceId, action, demo = false }: { workspaceId:
             placeholder="name@gmail.com"
             autoComplete="off"
             className="lg-input"
-            aria-describedby={`${problem ? `${id}-err ` : ""}${id}-any ${id}-help`}
+            aria-describedby={`${problem ? `${id}-err ` : ""}${id}-any${demo ? ` ${id}-help` : ""}`}
             aria-invalid={problem ? true : undefined}
             onChange={() => problem && setProblem(null)}
           />
@@ -144,7 +163,9 @@ export function InviteForm({ workspaceId, action, demo = false }: { workspaceId:
         <div className="lg-inviteform-any">
           <ErrorLine id={`${id}-err`}>{problem}</ErrorLine>
           <p id={`${id}-any`} className="lg-hint">
-            Any Google account works, including school accounts.
+            {demo
+              ? "Any Google account works, school ones too."
+              : "Any Google account works, school ones too. Coppice doesn't email invites, so create one and send the message yourself."}
           </p>
         </div>
         {/* A segmented control, so the chosen role never looks like a second Invite button. */}
@@ -170,16 +191,7 @@ export function InviteForm({ workspaceId, action, demo = false }: { workspaceId:
               Sign in with Google to start yours
             </Link>
           </div>
-        ) : (
-          <p id={`${id}-help`} className="lg-hint lg-inviteform-hint">
-            Coppice doesn&apos;t email invites. Create one, then copy the message and send it yourself.
-          </p>
-        )}
-        {state && !state.ok && (
-          <div className="lg-inviteform-error">
-            <ErrorLine>{state.error}</ErrorLine>
-          </div>
-        )}
+        ) : null}
       </form>
     </div>
   );

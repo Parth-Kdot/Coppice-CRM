@@ -7,14 +7,14 @@ import { claimCompany } from "@/app/(app)/[workspaceId]/companies/actions";
 import type { Stage } from "@/generated/prisma/enums";
 import { STAGE_LABELS } from "@/lib/stages";
 import { ClaimChip, type ClaimView } from "./claim-chip";
-import { HourglassIcon, StageGlyph, WarningIcon } from "./icons";
+import { HourglassIcon, MoreIcon, StageGlyph, WarningIcon } from "./icons";
 import { isLongOverdue, overdueLevel, overdueText, shortDue } from "./overdue";
 import { useNotify } from "./providers";
 
 // A board slip, 64 px tall, and the whole of it is the link to the company (a stretched link; the
 // two buttons sit above it). First line: the name and the stage glyph button, which opens the slip's
 // menu (Move to, Claim, Release). With a mouse the button shows a "Move" label while hovered; on a
-// touch screen it is 44 px and says "Move" under the glyph. Second line: the compact due mark ("9d overdue", the full words in
+// touch screen it is a quiet 44 px ⋯ button. Second line: the compact due mark ("9d overdue", the full words in
 // the title and for screen readers), or the industry in italics when no follow-up is set, and who
 // holds it ("You" or initials). A free slip shows Claim
 // only while hovered or focused; on a touch screen Claim lives in the menu. A refusal, from a claim
@@ -117,15 +117,16 @@ export const Slip = memo(function Slip({ workspaceId, card, flashing, menuOpen, 
         aria-haspopup="menu"
         aria-expanded={menuOpen}
         aria-keyshortcuts="m"
-        aria-label={`Actions for ${card.name}: move to another stage${free ? " or claim" : ""}. Now ${stageLabel}.`}
+        aria-label={`${free ? "Move or claim" : "Move"} ${card.name}. Now ${stageLabel}.`}
         data-tip={free ? "Move or claim (m)" : "Move (m)"}
         onClick={(event) => onOpenMenu(card.id, event.currentTarget)}
       >
-        <StageGlyph stage={card.stage} size={16} />
-        {/* Shown under the glyph on touch screens, where there is no hover label. One short word on
-            every slip, so the buttons match; Claim is in the menu it opens. */}
-        <span className="lg-slip-move-word" aria-hidden="true">
-          Move
+        <span className="lg-slip-move-glyph">
+          <StageGlyph stage={card.stage} size={16} />
+        </span>
+        {/* On a touch screen a quiet ⋯ instead of the glyph: the column head already names the stage. */}
+        <span className="lg-slip-move-more" aria-hidden="true">
+          <MoreIcon size={18} />
         </span>
       </button>
       <span className="lg-slip-claim">

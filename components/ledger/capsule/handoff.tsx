@@ -2,6 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import type { CalendarRow, HandoffMember, OwnerView } from "@/lib/capsule";
+import { focusSoon } from "../focus";
 import { Tick } from "../marks";
 import { StepCalendar } from "./step-calendar";
 import { StepLeaving } from "./step-leaving";
@@ -70,6 +71,18 @@ export function Handoff({
     setStep(next);
     setVisited((v) => (v.has(next) ? v : new Set(v).add(next)));
   };
+  // Back and Next swap the step under them (and Back goes away on the first step), so focus moves
+  // to the new step's heading instead of falling to the page and its "Skip to content" link.
+  const turn = (to: number) => {
+    const next = Math.min(STEPS.length - 1, Math.max(0, to));
+    if (blocked(next)) return;
+    go(next);
+    const key = STEPS[next].key;
+    focusSoon(() => {
+      const box = document.querySelector<HTMLElement>(`.lg-cap-step[data-step="${key}"]`);
+      return box?.querySelector<HTMLElement>(".lg-cap-steph") ?? box;
+    });
+  };
 
   return (
     <div className="lg-cap-handoff" data-tour="capsule-handoff">
@@ -111,7 +124,7 @@ export function Handoff({
         </p>
       )}
 
-      <div className="lg-cap-step" key={current.key}>
+      <div className="lg-cap-step" key={current.key} data-step={current.key}>
         {current.key === "leaving" && <StepLeaving workspaceId={workspaceId} members={members} />}
         {current.key === "cards" && <StepReading workspaceId={workspaceId} year={year} view={view} locked={!!locked} />}
         {current.key === "review" && <StepReview workspaceId={workspaceId} view={view} locked={!!locked} />}
@@ -128,14 +141,14 @@ export function Handoff({
 
       <div className="lg-cap-stepnav">
         {step > 0 ? (
-          <button type="button" className="lg-btn" onClick={() => go(step - 1)}>
+          <button type="button" className="lg-btn" onClick={() => turn(step - 1)}>
             Back
           </button>
         ) : (
           <span />
         )}
         {step < STEPS.length - 1 && !blocked(step + 1) && (
-          <button id="cap-next" type="button" className={`lg-btn ${ready[current.key] ? "lg-btn-primary" : ""}`} onClick={() => go(step + 1)}>
+          <button id="cap-next" type="button" className={`lg-btn ${ready[current.key] ? "lg-btn-primary" : ""}`} onClick={() => turn(step + 1)}>
             Next: {STEPS[step + 1].label}
           </button>
         )}

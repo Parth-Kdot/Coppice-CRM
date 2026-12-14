@@ -28,7 +28,7 @@ const recap = (over: Partial<Recap["team"]> = {}, you: Partial<Recap["you"]> = {
   you: { outreachLogged: 20, repliesOnYours: 3, committed: 1, holding: 4, ...you },
   story: {
     months: [7, 8, 9, 10, 11, 12, 1, 2, 3, 4, 5, 6].map((month) => ({ month, count: month === 10 ? 54 : month === 11 ? 27 : 0 })),
-    replyRate: 12 / 81,
+    replyRate: 9 / 30,
     companiesReplied: 9,
     topThreads: [
       { companyId: "c1", name: "Atlas", count: 7 },
@@ -59,7 +59,7 @@ describe("recapPages", () => {
     for (const p of pages.filter((p) => p.kind === "figure" && !["template", "fastest", "next", "replies"].includes(p.key))) expect(p.line, p.key).toMatch(/this year/);
     expect(pages.find((p) => p.key === "contacted")).toMatchObject({ value: "30", line: "companies heard from this board this year.", viz: { type: "dots", count: 30, filled: 5, capped: false } });
     expect(pages.find((p) => p.key === "busiest")).toMatchObject({ value: "October", word: true, note: "Most of it went out on Tuesdays." });
-    expect(pages.find((p) => p.key === "replies")).toMatchObject({ value: "15%", line: "of this year's outreach got a reply: 12 replies from 9 companies.", viz: { type: "ring", pct: 15 } });
+    expect(pages.find((p) => p.key === "replies")).toMatchObject({ value: "30%", line: "of the companies contacted this year replied: 9 of 30.", viz: { type: "ring", pct: 30 } });
     expect(pages.find((p) => p.key === "fastest")).toMatchObject({ value: "25 hours" });
     expect(pages.find((p) => p.key === "template")).toMatchObject({ value: "35%", note: "9 replies from 26 counted sends." });
     expect(pages.find((p) => p.key === "channels")).toMatchObject({ value: "Email", line: "carried 86% of the outreach this year." });
@@ -99,20 +99,36 @@ describe("recapPages", () => {
     expect(close?.viz?.type === "tiles" && close.viz.tiles.map((t) => t.label)).toEqual(["companies", "outreach", "reply rate", "committed"]);
   });
 
-  it("says singular for one and keeps zero as a number", () => {
-    const pages = recapPages(recap({ companiesContacted: 1, outreachLogged: 1, repliesMarked: 0 }, { holding: 1, committed: 0, outreachLogged: 1 }, false, { open: 1, people: 1, companiesReplied: 0 }));
+  it("says singular for one and leaves out the figures that are zero", () => {
+    const pages = recapPages(
+      recap({ companiesContacted: 1, outreachLogged: 24, repliesMarked: 0, companiesCommitted: 0 }, { holding: 1, committed: 0, outreachLogged: 24 }, false, { open: 1, people: 1, companiesReplied: 0, replyRate: 0, wins: [] }),
+    );
     expect(pages.find((p) => p.key === "contacted")?.line).toBe("company heard from this board this year.");
-    expect(pages.find((p) => p.key === "contacted")?.note).toMatch(/^1 outreach entry from 1 person\./);
-    expect(pages.find((p) => p.key === "replies")?.line).toBe("of this year's outreach got a reply: 0 replies from 0 companies.");
+    expect(pages.find((p) => p.key === "contacted")?.note).toMatch(/^24 outreach entries from 1 person\./);
+    // No reply and no yes: no 0% ring and no empty roll of honour.
+    expect(pages.some((p) => p.key === "replies" || p.key === "wins")).toBe(false);
     expect(pages.find((p) => p.key === "next")?.line).toMatch(/^conversation is still open/);
     const you = pages.find((p) => p.key === "you");
     expect(you?.viz?.type === "tiles" && you.viz.tiles).toEqual([
       { label: "replies on yours", value: "3" },
-      { label: "you moved to Committed", value: "0" },
       { label: "company yours right now", value: "1" },
     ]);
     const close = pages.at(-1);
-    expect(close?.viz?.type === "tiles" && close.viz.tiles[0]).toEqual({ label: "company", value: "1" });
+    expect(close).toMatchObject({ kind: "close", value: "That\u2019s your year" });
+    expect(close?.viz?.type === "tiles" && close.viz.tiles.map((t) => t.label)).toEqual(["company", "outreach", "busiest month", "best template"]);
+  });
+
+  it("is one page that says the year fills in while fewer than 20 entries are logged", () => {
+    const pages = recapPages(recap({ companiesContacted: 3, outreachLogged: 7 }));
+    expect(pages).toHaveLength(1);
+    expect(pages[0]).toMatchObject({ key: "filling", kind: "empty", value: "Your year fills in as you log" });
+    expect(pages[0].line).toBe("7 outreach entries so far. Once the team has logged 20, this turns into story cards about the year.");
+    expect(recapPages(recap({ outreachLogged: 20 })).length).toBeGreaterThan(1);
+  });
+
+  it("leaves out a thread too short to be a story", () => {
+    const pages = recapPages(recap({ longestThread: { companyId: "c1", name: "Atlas", count: 2 } }));
+    expect(pages.some((p) => p.key === "longest")).toBe(false);
   });
 
   it("is one page that says there is nothing to look back on in an empty year", () => {

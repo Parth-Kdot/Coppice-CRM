@@ -15,7 +15,7 @@ import { LogHashFocus } from "@/components/ledger/company/log-hash-focus";
 import { PreviousVersions } from "@/components/ledger/company/previous-versions";
 import { AiOffNotice } from "@/components/ledger/ai-off-notice";
 import { LazyDisclosure } from "@/components/ledger/disclosure";
-import { ChevronLeftIcon, ReleaseIcon } from "@/components/ledger/icons";
+import { ChevronLeftIcon, HourglassIcon, ReleaseIcon } from "@/components/ledger/icons";
 import { LogOutreachForm } from "@/components/ledger/log-form";
 import { isLongOverdue, OverdueMark } from "@/components/ledger/overdue";
 import { RouteMap } from "@/components/ledger/route-map";
@@ -180,7 +180,8 @@ export default async function CompanyPage({ params, searchParams }: PageProps<"/
     </span>
   ) : company.nextFollowUpAt && followDays !== null && followDays < 0 ? (
     // Not due yet: one plain line, "Follow up Dec 16 (in 4 days)".
-    <span className="lg-cofollow">
+    <span className="lg-cofollow" data-level="upcoming">
+      <HourglassIcon sand="empty" size={15} />
       <span>
         Follow up {day(company.nextFollowUpAt)} ({followDays === -1 ? "tomorrow" : `in ${-followDays} days`})
       </span>
@@ -255,7 +256,8 @@ export default async function CompanyPage({ params, searchParams }: PageProps<"/
   // The "AI is off" line only stands under a log form (you hold the company and could draft): on
   // a company you don't hold it would float under the ticket with nothing it explains.
   const aiTools = !(showAi && (canDraft || researchOn)) || demoAiOff ? null : !configured ? (
-    canLog ? <AiOffNotice isOwner={isOwner} workspaceId={workspaceId} className="lg-hint lg-aitools-off" id="draft-email" /> : null
+    // Said once, to an owner who could act on it; an officer just doesn't see AI tools here.
+    isOwner && canLog ? <AiOffNotice isOwner workspaceId={workspaceId} className="lg-hint lg-aitools-off" id="draft-email" /> : null
   ) : aiOff ? (
     isOwner && canLog ? (
       <AiOffNotice isOwner workspaceId={workspaceId} lead="AI drafting is off for this workspace." className="lg-hint lg-aitools-off" id="draft-email" />
@@ -433,6 +435,7 @@ export default async function CompanyPage({ params, searchParams }: PageProps<"/
                 holderName={company.claimedBy?.name ?? null}
                 expiresAt={company.claimExpiresAt}
                 claimedVia={company.claimedVia}
+                now={now}
                 actions={{ claim: claimCompany, release: releaseClaim, forceRelease }}
               />
               {canLog && (
@@ -440,6 +443,18 @@ export default async function CompanyPage({ params, searchParams }: PageProps<"/
                 <Block id="log-outreach" title="Log outreach" data-tour="log-outreach" className="lg-logcard">
                   <LogOutreachForm workspaceId={workspaceId} companyId={company.id} action={logOutreach} today={today} templates={templates} settleInto="#outreach .lg-entries" />
                   <LogHashFocus />
+                </Block>
+              )}
+              {!canLog && !closed && claim !== "theirs" && (
+                // Nobody holds it: the log form's place shows what claiming opens, greyed, so the
+                // right page is never an empty column.
+                <Block title="Log outreach" className="lg-logcard lg-loglocked">
+                  <div className="lg-loglocked-fields" aria-hidden="true">
+                    <span>Email or call</span>
+                    <span>Date</span>
+                    <span className="lg-loglocked-wide">What happened</span>
+                  </div>
+                  <p className="lg-hint">Claim it to log your emails and calls here.</p>
                 </Block>
               )}
               {aiTools}

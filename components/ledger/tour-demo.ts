@@ -2,12 +2,14 @@ import { anchorSelector, type TourStep } from "@/lib/onboarding-steps";
 import { matches, PHONE, scrollIntoBand } from "./tour-dom";
 
 // "Show me" on a tour card (tour.tsx): a short act-out on the real page, like a teammate leaning
-// over to show you. A pointer glides from the card to the control and taps it, and the card's own
-// demo plays: a follow-up picked and a note typed, search opened and "Ask Coppice" typed, a menu
-// opened. Then everything is put back the way it was, and the card's tip says what to try.
+// over to show you. A pointer glides from the card to the control, and the card's own demo plays:
+// a follow-up picked and a note typed, search opened and a company found, a menu opened, the queue's
+// rows read out. Then everything is put back the way it was, and the card's tip says what to try.
 //
 // It never submits, saves or claims anything: it only clicks chips and menu buttons that change
-// what the page shows, and anything it types is cleared again. It stops at once, and puts the page
+// what the page shows, and anything it types is cleared again. It never taps a button whose press
+// it can't show (Claim, Draft two emails, Upload): the pointer rests on it with a caption, and an
+// AI card plays the result in its own drawing instead (tour-art.tsx). It stops at once, and puts the page
 // back, when the signal is aborted: the person clicks or types anywhere, moves to another card,
 // hides the tour, or presses Show me again. Under reduced motion there is no pointer and no typing:
 // the control is pulsed once, and that is all.
@@ -144,7 +146,30 @@ class Pointer {
       window.setTimeout(() => ring.remove(), 600);
     }
   }
+  // A short caption beside the pointer ("Press Claim to take it"), kept inside the window.
+  say(text: string | null) {
+    if (!text) {
+      this.bubble?.remove();
+      this.bubble = null;
+      return;
+    }
+    if (!this.bubble) {
+      this.bubble = document.createElement("div");
+      this.bubble.className = "lg-tour-say";
+      this.bubble.setAttribute("aria-hidden", "true");
+      document.body.appendChild(this.bubble);
+    }
+    this.bubble.textContent = text;
+    const width = this.bubble.offsetWidth;
+    const height = this.bubble.offsetHeight;
+    const left = Math.max(8, Math.min(this.x + 18, window.innerWidth - width - 8));
+    const below = this.y + 26 + height < window.innerHeight - 8;
+    this.bubble.style.setProperty("left", `${Math.round(left)}px`);
+    this.bubble.style.setProperty("top", `${Math.round(below ? this.y + 26 : this.y - height - 14)}px`);
+  }
+  bubble: HTMLElement | null = null;
   remove() {
+    this.say(null);
     const el = this.el;
     el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 180, fill: "forwards" }).finished.then(
       () => el.remove(),
@@ -183,7 +208,7 @@ export async function runDemo({ step, anchor, from, signal, reduced }: DemoRun):
   const card = from?.closest<HTMLElement>("[data-tour-card]") ?? null;
   // `nudge`: scroll only as far as it takes to show the control at the edge of the view, so what
   // sits above it stays in view (Ask Coppice's suggested questions above its box).
-  const point = async (el: HTMLElement, tap = true, nudge = false) => {
+  const point = async (el: HTMLElement, tap = false, nudge = false) => {
     // Into view first, above the card when the card is a sheet over the page's foot (a phone).
     const r = el.getBoundingClientRect();
     const bottom = card && matches(PHONE) ? card.getBoundingClientRect().top - 8 : window.innerHeight - 8;
@@ -203,11 +228,43 @@ export async function runDemo({ step, anchor, from, signal, reduced }: DemoRun):
 
   try {
     // The log card before the company is claimed points at the claim banner's button instead.
-    const demo = step.demo === "log" && anchor.matches(anchorSelector("company-claim")) ? "press" : (step.demo ?? "press");
+    const demo = step.demo === "log" && anchor.matches(anchorSelector("company-claim")) ? "point" : (step.demo ?? "point");
+    const caption = step.say ?? (demo === "point" && step.demo === "log" ? "Claim it first" : null);
 
-    if (demo === "press" || demo === "claim") {
+    if (demo === "point" || demo === "preview") {
+      // Rests on the button with a caption; a preview card plays the result in its own drawing
+      // meanwhile (tour.tsx), so the pointer waits for it.
       await point(spot);
-      await wait(700, signal);
+      hand.say(caption);
+      await wait(demo === "preview" ? 3600 : 2200, signal);
+    } else if (demo === "walk") {
+      // The queue: down the first few rows, saying how due each is, then onto the first Log outreach.
+      const rows = [...anchor.querySelectorAll<HTMLElement>(".lg-qrow")].filter((row) => visible(row) && row.querySelector(".lg-od"));
+      const picked: HTMLElement[] = [];
+      const levels = ["long", "overdue", "late", "today"];
+      for (const level of levels) {
+        const row = rows.find((r) => r.querySelector(`.lg-od[data-level="${level}"]`) && !picked.includes(r));
+        if (row && picked.length < 3) picked.push(row);
+      }
+      for (const row of rows) if (picked.length < 3 && !picked.includes(row)) picked.push(row);
+      picked.sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top);
+      for (const row of picked) {
+        const mark = row.querySelector<HTMLElement>(".lg-od") ?? row;
+        await point(mark);
+        hot(row, true);
+        undo.push(() => hot(row, false));
+        const level = mark.getAttribute("data-level");
+        const words = (mark.getAttribute("title") ?? mark.textContent ?? "").replace(/\s+/g, " ").trim();
+        hand.say(level === "today" ? "Due today" : level === "upcoming" ? words : words ? `${words}: first in line` : null);
+        await wait(1000, signal);
+        hot(row, false);
+      }
+      const log = picked[0]?.querySelector<HTMLElement>(".lg-qlog") ?? (spot !== anchor ? spot : null);
+      if (log) {
+        await point(log);
+        hand.say("After you email, log it here");
+        await wait(1800, signal);
+      }
     } else if (demo === "log") {
       const block = anchor.closest<HTMLElement>("#log-outreach") ?? document.querySelector<HTMLElement>("#log-outreach") ?? anchor;
       const radios = [...block.querySelectorAll<HTMLInputElement>('[data-tour="log-followup"] input[type="radio"]')].filter((r) => r.value !== "pick");
@@ -215,7 +272,7 @@ export async function runDemo({ step, anchor, from, signal, reduced }: DemoRun):
       const other = radios.find((r) => !r.checked && r.value !== was?.value && /14|3/.test(r.value)) ?? radios.find((r) => !r.checked) ?? null;
       if (other) {
         const label = other.closest("label") ?? other.parentElement ?? other;
-        await point(label as HTMLElement);
+        await point(label as HTMLElement, true);
         other.click();
         if (was) undo.push(() => was.click());
         await wait(900, signal);
@@ -228,11 +285,33 @@ export async function runDemo({ step, anchor, from, signal, reduced }: DemoRun):
         await wait(1100, signal);
       }
     } else if (demo === "board" || demo === "add") {
-      const button = spot.matches("button") ? spot : (spot.querySelector<HTMLElement>("button[aria-haspopup], button") ?? spot);
-      await point(button);
+      let target = spot;
+      // On a phone the stage menu must not cover the tour's sheet: a card just above the sheet,
+      // whose menu opens upward for lack of room below; failing that, the sheet steps aside while
+      // the menu is open, as it does for search.
+      const phoneSheet = demo === "board" && card && matches(PHONE) ? card : null;
+      if (phoneSheet) {
+        const sheetTop = phoneSheet.getBoundingClientRect().top;
+        const low = [...document.querySelectorAll<HTMLElement>(anchorSelector("slip-move"))].filter((b) => {
+          const r = b.getBoundingClientRect();
+          return visible(b) && r.top > 400 && r.bottom < sheetTop - 8;
+        });
+        if (low[0]) target = low[0];
+      }
+      const button = target.matches("button") ? target : (target.querySelector<HTMLElement>("button[aria-haspopup], button") ?? target);
+      await point(button, true);
       if (button.getAttribute("aria-expanded") !== "true") {
         const before = new Set(document.querySelectorAll("dialog[open]"));
         button.click();
+        if (phoneSheet) {
+          await wait(60, signal);
+          const sheetTop = phoneSheet.getBoundingClientRect().top;
+          const menu = [...document.querySelectorAll<HTMLElement>('[role="menu"]')].find((m) => visible(m));
+          if (menu && menu.getBoundingClientRect().bottom > sheetTop) {
+            phoneSheet.setAttribute("data-away", "");
+            undo.push(() => phoneSheet.removeAttribute("data-away"));
+          }
+        }
         undo.push(() => {
           // A sheet it opened (the phone's Add sheet) is closed by its own Close button.
           for (const dialog of document.querySelectorAll<HTMLDialogElement>("dialog[open]")) {
@@ -254,7 +333,12 @@ export async function runDemo({ step, anchor, from, signal, reduced }: DemoRun):
       await wait(1700, signal);
     } else if (demo === "search") {
       const bar = spot.matches("button") ? spot : (spot.querySelector<HTMLElement>("button") ?? spot);
-      await point(bar);
+      // Something search will find: the start of a company name on the page, or a page's name.
+      const company = [...document.querySelectorAll<HTMLElement>(".lg-qopen, .lg-slip-name, .lg-qlater-name")]
+        .map((el) => (el.textContent ?? "").trim())
+        .find((name) => name.length >= 4);
+      const query = company ? company.slice(0, Math.min(company.length, company.indexOf(" ") > 3 ? company.indexOf(" ") : 5)) : "Sett";
+      await point(bar, true);
       // Search opens over everything: the card steps aside while it is open, so its words don't
       // show through behind the search box.
       card?.setAttribute("data-away", "");
@@ -266,22 +350,38 @@ export async function runDemo({ step, anchor, from, signal, reduced }: DemoRun):
       await wait(450, signal);
       const field = document.querySelector<HTMLInputElement>("dialog.lg-pal[open] .lg-pal-input");
       if (field) {
-        await type(field, "Ask Coppice", signal);
-        await wait(1800, signal);
+        await type(field, query, signal);
+        // Until the company results are in (they come from the server), then long enough to read.
+        for (let i = 0; i < 15 && /Searching/i.test(document.querySelector("dialog.lg-pal[open]")?.textContent ?? ""); i++) await wait(200, signal);
+        // The company (or page) it found, rather than the "Filter the board" line above it.
+        const hit =
+          [...document.querySelectorAll<HTMLElement>('dialog.lg-pal[open] [role="option"]')].find(
+            (o) => !/filter the board/i.test(o.textContent ?? "") && (o.textContent ?? "").toLowerCase().includes(query.toLowerCase()),
+          ) ?? null;
+        if (hit) {
+          hot(hit, true);
+          undo.push(() => hot(hit, false));
+        }
+        await wait(2000, signal);
       }
     } else if (demo === "agents") {
       // The copy button gets the tap (nothing is copied), then the deeper part opens for a moment
       // and folds away again.
       const copy = firstVisible(["agents-copy"], anchor);
+      const scrolled = window.scrollY;
+      // Back to the section at the end, where the card's ring is.
+      undo.push(() => window.scrollTo({ top: scrolled, behavior: "smooth" }));
       if (copy) {
         await point(copy);
-        await wait(900, signal);
+        hand.say("Copy this address into your assistant");
+        await wait(1600, signal);
+        hand.say(null);
       }
       const more = anchor.querySelector<HTMLDetailsElement>("details[data-tour='agents-more']");
       const summary = more?.querySelector<HTMLElement>("summary");
       if (more && summary) {
         const wasOpen = more.open;
-        await point(summary);
+        await point(summary, true);
         more.open = true;
         if (!wasOpen) undo.push(() => (more.open = false));
         await wait(450, signal);
@@ -308,7 +408,8 @@ export async function runDemo({ step, anchor, from, signal, reduced }: DemoRun):
         await wait(2600, signal);
       } else {
         await point(spot);
-        await wait(700, signal);
+        hand.say(caption);
+        await wait(2000, signal);
       }
     } else if (demo === "invite" || demo === "ask") {
       const field = spot.matches("input, textarea")
@@ -321,7 +422,8 @@ export async function runDemo({ step, anchor, from, signal, reduced }: DemoRun):
         await wait(1500, signal);
       } else {
         await point(spot);
-        await wait(700, signal);
+        hand.say(caption);
+        await wait(2000, signal);
       }
     }
     return spot;

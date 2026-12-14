@@ -24,30 +24,27 @@ const isInbox = (word: string) => {
 };
 const capital = (word: string) => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase();
 
-// The name to give a contact that came with only an email (an import with no name column).
-//   tanya.stuart@x.com    "Tanya Stuart" (two or more letter parts read as a person's name)
-//   info@x.com            "Info inbox"   (a role mailbox reaches a desk, and is named as one)
-//   engineering@x.com     "Engineering inbox"
-//   amazon-ir@amazon.com  "Amazon IR inbox" (the company's own name marks a desk too)
-//   tor@x.com             "Tor"          (one word that is not a desk: most likely a first name)
-// Digits, plus tags and odd parts fall back to the mailbox as written, so nothing is invented.
+// The name to give a contact that came with only an email (an import with no name column). Only an
+// address that plainly holds a person's first and last name is turned into one; anything else keeps
+// the address itself as the name, so nothing is guessed ("Tor", "Tifluidsystems", "Info inbox"
+// read as junk). Pages show such a contact as having no name yet (isEmailName), and greetings say
+// "there" (greetingName below).
+//   tanya.stuart@x.com    "Tanya Stuart"  (first.last, first_last or first-last, letters only)
+//   info@x.com            "info@x.com"    (a role mailbox reaches a desk, not a person)
+//   tor@x.com             "tor@x.com"     (one word: could be a name, a desk or a code)
 export function nameFromEmail(email: string): string {
-  const [mailbox = "", domain = ""] = email.trim().split("@");
-  const base = mailbox.split("+")[0];
-  const parts = base.split(/[._-]+/).filter(Boolean);
-  if (parts.length === 0) return mailbox;
-  // The company's own name in the mailbox (amazon-ir@amazon.com) marks a desk too.
+  const address = email.trim();
+  const [mailbox = "", domain = ""] = address.split("@");
+  const parts = mailbox.split("+")[0].split(/[._-]/);
   const company = domain.split(".")[0]?.toLowerCase();
-  const desk = (p: string) => isInbox(p) || p.toLowerCase() === company;
-  // Short desk words read as initials: "Amazon IR inbox", "HR inbox".
-  const deskWord = (p: string) => (p.length <= 2 ? p.toUpperCase() : capital(p));
-  if (parts.every((p) => /^[a-z]+$/i.test(p))) {
-    if (parts.some(desk)) return `${parts.map(deskWord).join(" ")} inbox`;
-    if (parts.length >= 2 && parts.every((p) => p.length >= 2)) return parts.map(capital).join(" ");
-    if (parts.length === 1 && parts[0].length >= 2) return capital(parts[0]);
-  }
-  return mailbox;
+  const person =
+    parts.length === 2 && parts.every((p) => /^[a-z]{2,}$/i.test(p) && !isInbox(p) && p.toLowerCase() !== company);
+  return person ? parts.map(capital).join(" ") : address;
 }
+
+// Whether a contact's name is only their email address (nameFromEmail found no person's name in it).
+export const isEmailName = (contact: { name: string; email?: string | null }) =>
+  contact.name.includes("@") && contact.name.trim().toLowerCase() === (contact.email ?? contact.name).trim().toLowerCase();
 
 // The first name to greet a contact by, or null when there is none worth using. A contact imported
 // with only an email is named from it (nameFromEmail above), and a draft that greets "Hi Info inbox,"

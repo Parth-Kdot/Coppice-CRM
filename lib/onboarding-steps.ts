@@ -28,24 +28,29 @@ export type TourRole = "owner" | "member";
 // Where a card's control lives. "company" is a company page the tour picks (yours first).
 export type TourRoute = "queue" | "board" | "company" | "import" | "facts" | "ask" | "stats" | "capsule" | "settings";
 
-export type Illustration = "queue" | "claim" | "log" | "board" | "check" | "draft" | "brief";
+export type Illustration = "queue" | "claim" | "log" | "board" | "check" | "draft" | "brief" | "facts" | "smart" | "explain" | "capsule" | "mcp";
 
 // What "Show me" acts out on the real page (components/ledger/tour-demo.ts). Every one of them
 // moves a pointer to the control, pulses it and puts the page back the way it was: nothing is
-// submitted, saved or claimed, and anything typed is cleared again.
-//   press   points at the button the card is about (inside the highlighted control).
-//   claim   points at a Claim button in Fresh leads.
+// submitted, saved or claimed, and anything typed is cleared again. A pointer never taps a button
+// whose press would do nothing you can see: it rests on it, with a short caption (`say`).
+//   point   rests on the button the card is about, with its caption.
+//   walk    (the queue) moves down the first rows, saying how due each one is, and ends on Log
+//           outreach.
+//   preview rests on the button, and the card plays what pressing it gives you (`preview`): two
+//           drafts writing themselves, an explanation typing in. No AI request is made.
 //   log     picks another follow-up date and types a note, then puts both back.
 //   board   opens a card's stage menu, then closes it.
 //   add     opens the Add menu, then closes it.
-//   search  opens search and types "Ask Coppice", then closes it.
+//   search  opens search and types the start of a real company name (or a page), so a result
+//           shows, then closes it.
 //   invite  types an example address into the invite field, then clears it.
 //   ask     types an example question into Ask Coppice, then clears it.
 //   agents  taps the connector address's Copy button (nothing is copied), opens "How it works
 //           under the hood" for a moment, then folds it away again.
 //   check   (Fact check) points at a flagged line: in a draft's check when there is one, otherwise in
 //           the card's own drawing of one, which plays its flag.
-export type TourDemo = "press" | "claim" | "log" | "board" | "add" | "search" | "invite" | "ask" | "agents" | "check";
+export type TourDemo = "point" | "walk" | "preview" | "log" | "board" | "add" | "search" | "invite" | "ask" | "agents" | "check";
 
 export type TourStep = {
   key: string;
@@ -66,8 +71,16 @@ export type TourStep = {
   // Show the illustration too when the control found is not this anchor (the Fact check card,
   // pointing at Draft until there is a draft to check).
   drawUnless?: string;
-  // What "Show me" acts out (above). Without one it pulses the highlighted control.
+  // What "Show me" acts out (above). Without one it rests on the highlighted control ("point").
   demo?: TourDemo;
+  // The short caption beside the pointer while it rests on the control ("point", "preview").
+  say?: string;
+  // What the card plays on Show me for a "preview" demo (components/ledger/tour-art.tsx).
+  preview?: Illustration;
+  // What else on the page the card must not sit on (anchors written the same way): the numbers the
+  // card talks about, buttons next to its control. The card keeps to its corner unless it would
+  // cover one of these, or the control itself.
+  keep?: string[];
   // Where the pointer goes inside (or near) the highlighted control, in order of preference: the
   // one button the card is about. Anchors written the same way.
   spot?: string[];
@@ -98,6 +111,8 @@ const agentsStep = (demo: boolean): TourStep => ({
   route: "settings",
   anchors: ["connect-agents"],
   spot: ["agents-copy"],
+  // The steps on the left; the example chat on the right is only a picture, so the card may sit there.
+  keep: [".lg-agents-head", ".lg-agents-lead", ".lg-agents-steps", ".lg-agents-more"],
   demo: "agents",
   tip: demo
     ? "Connecting is off in the demo. In your own workspace, copy the address, add it to your assistant as a custom connector, then ask it \"What's due this week?\""
@@ -134,6 +149,8 @@ export type AiContext = {
   empty?: boolean;
   // The Who to contact brief is shown (lib/features.ts SHOW_RESEARCH_BRIEF). Off: no card for it.
   researchOn?: boolean;
+  // A try-it copy: assistants can't be switched on there, so the card says where they can.
+  demo?: boolean;
 };
 
 export const ROUTE_LABELS: Record<TourRoute, string> = {
@@ -187,8 +204,9 @@ export function basicsSteps({ role, empty, basicsRole, claimWindowDays = 14, aiC
       ...(empty
         ? {}
         : {
-            demo: "press" as const,
+            demo: "walk" as const,
             spot: [".lg-qlog"],
+            keep: [".lg-qrow .lg-qgrid"],
             tip: "Overdue follow-ups sit at the top. After you email one, press Log outreach on its row.",
           }),
     },
@@ -208,8 +226,9 @@ export function basicsSteps({ role, empty, basicsRole, claimWindowDays = 14, aiC
       ...(empty
         ? {}
         : {
-            demo: "claim" as const,
+            demo: "point" as const,
             spot: ['#fresh [data-tour="queue-claim"]', "queue-claim"],
+            say: "Press Claim to take it",
             tip: "Press Claim on any fresh lead. It moves up to Yours, and your teammates see it's taken.",
           }),
     },
@@ -260,7 +279,8 @@ export function basicsSteps({ role, empty, basicsRole, claimWindowDays = 14, aiC
       // so it never covers "Add a company" while it describes it.
       anchors: empty ? (role === "owner" ? ["firstrun-steps", "firstrun-import"] : ["firstrun-add"]) : ["add-menu"],
       phoneAnchors: empty ? undefined : ["tab-add"],
-      demo: empty ? "press" : "add",
+      demo: empty ? "point" : "add",
+      ...(empty ? { spot: ["firstrun-import", "firstrun-add"], say: "Start here: your spreadsheet as it is" } : {}),
       tip: "Import takes a CSV straight from Google Sheets or Excel, and duplicates wait for you to decide.",
     },
     {
@@ -276,8 +296,8 @@ export function basicsSteps({ role, empty, basicsRole, claimWindowDays = 14, aiC
       // Ask Coppice is only a page to jump to while AI works here.
       tip:
         aiConfigured && aiOn
-          ? 'Search for a company name, or for "Ask Coppice" to jump to the chatbot.'
-          : "Search for a company name, or for a page like Stats or Settings.",
+          ? 'Type the start of a company name and press Enter. Search for "Ask Coppice" to jump to the chatbot.'
+          : "Type the start of a company name and press Enter, or a page like Stats or Settings.",
     },
     agentsStep(demo),
   ];
@@ -285,9 +305,11 @@ export function basicsSteps({ role, empty, basicsRole, claimWindowDays = 14, aiC
   steps.push({
     key: "done",
     kind: "done",
-    title: "You are set.",
+    title: "You're ready.",
     body:
-      aiConfigured && aiOn
+      role === "owner" && empty
+        ? "Next: bring in your sponsor list. Replay this tour any time from the account menu."
+        : aiConfigured && aiOn
         ? aiCards
           ? `Recommended next: the AI tour, ${aiCards} short cards.`
           : "Recommended next: the AI tour."
@@ -303,7 +325,7 @@ export function basicsSteps({ role, empty, basicsRole, claimWindowDays = 14, aiC
   return steps;
 }
 
-export function aiSteps({ role, aiConfigured, aiOn, mcpOn, empty = false, researchOn = true }: AiContext): TourStep[] {
+export function aiSteps({ role, aiConfigured, aiOn, mcpOn, empty = false, researchOn = true, demo = false }: AiContext): TourStep[] {
   const owner = role === "owner";
   const aiWorks = aiConfigured && aiOn;
   const steps: TourStep[] = [
@@ -318,9 +340,11 @@ export function aiSteps({ role, aiConfigured, aiOn, mcpOn, empty = false, resear
         : "Drafts only state facts an owner verified; owners upload the packet and verify each fact here.",
       route: "facts",
       anchors: owner ? (aiWorks ? ["facts-upload", "facts-verify-all", "facts-add"] : ["facts-add", "facts-verify-all"]) : [],
+      // The verified facts' own buttons (Unverify) stay usable beside the card.
+      keep: ['[aria-label^="Unverify"]', '[aria-label^="Verify"]'],
       ...(owner
         ? {
-            demo: "press" as const,
+            ...(aiWorks ? { demo: "preview" as const, preview: "facts" as const, say: "Upload and read" } : { demo: "point" as const, say: "Add a fact by hand" }),
             tip: aiWorks
               ? "Choose your packet PDF, then press Upload and read. Each fact AI finds waits here until you verify it, and drafts use only verified facts."
               : "Add a fact like your team's member count or a sponsor tier, then verify it.",
@@ -344,7 +368,9 @@ export function aiSteps({ role, aiConfigured, aiOn, mcpOn, empty = false, resear
         body: "Messy notes column? Smart import reads stages and dates out of it.",
         route: "import",
         anchors: ["smart-switch", "import-drop"],
-        demo: "press",
+        demo: "preview",
+        preview: "smart",
+        say: "Smart import reads messy notes",
         tip: "Choose your tracker file as it is. Smart import then offers to read messy notes and status columns, and you check every row before anything is added.",
       },
       onCompany({
@@ -355,7 +381,9 @@ export function aiSteps({ role, aiConfigured, aiOn, mcpOn, empty = false, resear
         anchors: ["#draft-email", "ai-tools"],
         open: "ai-tools",
         illustration: "draft",
-        demo: "press",
+        demo: "preview",
+        preview: "draft",
+        say: "Draft two emails",
         tip: "Press Draft two emails. Two versions appear, written from your fact sheet, ready to copy into your own email.",
       }),
       onCompany({
@@ -382,7 +410,9 @@ export function aiSteps({ role, aiConfigured, aiOn, mcpOn, empty = false, resear
               anchors: ["research-brief", "ai-tools"],
               open: "ai-tools",
               illustration: "brief",
-              demo: "press",
+              demo: "preview",
+              preview: "brief",
+              say: "Research who to contact",
               tip: "Tick the pages to read and press Research who to contact. You choose which lines go into the company's notes.",
             }),
           ]
@@ -404,7 +434,10 @@ export function aiSteps({ role, aiConfigured, aiOn, mcpOn, empty = false, resear
         body: "Your stats in plain words. It uses one AI credit, only when you press the button.",
         route: "stats",
         anchors: ["explain-stats", "stats-verdict"],
-        demo: "press",
+        keep: ["stats-verdict"],
+        demo: "preview",
+        preview: "explain",
+        say: "Explain these numbers",
         tip: "Press Explain these numbers for a short read on which templates get replies and what to try next.",
       },
     );
@@ -441,7 +474,10 @@ export function aiSteps({ role, aiConfigured, aiOn, mcpOn, empty = false, resear
         : "At turnover, hand the year on with cards made from facts. With AI on, it also reads your notes.",
       route: "capsule",
       anchors: ["#handoff", "capsule-handoff", "capsule-recap"],
-      demo: "press",
+      keep: [".lg-cap-teaser", "#handoff nav", ".lg-cap-pname", ".lg-cap-pclaims", "#handoff .lg-btn-primary"],
+      demo: "preview",
+      preview: "capsule",
+      say: "Start the hand-off here",
       tip: "Start with Who is leaving, then let Coppice make a card for each sponsor. Open your year shows the recap.",
     });
   }
@@ -453,9 +489,11 @@ export function aiSteps({ role, aiConfigured, aiOn, mcpOn, empty = false, resear
     kind: "coach",
     title: "Assistant access",
     body: owner
-      ? mcpOn
-        ? "Assistants are allowed here. Every change one makes is listed with its name, and you can switch them off for everyone."
-        : "Assistants are off here. Switch them on so members can connect Claude, ChatGPT or Cursor."
+      ? demo
+        ? "Assistants stay off in the demo. In your own workspace, an owner switches this on so members can connect Claude, ChatGPT or Cursor."
+        : mcpOn
+          ? "Assistants are allowed here. Every change one makes is listed with its name, and you can switch them off for everyone."
+          : "Assistants are off here. Switch them on so members can connect Claude, ChatGPT or Cursor."
       : mcpOn
         ? "Every change an assistant makes is listed here with its name. Disconnect yours here any time."
         : "Assistants are off here until an owner switches them on. Then connect yours from Connect your agents.",
@@ -463,7 +501,7 @@ export function aiSteps({ role, aiConfigured, aiOn, mcpOn, empty = false, resear
     // The whole subsection, inside the collapsed section: pointing at it opens it. For an owner the
     // switch is the part that matters: it is brought into view and the card stays off it.
     anchors: [".lg-set-mcp", "mcp"],
-    ...(owner ? { spot: [".lg-mcpset"] } : {}),
+    ...(owner ? { spot: ['.lg-mcpset [role="switch"]', ".lg-mcpset"], demo: "preview" as const, preview: "mcp" as const, say: demo ? "An owner switches this on" : "Allow assistants here" } : { say: "Changes assistants made show here" }),
     tip: "The address and the steps for each assistant are in Connect your agents, near the top of Settings.",
   });
 
@@ -475,6 +513,7 @@ export function aiSteps({ role, aiConfigured, aiOn, mcpOn, empty = false, resear
       body: "Each AI request uses one credit; a draft uses 2. They count for the last 30 days. Busy or timed-out requests are free.",
       route: "settings",
       anchors: [".lg-usage", "ai-usage"],
+      say: "Credits used in the last 30 days",
       tip: "Owners can raise or lower the limit here. Each person also has a daily cap, so one busy officer can't use it all.",
     });
   }

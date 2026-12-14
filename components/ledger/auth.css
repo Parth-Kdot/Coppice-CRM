@@ -305,16 +305,40 @@
     max-width: 520px;
     margin-top: 12px;
   }
+  /* Name box and button on one row; a refusal goes under the box (row 2), so the button never moves. */
   .lg-createrow {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-end;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
     gap: 8px;
   }
   .lg-createfield {
     display: block;
-    flex: 1 1 240px;
     min-width: 0;
+  }
+  /* As wide as "Create workspace", so "Working..." doesn't shrink it and shift the box. */
+  .lg-createrow > .lg-btn {
+    min-width: 11.5em;
+  }
+  .lg-createrow > .lg-fielderror,
+  .lg-createrow > .w-full {
+    grid-column: 1 / -1;
+  }
+  .lg-createrow > .lg-fielderror .lg-error {
+    margin-top: 0;
+  }
+  /* A phone: the button under the box, full width, so it can't change size either. */
+  @media (max-width: 480px) {
+    .lg-createrow {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .lg-createrow > .lg-btn {
+      min-width: 0;
+      grid-row: 3;
+    }
+    .lg-createrow > .lg-fielderror {
+      grid-row: 2;
+    }
   }
   .lg-wsfirst {
     margin-top: 10px;

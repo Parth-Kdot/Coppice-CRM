@@ -5,10 +5,11 @@ import { fileProblem } from "@/lib/csv-file";
 import { DuplicateGroups, groupHeadingId } from "@/components/importer/duplicates";
 import { ImportDone, type Done } from "@/components/importer/result";
 import { SampleRows } from "@/components/importer/sample";
-import { CLOSED_CONFIRM_ID, closedHoldSentence, ExtraColumns, followUpDays } from "@/components/importer/extra-columns";
+import { CLOSED_CONFIRM_ID, closedCheckLabel, ExtraColumns, followUpDays } from "@/components/importer/extra-columns";
 import { PasteBox } from "@/components/importer/paste-box";
 import { ColumnsGrid, ColumnsLine, Entry, MalformedRows, RowProblems, RowWarnings, swapColumn, UnusedColumns } from "@/components/importer/steps";
 import { ImportSummary } from "@/components/importer/summary";
+import { formatCount } from "@/lib/format";
 import { SmartColumns } from "@/components/importer/smart/columns";
 import { SmartReview } from "@/components/importer/smart/review";
 import { readingMatches, useSmartImport, type SmartActions } from "@/components/importer/smart/use-smart-import";
@@ -271,7 +272,11 @@ export function CsvImporter({ workspaceId, preview, run, smart }: Props) {
         focusSoon(`#${CSS.escape(errorId)}`);
         return;
       }
-      setResult({ data: res.data, ...names, file: chosen });
+      // The preview's stage counts are for every importable row; they describe the import only
+      // when nothing was skipped or refused since.
+      const stageTotal = Object.values(shown.stageCounts).reduce((a, b) => a + (b ?? 0), 0);
+      const stages = stageTotal > 0 && stageTotal === res.data.imported ? shown.stageCounts : undefined;
+      setResult({ data: res.data, ...names, file: chosen, stages, followUpDays: followUpDays(shown.mapping) });
       gens.next();
       fileNow.current = null;
       setView(null);
@@ -430,21 +435,35 @@ export function CsvImporter({ workspaceId, preview, run, smart }: Props) {
         undecidedSkips={undecidedSkips}
         errored={view.errors.length}
         zeroReason={zeroReason}
-        hold={
-          (view.stageCounts.COMMITTED ?? 0) + (view.stageCounts.DECLINED ?? 0) > 0 && !view.mapping.closedConfirmed ? (
-            <>
-              {closedHoldSentence(view.stageCounts.COMMITTED ?? 0, view.stageCounts.DECLINED ?? 0)} Confirm that{" "}
-              <button
-                type="button"
-                className="lg-linkbtn"
-                onClick={showConfirm}
-              >
-                below
-              </button>{" "}
-              before importing.
-            </>
-          ) : null
-        }
+        checks={[
+          ...((view.stageCounts.COMMITTED ?? 0) + (view.stageCounts.DECLINED ?? 0) > 0
+            ? [
+                {
+                  key: "closed",
+                  label: closedCheckLabel(view.stageCounts.COMMITTED ?? 0, view.stageCounts.DECLINED ?? 0),
+                  done: Boolean(view.mapping.closedConfirmed),
+                  required: true,
+                  go: showConfirm,
+                  goLabel: "Confirm",
+                },
+              ]
+            : []),
+          ...(groups.length > 0
+            ? [
+                {
+                  key: "duplicates",
+                  label:
+                    open.length === 0
+                      ? `Decide the possible duplicates (${formatCount(groups.length)}).`
+                      : `Decide ${formatCount(open.length)} possible ${open.length === 1 ? "duplicate" : "duplicates"}. ${undecidedSkips > 0 ? "Until you do, those rows are skipped." : "Until you do, they import as shown."}`,
+                  done: open.length === 0,
+                  required: false,
+                  go: () => jumpTo(open.find((g) => g.key === current)?.key ?? open[0].key),
+                  goLabel: "Review",
+                },
+              ]
+            : []),
+        ]}
         onHold={showConfirm}
         onJump={open.length > 0 ? () => jumpTo(open.find((g) => g.key === current)?.key ?? open[0].key) : null}
         onImport={() => importNow(file, view)}

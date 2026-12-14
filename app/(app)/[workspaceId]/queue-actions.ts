@@ -15,7 +15,16 @@ export type FreshRow = {
   id: string;
   name: string;
   industry: string | null;
+  // The first line of the company's notes, short, so a lead from an import isn't a bare name.
+  noteLine: string | null;
   claim: { state: ClaimState; holderName: string | null; until: string | null };
+};
+
+const NOTE_LINE_CHARS = 90;
+const firstLine = (notes: string | null): string | null => {
+  const line = notes?.split(/\r?\n/).map((l) => l.trim()).find(Boolean);
+  if (!line) return null;
+  return line.length > NOTE_LINE_CHARS ? `${line.slice(0, NOTE_LINE_CHARS - 1).trimEnd()}…` : line;
 };
 
 export async function loadFreshLeads(workspaceId: string, offset: number): Promise<ActionResult<{ rows: FreshRow[]; more: boolean }>> {
@@ -39,6 +48,7 @@ export async function loadFreshLeads(workspaceId: string, offset: number): Promi
         id: c.id,
         name: c.name,
         industry: c.industry,
+        noteLine: firstLine(c.notes),
         claim: {
           state: claimState(c, page.now, member.userId),
           holderName: c.claimedBy?.name ?? null,

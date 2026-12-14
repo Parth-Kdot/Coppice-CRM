@@ -1,6 +1,6 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { loadPlaybook, median, yearFigures } from "@/lib/capsule/playbook";
-import { loadRecap, loadYearData, recap, type RecapOutreach, type YearData } from "@/lib/capsule/recap";
+import { loadRecap, loadYearData, recap, repliedCompanies, type RecapOutreach, type YearData } from "@/lib/capsule/recap";
 import { yearWindow } from "@/lib/capsule/year";
 import { dbNow } from "@/lib/claims";
 import { prisma, withTenant } from "@/lib/db";
@@ -331,6 +331,21 @@ describe("recap(): the rules, on rows made by hand", () => {
     expect(r.team.fastestReply).toMatchObject({ companyId: "c2", ms: 5 * 3_600_000 });
   });
 
+  it("counts a company as replied from a marked reply or a move to Replied, never from arriving at Committed", () => {
+    const rows = [row("1", "c1", "2025-09-02T17:00:00Z", { gotReply: true }), row("2", "c2", "2025-09-03T17:00:00Z"), row("3", "c3", "2025-09-04T17:00:00Z"), row("4", "c4", "2025-09-05T17:00:00Z")];
+    const changes = [
+      { companyId: "c2", changedById: "me", toStage: "REPLIED" as const, changedAt: at("2025-09-10T17:00:00Z") },
+      // Imported already at Committed: nobody moved it and no reply is logged.
+      { companyId: "c3", changedById: "", toStage: "COMMITTED" as const, changedAt: at("2025-09-04T17:00:00Z") },
+      // Moved to Replied but never contacted this year: not one of this year's companies.
+      { companyId: "c9", changedById: "me", toStage: "REPLIED" as const, changedAt: at("2025-09-10T17:00:00Z") },
+    ];
+    expect([...repliedCompanies(rows, changes)].sort()).toEqual(["c1", "c2"]);
+    const r = recap(data(rows, { changes }), "me");
+    expect(r.story.companiesReplied).toBe(2);
+    expect(r.story.replyRate).toBe(0.5);
+  });
+
   it("has no fastest reply, and no best template, when there is nothing to base them on", () => {
     const r = recap(data([row("1", "c1", "2025-09-01T17:00:00Z")]), "me");
     expect(r.team.fastestReply).toBeNull();
@@ -363,7 +378,8 @@ describe("recap(): the rules, on rows made by hand", () => {
     expect(story.months.map((m) => m.month)).toEqual([7, 8, 9, 10, 11, 12, 1, 2, 3, 4, 5, 6]);
     expect(story.months.find((m) => m.month === 9)?.count).toBe(3);
     expect(story.months.find((m) => m.month === 12)?.count).toBe(1);
-    expect(story.replyRate).toBe(0.5);
+    // Both companies contacted replied: the rate is companies replied over companies contacted.
+    expect(story.replyRate).toBe(1);
     expect(story.companiesReplied).toBe(2);
     expect(story.topThreads).toEqual([
       { companyId: "c1", name: "Atlas", count: 2 },

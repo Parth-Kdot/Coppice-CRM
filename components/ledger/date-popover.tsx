@@ -191,7 +191,7 @@ export function CalendarPopover({
           </div>
         ))}
       </div>
-      <p className="lg-hint lg-cal-foot">
+      <p className="sr-only lg-cal-foot">
         Arrow keys move, Enter picks, Escape closes.
       </p>
     </div>

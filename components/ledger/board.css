@@ -63,6 +63,53 @@
     flex: none;
     margin-right: 8px;
   }
+  /* Room for three digits, so the search box beside it holds still while a search changes the count. */
+  .lg-btop-title .lg-h1-count {
+    display: inline-block;
+    min-width: 2.6ch;
+  }
+  /* A search's empty stages, named once above the board. */
+  .lg-bnomatch {
+    margin: 0 0 8px;
+    color: var(--ink-2);
+    font-size: var(--fs-2);
+  }
+  /* The browser's own clear button is replaced by ours, shown whenever there is text to clear. */
+  .lg-bsearch input::-webkit-search-cancel-button {
+    -webkit-appearance: none;
+    appearance: none;
+    display: none;
+  }
+  .lg-bsearch .lg-input {
+    padding-right: 38px;
+  }
+  /* Wider screens; a phone's field has its own always-on clear button (below). */
+  @media (min-width: 761px) {
+    .lg-bsearch:has(.lg-input:not(:placeholder-shown)) .lg-bsearch-clear {
+      position: absolute;
+      top: 50%;
+      right: 4px;
+      display: inline-grid;
+      place-items: center;
+      width: 30px;
+      height: 30px;
+      padding: 0;
+      border: 0;
+      border-radius: 3px;
+      background: transparent;
+      color: var(--ink-2);
+      cursor: pointer;
+      transform: translateY(-50%);
+    }
+    .lg-bsearch:has(.lg-input:not(:placeholder-shown)) .lg-bsearch-clear:hover {
+      background: var(--paper-2);
+      color: var(--ink);
+    }
+  }
+  .lg-bsearch .lg-bsearch-clear svg {
+    position: static;
+    transform: none;
+  }
   .lg-bsearch {
     position: relative;
     flex: 0 1 260px;
@@ -454,6 +501,7 @@
     opacity: 0.35;
   }
   .lg-slip-ghost {
+    list-style: none;
     position: fixed;
     top: 0;
     left: 0;
@@ -508,6 +556,11 @@
     font-weight: 400;
     font-size: var(--fs-3);
     line-height: 1.2;
+  }
+  /* No second line (no follow-up, no industry, nobody holding it): the name may use three. */
+  .lg-slipcard:not(:has(.lg-claimchip:not([data-kind="free"]))) .lg-slip-link:has(> .lg-slip-due:empty) .lg-slip-name {
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
   }
   .lg-slipcard:hover .lg-slip-name,
   .lg-slip-link:focus-visible .lg-slip-name {
@@ -575,9 +628,13 @@
   .lg-slip-move:focus-visible {
     border-color: var(--rule);
   }
-  /* The word under the glyph, on touch screens only (see below). */
-  .lg-slip-move-word {
+  /* The ⋯ that stands in for the glyph, on touch screens only (see below). */
+  .lg-slip-move-more {
     display: none;
+  }
+  .lg-slip-move-glyph,
+  .lg-slip-move-more {
+    line-height: 0;
   }
   /* With a mouse: a small "Move" label beside the button while it is hovered or focused. */
   @media (hover: hover) and (pointer: fine) {
@@ -609,7 +666,7 @@
       transition-delay: 0ms;
     }
   }
-  /* On a touch screen the button is at least 44 px and says "Move" under its glyph. */
+  /* On a touch screen the button is a 44 px target with a quiet ⋯ and no box. */
   @media (pointer: coarse) {
     .lg-slip-move {
       top: 50%;
@@ -617,17 +674,15 @@
       width: 44px;
       height: 44px;
       transform: translateY(-50%);
-      grid-template-rows: auto auto;
-      align-content: center;
-      gap: 1px;
-      border-color: var(--rule);
-      background: var(--sheet);
+      border-color: transparent;
+      background: transparent;
+      color: var(--ink-2);
     }
-    .lg-slip-move-word {
+    .lg-slip-move-glyph {
+      display: none;
+    }
+    .lg-slip-move-more {
       display: block;
-      font-size: var(--fs-1);
-      font-weight: 600;
-      line-height: 1;
     }
     .lg-slip-name {
       padding-right: 46px;

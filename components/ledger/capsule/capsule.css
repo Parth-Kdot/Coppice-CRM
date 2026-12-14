@@ -632,6 +632,20 @@
   .lg-cap-tiles[data-n="6"] dd {
     font-size: var(--fs-3);
   }
+  /* Rows stay even whatever the count: two tiles share a row, and five sit three over two on a
+     six-part grid instead of leaving a hole at the end. */
+  .lg-cap-tiles[data-n="2"] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .lg-cap-tiles[data-n="5"] {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+  .lg-cap-tiles[data-n="5"] > :nth-child(-n + 3) {
+    grid-column: span 2;
+  }
+  .lg-cap-tiles[data-n="5"] > :nth-child(n + 4) {
+    grid-column: span 3;
+  }
   @media (max-width: 760px) {
     .lg-cap-stampwrap .lg-cap-stamp {
       width: 92px;
@@ -705,6 +719,25 @@
     min-height: 48px;
     font-size: var(--fs-3);
   }
+  /* Back is a plain text button beside the one big Next, so the next step is the obvious one. */
+  .lg-cap-nav .lg-cap-back {
+    flex: none;
+    min-width: 88px;
+    min-height: 48px;
+    padding: 0 12px;
+    border: 0;
+    background: none;
+    color: var(--cap-fg);
+    font: inherit;
+    font-size: var(--fs-3);
+    text-decoration: underline;
+    text-underline-offset: 4px;
+    text-decoration-color: color-mix(in srgb, var(--cap-fg) 45%, transparent);
+    cursor: pointer;
+  }
+  .lg-cap-nav .lg-cap-back:hover {
+    text-decoration-color: currentColor;
+  }
   /* Holds Back's place on the first page so Next never moves under the thumb. */
   .lg-cap-hold {
     visibility: hidden;
@@ -716,10 +749,15 @@
       height: min(820px, 94dvh);
       max-height: 94dvh;
       margin: auto;
+      /* The dialog is rounded and clips too, so no square corner of it shows past the sheet's
+         rounded one as a dark sliver while the colour changes. */
+      border-radius: 18px;
+      overflow: hidden;
+      outline: none;
+      box-shadow: 0 30px 80px rgb(0 0 0 / 0.45);
     }
     .lg-cap-sheet {
       border-radius: 18px;
-      box-shadow: 0 30px 80px rgb(0 0 0 / 0.45);
     }
     .lg-cap-body {
       padding: 18px 40px 12px;
@@ -1290,43 +1328,34 @@
     font-size: var(--fs-1);
     font-weight: 600;
   }
-  .lg-cap-sentences {
+  .lg-cap-lead {
     font-family: var(--font-display);
     font-size: var(--fs-3);
     line-height: 1.45;
   }
-  .lg-cap-fnref {
-    margin: 0 1px;
-    padding: 0 2px;
-    font-family: var(--font-sans, inherit);
-    font-size: var(--fs-1);
-    font-weight: 600;
-  }
-  .lg-cap-footnotes {
+  .lg-cap-sentences {
     display: grid;
-    gap: 8px;
+    gap: 10px;
     margin-top: 12px;
-    padding: 10px 0 0;
+    padding: 12px 0 0 1.1rem;
     border-top: 1px solid var(--rule);
-    list-style: none;
-    font-size: var(--fs-1);
+    list-style: disc;
   }
-  .lg-cap-footnotes > li {
-    display: grid;
-    grid-template-columns: 1.6rem minmax(0, 1fr);
-  }
-  .lg-cap-fnnum {
+  .lg-cap-sentences > li::marker {
     color: var(--moss);
-    font-weight: 600;
   }
-  .lg-cap-footnotes .lg-quote {
+  .lg-cap-sentence {
     font-size: var(--fs-2);
+    line-height: 1.45;
   }
-  .lg-cap-footnotes .lg-quote + .lg-hint {
-    margin-left: 0.5em;
-  }
-  .lg-cap-footnotes li {
+  .lg-cap-source {
+    margin-top: 2px;
+    color: var(--ink-2);
+    font-size: var(--fs-1);
     overflow-wrap: anywhere;
+  }
+  .lg-cap-source .lg-quote {
+    color: var(--ink);
   }
 
   /* ---------- A phone ---------- */
@@ -1453,8 +1482,9 @@
     z-index: -1;
     border-radius: 6px;
     background: conic-gradient(from var(--lg-yearspin), #e0565b, #e8a33d, #d9cf45, #5fb36b, #3fa4c4, #6f6fd8, #b65fc8, #e0565b);
-    filter: blur(8px);
-    opacity: 0.35;
+    /* Kept faint: a hint of colour around the edge, not a neon halo. */
+    filter: blur(6px);
+    opacity: 0.16;
     animation: lg-yearspin 3.2s linear infinite;
     transition: opacity 200ms ease;
   }
@@ -1468,7 +1498,7 @@
     --lg-yearfill: var(--moss-2);
   }
   .lg-cap-yearbtn:hover::after {
-    opacity: 0.6;
+    opacity: 0.28;
   }
   @media (prefers-reduced-motion: reduce) {
     .lg-cap-yearbtn,

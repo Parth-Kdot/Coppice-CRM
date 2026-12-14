@@ -23,6 +23,13 @@ import "./settings.css";
 // (listTemplates) alongside its other queries and passes them in. A template just added or brought
 // back lands with a stamp, and archiving one stamps the "Archived" line (StampOnNew).
 
+// Which box a refusal from the server is about, by its words (ActionForm errorFields). The text's
+// come first: "Templates can only use {{firstName}}..." also contains "name".
+const TEMPLATE_ERROR_FIELDS: Record<string, string[]> = {
+  body: ["placeholder", "{{", "Write the template", "A template can be at most"],
+  name: ["Name the template", "already called", "A name can be"],
+};
+
 // Rows shown before "Show all N templates".
 const TEMPLATES_SHOWN = 10;
 
@@ -95,10 +102,10 @@ export function TemplatesSection({ isOwner, workspaceId, templates, factNumbers,
                     action={updateTemplate}
                     submitLabel="Save template"
                     submitAriaLabel={`Save ${t.name}`}
-                    successMessage="Template saved."
-                    savedNote
+                    successMessage={`${t.name} saved.`}
                     className={`lg-editform lg-tpledit-${t.id}`}
-                    focusAfter={`.lg-tpledit-${t.id} button[type=submit]`}
+                    closeOnSuccess
+                    errorFields={TEMPLATE_ERROR_FIELDS}
                     small
                   >
                     {ids}
@@ -175,7 +182,15 @@ export function TemplatesSection({ isOwner, workspaceId, templates, factNumbers,
       )}
       {isOwner && (
         <LazyDisclosure variant="inline" summary="Add a template" className="lg-tpladd-disc">
-          <ActionForm action={createTemplate} submitLabel="Add template" primary successMessage="Template added." className="lg-editform" focusAfter="#tpl-new-name">
+          <ActionForm
+            action={createTemplate}
+            submitLabel="Add template"
+            primary
+            successMessage="Template added. Officers can pick it now."
+            className="lg-editform"
+            closeOnSuccess
+            errorFields={TEMPLATE_ERROR_FIELDS}
+          >
             {ids}
             {/* Keyed by the count, so the boxes empty once a template is added. */}
             <TemplateInputs key={templates.length} idPrefix="tpl-new" factNumbers={factNumbers} />

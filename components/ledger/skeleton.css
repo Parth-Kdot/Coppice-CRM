@@ -1,7 +1,7 @@
 /* Loading skeletons (components/ledger/skeleton.tsx): each page's own shape, drawn in the shell, so
    a slow page change shows where things will land instead of an empty page.
 
-   The fill is a warm tint a clear step darker than the paper, with a soft light sweeping across it
+   The fill is a light warm tint, a half step darker than the paper, with a soft light sweeping across it
    once every 1.6 s. Under reduced motion the sweep is off and the tint stays. The older bar
    classes in ledger.css (.lg-skel-bar, .lg-skel-title and the rest) get the same fill here. */
 
@@ -16,8 +16,8 @@
 
 @layer components {
   :root {
-    --skel: color-mix(in oklab, var(--rule) 82%, var(--paper));
-    --skel-light: rgb(255 255 255 / 0.5);
+    --skel: color-mix(in oklab, var(--rule) 48%, var(--paper));
+    --skel-light: rgb(255 255 255 / 0.45);
   }
 
   :is(.lg-skel, .lg-skel-board, .lg-shellskel)

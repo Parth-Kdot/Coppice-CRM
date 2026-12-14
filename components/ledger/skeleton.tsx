@@ -601,7 +601,16 @@ export function CompanySkeleton() {
           </div>
           <div className="lg-sk-sheetpage" data-side>
             <div className="lg-sk-claim" />
-            <div className="lg-sk-row mt-[8px]">
+            {/* The log form (or its greyed stand-in): a heading, two fields side by side, a note. */}
+            <div className="grid gap-[10px] mt-[14px]">
+              <Bar size="h2" className="w-[130px]" />
+              <div className="grid grid-cols-2 gap-[8px]">
+                <Outline />
+                <Outline />
+              </div>
+              <Outline className="h-[64px]" />
+            </div>
+            <div className="lg-sk-row mt-[12px]">
               <span className="lg-sk-chev" />
               <Bar size="h2" className="w-[90px]" />
             </div>

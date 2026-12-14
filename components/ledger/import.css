@@ -28,7 +28,9 @@
     place-items: center;
     width: 30px;
     height: 30px;
+    /* Round, numbered markers, so a finished step never reads as a ticked checkbox. */
     border: 1px solid var(--ink-2);
+    border-radius: 999px;
     background: var(--sheet);
     color: var(--ink);
     font-size: var(--fs-2);
@@ -47,6 +49,7 @@
   .lg-step[data-state="done"] .lg-step-no,
   .lg-step[data-state="set"] .lg-step-no {
     border-color: var(--moss);
+    background: var(--moss-wash);
     color: var(--moss);
   }
   .lg-step-body {
@@ -741,7 +744,8 @@
   }
   .lg-impstage {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 220px);
+    /* Every stage menu the same width, in one column beside the values. */
+    grid-template-columns: minmax(0, 1fr) 220px;
     align-items: center;
     gap: 12px;
   }
@@ -849,5 +853,73 @@
     .lg-dropzone {
       padding: 28px 14px;
     }
+  }
+}
+
+/* What to check before importing: a short numbered list at body size, ticked as each is done. */
+@layer components {
+  .lg-importchecks {
+    flex-basis: 100%;
+    padding-top: 8px;
+    border-top: 1px solid var(--rule);
+  }
+  .lg-importchecks-head {
+    font-weight: 600;
+  }
+  .lg-importchecks-list {
+    display: grid;
+    gap: 6px;
+    margin-top: 6px;
+  }
+  .lg-importchecks-list li {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 4px 10px;
+  }
+  .lg-importchecks-mark {
+    flex: none;
+    display: inline-grid;
+    place-items: center;
+    width: 20px;
+    height: 20px;
+    border: 1.5px solid var(--ink-2);
+    border-radius: 999px;
+    font-size: 12px;
+    line-height: 1;
+    transform: translateY(4px);
+  }
+  .lg-importchecks-list li[data-done] .lg-importchecks-mark {
+    border-color: var(--moss);
+    background: var(--moss);
+    color: var(--sheet);
+  }
+  .lg-importchecks-list li[data-done] .lg-importchecks-text {
+    color: var(--ink-2);
+  }
+  .lg-importchecks-text {
+    flex: 1 1 240px;
+    min-width: 0;
+  }
+  .lg-importchecks .lg-linkbtn {
+    font-weight: 600;
+  }
+}
+
+@layer components {
+  /* The sentence under "115 companies are in": who comes back when, what's fresh, what's settled. */
+  .lg-importdone-what {
+    max-width: 62ch;
+    margin: -4px 0 14px;
+    color: var(--ink-2);
+  }
+  /* Zero tallies are hidden, so the row takes as many columns as it has tiles. */
+  .lg-tally[data-count="1"] {
+    grid-template-columns: minmax(0, 1fr);
+    max-width: 180px;
+  }
+  .lg-tally[data-count="2"] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    max-width: 350px;
   }
 }

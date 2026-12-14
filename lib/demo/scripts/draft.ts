@@ -20,9 +20,10 @@ export type DraftScriptInput = {
   facts?: readonly string[];
 };
 
-// A boast none of the demo's facts back, put in one draft so the fact check has something to show.
-export const PLANTED_CLAIM = "Last season our car finished on the podium at every race";
-const PLANTED_PROBLEM = "No verified fact says the car finished on the podium at every race.";
+// A plausible line none of the demo's facts back, the kind of small slip a drafter makes, put in one
+// draft so the fact check has something to show.
+export const PLANTED_CLAIM = "Our team placed second at the regional race last spring";
+const PLANTED_PROBLEM = "No verified fact mentions a result at a regional race.";
 
 // "the club has 34 student members ...", ready to follow "A bit about us:".
 const asClause = (fact: string) => {

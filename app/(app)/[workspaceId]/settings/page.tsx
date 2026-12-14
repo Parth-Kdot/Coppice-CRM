@@ -182,7 +182,7 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
       <OpenFromHash />
       <PageHead title="Settings" />
 
-      <section className="lg-set-members" aria-labelledby="set-members" data-tour="settings-members" id="members">
+      <section className="lg-set-members lg-setcard" aria-labelledby="set-members" data-tour="settings-members" id="members">
         <h2 id="set-members" className="lg-h2 lg-set-h2">
           Members
           <span className="lg-set-h2-count">
@@ -247,7 +247,13 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
         )}
       </section>
 
-      <ConnectAgents address={mcpResourceUrl()} status={inDemo ? "demo" : workspace.mcpEnabled ? "on" : "off"} isOwner={isOwner} />
+      <ConnectAgents
+        address={mcpResourceUrl()}
+        status={inDemo ? "demo" : workspace.mcpEnabled ? "on" : "off"}
+        isOwner={isOwner}
+        workspaceId={workspaceId}
+        workspaceName={workspace.name}
+      />
 
       <div className="lg-set-more">
         <TemplatesSection
@@ -531,18 +537,13 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
               outreach, stage moves and follow-up dates are marked &quot;via assistant&quot; in a company&apos;s history, and every change is listed below. Lines about who is leaving show to owners only.
               </p>
             </Disclosure>
-            <p className="lg-mcp-privacy max-w-[66ch]">
-              <WarningIcon size={16} />
-              <span>
-                Everything an assistant reads here goes to the AI company behind it, under that company&apos;s terms. Coppice&apos;s own masking
-                does not apply.
-              </span>
-            </p>
+            {/* One calm line on where read data goes; the full list waits behind the disclosure. */}
+            <p className="lg-mcp-privacy max-w-[66ch]">Whatever an assistant reads here is also seen by the AI company behind it.</p>
             <Disclosure variant="inline" summary="What an assistant can read">
               <p className="max-w-[66ch]">
-                Everything an assistant reads here goes to the AI company behind it, under that company&apos;s terms: company names and
-                notes, contact names, emails and titles, the values a change replaced in the last hour, outreach notes, members&apos; names, facts, templates, stats and handoff cards. Owners&apos;
-                assistants also get members&apos; emails and unverified facts. Coppice&apos;s own masking does not apply.
+                Company names and notes, contact names, emails and titles, the values a change replaced in the last hour, outreach notes,
+                members&apos; names, facts, templates, stats and handoff cards. Owners&apos; assistants also get members&apos; emails and unverified
+                facts. It goes to the AI company under that company&apos;s terms, and Coppice&apos;s own masking does not apply.
               </p>
             </Disclosure>
             <p className="mt-3 max-w-[66ch]">
@@ -608,20 +609,18 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
             </p>
             <AssistantActivityList items={activity} />
             {isOwner ? (
-              <ActionForm
-                action={updateMcpSettings}
-                submitLabel="Save"
-                submitAriaLabel="Save AI assistant setting"
-                successMessage="Saved."
-                className="lg-aiform lg-mcpset"
-                focusAfter=".lg-mcpset button[type=submit]"
-              >
-                {ids}
-                <label className="lg-switch">
-                  <input name="enabled" type="checkbox" defaultChecked={workspace.mcpEnabled} className="lg-check" />
-                  <span>Allow AI assistants in this workspace</span>
-                </label>
-              </ActionForm>
+              // Saves the moment it is switched (the same server action, owners only, refused in a demo copy).
+              <div className="lg-mcpset">
+                <SettingSwitch
+                  title="Allow AI assistants in this workspace"
+                  description={<p>Members can connect their own assistant and work here as themselves. Turning it off blocks every one at once.</p>}
+                  enabled={workspace.mcpEnabled}
+                  fields={{ workspaceId }}
+                  action={updateMcpSettings}
+                  onText="Assistants are on. Members can connect theirs from Connect your agents."
+                  offText="Assistants are off. Every connected one is blocked here until you turn them back on."
+                />
+              </div>
             ) : (
               <p className="mt-3">
                 Assistants are {workspace.mcpEnabled ? "allowed" : "off"} in this workspace. Only owners can change this.

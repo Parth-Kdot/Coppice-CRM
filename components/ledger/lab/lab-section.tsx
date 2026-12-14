@@ -24,13 +24,13 @@ function rangeText(stat: Rated): string {
   return stat.interval ? formatRange(stat.interval) : "None yet";
 }
 
-// "Too few yet" and its count, or "Rated"; the same wording as the table.
+// "Not rated yet" and its count, or "Rated"; the same wording as the table.
 function Standing({ stat }: { stat: Rated }) {
   if (stat.status === "none") return <span className="lg-muted">No sends yet</span>;
   if (stat.status === "too_few")
     return (
       <span className="lg-standing">
-        <span className="lg-badge lg-badge-stale">Too few yet</span>
+        <span className="lg-badge lg-badge-stale">Not rated yet</span>
         <span className="lg-hint">
           {formatCount(stat.counted)} of {MIN_SENDS} sends
         </span>

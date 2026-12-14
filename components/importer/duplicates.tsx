@@ -112,7 +112,7 @@ function GroupCard({
         />
       )}
       <div className="lg-group-foot">
-        <button type="button" className="lg-btn" onClick={onConfirm}>
+        <button type="button" className="lg-btn lg-btn-primary" onClick={onConfirm}>
           Confirm
         </button>
         {(onBack || onNext) && (

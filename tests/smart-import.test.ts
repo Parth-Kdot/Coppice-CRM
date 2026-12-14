@@ -1547,7 +1547,7 @@ describe("real-world sheets: columns, contacts named in notes, and planted text"
     expect(contacts).toContainEqual({ name: "Raj Patel", email: "campus@hollowmere.example.com", title: null });
     expect(contacts.map((c) => c.name)).not.toContain("campus");
     // Only the real-name row keeps its own contact; no contact is invented for the others.
-    expect(contacts.map((c) => c.name).sort()).toEqual(["Helena Varga", "Info inbox", "Raj Patel"]);
+    expect(contacts.map((c) => c.name).sort()).toEqual(["Helena Varga", "Raj Patel", "info@kestrel-ridge.example.com"]);
   });
 
   it("a contact can't replace a row's real named contact, even if the request says so", async () => {

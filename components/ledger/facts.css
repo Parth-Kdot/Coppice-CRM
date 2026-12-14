@@ -21,14 +21,26 @@
     flex: none;
     margin-top: 3px;
   }
+  /* Box and button on one line; a refusal wraps onto its own line under both (forms.css), so the
+     box never narrows to make room for it. */
   .lg-addfact {
     display: flex;
+    flex-wrap: wrap;
     align-items: flex-end;
-    gap: 12px;
+    gap: 8px 12px;
     max-width: 700px;
   }
   .lg-addfact > .lg-addfact-field {
-    flex: 1;
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  .lg-addfact > .lg-fielderror .lg-error {
+    margin-top: 0;
+  }
+  /* AI off: one line where the packet reader would be. */
+  .lg-packetoff {
+    max-width: 66ch;
+    margin: 4px 0 18px;
   }
   .lg-uploadnote {
     max-width: 66ch;

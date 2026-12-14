@@ -124,7 +124,7 @@ export default async function QueuePage({ params, searchParams }: PageProps<"/[w
     home.yoursNotDue > 0 ? (
       <div className="lg-qlater">
         <p className="lg-qlater-h" id="yours-later">
-          Yours, not due yet <span className="lg-qgroup-n">{home.yoursNotDue.toLocaleString("en-US")}</span>
+          Not due yet <span className="lg-qgroup-n">{home.yoursNotDue.toLocaleString("en-US")}</span>
         </p>
         <ul className="lg-qlater-list" aria-labelledby="yours-later">
           {home.yoursNotDueRows.map((row) => (
@@ -135,7 +135,7 @@ export default async function QueuePage({ params, searchParams }: PageProps<"/[w
                   <StageGlyph stage={row.stage} size={14} aria-hidden="true" />
                   {STAGE_LABELS[row.stage]}
                 </span>
-                <span className="lg-qlater-due">{row.nextFollowUpAt ? `Due ${day(row.nextFollowUpAt)}` : "No follow-up yet"}</span>
+                <span className="lg-qlater-due" data-none={row.nextFollowUpAt ? undefined : ""}>{row.nextFollowUpAt ? `Due ${day(row.nextFollowUpAt)}` : "Set a follow-up"}</span>
               </Link>
             </li>
           ))}
@@ -177,23 +177,27 @@ export default async function QueuePage({ params, searchParams }: PageProps<"/[w
             so they open below; "All caught up" is only said when there is nothing left to pick. */}
         {total === 0 && (
           <Empty kind="queue-due">
-            {home.freshCount > 0 ? (
-              <>
-                <p className="lg-empty-title">Nothing due yet.</p>
-                <p>
-                  Start with a{" "}
-                  <a href="#fresh" className="lg-link">
-                    fresh lead
-                  </a>{" "}
-                  below: claim it, email them, and log it.
-                </p>
-              </>
-            ) : (
-              <>
-                <p className="lg-empty-title">All caught up.</p>
-                <p>Log outreach with a follow-up date and it comes back here when it&apos;s due.</p>
-              </>
+            <p className="lg-empty-title">{home.freshCount > 0 || home.upcoming.count > 0 || home.yoursNotDue > 0 ? "Nothing due today." : "All caught up."}</p>
+            {home.upcoming.count > 0 && home.upcoming.first && (
+              <p>
+                {home.upcoming.count === 1 ? "1 follow-up comes" : `${home.upcoming.count.toLocaleString("en-US")} follow-ups come`} back starting{" "}
+                {day(home.upcoming.first)}.{" "}
+                <Link href={`${base}/board`} className="lg-link">
+                  See them on the board
+                </Link>
+              </p>
             )}
+            {home.freshCount > 0 ? (
+              <p>
+                {home.yoursNotDue > 0 ? "Meanwhile, pick up another " : "Start with a "}
+                <a href="#fresh" className="lg-link">
+                  fresh lead
+                </a>{" "}
+                below: claim it, email them, and log it.
+              </p>
+            ) : home.upcoming.count === 0 ? (
+              <p>Log outreach with a follow-up date and it comes back here when it&apos;s due.</p>
+            ) : null}
           </Empty>
         )}
 
@@ -232,7 +236,7 @@ export default async function QueuePage({ params, searchParams }: PageProps<"/[w
                         <StageGlyph stage={row.stage} size={14} aria-hidden="true" />
                         {STAGE_LABELS[row.stage]}
                       </span>
-                      <span className="lg-qlater-due">{row.nextFollowUpAt ? `Due ${day(row.nextFollowUpAt)}` : "No follow-up yet"}</span>
+                      <span className="lg-qlater-due" data-none={row.nextFollowUpAt ? undefined : ""}>{row.nextFollowUpAt ? `Due ${day(row.nextFollowUpAt)}` : "Set a follow-up"}</span>
                     </Link>
                   </li>
                 ))}

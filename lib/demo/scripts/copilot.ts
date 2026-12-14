@@ -57,6 +57,9 @@ const STAGE_WORDS: [Stage[], RegExp][] = [
 // "tell me about Voltline Motors", "how is Voltline doing", "what's going on with Acme".
 const ABOUT = /(?:tell me about|what about|how is|how's|what's (?:up|going on) with|status of|show me|look up|open)\s+(?:the\s+)?(.+?)(?:\s+doing)?[?.!]*$/i;
 
+// "what should I say to Voltline Motors next", "how do I follow up with Acme", "next step for Acme".
+const SAY_TO = /(?:(?:say|send|write|email) to|follow(?:-| )?up with|next (?:steps?|move) (?:for|with)|reach out to|get back to)\s+(?:the\s+)?(.+?)(?:\s+next)?[?.!]*$/i;
+
 export function scriptedCopilot(input: CopilotScriptInput): CopilotIntent {
   const q = input.question.toLowerCase().replace(/\s+/g, " ").trim();
 
@@ -81,7 +84,7 @@ export function scriptedCopilot(input: CopilotScriptInput): CopilotIntent {
 
   // One company.
   if (named) return intent({ view: "company", company: { id: named.id, name: null } });
-  const about = input.question.trim().match(ABOUT)?.[1]?.trim();
+  const about = (input.question.trim().match(SAY_TO) ?? input.question.trim().match(ABOUT))?.[1]?.trim();
   if (about && !/\b(?:overdue|claims?|companies|sponsors|leads|stats|plan)\b/i.test(about)) return intent({ view: "company", company: { id: null, name: about } });
 
   // A list of companies.

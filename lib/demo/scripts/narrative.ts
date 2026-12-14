@@ -45,7 +45,7 @@ const count = (table: FactTable, key: string) => {
 };
 const f = (fact: string) => ({ fact });
 
-// "Explain these numbers": the template the verdict names with its own rate and sends, how the
+// "Explain these numbers": the template to build on with its own rate and sends, how the
 // other rated templates in use compare, then what to try next (or, when it is too early to name a
 // template, what each has so far and what the rating waits for), and what is still moving.
 export function scriptedScorecard(table: FactTable): ScorecardReply {
@@ -59,8 +59,8 @@ export function scriptedScorecard(table: FactTable): ScorecardReply {
   const others: Piece[][] = [];
   const next: Piece[][] = [];
   if (winner && value(table, `${winner}.rate`) !== undefined) {
-    lead.push(["The verdict names ", f("verdict.best"), ": ", f(`${winner}.rate`), " of its ", f(`${winner}.counted`), " counted sends got a reply."]);
-    for (const t of rated.slice(0, 2)) others.push([f(`${t}.name`), " sits at ", f(`${t}.rate`), " across ", f(`${t}.counted`), " counted sends."]);
+    lead.push([f("verdict.best"), " is the template to build on: ", f(`${winner}.rate`), " of ", f(`${winner}.counted`), " sends got a reply."]);
+    for (const t of rated.slice(0, 2)) others.push([f(`${t}.name`), " got a reply on ", f(`${t}.rate`), " of ", f(`${t}.counted`), " sends."]);
     next.push(["To try next, carry what ", f("verdict.best"), " does into your cold emails: name where you met or what they care about in the opening line."]);
     next.push(["Then try a change in the Template Lab while keeping the rest of the email as it was, so you can tell what moved the rate."]);
   } else {
@@ -76,7 +76,7 @@ export function scriptedScorecard(table: FactTable): ScorecardReply {
   }
 
   const moving: Piece[][] = [];
-  if (count(table, "gaps.maturing") > 0) moving.push(["Still too young to count: ", f("gaps.maturing"), " sends, so these rates will move as they age."]);
+  if (count(table, "gaps.maturing") > 0) moving.push(["These rates will still move: ", f("gaps.maturing"), " recent sends aren't counted yet."]);
   if (count(table, "gaps.repliedUnmarked") > 0) {
     moving.push(["Companies that replied with no reply marked on a send: ", f("gaps.repliedUnmarked"), ". Marking those replies keeps the rates honest."]);
   }
@@ -103,6 +103,6 @@ export function scriptedWeeklyBrief(table: FactTable): ScorecardReply {
 
   const claims: Piece[][] = [];
   if (count(table, "now.claimsEnding") > 0) claims.push(["Claims ending by ", f("week.end"), ": ", f("now.claimsEnding"), ". Your own show up in the list on this card."]);
-  if (value(table, "verdict.best") !== undefined && value(table, "verdict.best") !== TOO_EARLY) claims.push(["On the stats page, the verdict names ", f("verdict.best"), "."]);
+  if (value(table, "verdict.best") !== undefined && value(table, "verdict.best") !== TOO_EARLY) claims.push(["On the stats page, the template to build on is ", f("verdict.best"), "."]);
   return build(table, [lastWeek, thisWeek, claims]);
 }

@@ -4,7 +4,7 @@ import { Ribbon } from "@/components/ledger/marks";
 import type { Stage, Via } from "@/generated/prisma/enums";
 import type { Role } from "@/lib/authz";
 import type { ClaimView } from "@/lib/claims";
-import { day } from "@/lib/dates";
+import { day, daysBetween } from "@/lib/dates";
 import { TERMINAL_STAGES } from "@/lib/stages";
 import type { ActionResult } from "@/lib/validation";
 import "@/components/ledger/company.css";
@@ -24,6 +24,8 @@ type Props = {
   // How the live claim was made; ASSISTANT gets a "via assistant" stamp.
   claimedVia?: Via | null;
   actions: { claim: Action; release: Action; forceRelease: Action };
+  // The page's clock (the database's), for the days left on your own claim.
+  now?: Date;
 };
 
 // The claim ticket at the top of the right-hand page: a paper ticket with a perforated stub. The
@@ -55,7 +57,22 @@ export function ClaimPanel(props: Props) {
   let action: React.ReactNode = null;
   if (state === "mine") {
     stub = "Yours";
-    text = <>Yours until {date}.</>;
+    // "Until Dec 27" with the days left under it; the stub already says it's yours.
+    const left = expiresAt && props.now ? Math.max(0, daysBetween(props.now, expiresAt)) : null;
+    text = (
+      <>
+        <span className="sr-only">Yours </span>
+        Until {date}
+        {left !== null ? (
+          <span className="lg-ticket-left">
+            <span className="sr-only">, </span>
+            {left === 0 ? "Last day today" : left === 1 ? "1 day left" : `${left} days left`}
+          </span>
+        ) : (
+          "."
+        )}
+      </>
+    );
     action = (
       <TicketRelease
         action={actions.release}

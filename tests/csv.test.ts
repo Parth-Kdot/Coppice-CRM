@@ -3,7 +3,7 @@ import { Client } from "pg";
 import { afterAll, beforeEach, describe, expect, it, test, vi } from "vitest";
 import { previewImport as previewAction, runImport as runAction } from "@/app/(app)/[workspaceId]/import/actions";
 import { createCompany } from "@/lib/companies";
-import { checkRows, guessMapping, malformedReason, parseCsv, previewImport, runImport, type ImportPreview } from "@/lib/csv";
+import { checkRows, guessMapping, malformedReason, noteLabel, parseCsv, previewImport, runImport, type ImportPreview } from "@/lib/csv";
 import { prisma, withTenant, type Tenant } from "@/lib/db";
 import { guessStage } from "@/lib/import-stage";
 import { importMappingSchema, type ImportMapping } from "@/lib/validation";
@@ -81,6 +81,16 @@ describe("parseCsv", () => {
   });
 });
 
+describe("noteLabel", () => {
+  it("keeps short headers and shortens long ones to their first idea", () => {
+    expect(noteLabel("Reached Out")).toBe("Reached Out");
+    expect(noteLabel("Amount (CAD)")).toBe("Amount (CAD)");
+    expect(noteLabel("Contact info and/or application portal")).toBe("Contact info");
+    expect(noteLabel("Who did we talk to (first contact only)")).toBe("Who did we talk to");
+    expect(noteLabel("Notes from the first meeting with the sponsor team about logistics")).toBe("Notes from the first meeting");
+  });
+});
+
 describe("guessMapping", () => {
   test.for([
     [["Company Name", "Industry", "Website", "Contact", "Contact Email", "Notes"], MAPPING],
@@ -116,7 +126,7 @@ describe("checkRows", () => {
 
   it("names an email-only contact from its address, with a warning", () => {
     const rows = ok(checkRows(ok(parseCsv("Name,Email\nAcme,a@acme.com")), { ...MAPPING, industry: null, website: null, notes: null, contactName: null, contactEmail: 1 }));
-    expect(rows[0]).toMatchObject({ errors: [], contact: { name: "a", email: "a@acme.com", title: null }, warnings: ['Contact named "a" from their email.'] });
+    expect(rows[0]).toMatchObject({ errors: [], contact: { name: "a@acme.com", email: "a@acme.com", title: null }, warnings: ["Contact has no name yet, only the email a@acme.com."] });
   });
 
   it("treats missing cells at the end of a short row as empty", () => {
@@ -515,7 +525,7 @@ describe("reading files in other encodings", () => {
 describe("contacts never sink a company", () => {
   const twoColumns: ImportMapping = { name: 0, industry: null, website: null, notes: null, contactName: null, contactEmail: 1 };
   test.for([
-    ["an email and no name", "Orbit Labs,hello@orbitlabs.com", { name: "Hello inbox", email: "hello@orbitlabs.com", title: null }, ['Contact named "Hello inbox" from their email.']],
+    ["an email and no name", "Orbit Labs,hello@orbitlabs.com", { name: "hello@orbitlabs.com", email: "hello@orbitlabs.com", title: null }, ["Contact has no name yet, only the email hello@orbitlabs.com."]],
     ["a bad email and no name", "Nova Foods,not-an-email", null, ["Contact left out: no valid email."]],
     ["nothing", "Plain Co,", null, []],
   ] as const)("a row with %s imports the company", async ([, line, contact, warnings]) => {

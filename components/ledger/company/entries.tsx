@@ -387,6 +387,8 @@ export function HistoryBlock({
   const followUpTotal = followUps?.total ?? 0;
   const count = total + followUpTotal + (outreach?.total ?? 0);
   const withFollowUps = followUps !== undefined && followUps.list.length > 0;
+  // Nothing has moved yet: no empty "Stage changes 0" row at the foot of the page.
+  if (count === 0) return null;
   return (
     <Disclosure summary="Stage changes" count={count} id="history" defaultOpen={defaultOpen} className="lg-codisc">
       {outreach && (

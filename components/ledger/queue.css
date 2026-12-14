@@ -30,10 +30,11 @@
       margin-left: -24px;
     }
   }
+  /* The one count style beside a heading: sans, small, ink-2 (same as .lg-bh-count and .lg-disc-count). */
   .lg-qgroup-n {
     color: var(--ink-2);
-    font-size: var(--fs-3);
-    font-variant-numeric: tabular-nums;
+    font-family: var(--font-sans);
+    font-size: var(--fs-2);
   }
   /* The gilt ribbon hangs from the Yours rule, in the rows' left margin. */
   .lg-qribbon {
@@ -117,7 +118,6 @@
   .lg-qlater-due {
     color: var(--ink-2);
     font-size: var(--fs-2);
-    font-variant-numeric: tabular-nums;
     text-align: right;
     white-space: nowrap;
   }
@@ -228,6 +228,22 @@
     flex: 0 1 auto;
     color: var(--ink-2);
     font-size: var(--fs-1);
+  }
+  /* A fresh lead: the name keeps its room, the industry and first note line take what is left. */
+  .lg-qrow[data-variant="fresh"] .lg-qopen {
+    flex: 0 1 auto;
+    max-width: 55%;
+  }
+  .lg-qrow[data-variant="fresh"] .lg-qind {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  /* "Set a follow-up": a company you hold with no date yet reads as something to do. */
+  .lg-qlater-due[data-none] {
+    color: var(--moss);
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 3px;
   }
   .lg-qnote {
     min-width: 0;

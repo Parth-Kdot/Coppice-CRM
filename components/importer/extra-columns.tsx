@@ -42,7 +42,7 @@ export function ExtraColumns({ view, disabled, apply }: { view: ImportPreview; d
       {notesCandidates.length > 0 && (
         <fieldset className="lg-impextra-set" disabled={disabled}>
           <legend className="lg-maplabel">Also keep in the notes</legend>
-          <p className="lg-hint">Each ticked column is added to the company&apos;s notes as a line like &quot;Liaison: Sam&quot;.</p>
+          <p className="lg-hint">Each ticked column is added to the company&apos;s notes as a line like “Liaison: Sam”.</p>
           <ul className="lg-impextra-list">
             {notesCandidates.map((i) => (
               <li key={i}>
@@ -64,12 +64,12 @@ export function ExtraColumns({ view, disabled, apply }: { view: ImportPreview; d
       {free.length > 0 && (
         <div className="lg-impextra-set">
           <p className="lg-maplabel" id="imp-stage-col">
-            Stages from a status column
+            What does each status mean?
           </p>
           <LedgerMenu
             block
             hideLabel
-            label="Stages from a status column"
+            label="Which column holds each company's status"
             value={stageColumn === null ? "" : String(stageColumn)}
             options={[{ value: "", label: "None: every company starts at Not contacted" }, ...free.map((i) => ({ value: String(i), label: columnName(headers, i) }))]}
             onChange={(value) => !disabled && setStageColumn(value)}
@@ -82,12 +82,12 @@ export function ExtraColumns({ view, disabled, apply }: { view: ImportPreview; d
                 {view.statuses.map((s) => (
                   <li key={s.key} className="lg-impstage">
                     <span className="lg-impstage-name lg-wrap-any">
-                      &quot;{s.label}&quot; <span className="lg-muted">({s.count.toLocaleString("en-US")} {s.count === 1 ? "row" : "rows"})</span>
+                      “{s.label}” <span className="lg-muted">({s.count.toLocaleString("en-US")} {s.count === 1 ? "row" : "rows"})</span>
                     </span>
                     <LedgerMenu
                       block
                       hideLabel
-                      label={`Stage for "${s.label}"`}
+                      label={`Stage for “${s.label}”`}
                       value={s.stage ?? NOT_CONTACTED}
                       options={STAGES.map((stage) => ({ value: stage, label: STAGE_LABELS[stage] }))}
                       onChange={(stage) => !disabled && setValue(s.key, stage as Stage)}
@@ -98,12 +98,12 @@ export function ExtraColumns({ view, disabled, apply }: { view: ImportPreview; d
               {open > 0 && (
                 <div className="lg-impfollow">
                   <p className="lg-maplabel" id="imp-follow">
-                    When {open.toLocaleString("en-US")} {open === 1 ? "company" : "companies"} in a conversation come back to the queue
+                    When should the {open.toLocaleString("en-US")} you already emailed come back to your queue?
                   </p>
                   <LedgerMenu
                     block
                     hideLabel
-                    label="When companies in a conversation come back to the queue"
+                    label="When the companies you already emailed come back to your queue"
                     value={String(followUpDays(mapping))}
                     options={FOLLOW_UP_CHOICES}
                     onChange={(value) => !disabled && apply({ ...mapping, followUpDays: Number(value) })}
@@ -151,7 +151,7 @@ function closedConfirmLabel(committed: number, declined: number): string {
   return `Yes, import ${closedRows(committed, declined)}. Nobody can claim ${one ? "it" : "them"} or log outreach until someone reopens ${one ? "it" : "them"}.`;
 }
 
-// The summary bar's line while that box is unticked: "1 row will come in as Declined."
-export function closedHoldSentence(committed: number, declined: number): string {
-  return `${closedRows(committed, declined).replace(" as ", " will come in as ")}.`;
+// The summary bar's check for that box: "Confirm 1 row as Committed and 9 as Declined."
+export function closedCheckLabel(committed: number, declined: number): string {
+  return `Confirm ${closedRows(committed, declined)}.`;
 }

@@ -208,7 +208,7 @@ export type CheckedRow = {
 const UNREADABLE = "\uFFFD";
 const UNREADABLE_ROW = "This row has characters Coppice can't read. In Excel use Save As, CSV UTF-8.";
 
-const namedFromEmailWarning = (name: string) => `Contact named "${name}" from their email.`;
+const namedFromEmailWarning = (name: string) => (name.includes("@") ? `Contact has no name yet, only the email ${name}.` : `Contact named “${name}” from their email.`);
 // Whether a row's contact is only a stand-in made from its email (no name cell), so a real name
 // found elsewhere (Smart import's reading of the notes) may take its place.
 export const namedFromEmail = (row: Pick<CheckedRow, "contact" | "warnings">) =>
@@ -216,7 +216,8 @@ export const namedFromEmail = (row: Pick<CheckedRow, "contact" | "warnings">) =>
 
 // The contact a row brings, if any, and what was left out. A company is never refused over its
 // contact: with an email and no name, the name is read from the address (lib/placeholders.ts
-// nameFromEmail: "Hello inbox" for hello@orbit.com, "Tanya Stuart" for tanya.stuart@); a bad email is left out (with the name kept, when there is one).
+// nameFromEmail: "Tanya Stuart" for tanya.stuart@, the address itself for hello@orbit.com, so no
+// name is guessed); a bad email is left out (with the name kept, when there is one).
 function checkContact(nameCell: string, emailCell: string): { contact: ContactFields | null; warnings: string[] } {
   const name = nameCell.trim();
   const email = emailCell.trim();
@@ -236,13 +237,34 @@ function checkContact(nameCell: string, emailCell: string): { contact: ContactFi
   return { contact: parsed.data, warnings };
 }
 
+// A header short enough to lead a notes line: "Contact info and/or application portal (if any)"
+// reads "Contact info". Brackets go, then the first of a pair ("x and/or y", "x / y", "x - y"),
+// then whole words up to about 36 characters. A header that's already short is kept as written.
+export function noteLabel(header: string): string {
+  const whole = header.replace(/\s+/g, " ").trim();
+  if (whole.length <= 24) return whole;
+  const plain = whole.replace(/\s*[([][^)\]]*[)\]]\s*/g, " ").replace(/\s+/g, " ").trim() || whole;
+  if (plain.length <= 24) return plain;
+  const first = plain.split(/\s+(?:and\/or|and|or)\s+|\s*\/\s*|\s+[-\u2013]\s+|[:;,]\s*/i)[0].trim() || plain;
+  if (first.length <= 36) return first;
+  const words = first.split(" ");
+  let out = words[0];
+  for (const w of words.slice(1)) {
+    if (`${out} ${w}`.length > 36) break;
+    out = `${out} ${w}`;
+  }
+  // Cut short, it shouldn't end on a little word ("Notes from the first meeting with").
+  return out.replace(/(?:\s+(?:a|an|the|of|to|and|or|for|from|with|about|in|on|at|by))+$/i, "") || out;
+}
+
 // The extra notes lines of a row: each extra notes column, then the status cell when stages are
-// read from it (so "Ghosted" isn't lost when it maps to Contacted), as "Header: value".
+// read from it (so "Ghosted" isn't lost when it maps to Contacted), as "Header: value", the header
+// shortened by noteLabel and TRUE/FALSE read as Yes/No.
 function extraLines(headers: string[], mapping: ImportMapping, at: (c: number) => string): string[] {
   const columns = [...(mapping.moreNotes ?? []), ...(mapping.stage === null || mapping.stage === undefined ? [] : [mapping.stage])];
   return columns.flatMap((c) => {
     const value = at(c).trim();
-    return value ? [`${headers[c] ?? `Column ${c + 1}`}: ${readable(value)}`] : [];
+    return value ? [`${headers[c]?.trim() ? noteLabel(headers[c]) : `Column ${c + 1}`}: ${readable(value)}`] : [];
   });
 }
 

@@ -128,9 +128,9 @@ export type Recap = {
 export type RecapStory = {
   // Outreach per month in board order, July first (12 entries).
   months: { month: number; count: number }[];
-  // Replies marked over outreach logged, 0 to 1; null when nothing was logged.
+  // Companies that replied over companies contacted, 0 to 1; null when nothing was logged.
   replyRate: number | null;
-  // Distinct companies with an outreach marked as the one that got a reply.
+  // Companies that replied this year (see repliedCompanies).
   companiesReplied: number;
   // The three companies with the most outreach this year.
   topThreads: { companyId: string; name: string; count: number }[];
@@ -223,6 +223,19 @@ export function recap(data: YearData, userId: string): Recap {
   };
 }
 
+// The one meaning of "replied" in the hero, the recap and the playbook's reply figures: a company
+// contacted this year replied when one of this year's outreach entries to it is marked as the one
+// that got a reply, or when someone moved it to Replied this year. A company that only arrived at
+// Committed (an imported tracker, with no reply ever logged) is not counted as a reply: nothing
+// says it answered this board's outreach. "Companies this year" is the companies with outreach
+// logged this year, so the reply rate is replied over contacted and never passes 100%.
+export function repliedCompanies(rows: readonly RecapOutreach[], changes: readonly RecapStageChange[]): Set<string> {
+  const contacted = new Set(rows.map((o) => o.companyId));
+  const replied = new Set(rows.filter((o) => o.gotReply).map((o) => o.companyId));
+  for (const c of changes) if (c.toStage === "REPLIED" && c.changedById !== "" && contacted.has(c.companyId)) replied.add(c.companyId);
+  return replied;
+}
+
 // Monday first, so a tie between Sunday and Monday goes to Monday.
 const weekOrder = (day: number) => (day + 6) % 7;
 const weekdayOf = (date: Date) => new Date(`${dayString(date)}T12:00:00Z`).getUTCDay();
@@ -258,11 +271,11 @@ function storyOf(data: YearData, rows: RecapOutreach[], committed: RecapStageCha
   }
   const channels = [...perChannel.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([channel, count]) => ({ channel, count }));
   const day = [...perDay.entries()].sort((a, b) => b[1] - a[1] || weekOrder(a[0]) - weekOrder(b[0]))[0];
-  const replies = rows.filter((o) => o.gotReply);
+  const replied = repliedCompanies(rows, data.changes);
   return {
     months,
-    replyRate: rows.length > 0 ? replies.length / rows.length : null,
-    companiesReplied: new Set(replies.map((o) => o.companyId)).size,
+    replyRate: perCompany.size > 0 ? replied.size / perCompany.size : null,
+    companiesReplied: replied.size,
     topThreads,
     wins,
     channels,
