@@ -252,7 +252,8 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
         status={inDemo ? "demo" : workspace.mcpEnabled ? "on" : "off"}
         isOwner={isOwner}
         control={
-          isOwner ? (
+          // A demo copy can't switch agents on: it shows the "Demo" pill and its note instead.
+          isOwner && !inDemo ? (
             // The owner's switch, at the top of the section it governs. Saves the moment it is
             // switched (the same server action, owners only, refused in a demo copy).
             <SettingSwitch

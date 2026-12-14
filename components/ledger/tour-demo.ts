@@ -341,8 +341,19 @@ export async function runDemo({ step, anchor, from, signal, reduced, live }: Dem
           undo.push(() => (rows.open = false));
         }
         await wait(250, signal);
-        cell = [...rows.querySelectorAll<HTMLElement>("td.lg-cellnote")].find((el) => visible(el) && text(el)) ?? null;
-        if (cell) await show(cell, "Notes, as people really write them", 2400);
+        // A note from the middle of the rows, centred, so nothing pinned at the top (the import's
+        // summary bar) sits over it.
+        const notes = [...rows.querySelectorAll<HTMLElement>("td.lg-cellnote")].filter((el) => visible(el) && text(el));
+        cell = notes[Math.min(2, notes.length - 1)] ?? null;
+        if (cell) {
+          cell.scrollIntoView({ block: "center", behavior: smooth() });
+          replace();
+          await wait(500, signal);
+          await point(cell);
+          hand.say("Notes, as people really write them");
+          await wait(2400, signal);
+          hand.say(null);
+        }
       }
       // Smart import's own switch, where it is offered (AI on, your own workspace).
       const entry = await until(() => firstVisible(["smart-switch"]), 1500, signal);

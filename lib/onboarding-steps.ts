@@ -547,7 +547,7 @@ export function aiSteps({ role, aiConfigured, aiOn, mcpOn, empty = false, resear
     title: "Agent access",
     body: owner
       ? demo
-        ? "Agents stay off in the demo. In your own workspace, an owner switches this on so members can connect Claude, ChatGPT or Cursor."
+        ? "Agents stay off in the demo. In your own workspace, an owner switches them on at the top of Connect your agents, and every change one makes is listed here."
         : mcpOn
           ? "Agents are allowed here. Every change one makes is listed with its name, and you can switch them off for everyone."
           : "Agents are off here. Switch them on so members can connect Claude, ChatGPT or Cursor."

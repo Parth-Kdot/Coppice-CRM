@@ -465,7 +465,7 @@ describe("Show me", () => {
 
   it("the demo's Agent access card says an owner switches it on in their own workspace", () => {
     const demo = aiSteps({ role: "owner", aiConfigured: true, aiOn: true, mcpOn: false, demo: true });
-    expect(by(demo, "mcp").body).toContain("In your own workspace, an owner switches this on");
+    expect(by(demo, "mcp").body).toContain("In your own workspace, an owner switches them on");
     expect(by(ai, "mcp").body).not.toMatch(/demo/);
   });
 

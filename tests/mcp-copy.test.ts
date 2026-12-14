@@ -30,7 +30,7 @@ const words = (path: string, from: string, to: string) => {
     .replace(/\s+/g, " ");
 };
 // Settings: Agent access and activity, inside Connect your agents (the switch above it included).
-const settingsSource = words("app/(app)/[workspaceId]/settings/page.tsx", 'summary="Agent access and activity"', '<div className="lg-set-more">');
+const settingsSource = words("app/(app)/[workspaceId]/settings/page.tsx", '<div className="lg-agents-access">', '<div className="lg-set-more">');
 const consentSource = words("app/(auth)/oauth/consent/page.tsx", 'className="lg-consent-note"', "<ConsentButtons");
 const assistantsGuide = GUIDE.find((t) => t.id === "assistants")!.body.join(" ");
 const assistantsReadme = readme.slice(readme.indexOf("### Assistants"), readme.indexOf("###", readme.indexOf("### Assistants") + 5));

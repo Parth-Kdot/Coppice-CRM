@@ -962,8 +962,22 @@
       margin-top: 8px;
       gap: 6px;
     }
+    /* The one-line tip sits under the body; the buttons stay last, and stay in view if an opened
+       tip makes the sheet scroll. */
     .lg-tour-card .lg-tour-tip {
-      order: 7;
+      order: 4;
+    }
+    .lg-tour-card[data-kind="coach"] .lg-tour-go,
+    .lg-tour-card[data-kind="coach"] .lg-tour-actions {
+      position: sticky;
+      bottom: -10px;
+      padding-bottom: 2px;
+      background: var(--sheet);
+    }
+    /* Drawings stay off the phone's sheet: the body says where the control will be, and the sheet
+       keeps to about a third of the screen. */
+    .lg-tour-card[data-kind="coach"] .lg-tour-art {
+      display: none;
     }
     .lg-tour-card .lg-btn,
     .lg-tour-card .lg-linkbtn,
