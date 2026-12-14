@@ -12,7 +12,7 @@ import { MOTION_OK, setupGsap } from "./motion";
 // stool beside them draws itself once in about two seconds (the stump strokes in, three shoots
 // grow, leaves open along the stems) and then stays. On the right, the launch video as a large
 // poster (a still of the demo workspace's queue) that opens the player. Under it sits whatever the
-// page passes in (the assistants and schools strip), so the whole first screen fits without scrolling.
+// page passes in (the agents and schools strip), so the whole first screen fits without scrolling.
 //
 // The buttons follow who is visiting: a stranger gets sign-in and the demo, someone already in a
 // demo copy gets sign-in and a way back to it, and a signed-in member gets their workspaces.

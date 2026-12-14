@@ -2,16 +2,15 @@ import type { gsap } from "gsap";
 import { CUT_Y } from "./seasons-scene";
 
 // The timeline of the pinned How it works scene, in units. Each of the four seasons gets SEASON
-// units, and the framed queue gets the last QUEUE units. The scroll pace is the pace the scene had
-// when a season was 1 unit and the pin was 150% of the screen over 5.6 units, so the extra beats add
-// scroll distance and do not make anything faster or slower.
+// units. A season takes under a third of a screen of scrolling (30% of the window height per season,
+// so 120% for the whole scene): long enough to read its caption while its three beats play, short
+// enough that the page does not stall on one section.
 export const SEASON = 1.6;
-const QUEUE = 1.6;
-export const TOTAL = 4 * SEASON + QUEUE;
-const PIN_PERCENT_PER_UNIT = 150 / 5.6;
-export const PIN_END = `+=${(PIN_PERCENT_PER_UNIT * TOTAL).toFixed(1)}%`;
-// The season shown in the tabs, captions and tint: 0 to 3, then 4 while the framed queue is up.
-export const seasonAt = (progress: number) => Math.min(4, Math.floor((progress * TOTAL) / SEASON));
+export const TOTAL = 4 * SEASON;
+const PIN_PERCENT_PER_SEASON = 30;
+export const PIN_END = `+=${((PIN_PERCENT_PER_SEASON * TOTAL) / SEASON).toFixed(1)}%`;
+// The season shown in the tabs, captions and tint: 0 to 3.
+export const seasonAt = (progress: number) => Math.min(3, Math.floor((progress * TOTAL) / SEASON));
 
 // Where in the pinned scene a season tab jumps to: near the end of that season, once its three
 // beats have played, so the tab lands on a finished picture rather than an empty one.
@@ -188,12 +187,7 @@ export function buildSeasonsTimeline(el: HTMLElement, g: Gsap) {
   });
   beat(U, 2, at(U, 1.3));
 
-  // ---- The queue. The book gives way to a framed render of the real queue page, which is fully
-  // visible from 0.4 units into it and holds there to the end of the pin.
-  tl.to(q(".ld-book"), { opacity: 0, scale: 0.97, duration: 0.3, ease: "power1.in" }, at(U, 1.5));
-  tl.fromTo(q(".ld-frame"), { opacity: 0, y: 28, scale: 0.95 }, { opacity: 1, y: 0, scale: 1, duration: 0.5, ease: "power3.out" }, at(U, 1.7));
-
-  // Keep the timeline exactly TOTAL units long, so the hold at the end is part of it.
+  // Keep the timeline exactly TOTAL units long, so the finished summer holds to the end of the pin.
   tl.to({}, { duration: 0.02 }, TOTAL - 0.02);
   return tl;
 }

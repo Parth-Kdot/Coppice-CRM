@@ -6,11 +6,11 @@ import { AGENT_ICON_PATHS } from "./agent-icons";
 import { AGENTS, PHILOSOPHY } from "./copy";
 import { useReveal } from "./reveal";
 
-// Your agents: connecting an AI assistant over MCP, told beside an exchange set in the made-up
+// Your agents: connecting an AI agent over MCP, told beside an exchange set in the made-up
 // demo workspace (one request, the two tool calls it makes, and the row it leaves in the queue). A folded "How it stays light"
 // part covers agent mode, Code Mode, skills and paging for readers who care about context size.
 // The section closes on the design philosophy from the launch talk, three numbered tenets that
-// also carry the rules an assistant works under.
+// also carry the rules an agent works under.
 // Nothing here is a live control; the example lines appear one after another once scrolled to,
 // and are simply there under reduced motion or without script.
 export function AgentsSection() {
@@ -67,7 +67,7 @@ export function AgentsSection() {
                 <svg viewBox="0 0 24 24" width="16" height="16" focusable="false">
                   <path d={AGENT_ICON_PATHS.claude} />
                 </svg>
-                {mock.assistant}
+                {mock.agent}
               </span>
               <p>{mock.reply}</p>
             </div>

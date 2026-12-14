@@ -5,7 +5,7 @@ import { PROOF } from "./copy";
 // still fills a wide screen before the loop starts again.
 const REPEATS = 2;
 
-// Under the example window in the hero: the assistants Coppice connects to, as a quiet row of marks
+// Under the poster in the hero: the agents Coppice connects to, as a quiet row of marks
 // in circles, then the schools whose teams use it, looping slowly left. The loop is decorative and
 // hidden from screen readers, which read the plain list instead. With reduced motion the loop
 // stops and the names sit still in one centered row.
