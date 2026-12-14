@@ -46,7 +46,7 @@ export const SEASONS = {
       tab: "Claim",
       title: "Claim a company before you contact it",
       who: "Officer",
-      body: "Press Claim on a company nobody holds. It is yours for 14 days, and everyone else sees your name and the date the claim ends, so nobody pitches it twice.",
+      body: "Press Claim on a company nobody holds. It is yours for 14 days by default, and everyone else sees your name and the date the claim ends, so nobody pitches it twice.",
       beats: ["Find a company nobody holds", "Press Claim", "A second officer is held off"],
     },
     {
