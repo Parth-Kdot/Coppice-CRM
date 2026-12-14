@@ -7,6 +7,7 @@ import { claimCompany, dbNow, dbToday } from "@/lib/claims";
 import { DAY_MS } from "@/lib/dates";
 import { prisma, withTenant } from "@/lib/db";
 import { domainKey, nameKey } from "@/lib/duplicates";
+import { DEMO_EMAIL_DOMAIN } from "./display";
 import { DEMO_FACTS, DEMO_PEOPLE, DEMO_SPONSORS, DEMO_TEMPLATES, type DemoPerson, type DemoTemplateKey, type DemoTouch } from "./sponsors";
 
 // The public try-it workspace. Every visitor who presses "Try the demo workspace" gets a fresh,
@@ -20,7 +21,6 @@ import { DEMO_FACTS, DEMO_PEOPLE, DEMO_SPONSORS, DEMO_TEMPLATES, type DemoPerson
 // deleted the next time someone starts the demo.
 
 export const DEMO_SLUG_PREFIX = "try-demo-";
-export const DEMO_EMAIL_DOMAIN = "@demo.coppice.invalid";
 export const DEMO_TTL_MS = 45 * 60 * 1000;
 // Brakes on a public button that writes rows: at most this many copies alive at once, at most this
 // many started in the last minute across everyone, and at most DEMO_MAX_PER_IP_HOUR new copies an
@@ -50,7 +50,8 @@ export const isDemoWorkspace = cache(async (workspaceId: string): Promise<boolea
   return row?.slug.startsWith(DEMO_SLUG_PREFIX) ?? false;
 });
 
-export const isDemoEmail = (email: string | null | undefined) => !!email && email.toLowerCase().endsWith(DEMO_EMAIL_DOMAIN);
+// The demo addresses and how they show on screen live in ./display.ts, which client code can import.
+export { DEMO_EMAIL_DOMAIN, demoDisplayEmail, isDemoEmail, shownEmail } from "./display";
 
 // For server actions and tools a demo copy keeps off: throws an AuthzError, which failure()
 // (lib/action-failure.ts) turns into { ok: false, error: DEMO_REFUSAL }.
@@ -128,14 +129,6 @@ export const DEMO_ASSISTANTS = [
   { clientId: "coppice-demo-chatgpt", name: "ChatGPT" },
   { clientId: "coppice-demo-cursor", name: "Cursor" },
 ] as const;
-
-// What a demo member's email looks like on screen. The stored address ends with DEMO_EMAIL_DOMAIN,
-// which is how copies are found and deleted, but "visitor-x7k2@demo.coppice.invalid" looks broken
-// to a visitor; this is a made-up club address in its place (example.edu can never receive mail).
-export function demoDisplayEmail(name: string): string {
-  const parts = name.trim().toLowerCase().replace(/[^a-z\s]/g, "").split(/\s+/).filter(Boolean);
-  return `${parts.join(".") || "member"}@northfield.example.edu`;
-}
 
 type Rows = {
   workspaceCreatedAt: Date;
@@ -262,15 +255,13 @@ export function demoRows(workspaceId: string, people: Record<DemoPerson, string>
     if (sponsor.claim) claims.get(owner)?.push(companyId);
   }
 
-  const facts: Prisma.FactSheetItemCreateManyInput[] = DEMO_FACTS.map((text) => ({
-    workspaceId,
-    source: "MANUAL",
-    text,
-    createdById: people.T,
-    createdAt: at("2025-09-02", 16 * 60),
-    verifiedAt: at("2025-09-02", 16 * 60),
-    verifiedById: people.T,
-  }));
+  // Written down when this board year started and checked again as the year went on, so none of
+  // them reads as stale on the fact sheet (a fact over a year old is marked).
+  const factDays = ["2026-08-24", "2026-08-24", "2026-09-14", "2026-09-14", "2026-10-05", "2026-11-16"];
+  const facts: Prisma.FactSheetItemCreateManyInput[] = DEMO_FACTS.map((text, i) => {
+    const written = at(factDays[i % factDays.length], 16 * 60 + i * 7);
+    return { workspaceId, source: "MANUAL", text, createdById: people.T, createdAt: written, verifiedAt: new Date(written.getTime() + 20 * 60_000), verifiedById: people.T };
+  });
 
   // The latest entries of the last two weeks, as an assistant would have logged them: each person's
   // assistant logs the email they just sent, and on a company they hold sets the follow-up too.
