@@ -312,6 +312,7 @@ export default async function CompanyPage({ params, searchParams }: PageProps<"/
 
   // "Draft an email" near the top jumps down to the drafter, when there is one to jump to.
   const canJumpToDraft = canDraft && configured && !aiOff && !demoAiOff && Boolean(ai?.enabled);
+  const showMove = canControl && !closed && claim !== "theirs";
 
   const history = (
     <HistoryBlock
@@ -422,9 +423,9 @@ export default async function CompanyPage({ params, searchParams }: PageProps<"/
         <div className="lg-co-head">{header}</div>
         <div className="lg-co-route">
           <RouteMap stage={company.stage} stageChanges={company.stageChanges} hasOutreach={company.outreachTotal > 0} />
-          {((canControl && !closed && claim !== "theirs") || canJumpToDraft) && (
+          {(showMove || canJumpToDraft) && (
             <div className="lg-co-acts">
-              {canControl && !closed && claim !== "theirs" && <MoveToButton />}
+              {showMove && <MoveToButton />}
               {canJumpToDraft && <DraftJump />}
             </div>
           )}

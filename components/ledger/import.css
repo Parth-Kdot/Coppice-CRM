@@ -492,6 +492,47 @@
   .lg-dropzone-text .lg-filerow {
     display: inline-flex;
   }
+  .lg-dropwords-demo {
+    font-size: var(--fs-3);
+  }
+  /* "Use a sample sheet": under the file button, set off by a rule, a quieter second way in. In a
+     demo copy it is the way in, so it stands without the rule. */
+  .lg-dropzone-sample {
+    display: grid;
+    justify-items: center;
+    gap: 6px;
+    width: min(100%, 460px);
+    margin-top: 6px;
+    padding-top: 14px;
+    border-top: 1px solid var(--rule);
+  }
+  .lg-dropzone-sample[data-demo] {
+    margin-top: 0;
+    padding-top: 0;
+    border-top: 0;
+  }
+  .lg-dropzone-sample .lg-hint {
+    max-width: 52ch;
+  }
+  /* After the sample sheet: what these companies are, and the way to take them off again. */
+  .lg-importdone-sample {
+    display: grid;
+    justify-items: start;
+    gap: 10px;
+    max-width: 640px;
+    margin-top: 18px;
+    padding: 14px 16px;
+    border: 1px solid var(--rule);
+    border-left: 3px solid var(--moss);
+    background: var(--sheet);
+  }
+  .lg-sampletag {
+    margin-left: 8px;
+    padding: 1px 6px;
+    border: 1px solid var(--edge);
+    border-radius: 3px;
+    vertical-align: 2px;
+  }
   .lg-howto {
     display: grid;
     gap: 4px;

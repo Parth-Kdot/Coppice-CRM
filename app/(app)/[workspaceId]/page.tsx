@@ -2,6 +2,10 @@ import type { Metadata } from "next";
 import { cookies, headers } from "next/headers";
 import Link from "next/link";
 import { FirstRun } from "@/components/ledger/first-run";
+import { RemoveSamples } from "@/components/importer/remove-samples";
+import { isConfigured } from "@/lib/ai/client";
+import { liveSampleCompanies } from "@/lib/import-sample-server";
+import { removeSampleCompanies } from "./import/actions";
 import { PlusIcon, StageGlyph } from "@/components/ledger/icons";
 import { Ribbon } from "@/components/ledger/marks";
 import { OverflowMenu } from "@/components/ledger/overflow-menu";
@@ -50,7 +54,7 @@ export default async function QueuePage({ params, searchParams }: PageProps<"/[w
       : false;
     return (
       <div className="lg-queue">
-        <FirstRun workspaceId={workspaceId} owner={owner} invited={invited} />
+        <FirstRun workspaceId={workspaceId} owner={owner} invited={invited} ai={!isConfigured() ? "unavailable" : workspace.aiEnabled ? "on" : "off"} />
       </div>
     );
   }
@@ -82,6 +86,7 @@ export default async function QueuePage({ params, searchParams }: PageProps<"/[w
       })
     : false;
   const total = home.yours.count + home.grabs.count + home.heldByOthers.count;
+  const samples = (await liveSampleCompanies(membership)).length;
   const windowDays = workspace.claimWindowDays;
 
   const toRow = (row: QueueRecord): QueueRowData => ({
@@ -172,6 +177,17 @@ export default async function QueuePage({ params, searchParams }: PageProps<"/[w
         </PageHead>
 
         {brief && <WeeklyBrief workspaceId={workspaceId} initial={brief} defaultOpen={briefStartsOpen} />}
+
+        {/* Still trying it with the sample sheet (first-run.tsx): one line saying so, and the way out. */}
+        {samples > 0 && (
+          <div className="lg-qsamples" role="note">
+            <p>
+              {samples === 1 ? "1 sample company is" : `${samples.toLocaleString("en-US")} sample companies are`} on your board: made up, to try things on.
+              Remove them when your own list is in.
+            </p>
+            <RemoveSamples workspaceId={workspaceId} remove={removeSampleCompanies} />
+          </div>
+        )}
 
         {/* Nothing due: with fresh leads waiting (a sheet just imported, say) that is where to start,
             so they open below; "All caught up" is only said when there is nothing left to pick. */}
