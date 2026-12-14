@@ -4,6 +4,7 @@ import type { Membership } from "@/lib/authz";
 import { literal } from "@/lib/board";
 import { claimEndingBefore, claimEndingFirst, claimState, dbNow, dbToday, heldBy, heldByNamed, notHeldByOthers, type ClaimState } from "@/lib/claims";
 import { addDays, daysBetween, day, localMidnight, overdueText } from "@/lib/dates";
+import { companiesInOpenPairs } from "@/lib/company-pairs";
 import { withTenant } from "@/lib/db";
 import { nextBestMove, type CompanyState, type NextMove } from "@/lib/copilot/moves";
 import { STAGE_LABELS, TERMINAL_STAGES } from "@/lib/stages";
@@ -57,7 +58,11 @@ export type CopilotRow = {
   next: NextMove | null;
   // Why a plan lists it ("Yours, due"); null elsewhere.
   why: string | null;
+  // In an open look-alike pair (lib/company-pairs.ts), so the row says "Possible duplicate".
+  duplicate: boolean;
 };
+
+const NO_IDS: ReadonlySet<string> = new Set();
 
 export const companyHref = (workspaceId: string, companyId: string) => `/${workspaceId}/companies/${companyId}`;
 
@@ -83,7 +88,7 @@ export const stateOf = (source: RowSource): CompanyState => ({
   holdEndsAt: source.claimExpiresAt,
 });
 
-export function toRow(workspaceId: string, source: RowSource, actor: Membership, now: Date, why: string | null = null): CopilotRow {
+export function toRow(workspaceId: string, source: RowSource, actor: Membership, now: Date, why: string | null = null, duplicates: ReadonlySet<string> = NO_IDS): CopilotRow {
   const state = claimState(source, now, actor.userId);
   const due = dueText(source.nextFollowUpAt, now);
   return {
@@ -100,6 +105,7 @@ export function toRow(workspaceId: string, source: RowSource, actor: Membership,
     href: companyHref(workspaceId, source.id),
     next: nextBestMove(stateOf(source), actor, now),
     why,
+    duplicate: duplicates.has(source.id),
   };
 }
 
@@ -180,7 +186,8 @@ export async function runFilter(member: Membership, filter: CopilotFilter, now?:
     const total = sources.length < COPILOT_ROWS ? sources.length : await tx.company.count({ where });
     return { sources, total };
   });
-  const rows = sources.map((s) => toRow(member.workspaceId, s, member, at));
+  const duplicates = sources.length > 0 ? await companiesInOpenPairs(member) : NO_IDS;
+  const rows = sources.map((s) => toRow(member.workspaceId, s, member, at, null, duplicates));
   return { rows, total, summary: summaryLine(total, rows, filter, at) };
 }
 

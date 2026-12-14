@@ -1,5 +1,6 @@
 import type { Membership } from "@/lib/authz";
 import { dbNow } from "@/lib/claims";
+import { companiesInOpenPairs } from "@/lib/company-pairs";
 import { withTenant } from "@/lib/db";
 import { getFreshLeads, getQueueHome } from "@/lib/queue";
 import { ROW_SELECT, toRow, type CopilotRow } from "@/lib/copilot/query";
@@ -38,9 +39,10 @@ export async function buildPlan(member: Membership, minutes: number, now?: Date)
     tx.company.findMany({ where: { workspaceId: member.workspaceId, archivedAt: null, id: { in: picks.map((p) => p.id) } }, select: ROW_SELECT }),
   );
   const byId = new Map(sources.map((s) => [s.id, s]));
+  const duplicates = sources.length > 0 ? await companiesInOpenPairs(member) : new Set<string>();
   const rows = picks.flatMap((p) => {
     const source = byId.get(p.id);
-    return source ? [toRow(member.workspaceId, source, member, at, p.why)] : [];
+    return source ? [toRow(member.workspaceId, source, member, at, p.why, duplicates)] : [];
   });
 
   const dueTotal = queue.yours.count + queue.grabs.count;

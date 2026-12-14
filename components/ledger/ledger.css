@@ -224,6 +224,41 @@
     font-size: var(--fs-1);
     font-weight: 600;
   }
+  /* "Possible duplicate" on a company row (components/ledger/duplicate-tag.tsx): small, quiet, and
+     a link to the board's review sheet. */
+  .lg-duptag {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    min-height: 20px;
+    padding: 0 6px;
+    border: 1px dashed var(--gilt);
+    border-radius: 3px;
+    color: var(--ink-2);
+    margin-left: 8px;
+    font-size: var(--fs-1);
+    font-style: normal;
+    font-weight: 500;
+    line-height: 1.2;
+    white-space: nowrap;
+    text-decoration: none;
+    vertical-align: middle;
+  }
+  /* The mark on a board slip: just the icon. */
+  .lg-duptag[data-mark] {
+    min-height: 18px;
+    margin-left: 0;
+    padding: 0 3px;
+    color: var(--ink-2);
+  }
+  a.lg-duptag:hover {
+    border-style: solid;
+    color: var(--ink);
+  }
+  a.lg-duptag:focus-visible {
+    outline: 2px solid var(--moss-2);
+    outline-offset: 2px;
+  }
   /* The one italic serif role: a quoted note. */
   .lg-quote {
     font-family: var(--font-display);

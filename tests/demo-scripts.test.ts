@@ -217,6 +217,13 @@ describe("scripted AI in the demo workspace", () => {
     expect(today.rows.length).toBeGreaterThan(0);
     const waiting = await asked("Who is waiting on a reply?");
     expect(waiting.rows.every((r) => r.stage === "CONTACTED")).toBe(true);
+    // The planted look-alike pair lists both, each tagged as a possible duplicate.
+    const pair = await asked("Tell me about Brightcell");
+    expect(pair.rows.map((r) => [r.name, r.duplicate])).toEqual([
+      ["Brightcell Batteries", true],
+      ["Brightcell Batteries Inc", true],
+    ]);
+    expect((await asked("Who is waiting on a reply?")).rows.some((r) => r.duplicate)).toBe(false);
     const named = await asked("How is Voltline Motors doing?");
     expect(named.view).toBe("company");
     expect(named.company?.name).toBe("Voltline Motors");

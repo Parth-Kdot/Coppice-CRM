@@ -7,6 +7,7 @@ import { claimCompany } from "@/app/(app)/[workspaceId]/companies/actions";
 import type { Stage } from "@/generated/prisma/enums";
 import { STAGE_LABELS } from "@/lib/stages";
 import { ClaimChip, type ClaimView } from "./claim-chip";
+import { DuplicateTag } from "./duplicate-tag";
 import { HourglassIcon, MoreIcon, StageGlyph, WarningIcon } from "./icons";
 import { isLongOverdue, overdueLevel, overdueText, shortDue } from "./overdue";
 import { useNotify } from "./providers";
@@ -38,6 +39,8 @@ export type BoardCardData = {
   closed: boolean;
   // Shown at the top of its column although it sorts further down: it was just moved here.
   justMoved?: boolean;
+  // In an open look-alike pair: a small "Possible duplicate" tag on the second line.
+  duplicate?: boolean;
 };
 
 type Props = {
@@ -101,6 +104,7 @@ export const Slip = memo(function Slip({ workspaceId, card, flashing, menuOpen, 
               {card.industry}
             </span>
           )}
+          {card.duplicate && <DuplicateTag workspaceId={workspaceId} plain />}
           {card.justMoved && (
             <span className="lg-slip-moved" title="Just moved here. It shows at the top until the board reloads.">
               Moved<span className="lg-sr"> just now</span>

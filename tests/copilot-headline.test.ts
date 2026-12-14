@@ -20,6 +20,7 @@ const row = (name: string, claim: CopilotRow["claim"]["state"], why: string | nu
   href: "",
   next: null,
   why,
+  duplicate: false,
 });
 
 const NOW = new Date("2026-12-14T15:00:00Z");

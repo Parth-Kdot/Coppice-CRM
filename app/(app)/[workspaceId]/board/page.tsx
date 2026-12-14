@@ -8,7 +8,7 @@ import { requireMembershipOr404 } from "@/lib/authz";
 import { ARCHIVED_PAGE, COLUMN_CAP, COLUMN_STEP, getBoard, parseBoardPaging, withPaging, type BoardPaging } from "@/lib/board";
 import { claimState, dbNow } from "@/lib/claims";
 import { listIndustries } from "@/lib/companies";
-import { countPossibleDuplicates, DUPLICATE_PAIR_LIMIT, listDuplicateReview } from "@/lib/company-pairs";
+import { companiesInOpenPairs, countPossibleDuplicates, DUPLICATE_PAIR_LIMIT, listDuplicateReview } from "@/lib/company-pairs";
 import { daysBetween, day } from "@/lib/dates";
 import { TERMINAL_STAGES } from "@/lib/stages";
 import { boardFiltersSchema, boardQuery, type BoardFilters } from "@/lib/validation";
@@ -44,12 +44,14 @@ export default async function BoardPage({ params, searchParams }: PageProps<"/[w
 
   // The time comes from the database, the same clock the claim SQL uses, for "overdue" and claims.
   // Separate transactions, so they may run side by side.
-  const [board, industries, now, pairs, pairCount] = await Promise.all([
+  const [board, industries, now, pairs, pairCount, pairIds] = await Promise.all([
     getBoard(tenant, { ...filters, show: TERMINAL_STAGES }, paging),
     listIndustries(tenant),
     dbNow(),
     filters.dupes ? listDuplicateReview(tenant, DUPLICATE_PAIR_LIMIT) : null,
     filters.dupes ? null : countPossibleDuplicates(tenant),
+    // The companies in those pairs, for the "Possible duplicate" tag on their slips.
+    filters.dupes ? null : companiesInOpenPairs(tenant),
   ]);
 
   const base = `/${workspaceId}/board`;
@@ -58,6 +60,7 @@ export default async function BoardPage({ params, searchParams }: PageProps<"/[w
   const filtered = filters.q !== "" || filters.industry !== "";
   const total = board.columns.reduce((sum, column) => sum + column.count, 0);
 
+  const duplicateIds = pairIds ?? new Set((pairs ?? []).flatMap((p) => [p.a.id, p.b.id]));
   const columns: BoardColumnData[] = board.columns.map((column) => ({
     stage: column.stage,
     count: column.count,
@@ -73,6 +76,7 @@ export default async function BoardPage({ params, searchParams }: PageProps<"/[w
       dueOn: card.nextFollowUpAt ? day(card.nextFollowUpAt) : null,
       closed: TERMINAL_STAGES.includes(card.stage),
       justMoved: card.id === column.pinned,
+      duplicate: duplicateIds.has(card.id),
       claim: {
         state: claimState(card, now, userId),
         holderName: card.claimedBy?.name ?? null,
