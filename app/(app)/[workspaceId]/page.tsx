@@ -242,7 +242,7 @@ export default async function QueuePage({ params, searchParams }: PageProps<"/[w
               <h2 id="needs-owner-title" className="lg-qgroup-title">
                 Needs an owner <span className="lg-qgroup-n">{home.needsOwner.toLocaleString("en-US")}</span>
               </h2>
-              <p className="lg-muted lg-qhint">They answered, and nobody holds them now. Claim one to keep the conversation going.</p>
+              <p className="lg-muted lg-qhint">They answered, and nobody holds them now. Open one and claim it to keep the conversation going.</p>
               <ul className="lg-qlater-list" aria-labelledby="needs-owner-title">
                 {home.needsOwnerRows.map((row) => (
                   <li key={row.id}>
