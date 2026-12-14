@@ -324,6 +324,53 @@ export async function runDemo({ step, anchor, from, signal, reduced, live }: Dem
     if (demo === "point" || demo === "preview") {
       // Rests on the button with a caption; a preview card plays its drawing meanwhile (tour.tsx).
       await rest(spot, caption, demo === "preview" ? 3600 : 2200);
+    } else if (demo === "smart") {
+      // The real importer with the sample sheet in it: nothing is saved until Import is pressed.
+      const sample = firstVisible(["import-sample"]);
+      if (sample) {
+        await point(sample, true);
+        sample.click();
+        hand.say("Loading a sample sheet");
+      }
+      const rows = await until(() => document.querySelector<HTMLDetailsElement>("details.lg-impnote"), 8000, signal);
+      hand.say(null);
+      let cell: HTMLElement | null = null;
+      if (rows) {
+        if (!rows.open) {
+          rows.open = true;
+          undo.push(() => (rows.open = false));
+        }
+        await wait(250, signal);
+        // A note from the middle of the rows, centred, so nothing pinned at the top (the import's
+        // summary bar) sits over it.
+        const notes = [...rows.querySelectorAll<HTMLElement>("td.lg-cellnote")].filter((el) => visible(el) && text(el));
+        cell = notes[Math.min(2, notes.length - 1)] ?? null;
+        if (cell) {
+          cell.scrollIntoView({ block: "center", behavior: smooth() });
+          replace();
+          await wait(500, signal);
+          await point(cell);
+          hand.say("Notes, as people really write them");
+          await wait(2400, signal);
+          hand.say(null);
+        }
+      }
+      // Smart import's own switch, where it is offered (AI on, your own workspace).
+      const entry = await until(() => firstVisible(["smart-switch"]), 1500, signal);
+      if (entry) {
+        const fold = entry.querySelector<HTMLDetailsElement>("details");
+        if (fold && !fold.open) {
+          fold.open = true;
+          undo.push(() => (fold.open = false));
+        }
+        await show(entry, "Smart import reads stages and dates out of them", 2800);
+      } else if (cell) {
+        hand.say(live ? "In your own workspace, Smart import reads stages and dates out of these" : "With AI on, Smart import reads stages and dates out of these");
+        await wait(2800, signal);
+        hand.say(null);
+      } else {
+        await rest(spot, caption);
+      }
     } else if (demo === "claim") {
       const button = spot.matches("button") ? (spot as HTMLButtonElement) : spot.querySelector<HTMLButtonElement>("button");
       if (!live || !button || button.getAttribute("aria-disabled") === "true") {
@@ -613,8 +660,8 @@ export async function runDemo({ step, anchor, from, signal, reduced, live }: Dem
         }
       }
     } else if (demo === "mcp") {
-      const lines = [...document.querySelectorAll<HTMLElement>(".lg-set-mcp .lg-act-line")].filter(visible).slice(0, 2);
-      for (const [i, line] of lines.entries()) await rest(line, i === 0 ? "Each change shows who and which assistant" : null, 1500);
+      const lines = [...document.querySelectorAll<HTMLElement>(".lg-agents-access .lg-act-line")].filter(visible).slice(0, 2);
+      for (const [i, line] of lines.entries()) await rest(line, i === 0 ? "Each change shows who and which agent" : null, 1500);
       hand.say(null);
       if (spot !== anchor || !lines.length) await rest(spot, caption, 2000);
     }

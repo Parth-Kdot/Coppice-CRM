@@ -502,6 +502,30 @@
   .lg-tour-pill:hover {
     background: var(--moss-wash);
   }
+  /* After "Look around on my own": a quiet header entry, not a button waiting to be pressed. */
+  .lg-tour-pill[data-quiet] {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    border-color: transparent;
+    background: transparent;
+    color: var(--ink-2);
+    font-weight: 500;
+    box-shadow: none;
+  }
+  .lg-tour-pill[data-quiet]:hover {
+    border-color: var(--rule);
+    background: var(--paper-2);
+    color: var(--ink);
+  }
+  .lg-tour-pill-icon {
+    flex: none;
+  }
+  /* Floating (no header slot): it still needs its own paper under it. */
+  .lg-tour-pill[data-quiet]:not(.lg-tour-slot .lg-tour-pill) {
+    border-color: var(--rule);
+    background: var(--sheet);
+  }
   .lg-tour-pill:focus-visible {
     outline: 2px solid var(--moss-2);
     outline-offset: 2px;
@@ -861,11 +885,48 @@
       font-size: var(--fs-2);
       line-height: 1.4;
     }
-    .lg-tour-card .lg-tour-tip:not([data-fresh]) {
+    /* A step's sheet stays under about a third of the screen; what is longer scrolls inside it. */
+    .lg-tour-card[data-kind="coach"] {
+      max-height: 30vh;
+      max-height: 30dvh;
+    }
+    /* The count sits at the title's right end instead of a line of its own. */
+    .lg-tour-card[data-kind="coach"] .lg-tour-count {
+      position: absolute;
+      top: 12px;
+      right: 14px;
+      margin: 0;
+    }
+    .lg-tour-card[data-kind="coach"] .lg-tour-count-name {
       display: none;
     }
+    .lg-tour-card[data-kind="coach"] .lg-tour-title {
+      padding-right: 52px;
+    }
+    /* The tip: one line, opened by a tap. */
     .lg-tour-card .lg-tour-tip {
       margin-top: 6px;
+    }
+    .lg-tour-tipbtn {
+      display: -webkit-box;
+      width: 100%;
+      overflow: hidden;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 1;
+      line-clamp: 1;
+      padding-block: 2px;
+      background: transparent;
+      font: inherit;
+      font-size: var(--fs-1);
+      text-align: left;
+      cursor: pointer;
+    }
+    .lg-tour-tipbtn[aria-expanded="true"] {
+      display: block;
+    }
+    .lg-tour-tipbtn:focus-visible {
+      outline: 2px solid var(--moss-2);
+      outline-offset: 2px;
     }
     /* Its control is pinned near the bottom (the Ask box, the tab bar) or can't scroll clear of
        the sheet: the sheet goes to the top of the screen instead, under the header. */
@@ -901,8 +962,22 @@
       margin-top: 8px;
       gap: 6px;
     }
+    /* The one-line tip sits under the body; the buttons stay last, and stay in view if an opened
+       tip makes the sheet scroll. */
     .lg-tour-card .lg-tour-tip {
-      order: 7;
+      order: 4;
+    }
+    .lg-tour-card[data-kind="coach"] .lg-tour-go,
+    .lg-tour-card[data-kind="coach"] .lg-tour-actions {
+      position: sticky;
+      bottom: -10px;
+      padding-bottom: 2px;
+      background: var(--sheet);
+    }
+    /* Drawings stay off the phone's sheet: the body says where the control will be, and the sheet
+       keeps to about a third of the screen. */
+    .lg-tour-card[data-kind="coach"] .lg-tour-art {
+      display: none;
     }
     .lg-tour-card .lg-btn,
     .lg-tour-card .lg-linkbtn,
@@ -939,6 +1014,10 @@
     }
   }
 
+  /* The welcome in an empty workspace has three ways on: samples, no samples, later. */
+  .lg-tour-welcome .lg-tour-welcome-samples {
+    flex-wrap: wrap;
+  }
   @media (max-width: 520px) {
     .lg-tour-welcome .lg-tour-actions {
       flex-direction: column;

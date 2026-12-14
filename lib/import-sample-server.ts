@@ -1,16 +1,17 @@
 import type { Membership } from "@/lib/authz";
 import { archiveCompany } from "@/lib/companies";
 import { withTenant, type Tenant } from "@/lib/db";
-import { SAMPLE_NAMES, SAMPLE_NOTE } from "@/lib/import-sample";
+import { LEGACY_SAMPLE_NOTE, SAMPLE_NAMES, SAMPLE_NOTE } from "@/lib/import-sample";
 import type { ActionResult } from "@/lib/validation";
 
 // The sample sheet's companies still on the board (lib/import-sample.ts): a name from the sheet
-// and notes that still start with its sample note, so a real company that happens to share a name,
-// or a sample someone has since made their own by rewriting its notes, is left alone.
+// and notes that still end with its sample marker (or, imported before that, start with the old
+// one), so a real company that happens to share a name, or a sample someone has since made their
+// own by rewriting its notes, is left alone.
 export function liveSampleCompanies(tenant: Tenant): Promise<{ id: string }[]> {
   return withTenant(tenant, (tx) =>
     tx.company.findMany({
-      where: { workspaceId: tenant.workspaceId, archivedAt: null, name: { in: [...SAMPLE_NAMES] }, notes: { startsWith: SAMPLE_NOTE } },
+      where: { workspaceId: tenant.workspaceId, archivedAt: null, name: { in: [...SAMPLE_NAMES] }, OR: [{ notes: { endsWith: SAMPLE_NOTE } }, { notes: { startsWith: LEGACY_SAMPLE_NOTE } }] },
       select: { id: true },
       take: SAMPLE_NAMES.length * 4,
     }),

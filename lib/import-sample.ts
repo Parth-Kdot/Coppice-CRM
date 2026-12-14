@@ -3,15 +3,19 @@ import { z } from "zod";
 // The sample sheet: ten made-up companies anyone can run through the normal import, so a new
 // workspace (or a demo visitor, who has no file to hand) sees the whole flow: the columns, the
 // review, the import and the board. Every name is invented and every address is on example.com,
-// which can never receive mail. Each row's notes say it is a sample, so it reads as one on the
-// board and on its page, and "Remove the sample companies" (app/(app)/[workspaceId]/import/actions.ts)
-// finds them again by name and that note.
+// which can never receive mail. Each row's notes end with the same short marker, so it reads as a
+// sample on its page while the row itself leads with what differs (the queue and board show the
+// start of a note). "Remove the sample companies" (app/(app)/[workspaceId]/import/actions.ts) finds
+// them again by name and that marker (lib/import-sample-server.ts).
 //
 // One row, Otterbrook Hardware Co, has the same name as a company in the demo workspace, so in the
 // demo the review shows how a possible duplicate is caught. In a new workspace all ten are new.
 
 export const SAMPLE_FILE_NAME = "coppice-sample-sponsors.csv";
-export const SAMPLE_NOTE = "Sample company, made up for trying Coppice.";
+export const SAMPLE_NOTE = "(Made-up sample company.)";
+// The marker earlier sample sheets put at the start of every note: samples imported before the
+// change are still found by it, so Remove keeps working in workspaces that have them.
+export const LEGACY_SAMPLE_NOTE = "Sample company, made up for trying Coppice.";
 
 type SampleRow = { name: string; industry: string; site: string; note: string; contact: string; email: string };
 
@@ -36,7 +40,7 @@ export const SAMPLE_COUNT = ROWS.length;
 // The sheet as a spreadsheet export would give it: the template's columns, with a header row.
 export const SAMPLE_CSV = [
   ["Company", "Industry", "Website", "Notes", "Contact name", "Contact email"],
-  ...ROWS.map((r) => [r.name, r.industry, `${r.site}.example.com`, `${SAMPLE_NOTE} ${r.note}`, r.contact, r.email ? `${r.email}@${r.site}.example.com` : ""]),
+  ...ROWS.map((r) => [r.name, r.industry, `${r.site}.example.com`, `${r.note} ${SAMPLE_NOTE}`, r.contact, r.email ? `${r.email}@${r.site}.example.com` : ""]),
 ]
   .map((row) => row.map(cell).join(","))
   .join("\n")

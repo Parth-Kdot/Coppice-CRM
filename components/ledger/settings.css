@@ -419,7 +419,7 @@
   .lg-invite-cancel {
     flex: none;
   }
-  /* What assistants changed: one sentence per row, the time and the assistant's name under it. */
+  /* What agents changed: one sentence per row, the time and the agent's name under it. */
   .lg-act-line {
     overflow-wrap: anywhere;
   }
@@ -478,12 +478,28 @@
   .lg-agents-note p {
     flex: 1 1 28ch;
   }
-  .lg-agents-enable {
-    display: grid;
-    gap: 4px;
+  /* The owner's switch for agents, right under the lead of the section it governs. */
+  .lg-agents-switch {
+    max-width: 72ch;
+    margin-top: 14px;
   }
-  .lg-agents-enable .lg-error {
+  .lg-agents-switch .lg-setswitch {
+    max-width: none;
+    margin-bottom: 0;
+    padding: 12px 14px;
+  }
+  .lg-agents-switch .lg-setswitch-title {
+    font-family: inherit;
+    font-size: var(--fs-3);
+    font-weight: 600;
+  }
+  /* Agent access and activity, then How it works under the hood: two folded rows, one rule apart. */
+  .lg-agents-accessdisc + .lg-agents-more {
     margin-top: 0;
+  }
+  .lg-agents-access {
+    min-width: 0;
+    padding: 6px 0 12px 22px;
   }
   /* Steps on the left, the example exchange on the right; one column on a narrow screen. */
   .lg-agents-body {
@@ -946,8 +962,11 @@
   .lg-set-wrap .lg-sec-body {
     padding: 0;
   }
-  .lg-set-mcp {
-    min-width: 0;
+  /* AI features: one line that says this is Coppice's own AI, not the agents above. */
+  .lg-set-aikind {
+    max-width: 66ch;
+    margin-bottom: 12px;
+    color: var(--ink-2);
   }
 
   /* ---------- Templates: one row each ---------- */
@@ -1227,10 +1246,3 @@
   }
 }
 
-@layer components {
-  /* The owner's assistants switch, under the list of what assistants changed. */
-  .lg-mcpset {
-    max-width: 640px;
-    margin-top: 20px;
-  }
-}
