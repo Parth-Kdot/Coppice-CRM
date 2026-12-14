@@ -6,6 +6,7 @@ import { Disclosure } from "@/components/ledger/disclosure";
 import { FactChip } from "@/components/ledger/lab/explain-panel";
 import type { WeeklyBriefView } from "@/lib/weekly-brief";
 import { BRIEF_COOKIE } from "@/lib/weekly-brief/week";
+import { gluedPieces } from "./weekly-brief-glue";
 import "./weekly-brief.css";
 
 // The Monday brief at the top of the queue home. The page renders it at once from what is stored
@@ -73,16 +74,19 @@ export function WeeklyBrief({ workspaceId, initial, defaultOpen }: Props) {
             <div className="lg-explain-text lg-wbrief-text" aria-label="This week in plain words">
               {view.paragraphs.map((paragraph, p) => (
                 <p key={p}>
-                  {paragraph.map((segment, i) =>
-                    segment.kind === "words" ? (
-                      <span key={i}>{segment.text}</span>
+                  {gluedPieces(paragraph).map((piece, k) =>
+                    piece.kind === "words" ? (
+                      <span key={k}>{piece.text}</span>
                     ) : (
-                      <FactChip
-                        key={i}
-                        segment={segment}
-                        pressed={open?.p === p && open.i === i}
-                        onPress={() => setOpen(open?.p === p && open.i === i ? null : { p, i })}
-                      />
+                      <span key={k} className="lg-wbrief-glue">
+                        {piece.before}
+                        <FactChip
+                          segment={piece.chip}
+                          pressed={open?.p === p && open.i === piece.index}
+                          onPress={() => setOpen(open?.p === p && open.i === piece.index ? null : { p, i: piece.index })}
+                        />
+                        {piece.after}
+                      </span>
                     ),
                   )}
                 </p>
@@ -93,14 +97,16 @@ export function WeeklyBrief({ workspaceId, initial, defaultOpen }: Props) {
                 <strong>{shownFact.text}</strong> is {shownFact.what}.
               </p>
             )}
-            <p className="lg-hint lg-wbrief-meta">
-              {view.writtenAt && <>Written {view.writtenAt}. </>}
-              These numbers come straight from your log.
-              {view.dropped > 0 && <> {view.dropped === 1 ? "1 sentence was left out by the checks." : `${view.dropped} sentences were left out by the checks.`}</>}
-            </p>
-            <Disclosure summary="The numbers" variant="inline" className="lg-wbrief-numbers">
-              {lines}
-            </Disclosure>
+            <div className="lg-wbrief-foot">
+              <p className="lg-hint lg-wbrief-meta">
+                {view.writtenAt && <>Written {view.writtenAt}. </>}
+                These numbers come straight from your log.
+                {view.dropped > 0 && <> {view.dropped === 1 ? "1 sentence was left out by the checks." : `${view.dropped} sentences were left out by the checks.`}</>}
+              </p>
+              <Disclosure summary="The numbers" variant="inline" className="lg-wbrief-numbers">
+                {lines}
+              </Disclosure>
+            </div>
           </>
         ) : (
           <>
