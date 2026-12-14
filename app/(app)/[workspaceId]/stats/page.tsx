@@ -114,6 +114,8 @@ function Verdict({
       <div className="lg-panel-head">
         <h2 id="stats-verdict" className="lg-panel-title">
           Best and worst
+          {/* The Time Capsule recap rates one board year; this page counts every send. */}
+          <span className="lg-panel-scope">All time</span>
         </h2>
         {inUse > 0 && (
           <span className="lg-panel-count">

@@ -49,16 +49,33 @@ export function ErrorLine({ children, id }: { children: ReactNode; id?: string }
 }
 
 // The head of a page: its title (with a live count if there is one), a line under it, and the page's actions.
-export function PageHead({ title, count, sub, children }: { title: string; count?: number | string; sub?: ReactNode; children?: ReactNode }) {
+// `countLabel` says what the count counts, in a word or two after it ("11 due"); `countTitle` says it
+// in full on hover.
+export function PageHead({
+  title,
+  count,
+  countLabel,
+  countTitle,
+  sub,
+  children,
+}: {
+  title: string;
+  count?: number | string;
+  countLabel?: string;
+  countTitle?: string;
+  sub?: ReactNode;
+  children?: ReactNode;
+}) {
   return (
     <div className="lg-pagehead">
       <div>
         <h1 className="lg-h1" tabIndex={-1}>
           {title}
           {count !== undefined && (
-            <span className="lg-h1-count">
+            <span className="lg-h1-count" title={countTitle}>
               {" "}
               <Count value={count} />
+              {countLabel && <span className="lg-h1-countlabel"> {countLabel}</span>}
             </span>
           )}
         </h1>

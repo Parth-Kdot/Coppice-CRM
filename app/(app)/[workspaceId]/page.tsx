@@ -158,7 +158,12 @@ export default async function QueuePage({ params, searchParams }: PageProps<"/[w
   return (
     <QueueProvider today={today}>
       <div className="lg-queue">
-        <PageHead title="Queue" count={total > 0 ? total : undefined}>
+        <PageHead
+          title="Queue"
+          count={total > 0 ? total : undefined}
+          countLabel="due"
+          countTitle={`${total.toLocaleString("en-US")} ${total === 1 ? "follow-up is" : "follow-ups are"} due today or overdue: yours, up for grabs and claimed by others`}
+        >
           {/* The same choices as the phone tab bar's Add sheet (components/ledger/shell.tsx), so at phone
               widths, where that bar shows (760 px and under), this button is hidden. */}
           <div className="max-[761px]:hidden">
