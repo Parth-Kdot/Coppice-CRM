@@ -1,7 +1,7 @@
 @layer components {
   /* A page before it has anything to show (empty-state.tsx): what it does and the one action that
      unlocks it on the left, a small picture of it with data on the right; stacked on a phone. */
-  .lg-empty {
+  .lg-blank {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(240px, 400px);
     gap: 24px 36px;
@@ -13,118 +13,118 @@
     background: var(--sheet);
   }
   @media (max-width: 860px) {
-    .lg-empty {
+    .lg-blank {
       grid-template-columns: minmax(0, 1fr);
       padding: 18px 16px;
     }
   }
-  .lg-empty-text {
+  .lg-blank-text {
     min-width: 0;
   }
-  .lg-empty-kicker {
+  .lg-blank-kicker {
     color: var(--ink-2);
     font-size: var(--fs-1);
     font-weight: 600;
     letter-spacing: 0.08em;
     text-transform: uppercase;
   }
-  .lg-empty-title {
+  .lg-blank-title {
     margin-top: 4px;
     font-family: var(--font-display);
     font-size: var(--fs-5);
     font-weight: 400;
     line-height: 1.15;
   }
-  .lg-empty-body {
+  .lg-blank-body {
     max-width: 58ch;
     margin-top: 10px;
     font-size: var(--fs-3);
     line-height: 1.5;
   }
-  .lg-empty-act {
+  .lg-blank-act {
     display: flex;
     flex-wrap: wrap;
     gap: 10px;
     margin-top: 18px;
   }
-  .lg-empty-note {
+  .lg-blank-note {
     max-width: 58ch;
     margin-top: 12px;
     color: var(--ink-2);
   }
-  .lg-empty-note > * + * {
+  .lg-blank-note > * + * {
     margin-top: 8px;
   }
-  .lg-empty-more {
+  .lg-blank-more {
     margin-top: 12px;
     font-size: var(--fs-2);
   }
 
   /* The picture: a framed screenshot, cut off at a fixed height, or a small drawn example. */
-  .lg-empty-preview {
+  .lg-blank-preview {
     min-width: 0;
     margin: 0;
   }
-  .lg-empty-frame {
+  .lg-blank-frame {
     max-height: 280px;
     overflow: hidden;
     border: 1px solid var(--rule);
     background: var(--paper);
     box-shadow: 3px 3px 0 var(--rule);
   }
-  .lg-empty-shot {
+  .lg-blank-shot {
     display: block;
     width: 100%;
     height: auto;
   }
-  .lg-empty-cards {
+  .lg-blank-cards {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 8px;
     padding: 10px;
   }
-  .lg-empty-cards .lg-empty-shot {
+  .lg-blank-cards .lg-blank-shot {
     border: 1px solid var(--rule);
   }
-  .lg-empty-cap {
+  .lg-blank-cap {
     margin-top: 8px;
     color: var(--ink-2);
     font-size: var(--fs-1);
   }
   @media (max-width: 860px) {
-    .lg-empty-frame {
+    .lg-blank-frame {
       max-height: 200px;
     }
   }
 
   /* Drawn examples (Stats, the fact sheet). */
-  .lg-empty-mock {
+  .lg-blank-mock {
     padding: 14px 16px;
     font-size: var(--fs-1);
   }
-  .lg-empty-mock-h {
+  .lg-blank-mock-h {
     margin-bottom: 8px;
     font-family: var(--font-display);
     font-size: var(--fs-4);
     line-height: 1.2;
   }
-  .lg-empty-table {
+  .lg-blank-table {
     width: 100%;
     border-collapse: collapse;
   }
-  .lg-empty-table th {
+  .lg-blank-table th {
     padding: 4px 6px 6px 0;
     border-bottom: 1px solid var(--ink-2);
     color: var(--ink-2);
     font-weight: 600;
     text-align: left;
   }
-  .lg-empty-table td {
+  .lg-blank-table td {
     padding: 8px 6px 8px 0;
     border-bottom: 1px solid var(--rule);
     vertical-align: middle;
   }
-  .lg-empty-badge {
+  .lg-blank-badge {
     margin-left: 6px;
     padding: 0 6px;
     border: 1px solid var(--moss-2);
@@ -132,23 +132,23 @@
     font-size: 0.75rem;
     font-weight: 600;
   }
-  .lg-empty-badge[data-kind="worst"] {
+  .lg-blank-badge[data-kind="worst"] {
     border-color: var(--rust);
     color: var(--rust);
   }
-  .lg-empty-bar {
+  .lg-blank-bar {
     display: block;
     width: 64px;
     height: 6px;
     margin-top: 3px;
   }
-  .lg-empty-bar-bg {
+  .lg-blank-bar-bg {
     fill: var(--paper-2);
   }
-  .lg-empty-bar-fg {
+  .lg-blank-bar-fg {
     fill: var(--moss-2);
   }
-  .lg-empty-facts {
+  .lg-blank-facts {
     display: grid;
     gap: 8px;
     margin: 0;
@@ -156,18 +156,18 @@
     list-style: none;
     font-size: var(--fs-2);
   }
-  .lg-empty-facts li {
+  .lg-blank-facts li {
     display: flex;
     gap: 8px;
     align-items: baseline;
     padding-bottom: 8px;
     border-bottom: 1px solid var(--rule);
   }
-  .lg-empty-tick {
+  .lg-blank-tick {
     flex: none;
     color: var(--moss);
   }
-  .lg-empty-mock-foot {
+  .lg-blank-mock-foot {
     margin-top: 10px;
     padding: 8px 10px;
     border-left: 3px solid var(--moss-2);

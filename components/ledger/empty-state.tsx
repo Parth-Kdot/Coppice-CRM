@@ -46,28 +46,28 @@ export function EmptyState({
   labelId,
 }: Props) {
   return (
-    <section className="lg-empty" aria-labelledby={labelId} data-tour={tour}>
-      <div className="lg-empty-text">
-        <p className="lg-empty-kicker">{kicker}</p>
-        <h2 id={labelId} className="lg-empty-title">
+    <section className="lg-blank" aria-labelledby={labelId} data-tour={tour}>
+      <div className="lg-blank-text">
+        <p className="lg-blank-kicker">{kicker}</p>
+        <h2 id={labelId} className="lg-blank-title">
           {title}
         </h2>
-        <div className="lg-empty-body">{body}</div>
-        {action && <div className="lg-empty-act">{action}</div>}
-        {note && <div className="lg-empty-note">{note}</div>}
+        <div className="lg-blank-body">{body}</div>
+        {action && <div className="lg-blank-act">{action}</div>}
+        {note && <div className="lg-blank-note">{note}</div>}
         {more && (
-          <p className="lg-empty-more">
+          <p className="lg-blank-more">
             <Link href={more.href} className="lg-link">
               {more.label}
             </Link>
           </p>
         )}
       </div>
-      <figure className="lg-empty-preview">
-        <div className="lg-empty-frame" aria-hidden="true">
+      <figure className="lg-blank-preview">
+        <div className="lg-blank-frame" aria-hidden="true">
           {preview}
         </div>
-        <figcaption className="lg-empty-cap">{caption}</figcaption>
+        <figcaption className="lg-blank-cap">{caption}</figcaption>
       </figure>
     </section>
   );
@@ -110,7 +110,7 @@ export function AskOffState({
         <Shot
           image={SCREENS.ask}
           sizes="(max-width: 760px) 92vw, 420px"
-          className="lg-empty-shot"
+          className="lg-blank-shot"
         />
       }
       caption="Ask Coppice in the demo workspace, a made-up club."
@@ -159,9 +159,9 @@ function StatsPreview() {
     { name: "Friendly nudge", sent: 21, rate: 10, badge: "Worst" },
   ];
   return (
-    <div className="lg-empty-mock">
-      <p className="lg-empty-mock-h">Templates</p>
-      <table className="lg-empty-table">
+    <div className="lg-blank-mock">
+      <p className="lg-blank-mock-h">Templates</p>
+      <table className="lg-blank-table">
         <thead>
           <tr>
             <th>Template</th>
@@ -176,7 +176,7 @@ function StatsPreview() {
                 {r.name}
                 {r.badge && (
                   <span
-                    className="lg-empty-badge"
+                    className="lg-blank-badge"
                     data-kind={r.badge === "Best" ? "best" : "worst"}
                   >
                     {r.badge}
@@ -187,7 +187,7 @@ function StatsPreview() {
               <td>
                 <span className="lg-num">{r.rate}%</span>
                 <svg
-                  className="lg-empty-bar"
+                  className="lg-blank-bar"
                   viewBox="0 0 100 6"
                   preserveAspectRatio="none"
                   focusable="false"
@@ -197,14 +197,14 @@ function StatsPreview() {
                     y="0"
                     width="100"
                     height="6"
-                    className="lg-empty-bar-bg"
+                    className="lg-blank-bar-bg"
                   />
                   <rect
                     x="0"
                     y="0"
                     width={r.rate * 2}
                     height="6"
-                    className="lg-empty-bar-fg"
+                    className="lg-blank-bar-fg"
                   />
                 </svg>
               </td>
@@ -294,13 +294,13 @@ export function CapsuleEmptyState({
         </p>
       }
       preview={
-        <div className="lg-empty-cards">
+        <div className="lg-blank-cards">
           {SCREENS.capsule.shots.map((shot) => (
             <Shot
               key={shot.src}
               image={shot}
               sizes="(max-width: 760px) 30vw, 140px"
-              className="lg-empty-shot"
+              className="lg-blank-shot"
             />
           ))}
         </div>
@@ -331,17 +331,17 @@ function FactsPreview() {
     "The team has 28 members across 4 subteams.",
   ];
   return (
-    <div className="lg-empty-mock">
-      <p className="lg-empty-mock-h">Verified</p>
-      <ul className="lg-empty-facts">
+    <div className="lg-blank-mock">
+      <p className="lg-blank-mock-h">Verified</p>
+      <ul className="lg-blank-facts">
         {facts.map((fact) => (
           <li key={fact}>
-            <CheckIcon size={14} className="lg-empty-tick" />
+            <CheckIcon size={14} className="lg-blank-tick" />
             <span>{fact}</span>
           </li>
         ))}
       </ul>
-      <p className="lg-empty-mock-foot">
+      <p className="lg-blank-mock-foot">
         Draft: &ldquo;...we reach 900 students at 6 schools each
         season...&rdquo;
       </p>
