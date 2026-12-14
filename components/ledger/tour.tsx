@@ -3,7 +3,9 @@
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
+import { previewImport, runImport } from "@/app/(app)/[workspaceId]/import/actions";
 import { loadTourCompany, saveTourProgress } from "@/app/(app)/[workspaceId]/onboarding-actions";
+import { SAMPLE_COUNT } from "@/lib/import-sample";
 import {
   aiSteps,
   anchorSelector,
@@ -150,7 +152,8 @@ export function Tour(props: TourProps) {
       const pending = basicsPending({ basicsDoneAt: progress.basicsDone || null, basicsRole: progress.basicsRole }, role);
       // Asked for by name (the first-run "Take the 2-minute tour" link, the account menu): it starts
       // at the first card, not at the welcome that asks the same question again.
-      const firstCoach = Math.max(0, basicsList.findIndex((s) => s.kind === "coach"));
+      // An empty workspace starts at the welcome instead, which offers the sample companies first.
+      const firstCoach = empty ? 0 : Math.max(0, basicsList.findIndex((s) => s.kind === "coach"));
       const index = pending ? Math.max(firstCoach, resumeIndex(basicsList, upgrade ? 0 : progress.basicsStep)) : firstCoach;
       setRun({ tour: "basics", index, replay: !pending, nav: -request.id, fromRequest: true });
     } else {
@@ -173,6 +176,7 @@ export function Tour(props: TourProps) {
 
   const cardRef = useRef<HTMLDivElement>(null);
   const resumeRef = useRef<() => void>(() => {});
+  const nextRef = useRef<() => void>(() => {});
   const titleRef = useRef<HTMLHeadingElement>(null);
   const welcomeRef = useRef<HTMLDialogElement>(null);
   const navDone = useRef(0);
@@ -187,6 +191,10 @@ export function Tour(props: TourProps) {
   const [demoing, setDemoing] = useState(false);
   // The card whose Show me finished: its tip lights up as the "your turn" line.
   const [shown, setShown] = useState("");
+  // Phone: the card whose one-line tip was opened.
+  const [tipOpen, setTipOpen] = useState("");
+  // The welcome in an empty workspace: loading the sample companies so the tour has real rows.
+  const [samples, setSamples] = useState<{ state: "idle" | "loading" | "waiting" } | { state: "error"; error: string }>({ state: "idle" });
   // A preview card's Show me: the drawing of what pressing the button gives you plays in the card
   // (a new run number replays it).
   const [preview, setPreview] = useState<{ key: string; run: number } | null>(null);
@@ -296,6 +304,30 @@ export function Tour(props: TourProps) {
       if (!run.replay || run.tour === "ai") record(run.tour, i, "done");
     } else if (!run.replay) record(run.tour, i, "step");
     goTo(i, step.kind === "welcome" && deepLink);
+  };
+
+  // "Load samples and start the tour": the sample sheet goes through the same import as the
+  // first-run page's sample link (lib/import-sample.ts), then the page redraws with the companies in
+  // and the tour moves on to the queue once it has them (the effect below).
+  const loadSamples = async () => {
+    if (samples.state === "loading" || samples.state === "waiting") return;
+    setSamples({ state: "loading" });
+    const form = new FormData();
+    form.set("workspaceId", workspaceId);
+    form.set("sample", "1");
+    try {
+      const preview = await previewImport(null, form);
+      if (!preview.ok) return setSamples({ state: "error", error: preview.error });
+      form.set("mapping", JSON.stringify(preview.data.mapping));
+      form.set("skip", JSON.stringify(preview.data.defaultSkips));
+      form.set("seen", JSON.stringify(preview.data.seen));
+      const result = await runImport(null, form);
+      if (!result.ok) return setSamples({ state: "error", error: result.error });
+      setSamples({ state: "waiting" });
+      router.refresh();
+    } catch {
+      setSamples({ state: "error", error: "Couldn't load the samples just now. Start the tour without them, or try again." });
+    }
   };
 
   const back = () => {
@@ -773,6 +805,36 @@ export function Tour(props: TourProps) {
       // card. It moves only when it would sit on what it is about: to the bottom left corner, then
       // beside a small control, then wherever it covers least. Decided when the page settles, and
       // kept while scrolling.
+      // A card that names the box it sits under (Connect your agents: the example chat in the
+      // section's right column): the column under it is free, so the card takes that column's
+      // width and sits there, off the setup steps on the left and the section's lead above.
+      if (step.kind === "coach" && step.dockBelow && anchor) {
+        const ref = [...document.querySelectorAll<HTMLElement>(anchorSelector(step.dockBelow))].find((el) => !el.closest("[data-tour-card]"));
+        const b = ref?.getBoundingClientRect();
+        if (b && b.width > 0 && b.bottom > 0) {
+          const width = Math.round(Math.min(Math.max(b.width, 280), viewport.width - 16 - b.left));
+          if (narrowKey.current !== stepKey || card.style.getPropertyValue("width") !== `${width}px`) {
+            narrowKey.current = stepKey;
+            card.dataset.narrow = "";
+            card.style.setProperty("width", `${width}px`);
+          }
+          const height = card.offsetHeight;
+          const head = document.querySelector<HTMLElement>(".lg-head");
+          const headBottom = head ? Math.max(0, head.getBoundingClientRect().bottom) : 0;
+          // Just under the box; a few pixels tighter when that is what it takes to fit the window.
+          const top = Math.max(Math.min(b.bottom + 14, viewport.height - 12 - height), b.bottom - 2, headBottom + 12);
+          if (top + height <= viewport.height - 12) {
+            dockAt.current = null;
+            freeAt.current = { key: stepKey, left: b.left, top };
+            card.dataset.place = "free";
+            delete card.dataset.dock;
+            delete card.dataset.arrow;
+            card.style.setProperty("left", `${Math.round(b.left)}px`);
+            card.style.setProperty("top", `${Math.round(top)}px`);
+            return;
+          }
+        }
+      }
       const docked = dockAt.current?.key === stepKey ? dockAt.current : null;
       if (!full && docked) return;
       if (full) {
@@ -963,7 +1025,24 @@ export function Tour(props: TourProps) {
   useLayoutEffect(() => {
     resumeRef.current = resume;
     skipRef.current = hide;
+    nextRef.current = next;
   });
+
+  // The samples are in: once the page has redrawn with them (the workspace is no longer empty),
+  // the tour goes on to the queue, now with real rows. If the redraw is slow it goes on anyway.
+  useEffect(() => {
+    if (samples.state !== "waiting") return;
+    const go = () => {
+      setSamples({ state: "idle" });
+      nextRef.current();
+    };
+    if (!empty) {
+      go();
+      return;
+    }
+    const timer = window.setTimeout(go, 8000);
+    return () => window.clearTimeout(timer);
+  }, [samples.state, empty]);
 
   const pillSlot = usePillSlot();
 
@@ -977,7 +1056,17 @@ export function Tour(props: TourProps) {
     // there, with the full one for screen readers.
     const inBar = pillSlot?.id === "lg-tour-slot-bar";
     const short = run.offer ? "AI tour" : step.kind === "welcome" ? "Start tour" : step.kind === "done" ? "Finish tour" : `Tour ${coachNumber}/${coachTotal}`;
-    const pill = (
+    // Skipped at the welcome ("Look around on my own"): not a call to action that looks stuck, just
+    // a quiet "Tour" in the header for whoever wants it later.
+    const quiet = !run.offer && step.kind === "welcome";
+    const pill = quiet ? (
+      <button type="button" className="lg-tour-pill" data-quiet="" onClick={resume} aria-keyshortcuts="Alt+T" aria-label="Take the 2-minute tour">
+        <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" className="lg-tour-pill-icon">
+          <path d="M3 1.8v8.4L10 6 3 1.8Z" fill="currentColor" />
+        </svg>
+        Tour
+      </button>
+    ) : (
       <button type="button" className="lg-tour-pill" onClick={resume} aria-keyshortcuts="Alt+T" aria-label={inBar ? label : undefined}>
         {inBar ? short : label}
       </button>
@@ -1017,16 +1106,45 @@ export function Tour(props: TourProps) {
         <p id={bodyId} className="lg-tour-body">
           {demoLifetime
             ? `${workspaceName} is a made-up club and you're signed in as its owner, Taylor. Click anything. This copy is deleted after ${demoLifetime}.`
-            : step.body}
+            : empty
+              ? `${step.body} Your workspace has no companies yet, so the tour can load ${SAMPLE_COUNT} made-up sample companies and show you on real rows. They're marked as samples and come off again in one step.`
+              : step.body}
         </p>
-        <div className="lg-tour-actions">
-          <button type="button" className="lg-btn lg-btn-primary" onClick={next}>
-            Take the 2-minute tour
-          </button>
-          <button type="button" className="lg-btn lg-tour-quiet" onClick={hide}>
-            {demoLifetime ? "Look around on my own" : "Skip for now"}
-          </button>
-        </div>
+        {empty && !demoLifetime ? (
+          <>
+            <div className="lg-tour-actions lg-tour-welcome-samples">
+              <button
+                type="button"
+                className="lg-btn lg-btn-primary"
+                onClick={() => void loadSamples()}
+                aria-busy={samples.state === "loading" || samples.state === "waiting" || undefined}
+                data-tour-samples=""
+              >
+                {samples.state === "loading" || samples.state === "waiting" ? "Loading the samples..." : `Load ${SAMPLE_COUNT} samples and start`}
+              </button>
+              <button type="button" className="lg-btn" onClick={next} disabled={samples.state === "loading" || samples.state === "waiting"}>
+                Tour without samples
+              </button>
+              <button type="button" className="lg-btn lg-tour-quiet" onClick={hide}>
+                Skip for now
+              </button>
+            </div>
+            {samples.state === "error" && (
+              <p className="lg-error mt-2" role="alert">
+                {samples.error}
+              </p>
+            )}
+          </>
+        ) : (
+          <div className="lg-tour-actions">
+            <button type="button" className="lg-btn lg-btn-primary" onClick={next}>
+              Take the 2-minute tour
+            </button>
+            <button type="button" className="lg-btn lg-tour-quiet" onClick={hide}>
+              {demoLifetime ? "Look around on my own" : "Skip for now"}
+            </button>
+          </div>
+        )}
       </dialog>
     );
   }
@@ -1147,7 +1265,14 @@ export function Tour(props: TourProps) {
           </span>
           <p className="lg-tour-count">
             {/* A tour of one card has nothing to count. */}
-            {coachTotal > 1 ? `${tourName} · ${coachNumber} of ${coachTotal}` : tourName}
+            {coachTotal > 1 ? (
+              <>
+                <span className="lg-tour-count-name">{tourName} · </span>
+                {coachNumber} of {coachTotal}
+              </>
+            ) : (
+              tourName
+            )}
           </p>
         </>
       )}
@@ -1229,11 +1354,25 @@ export function Tour(props: TourProps) {
         </p>
       )}
       {step.kind === "coach" && step.tip && anchor && !justClaimed && (
-        // The faint line of what to try: it lights up once Show me has played ("your turn").
-        <p className="lg-tour-tip" data-fresh={shown === stepKey || undefined}>
-          <span className="lg-tour-tip-lead">{shown === stepKey ? "Your turn. " : "Tip: "}</span>
-          {step.tip}
-        </p>
+        // The faint line of what to try: it lights up once Show me has played ("your turn"). On a
+        // phone it is one line that opens on a tap, so the sheet stays small.
+        phone ? (
+          <button
+            type="button"
+            className="lg-tour-tip lg-tour-tipbtn"
+            data-fresh={shown === stepKey || undefined}
+            aria-expanded={tipOpen === stepKey}
+            onClick={() => setTipOpen((open) => (open === stepKey ? "" : stepKey))}
+          >
+            <span className="lg-tour-tip-lead">{shown === stepKey ? "Your turn. " : "Tip: "}</span>
+            {step.tip}
+          </button>
+        ) : (
+          <p className="lg-tour-tip" data-fresh={shown === stepKey || undefined}>
+            <span className="lg-tour-tip-lead">{shown === stepKey ? "Your turn. " : "Tip: "}</span>
+            {step.tip}
+          </p>
+        )
       )}
       <div className="lg-tour-actions">
         {step.kind === "coach" ? (

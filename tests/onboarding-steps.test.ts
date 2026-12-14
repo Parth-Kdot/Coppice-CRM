@@ -437,7 +437,7 @@ describe("Show me", () => {
     const demos = Object.fromEntries(ai.filter((s) => s.kind === "coach").map((s) => [s.key, s.demo]));
     expect(demos).toEqual({
       facts: "facts",
-      smart: "preview",
+      smart: "smart",
       drafter: "draft",
       checker: "check",
       research: "preview",
@@ -447,8 +447,11 @@ describe("Show me", () => {
       mcp: "mcp",
       usage: undefined,
     });
-    // Smart import needs your file and the research brief is off by default: drawn in the card.
-    for (const key of ["smart", "research"]) expect(by(ai, key).preview, key).toBeDefined();
+    // Smart import drives the real importer with the sample sheet, so it draws nothing; the research
+    // brief is off by default and is drawn in the card.
+    expect(by(ai, "smart").preview).toBeUndefined();
+    expect(by(ai, "smart").anchors).toContain("import-drop");
+    expect(by(ai, "research").preview).toBeDefined();
     // Every card that may only rest on its button (a real workspace) has a caption for it.
     for (const key of ["facts", "drafter", "stats", "capsule", "mcp", "usage"]) expect(by(ai, key).say, key).toMatch(/\S/);
     // The result a card makes is kept clear of the card.

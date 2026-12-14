@@ -42,7 +42,9 @@ export type Illustration = "queue" | "claim" | "log" | "board" | "check" | "draf
 //   walk    (the queue) moves down the first rows, saying how due each one is, and ends on Log
 //           outreach.
 //   preview rests on the button while the card plays a drawing of what it gives you (`preview`).
-//           Only for what can't be run on the page (Smart import needs your file).
+//           Only for what can't be run on the page (the research brief).
+//   smart   loads the sample sheet into the real importer (nothing is saved until Import), shows a
+//           notes cell from it, then opens Smart import's own switch where it is offered.
 //   claim   live, presses Claim on the first fresh lead (the card then says whose it is and until
 //           when); otherwise rests on it with its caption.
 //   log     picks another follow-up date and types a note, then puts both back.
@@ -63,7 +65,7 @@ export type Illustration = "queue" | "claim" | "log" | "board" | "check" | "draf
 //   explain live: presses Explain these numbers and points at the explanation.
 //   recap   opens "Your year in Coppice" and turns a few of its pages, then closes it.
 //   mcp     walks the list of what agents changed (when it is open), then rests on the owner's switch.
-export type TourDemo = "point" | "walk" | "preview" | "claim" | "log" | "board" | "add" | "search" | "invite" | "ask" | "agents" | "facts" | "draft" | "check" | "explain" | "recap" | "mcp";
+export type TourDemo = "point" | "walk" | "preview" | "claim" | "log" | "board" | "add" | "search" | "invite" | "ask" | "agents" | "facts" | "draft" | "check" | "explain" | "recap" | "mcp" | "smart";
 
 // A done card's ways on: concrete things to try next (tour.tsx turns each into a link).
 //   fresh   the queue's Fresh leads, opened, with the first Claim button focused
@@ -107,6 +109,9 @@ export type TourStep = {
   spot?: string[];
   // A short faint line under the body: what to try yourself after "Show me".
   tip?: string;
+  // Desktop: the card sits right under this box, at its width, when the window has room there
+  // (Connect your agents: under the example chat, in the section's right column).
+  dockBelow?: string;
   // Desktop: scroll the control to the top of the window rather than centring it, so the card's
   // corner sits on the less important end of the page (the log form: the contacts stay in view).
   alignTop?: boolean;
@@ -140,9 +145,13 @@ const agentsStep = (demo: boolean): TourStep => ({
   // The example's question and answer; the card keeps off them and off the section's heading.
   spot: [".lg-agents-ask", ".lg-agents-reply"],
   keep: [".lg-agents-head", ".lg-agents-lead", ".lg-agents-example"],
+  // The example goes to the top of the window and the card sits under it, in the right column, so
+  // neither the setup steps nor the lead are covered.
+  alignTop: true,
+  dockBelow: ".lg-agents-example",
   demo: "agents",
   tip: demo
-    ? "Connecting is off in the demo. In your own workspace it takes a minute: copy the address into your agent as a custom connector."
+    ? "Connecting is off in the demo. In your own workspace, add the address to your agent as a custom connector."
     : "Copy the address and add it to your agent as a custom connector. Then ask it something like \"What's due this week?\"",
 });
 
@@ -405,11 +414,14 @@ export function aiSteps({ role, aiConfigured, aiOn, mcpOn, empty = false, resear
         title: "Smart import",
         body: "Messy notes column? Smart import reads stages and dates out of it.",
         route: "import",
-        anchors: ["smart-switch", "import-drop"],
-        demo: "preview",
-        preview: "smart",
+        // Before a file is chosen, the drop zone; once the sample sheet is in (Show me loads it),
+        // Smart import's switch, or in a demo copy (no Smart import there) the file's first rows.
+        anchors: ["smart-switch", "import-drop", ".lg-impnote"],
+        demo: "smart",
         say: "Smart import reads messy notes",
-        tip: "Choose your tracker file as it is. Smart import then offers to read messy notes and status columns, and you check every row before anything is added.",
+        tip: demo
+          ? "Press Import to bring the sample rows in. In your own workspace with AI on, Smart import offers to read messy notes and status columns, and you check every row before anything is added."
+          : "Choose your tracker file as it is. Smart import then offers to read messy notes and status columns, and you check every row before anything is added.",
       },
       onCompany({
         key: "drafter",

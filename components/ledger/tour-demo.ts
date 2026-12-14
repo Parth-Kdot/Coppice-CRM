@@ -324,6 +324,42 @@ export async function runDemo({ step, anchor, from, signal, reduced, live }: Dem
     if (demo === "point" || demo === "preview") {
       // Rests on the button with a caption; a preview card plays its drawing meanwhile (tour.tsx).
       await rest(spot, caption, demo === "preview" ? 3600 : 2200);
+    } else if (demo === "smart") {
+      // The real importer with the sample sheet in it: nothing is saved until Import is pressed.
+      const sample = firstVisible(["import-sample"]);
+      if (sample) {
+        await point(sample, true);
+        sample.click();
+        hand.say("Loading a sample sheet");
+      }
+      const rows = await until(() => document.querySelector<HTMLDetailsElement>("details.lg-impnote"), 8000, signal);
+      hand.say(null);
+      let cell: HTMLElement | null = null;
+      if (rows) {
+        if (!rows.open) {
+          rows.open = true;
+          undo.push(() => (rows.open = false));
+        }
+        await wait(250, signal);
+        cell = [...rows.querySelectorAll<HTMLElement>("td.lg-cellnote")].find((el) => visible(el) && text(el)) ?? null;
+        if (cell) await show(cell, "Notes, as people really write them", 2400);
+      }
+      // Smart import's own switch, where it is offered (AI on, your own workspace).
+      const entry = await until(() => firstVisible(["smart-switch"]), 1500, signal);
+      if (entry) {
+        const fold = entry.querySelector<HTMLDetailsElement>("details");
+        if (fold && !fold.open) {
+          fold.open = true;
+          undo.push(() => (fold.open = false));
+        }
+        await show(entry, "Smart import reads stages and dates out of them", 2800);
+      } else if (cell) {
+        hand.say(live ? "In your own workspace, Smart import reads stages and dates out of these" : "With AI on, Smart import reads stages and dates out of these");
+        await wait(2800, signal);
+        hand.say(null);
+      } else {
+        await rest(spot, caption);
+      }
     } else if (demo === "claim") {
       const button = spot.matches("button") ? (spot as HTMLButtonElement) : spot.querySelector<HTMLButtonElement>("button");
       if (!live || !button || button.getAttribute("aria-disabled") === "true") {
