@@ -360,7 +360,7 @@ describe("Plan my 30 minutes", () => {
     expect(await buildPlan(OFFICER, 30)).toMatchObject({ rows: [], summary: "Nothing is due and there are no fresh leads right now." });
   });
 
-  it("mentions how many are due in all when the plan can't hold them", async () => {
+  it("mentions how many due companies are yours or free when the plan can't hold them", async () => {
     const plan = await buildPlan(OFFICER, 10);
     expect(plan.summary).toBe("A plan for 10 minutes: 2 companies, about 5 minutes each.");
     for (let i = 0; i < 4; i++) {
@@ -369,7 +369,7 @@ describe("Plan my 30 minutes", () => {
         await withTenant(OWNER, (tx) => tx.$executeRaw`UPDATE "Company" SET stage = 'CONTACTED'::"Stage", "nextFollowUpAt" = now() - interval '2 days' WHERE id = ${made.companyId}`);
       }
     }
-    expect((await buildPlan(OFFICER, 10)).summary).toBe("A plan for 10 minutes: 2 companies, about 5 minutes each. 6 are due in all.");
+    expect((await buildPlan(OFFICER, 10)).summary).toBe("A plan for 10 minutes: 2 companies, about 5 minutes each. 6 due companies are yours or free to claim.");
   });
 });
 

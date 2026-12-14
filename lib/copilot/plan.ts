@@ -50,6 +50,9 @@ export async function buildPlan(member: Membership, minutes: number, now?: Date)
     rows.length === 0
       ? "Nothing is due and there are no fresh leads right now."
       : `A plan for ${minutes} minutes: ${rows.length} ${rows.length === 1 ? "company" : "companies"}, about ${MINUTES_PER_ITEM} minutes each.` +
-        (dueTotal > rows.filter((r) => r.why !== "Never contacted").length ? ` ${formatCount(dueTotal)} are due in all.` : "");
+        // Counted the plan's way, not the Queue's: the Queue's count also has the due companies teammates hold.
+        (dueTotal > rows.filter((r) => r.why !== "Never contacted").length
+          ? ` ${formatCount(dueTotal)} due ${dueTotal === 1 ? "company is" : "companies are"} yours or free to claim.`
+          : "");
   return { rows, items, dueTotal, summary };
 }
