@@ -135,7 +135,7 @@ export const PRINCIPLES = {
 // does here rather than the connect steps: the ring goes round the example chat ("Then just ask"),
 // and Show me opens "How it works under the hood". A try-it copy shows the block too, with
 // connecting switched off, so its tip says where connecting works.
-const agentsStep = (demo: boolean): TourStep => ({
+const agentsStep = (demo: boolean, role: TourRole): TourStep => ({
   key: "agents",
   kind: "coach",
   title: "Connect your agents",
@@ -150,9 +150,12 @@ const agentsStep = (demo: boolean): TourStep => ({
   alignTop: true,
   dockBelow: ".lg-agents-example",
   demo: "agents",
+  // Agents start switched off: an owner is told where the switch is, an officer who turns it on.
   tip: demo
     ? "Connecting is off in the demo. In your own workspace, add the address to your agent as a custom connector."
-    : "Copy the address and add it to your agent as a custom connector. Then ask it something like \"What's due this week?\"",
+    : role === "owner"
+      ? "Switch on Allow agents at the top of this section, then add the address to your agent as a custom connector."
+      : "Add the address to your agent as a custom connector. If agents are off here, an owner switches them on.",
 });
 
 export type BasicsContext = {
@@ -257,6 +260,8 @@ export function basicsSteps({ role, empty, basicsRole, claimWindowDays = 14, aiC
       route: "queue",
       // Fresh leads, opened for you, with its Claim buttons; with no fresh leads, any Claim button.
       anchors: empty ? [] : ["#fresh", "queue-claim"],
+      // A phone: the section is taller than the window, so the ring goes round the first lead.
+      phoneAnchors: empty ? undefined : ["#fresh .lg-qlist > li:first-child"],
       open: empty ? undefined : "#fresh",
       illustration: "claim",
       ...(empty
@@ -340,7 +345,7 @@ export function basicsSteps({ role, empty, basicsRole, claimWindowDays = 14, aiC
   ];
   // Invites are off in a demo copy: no card that only says so.
   if (role === "owner" && !demo) steps.push(inviteStep);
-  steps.push(agentsStep(demo));
+  steps.push(agentsStep(demo, role));
   const aiWorks = aiConfigured && aiOn;
   steps.push({
     key: "done",
@@ -479,8 +484,8 @@ export function aiSteps({ role, aiConfigured, aiOn, mcpOn, empty = false, resear
         body: "Ask about your pipeline in plain words. Anything it proposes waits for you to confirm.",
         route: "ask",
         anchors: ["ask-coppice"],
-        // The answer appears above the box: the card keeps off it.
-        keep: [".lg-askturn:last-child"],
+        // The answer appears above the box, and the Ask button sits beside it: the card keeps off both.
+        keep: [".lg-askturn:last-child", ".lg-askgo"],
         demo: "ask",
         tip: 'Try "Who\'s overdue?", "Which companies replied but have no follow-up?" or "Plan my 30 minutes".',
       },
@@ -558,6 +563,9 @@ export function aiSteps({ role, aiConfigured, aiOn, mcpOn, empty = false, resear
     // An owner: the switch at the top of Connect your agents, with the card beside it. An officer:
     // Agent access and activity, folded at the end of that section (pointing inside it opens it).
     anchors: owner ? ["mcp-switch", ".lg-agents-access", "mcp"] : [".lg-agents-access", "mcp"],
+    // A phone, where there is no switch to point at: the whole block is taller than the window, so
+    // the ring goes round the list of what agents changed.
+    phoneAnchors: owner && !demo ? undefined : ["#set-mcp-changes ~ .lg-set-invites"],
     // Show me (officers) reads down the list of what agents changed; (owners) rests on the switch.
     ...(owner
       ? { spot: ['[data-tour="mcp-switch"] [role="switch"]'], say: demo ? "An owner switches this on" : "Allow agents here" }

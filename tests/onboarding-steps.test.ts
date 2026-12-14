@@ -262,6 +262,9 @@ describe("connect your agents and the principles", () => {
     expect(find({ ...base, demo: true }, "agents").tip).toMatch(/off in the demo/);
     expect(find({ ...base, demo: true }, "agents").tip).toMatch(/custom connector/);
     expect(find({ ...base, demo: false }, "agents").tip).not.toMatch(/demo/);
+    // Agents start off: an owner is sent to the switch, an officer told an owner turns it on.
+    expect(find({ ...base, role: "owner" }, "agents").tip).toMatch(/Switch on Allow agents/);
+    expect(find(base, "agents").tip).toMatch(/an owner switches them on/);
     expect(find({ ...base, aiConfigured: true, aiOn: true }, "search").tip).toMatch(/Ask Coppice/);
     expect(find({ ...base, aiConfigured: true, aiOn: false }, "search").tip).not.toMatch(/Ask Coppice/);
     expect(find({ ...base, aiConfigured: false, aiOn: true }, "search").tip).not.toMatch(/Ask Coppice/);

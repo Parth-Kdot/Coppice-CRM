@@ -617,8 +617,9 @@ export function Tour(props: TourProps) {
             const gap = above ? r.top - b.bottom : b.top - r.bottom;
             return gap < 0 ? pad : Math.min(pad, Math.max(5, gap - 2));
           };
-          padTop = room(anchor.previousElementSibling, true);
-          padBottom = room(anchor.nextElementSibling, false);
+          // The first or last item of a list: the line next to it is the list's own neighbour.
+          padTop = room(anchor.previousElementSibling ?? anchor.parentElement?.previousElementSibling ?? null, true);
+          padBottom = room(anchor.nextElementSibling ?? anchor.parentElement?.nextElementSibling ?? null, false);
           // Corners that follow the control's own, a little rounder for the air around it.
           ring.style.setProperty("--lg-tour-ring-r", `${Math.round(Math.max(6, (Number.parseFloat(css.borderTopLeftRadius) || 0) + pad))}px`);
         }
