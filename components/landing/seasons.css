@@ -851,8 +851,9 @@
   .ld-page {
     padding: 18px 16px;
   }
+  /* The three beats repeat what the caption above them says, so a phone leaves them out. */
   .ld-beats {
-    display: grid;
+    display: none;
   }
   .ld-old-head,
   .ld-old-row {

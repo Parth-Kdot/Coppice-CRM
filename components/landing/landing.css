@@ -402,28 +402,112 @@ html.lenis body {
   }
 }
 
-/* The window sits on the right, inside the grid. It shows the first three rows of the queue, one
-   for each claim state (free, held by someone, yours), and the status line under them, whole: a
-   short, complete window, with no row cut in half. Its top edge lines up with the eyebrow beside it:
+/* The launch video sits on the right as a large poster: a still of the demo queue, a play mark in
+   the middle, and the label and length under it. Its top edge lines up with the eyebrow beside it:
    the stool above the eyebrow is 82 px tall with 12 px under it. */
 .ld-hero-side {
   grid-column: 7 / -1;
   min-width: 0;
   margin-top: 94px;
 }
-.ld-hero-window {
-  margin: 0;
-}
-.ld-hero-window .ldm-wrap {
-  padding: 0 2px 2px 0;
-}
-.ld-hero-window .ldm-row:nth-child(n + 4) {
-  display: none;
-}
-.ld-hero-window .ldm {
+.ld-vid {
+  display: block;
   width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.ld-vid-frame {
+  position: relative;
+  display: block;
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--paper);
   /* The one hard offset on the page. */
-  box-shadow: 2px 2px 0 var(--edge);
+  box-shadow: 3px 3px 0 var(--edge);
+  transition: box-shadow var(--dur-base) var(--ease-out), transform var(--dur-base) var(--ease-out);
+}
+.ld-vid-img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+}
+/* A light veil so the play mark reads against the screenshot. */
+.ld-vid-frame::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgb(246 241 230 / 0) 30%, rgb(30 36 28 / 0.18));
+}
+.ld-vid-play {
+  position: absolute;
+  z-index: 1;
+  left: 50%;
+  top: 50%;
+  display: grid;
+  place-items: center;
+  width: 76px;
+  height: 76px;
+  margin: -38px 0 0 -38px;
+  border-radius: 999px;
+  background: var(--moss);
+  color: #fff;
+  box-shadow: 0 10px 30px -8px rgb(20 30 20 / 0.6);
+  transition: transform var(--dur-base) var(--ease-out);
+}
+.ld-vid-play svg {
+  width: 28px;
+  height: 28px;
+  margin-left: 4px;
+  fill: currentColor;
+}
+.ld-vid:hover .ld-vid-play {
+  transform: scale(1.06);
+}
+.ld-vid:hover .ld-vid-frame {
+  box-shadow: 4px 4px 0 var(--moss);
+}
+.ld-vid:focus-visible {
+  outline: none;
+}
+.ld-vid:focus-visible .ld-vid-frame {
+  outline: 2px solid var(--moss);
+  outline-offset: 4px;
+}
+.ld-vid-label {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin-top: 12px;
+  font-weight: 600;
+}
+.ld-vid-label > span:first-child {
+  text-decoration: underline;
+  text-decoration-color: var(--edge);
+  text-underline-offset: 4px;
+}
+.ld-vid:hover .ld-vid-label > span:first-child {
+  text-decoration-color: currentColor;
+}
+.ld-vid-time {
+  color: var(--ink-2);
+  font-size: var(--fs-2);
+  font-weight: 400;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ld-vid-play,
+  .ld-vid-frame {
+    transition: none;
+  }
+  .ld-vid:hover .ld-vid-play {
+    transform: none;
+  }
 }
 @media (max-width: 1100px) {
   /* The fixed nav is 64px tall; this keeps the top of the drawing clear of it. */
@@ -449,33 +533,21 @@ html.lenis body {
   .ld-hero-side {
     margin: 28px 0 0;
   }
-  .ld-hero-window .ldm {
-    width: 100%;
+  .ld-vid-play {
+    width: 60px;
+    height: 60px;
+    margin: -30px 0 0 -30px;
   }
 }
 
 /* ---------- The problem: one sheet, five rows ---------- */
-.ld-problem-grid {
-  align-items: start;
-}
-.ld-problem-head {
-  grid-column: 1 / span 5;
-  position: sticky;
-  top: 96px;
-}
+/* The heading runs across the top and the sheet under it, two problems to a row on a wide screen,
+   so neither column sits empty beside a long list. */
 .ld-problem-head .ld-sub {
-  margin-top: 16px;
-}
-.ld-problem-closing {
-  margin-top: 28px;
-  color: var(--ink);
-  font-family: var(--font-display);
-  font-size: var(--fs-4);
-  line-height: 1.3;
-  text-wrap: pretty;
+  margin-top: 12px;
 }
 .ld-sheetfile {
-  grid-column: 7 / -1;
+  margin-top: 28px;
   min-width: 0;
   border: 1px solid var(--edge);
   background: var(--sheet);
@@ -487,12 +559,33 @@ html.lenis body {
   color: var(--ink-2);
   font-size: var(--fs-2);
 }
+.ld-probs {
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
 .ld-prob {
-  padding: 20px 20px 22px;
+  min-width: 0;
+  padding: 18px 20px 20px;
   border-top: 1px solid var(--rule);
 }
-.ld-sheetfile-name + .ld-prob {
+.ld-prob:nth-child(-n + 2) {
   border-top: 0;
+}
+.ld-prob:nth-child(2n) {
+  border-left: 1px solid var(--rule);
+}
+.ld-prob-closing {
+  display: flex;
+  align-items: center;
+  background: var(--paper-2);
+}
+.ld-prob-closing p {
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: var(--fs-4);
+  line-height: 1.3;
+  text-wrap: pretty;
 }
 .ld-sheet-row {
   position: relative;
@@ -505,7 +598,7 @@ html.lenis body {
   color: var(--ink);
 }
 .ld-sheet-num {
-  padding: 9px 6px;
+  padding: 8px 6px;
   background: var(--paper-2);
   color: var(--ink-2);
   text-align: center;
@@ -514,7 +607,7 @@ html.lenis body {
 /* Each cell stays on one line, the way a spreadsheet cell does, so the strike runs through the text. */
 .ld-sheet-cell {
   min-width: 0;
-  padding: 9px 8px;
+  padding: 8px;
   border-left: 1px solid var(--rule);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -537,7 +630,7 @@ html.lenis body {
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 2px 16px;
-  margin-top: 14px;
+  margin-top: 12px;
 }
 .ld-prob-title .ld-h3 {
   font-size: var(--fs-4);
@@ -547,15 +640,11 @@ html.lenis body {
   color: var(--ink-2);
   font-size: var(--fs-2);
 }
-.ld-prob-body {
-  margin-top: 4px;
-  color: var(--ink-2);
-}
 .ld-prob-fix {
   display: flex;
   align-items: flex-start;
   gap: 10px;
-  margin-top: 12px;
+  margin-top: 8px;
   color: var(--moss);
   font-weight: 500;
 }
@@ -567,19 +656,23 @@ html.lenis body {
   transform: scaleX(0);
 }
 @media (max-width: 900px) {
-  .ld-problem-head {
-    grid-column: 1 / -1;
-    position: static;
-    margin-bottom: 28px;
+  .ld-probs {
+    grid-template-columns: minmax(0, 1fr);
   }
-  .ld-sheetfile {
-    grid-column: 1 / -1;
+  .ld-prob:nth-child(2) {
+    border-top: 1px solid var(--rule);
+  }
+  .ld-prob:nth-child(2n) {
+    border-left: 0;
   }
 }
 /* On a phone the row stays one line: the number, the company and the next two cells. */
 @media (max-width: 560px) {
   .ld-prob {
-    padding: 18px 14px 20px;
+    padding: 14px 14px 16px;
+  }
+  .ld-prob-note {
+    display: none;
   }
   .ld-sheet-row {
     grid-template-columns: 34px minmax(0, 1.7fr) minmax(0, 1fr) minmax(0, 1fr);
@@ -867,64 +960,197 @@ html.lenis body {
   }
 }
 
-/* ---------- Facts and drafts: the AI, in two example panels ---------- */
-.ld-ai {
+/* ---------- The app: real screenshots of the demo workspace ---------- */
+.ld-screens {
   background: var(--paper-2);
   border-top: 1px solid var(--edge);
   border-bottom: 1px solid var(--edge);
 }
-.ld-ai-grid {
+.ld-screens-head .ld-h2 {
+  margin-top: 10px;
+  max-width: 18em;
+}
+.ld-screens-head .ld-sub {
+  margin-top: 12px;
+}
+.ld-screen {
+  margin: 0;
+  min-width: 0;
+}
+.ld-screen + .ld-screen,
+.ld-screen + .ld-screens-pair {
+  margin-top: clamp(40px, 5vw, 64px);
+}
+.ld-screen-board {
+  margin-top: 32px;
+}
+.ld-screen-cap .ld-h3 {
+  font-size: var(--fs-4);
+}
+.ld-screen-cap p {
+  margin-top: 4px;
+  max-width: 36em;
+  color: var(--ink-2);
+  text-wrap: pretty;
+}
+.ld-screen-cap .ld-screen-note {
+  margin-top: 12px;
+  font-size: var(--fs-2);
+}
+/* A frame around each screenshot: a thin rule and a soft drop, like a sheet laid on the desk. */
+.ld-shotframe {
+  margin-top: 14px;
+  min-width: 0;
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  background: var(--paper);
+  overflow: hidden;
+  box-shadow: 0 1px 0 rgb(40 36 26 / 0.06), 0 18px 40px -24px rgb(40 36 26 / 0.45);
+}
+.ld-shot {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.ld-shotframe:focus-visible,
+.ld-swipe:focus-visible {
+  outline: 2px solid var(--moss);
+  outline-offset: 3px;
+}
+/* The board and the drafts: the caption on the left, the screenshots on the right. */
+.ld-screen-board,
+.ld-screen-drafts {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  column-gap: 24px;
   align-items: start;
 }
-.ld-ai-copy {
-  grid-column: 1 / span 5;
+.ld-screen-board .ld-screen-cap,
+.ld-screen-drafts .ld-screen-cap {
+  grid-column: 1 / span 3;
+  padding-top: 4px;
 }
-.ld-ai-copy .ld-sub {
-  margin-top: 16px;
-  color: var(--ink);
+.ld-screen-board .ld-shotframe {
+  grid-column: 4 / -1;
+  margin-top: 0;
 }
-.ld-ai-steps {
-  list-style: none;
-  margin-top: 28px;
-  counter-reset: aistep;
+.ld-screen-drafts .ld-swipe {
+  grid-column: 4 / -1;
+  max-width: 680px;
 }
-.ld-ai-steps li {
+.ld-swipe {
   display: grid;
-  grid-template-columns: 36px minmax(0, 1fr);
-  column-gap: 12px;
-  padding: 14px 0;
-  border-top: 1px solid var(--edge);
-  counter-increment: aistep;
-}
-.ld-ai-steps li::before {
-  content: counter(aistep);
-  font-family: var(--font-display);
-  font-size: var(--fs-4);
-  line-height: 1.2;
-  color: var(--moss);
-}
-.ld-ai-steps .ld-h4 {
-  font-family: var(--font-sans);
-  font-weight: 600;
-  font-size: var(--fs-3);
-}
-.ld-ai-steps p {
-  color: var(--ink-2);
-  font-size: var(--fs-2);
-}
-.ld-ai-note {
-  margin-top: 12px;
-  padding-top: 14px;
-  border-top: 1px solid var(--edge);
-  color: var(--ink-2);
-  font-size: var(--fs-2);
-}
-.ld-ai-mock {
-  grid-column: 7 / -1;
-  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 20px;
   min-width: 0;
 }
+.ld-swipe .ld-shotframe {
+  margin-top: 0;
+}
+.ld-swipe-hint {
+  display: none;
+}
+/* Ask Coppice and the Time Capsule share the last row. */
+.ld-screens-pair {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  column-gap: 24px;
+  align-items: start;
+}
+.ld-screen-ask {
+  grid-column: 1 / span 7;
+}
+.ld-screen-capsule {
+  grid-column: 8 / -1;
+}
+/* Three recap cards, fanned a little the way the cards sit in the reader's deck. */
+.ld-cards {
+  display: flex;
+  justify-content: center;
+  gap: 0;
+  margin-top: 22px;
+  padding: 8px 0 12px;
+}
+.ld-card {
+  flex: 0 1 46%;
+  min-width: 0;
+  border-radius: 14px;
+  overflow: hidden;
+  box-shadow: 0 18px 36px -20px rgb(20 24 20 / 0.55);
+}
+.ld-card + .ld-card {
+  margin-left: -16%;
+}
+.ld-card:nth-child(1) {
+  transform: rotate(-5deg) translateY(10px);
+}
+.ld-card:nth-child(2) {
+  position: relative;
+  z-index: 1;
+}
+.ld-card:nth-child(3) {
+  transform: rotate(5deg) translateY(10px);
+}
+@media (max-width: 960px) {
+  .ld-screen-board .ld-screen-cap,
+  .ld-screen-board .ld-shotframe,
+  .ld-screen-drafts .ld-screen-cap,
+  .ld-screen-drafts .ld-swipe,
+  .ld-screen-ask,
+  .ld-screen-capsule {
+    grid-column: 1 / -1;
+  }
+  .ld-screen-board .ld-screen-cap,
+  .ld-screen-drafts .ld-screen-cap {
+    margin-bottom: 14px;
+  }
+  .ld-screen-capsule {
+    margin-top: 40px;
+  }
+  .ld-cards {
+    max-width: 520px;
+    margin-inline: auto;
+  }
+}
+/* On a phone: the wide board scrolls sideways inside its frame at a readable size, and the drafts
+   become a row you swipe through, one and a bit on screen. */
+@media (max-width: 640px) {
+  .ld-shotframe-wide,
+  .ld-shotframe-ask {
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+  }
+  .ld-shotframe-wide .ld-shot {
+    width: 760px;
+    max-width: none;
+  }
+  .ld-shotframe-ask .ld-shot {
+    width: 600px;
+  }
+  .ld-screen-drafts .ld-swipe {
+    display: flex;
+    gap: 14px;
+    margin-inline: -18px;
+    padding: 0 18px 6px;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scroll-padding-inline: 18px;
+    overscroll-behavior-x: contain;
+  }
+  .ld-screen-drafts .ld-swipe-item {
+    flex: 0 0 80%;
+    scroll-snap-align: start;
+  }
+  .ld-swipe-hint {
+    display: block;
+    grid-column: 1 / -1;
+    margin-top: 8px;
+    color: var(--ink-2);
+    font-size: var(--fs-1);
+  }
+}
+
+/* ---------- Your agents: MCP beside an example exchange, then the design philosophy ---------- */
 .ld-ai-label {
   color: var(--ink-2);
   font-size: var(--fs-2);
@@ -940,90 +1166,6 @@ html.lenis body {
   margin-bottom: 8px;
   color: var(--ink-2);
 }
-.ld-fact-text {
-  font-family: var(--font-display);
-  font-weight: 400;
-  font-size: var(--fs-4);
-  line-height: 1.25;
-}
-.ld-fact-src {
-  margin-top: 8px;
-  color: var(--ink-2);
-}
-.ld-fact-quote {
-  margin-top: 2px;
-}
-.ld-fact-marks {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 18px;
-  margin-top: 10px;
-}
-.ld-fact-marks span {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--moss);
-  font-weight: 500;
-}
-.ld-draft-text {
-  font-size: var(--fs-3);
-  line-height: 1.6;
-}
-/* An unsupported number is underlined in rust, and the finding below says why in words. */
-.ld-flag {
-  text-decoration: underline;
-  text-decoration-color: var(--rust);
-  text-decoration-thickness: 2px;
-  text-underline-offset: 4px;
-}
-.ld-finding {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  margin-top: 12px;
-  padding-top: 12px;
-  border-top: 1px solid var(--rule);
-  color: var(--rust);
-  font-weight: 500;
-}
-.ld-finding svg {
-  flex: none;
-  margin-top: 3px;
-}
-.ld-draft-foot {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 10px;
-  margin-top: 14px;
-}
-.ld-draft-foot .ld-check-line {
-  flex-basis: 100%;
-  color: var(--ink-2);
-}
-.ld-fakebtn {
-  display: inline-flex;
-  align-items: center;
-  min-height: 34px;
-  padding: 0 12px;
-  border: 1px solid var(--edge);
-  border-radius: 3px;
-  background: var(--paper);
-  color: var(--ink);
-  font-weight: 500;
-}
-@media (max-width: 960px) {
-  .ld-ai-copy,
-  .ld-ai-mock {
-    grid-column: 1 / -1;
-  }
-  .ld-ai-mock {
-    margin-top: 36px;
-  }
-}
-
-/* ---------- Your agents: MCP beside an example exchange, then the design philosophy ---------- */
 .ld-agents-grid {
   align-items: start;
 }
@@ -1037,26 +1179,9 @@ html.lenis body {
   margin-top: 16px;
   color: var(--ink);
 }
-.ld-agents-points {
-  list-style: none;
-  margin-top: 26px;
-  border-bottom: 1px solid var(--edge);
-}
-.ld-agents-points li {
-  padding: 14px 0;
-  border-top: 1px solid var(--edge);
-}
-.ld-agents-points .ld-h4 {
-  font-family: var(--font-sans);
-  font-weight: 600;
-  font-size: var(--fs-3);
-}
-.ld-agents-points p {
-  margin-top: 2px;
-  color: var(--ink-2);
-  font-size: var(--fs-2);
-}
 .ld-agents-more {
+  margin-top: 24px;
+  border-top: 1px solid var(--edge);
   border-bottom: 1px solid var(--edge);
 }
 .ld-agents-more summary {
@@ -1211,8 +1336,8 @@ html.lenis body {
 }
 
 .ld-philo {
-  margin-top: clamp(56px, 7vw, 96px);
-  padding-top: clamp(32px, 4vw, 48px);
+  margin-top: clamp(40px, 5vw, 64px);
+  padding-top: clamp(28px, 3vw, 40px);
   border-top: 1.5px dotted var(--moss-2);
 }
 .ld-philo-title {
@@ -1227,7 +1352,7 @@ html.lenis body {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 40px;
-  margin-top: clamp(32px, 4vw, 56px);
+  margin-top: clamp(24px, 3vw, 36px);
 }
 .ld-philo-num {
   display: block;
@@ -1278,20 +1403,35 @@ html.lenis body {
   }
 }
 
-/* ---------- Features: one ruled column, the label in the margin ---------- */
-.ld-features-head {
-  margin-bottom: 28px;
+/* ---------- Features: a grid of short cards, each detail opening on request ---------- */
+/* A slim band: the heading, one line and the toggle, with the grid folded under them. */
+.ld-features {
+  border-top: 1px solid var(--edge);
+}
+.ld-features-head .ld-sub {
+  margin-top: 8px;
+}
+.ld-features .ld-more {
+  margin-top: 10px;
+}
+.ld-features .ld-index {
+  margin-top: 16px;
 }
 .ld-index {
   list-style: none;
-  border-bottom: 1px solid var(--edge);
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border-top: 1px solid var(--edge);
+  border-left: 1px solid var(--edge);
 }
 .ld-entry {
   display: grid;
-  grid-template-columns: 64px minmax(0, 5fr) minmax(0, 6fr);
-  column-gap: 28px;
-  padding: 22px 0 24px;
-  border-top: 1px solid var(--edge);
+  grid-template-columns: 44px minmax(0, 1fr);
+  column-gap: 16px;
+  align-content: start;
+  padding: 20px 20px 16px;
+  border-right: 1px solid var(--edge);
+  border-bottom: 1px solid var(--edge);
 }
 .ld-entry-icon {
   margin-top: 2px;
@@ -1302,7 +1442,8 @@ html.lenis body {
 }
 .ld-entry-short {
   margin-top: 4px;
-  color: var(--ink);
+  color: var(--ink-2);
+  font-size: var(--fs-2);
 }
 .ld-entry-tag {
   display: block;
@@ -1314,7 +1455,37 @@ html.lenis body {
   text-transform: uppercase;
 }
 .ld-entry-long {
+  grid-column: 2;
+  margin-top: 8px;
   color: var(--ink-2);
+  font-size: var(--fs-2);
+}
+.ld-entry[data-open="false"] .ld-entry-long {
+  display: none;
+}
+.ld-entry-toggle {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  margin-top: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--moss);
+  font: inherit;
+  font-size: var(--fs-2);
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: var(--edge);
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+.ld-entry-toggle:hover {
+  text-decoration-color: currentColor;
+}
+.ld-entry-toggle:focus-visible {
+  outline: 2px solid var(--moss);
+  outline-offset: 3px;
 }
 .ld-entry-link {
   color: var(--ink);
@@ -1327,18 +1498,13 @@ html.lenis body {
 .ld-entry-link:hover {
   text-decoration-color: currentColor;
 }
-/* "See all features": a quiet text control at the right edge, under the ruled list. */
-.ld-more {
-  margin-top: 16px;
-}
+/* "See all features": a quiet text control at the right edge of the band. */
 .ld-more-toggle {
   display: flex;
-  justify-content: flex-end;
   align-items: center;
   gap: 8px;
   width: fit-content;
   min-height: 44px;
-  margin-left: auto;
   color: var(--moss);
   font-weight: 600;
   text-decoration: underline;
@@ -1376,99 +1542,18 @@ html.lenis body {
 .ld-more[open] .ld-more-open {
   display: inline;
 }
-.ld-more[open] .ld-more-toggle {
-  margin-bottom: 12px;
-}
-@media (max-width: 900px) {
-  .ld-entry {
-    grid-template-columns: 56px minmax(0, 1fr);
-  }
-  .ld-entry-long {
-    grid-column: 2;
-    margin-top: 8px;
-  }
-}
-@media (max-width: 520px) {
-  .ld-entry {
-    grid-template-columns: 1fr;
-    gap: 10px;
-  }
-  .ld-entry-long {
-    grid-column: 1;
-    margin-top: 0;
-  }
-}
-/* On a phone the long paragraph opens on request (feature-entry.tsx), so the list stays short. */
-.ld-entry-toggle {
-  display: none;
-}
-@media (max-width: 640px) {
-  .ld-entry-toggle {
-    display: inline-flex;
-    align-items: center;
-    min-height: 44px;
-    margin-bottom: -10px;
-    padding: 0;
-    border: 0;
-    background: none;
-    color: var(--moss);
-    font: inherit;
-    font-size: var(--fs-2);
-    font-weight: 600;
-    text-decoration: underline;
-    text-underline-offset: 4px;
-    cursor: pointer;
-  }
-  .ld-entry[data-open="false"] .ld-entry-long {
-    display: none;
-  }
-}
 
-/* ---------- The name, and who it is for ---------- */
-.ld-aud-line {
-  margin-top: 16px;
-}
-.ld-name-grid {
-  align-items: center;
-}
-.ld-name-art {
-  grid-column: 1 / span 5;
-  justify-self: center;
-  width: 300px;
-  max-width: 100%;
-}
-.ld-name-stool {
-  max-width: 300px;
-  margin: 0 auto;
-}
-.ld-name-copy {
-  grid-column: 7 / -1;
-}
-.ld-name-copy .ld-lede {
-  margin-top: 16px;
-}
-.ld-said {
-  margin-top: 12px;
-  color: var(--ink-2);
-}
-.ld-said b {
-  color: var(--ink);
-  font-weight: 600;
-  letter-spacing: 0.06em;
-}
-@media (max-width: 900px) {
-  .ld-name-art,
-  .ld-name-copy {
-    grid-column: 1 / -1;
+@media (max-width: 960px) {
+  .ld-index {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .ld-name-art {
-    justify-self: start;
-    width: 220px;
-    margin-bottom: 20px;
+}
+@media (max-width: 600px) {
+  .ld-index {
+    grid-template-columns: minmax(0, 1fr);
   }
-  .ld-name-stool {
-    max-width: 220px;
-    margin: 0;
+  .ld-entry {
+    padding: 16px 14px 12px;
   }
 }
 
@@ -1477,20 +1562,22 @@ html.lenis body {
   align-items: start;
 }
 .ld-trust-head {
-  grid-column: 1 / span 5;
-  position: sticky;
-  top: 96px;
-  align-self: start;
+  grid-column: 1 / -1;
 }
 .ld-trust-head .ld-sub {
   margin-top: 16px;
 }
 .ld-trust-body {
-  grid-column: 7 / -1;
+  grid-column: 1 / -1;
   min-width: 0;
+  margin-top: 24px;
 }
+/* Four choices, two to a row, so the section reads across the page instead of down one column. */
 .ld-trust-list {
   list-style: none;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 48px;
   border-bottom: 1px solid var(--edge);
 }
 .ld-trust-list li {
@@ -1550,7 +1637,7 @@ html.lenis body {
   padding: 4px 0 12px;
 }
 .ld-priv-list li {
-  grid-column: 1 / -1;
+  grid-column: span 6;
   padding: 12px 0 14px;
   border-top: 1px solid var(--rule);
 }
@@ -1603,15 +1690,8 @@ html.lenis body {
   font-size: var(--fs-2);
 }
 @media (max-width: 900px) {
-  .ld-trust-head,
-  .ld-trust-body {
-    grid-column: 1 / -1;
-  }
-  .ld-trust-head {
-    position: static;
-  }
-  .ld-trust-body {
-    margin-top: 24px;
+  .ld-trust-list {
+    grid-template-columns: minmax(0, 1fr);
   }
   .ld-priv-list li {
     grid-column: 1 / -1;
@@ -1735,6 +1815,24 @@ html.lenis body {
 }
 
 /* ---------- Final call and footer ---------- */
+.ld-final-name {
+  max-width: 34em;
+  margin-top: 28px;
+  padding-top: 16px;
+  border-top: 1px solid var(--rule);
+  color: var(--ink-2);
+  font-size: var(--fs-2);
+  text-wrap: pretty;
+}
+.ld-final-name b {
+  color: var(--ink);
+  font-weight: 600;
+}
+.ld-final-say {
+  color: var(--ink);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+}
 .ld-final {
   position: relative;
   padding-top: clamp(56px, 7vw, 96px);
@@ -1826,11 +1924,11 @@ html.lenis body {
   }
   .ld-final-art {
     justify-self: start;
-    width: 220px;
-    margin-bottom: 20px;
+    width: 150px;
+    margin-bottom: 16px;
   }
   .ld-final-stool {
-    max-width: 220px;
+    max-width: 150px;
     margin: 0;
   }
   .ld-footer-grid {
@@ -1930,9 +2028,11 @@ html.lenis body {
   white-space: nowrap;
 }
 
+/* The loop fades out over a wide band at both edges, so a name leaving or entering is never seen
+   cut off hard mid-word. */
 .ld-marquee {
   overflow: hidden;
-  mask-image: linear-gradient(to right, transparent, #000 6%, #000 94%, transparent);
+  mask-image: linear-gradient(to right, transparent, #000 16%, #000 84%, transparent);
 }
 .ld-marquee-track {
   display: flex;
@@ -2013,42 +2113,6 @@ html.lenis body {
 }
 
 /* ---------- Watch the demo ---------- */
-.ld-cta-more {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px 22px;
-  margin-top: 8px;
-}
-.ld-demo-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 44px;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--ink);
-  font: inherit;
-  font-size: var(--fs-2);
-  font-weight: 600;
-  text-decoration: underline;
-  text-decoration-color: var(--edge);
-  text-underline-offset: 4px;
-  cursor: pointer;
-}
-.ld-demo-btn:hover {
-  text-decoration-color: currentColor;
-}
-.ld-demo-btn:focus-visible {
-  outline: 2px solid var(--moss);
-  outline-offset: 3px;
-}
-.ld-demo-btn svg {
-  width: 14px;
-  height: 14px;
-  fill: currentColor;
-}
 .ld-busy {
   margin-top: 14px;
   padding: 10px 14px;

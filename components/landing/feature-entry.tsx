@@ -42,15 +42,15 @@ const ICONS = {
 
 type FeatureItem = (typeof FEATURES.items)[number];
 
-// One feature row. On a phone the long paragraph waits behind a "More" button, so the list
-// stays short; everywhere else the button is hidden and the paragraph is always there.
+// One feature card: the icon, the title and its one line. The long paragraph waits behind a
+// "More about this" button at every width, so the grid stays short.
 export function Entry({ item }: { item: FeatureItem }) {
   const Icon = ICONS[item.icon as keyof typeof ICONS];
   const [open, setOpen] = useState(false);
   const id = useId();
   return (
     <li className="ld-entry" data-open={open}>
-      <Icon size={48} className="ld-entry-icon" />
+      <Icon size={40} className="ld-entry-icon" />
       <div>
         <h3 className="ld-h3 ld-entry-title">{item.title}</h3>
         <p className="ld-entry-short">{item.short}</p>

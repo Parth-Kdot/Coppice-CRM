@@ -5,9 +5,9 @@ import { WEEKLY_BRIEF_PRIVACY } from "@/lib/weekly-brief/privacy";
 // or "Later" wherever they appear. Company and people names in the examples are made up.
 
 export const NAV_LINKS = [
-  { href: "#how", label: "How it works" },
-  { href: "#ai", label: "AI drafting" },
   { href: "#agents", label: "Your agents" },
+  { href: "#app", label: "The app" },
+  { href: "#how", label: "How it works" },
   { href: "#features", label: "Features" },
   { href: "#faq", label: "FAQ" },
 ];
@@ -23,7 +23,6 @@ export const HERO = {
   backToDemo: "Back to the demo",
   // Shown under the buttons when /try could not make a demo copy.
   demoBusy: "The demo is full right now. Try again in a minute, or watch the video.",
-  exampleLabel: "Example workspace, made-up companies",
 };
 
 export const PROBLEM = {
@@ -34,35 +33,30 @@ export const PROBLEM = {
   items: [
     {
       title: "Two officers pitch the same company",
-      body: "The owner cell was empty, or a minute out of date.",
       fix: "You claim a company before you can log outreach on it. Everyone else sees who holds it and until when.",
       note: "two owners, one lead",
       sheet: { row: 12, cells: ["Dunmore Engineering", "Maya", "Dev", "sent?"] },
     },
     {
       title: "Follow-ups slip",
-      body: "Nothing in a sheet says which rows are due today.",
       fix: "Each outreach entry carries a follow-up date, 7 days out unless you change it, and the home screen lists what has come due.",
       note: "row 84, still waiting on the 20th",
       sheet: { row: 84, cells: ["Calloway Foods", "Replied", "Oct 9", "answer?"] },
     },
     {
       title: "Nobody knows which pitch works",
-      body: "Replies came back to six inboxes, and the sheet was not updated.",
-      fix: "Every entry records its channel, its date and who sent it. The Template stats page shows the reply rate for each pitch template, with the range it likely falls in.",
+      fix: "Every entry records its channel, date and sender, and Template stats shows the reply rate of each pitch.",
       note: "which email worked?",
       sheet: { row: 31, cells: ["Intro v1, v2, v3", "Replied?", "", "last edit Oct"] },
     },
     {
       title: "Duplicate rows",
-      body: "\"Midland Tool and Die\" is in row 12 and \"midland tool & die\" is in row 140.",
       fix: "Look-alike names and websites are flagged and shown together, so you see both before anything is imported.",
       note: "same company, twice",
       sheet: { row: 140, cells: ["midland tool & die", "midlandtool.com", "see row 12?", "Sofia"] },
     },
     {
       title: "History leaves with the board",
-      body: "The context lived in a senior's head and a Drive folder.",
       fix: "Notes, channels, dates and stage changes sit on each company, in a workspace that outlives its officers.",
       note: "ask Jake (Jake graduated)",
       sheet: { row: 57, cells: ["Hollis Machine", "Owner: Jake", "ask Jake", "?"] },
@@ -183,36 +177,58 @@ export const SEASONS = {
   freeChip: "Claim",
 };
 
-// The AI section: what an owner and an officer do with a packet, and what the fact check marks.
-export const AI = {
-  headline: "AI drafts that only use facts your club checked",
-  body: "An owner uploads the sponsorship packet as a PDF. Coppice lists the facts in it, each with the sentence and page it came from. Only facts an owner has verified can be used in a draft, and every draft is checked against them before you send it.",
-  steps: [
-    { title: "Read the packet", body: "A text PDF up to 3.5 MB and 40 pages. Each fact shows the quote it was read from, and whether that quote was found on the page." },
-    { title: "Verify each fact", body: "An owner verifies, edits or deletes every fact. Edits count as verified, and a fact older than a year is marked stale." },
-    { title: "Draft two emails", body: "An officer picks first email or follow-up. The AI writes two versions from verified facts only, with placeholders for names that Coppice fills in afterwards." },
-    { title: "Check the claims", body: "As you type, Coppice underlines any number your fact sheet doesn't back up, any link, and lines like \"thanks for sponsoring us before\". An AI check reads the rest." },
-  ],
-  optional: "AI is optional. An owner switches it on for the workspace and sets how many AI credits it may use in 30 days.",
-  mock: {
-    label: "Example, made-up packet and company",
-    fact: {
-      text: "The club has built and competed with 14 rovers since 2019.",
-      source: "Page 3 of Westfield-sponsor-packet.pdf",
-      quote: "Since 2019 our members have built and raced 14 rovers at regional competitions.",
-      found: "Quote found on that page",
-      verified: "Verified by Maya Chen on Oct 21",
-    },
-    draftTitle: "Draft for Dunmore Engineering",
-    draftParts: [
-      { text: "Hi Dana, I am writing for the Westfield Rocketry Club. Our members have built 14 rovers since 2019, and last spring about " },
-      { text: "1,200", mark: true },
-      { text: " people came to our showcase. We would value a 10-minute call about sponsoring this year's build." },
-    ],
-    finding: { quote: "1,200", reason: "No verified fact has this number." },
-    checkLine: "The rules check as you type. Press Check with AI for a second read against your facts.",
-    compose: ["Open in Gmail", "Open in Outlook", "Copy"],
+// The app, shown with real screenshots of the demo workspace (Northfield Motorsport, a made-up
+// club that builds an electric race car). The images live in public/landing/ and were taken from a
+// fresh copy of the demo at /try, so every company and person in them is made up.
+export const SCREENS = {
+  eyebrow: "The app",
+  headline: "What your officers actually open",
+  sub: "Screenshots from the demo workspace: Northfield Motorsport, a made-up club that builds an electric race car. Open your own copy of it, no sign-up.",
+  board: {
+    title: "The board",
+    body: "Every company in six stages, with who holds it and when it is due on the card.",
+    alt: "The Coppice board for Northfield Motorsport: companies in columns from Not contacted to Committed, each card showing a due date and who holds it.",
+    src: "/landing/board.webp",
+    width: 2200,
+    height: 1066,
   },
+  drafts: {
+    title: "Two drafts, then a fact check",
+    body: "An owner verifies the facts in your sponsorship packet. The AI drafts from those facts only, and the check marks anything they don't back up before you send it from your own inbox.",
+    optional: "AI is optional. An owner switches it on and sets a monthly limit.",
+    shots: [
+      {
+        src: "/landing/draft-1.webp",
+        width: 980,
+        height: 1790,
+        alt: "Draft 1, a gentle follow-up to Voltline Motors. Its fact check reads: nothing unsupported found.",
+      },
+      {
+        src: "/landing/draft-2.webp",
+        width: 980,
+        height: 1870,
+        alt: "Draft 2, an easier ask. Its fact check flags one line, that the team placed second at the regional race, because no verified fact mentions it.",
+      },
+    ],
+  },
+  ask: {
+    title: "Ask Coppice",
+    body: "Ask in plain words. Every row, date and count comes from your workspace, with Claim one click away.",
+    alt: "Ask Coppice answering \"Who's overdue?\": 13 companies are overdue and 4 are free to claim, listed with how late each is, who holds it, and Claim or Log outreach buttons.",
+    src: "/landing/ask.webp",
+    width: 1600,
+    height: 1218,
+  },
+  capsule: {
+    title: "The Time Capsule",
+    body: "At the end of the year, a recap counted from your own log, and a handoff the next board can read.",
+    shots: [
+      { src: "/landing/recap-busiest-month.webp", width: 720, height: 967, alt: "Recap card: the busiest month was October, with 73 outreach entries." },
+      { src: "/landing/recap-replies.webp", width: 720, height: 967, alt: "Recap card: 59% of the companies contacted this year replied, 32 of 54." },
+      { src: "/landing/recap-said-yes.webp", width: 720, height: 967, alt: "Recap card: 8 companies moved to Committed this year." },
+    ],
+  },
+  scrollHint: "Swipe to see more",
 };
 
 // Your agents: connecting Claude, ChatGPT, Cursor or another assistant over MCP, then the design
@@ -220,12 +236,7 @@ export const AI = {
 export const AGENTS = {
   eyebrow: "Connect your agents",
   headline: "Your agent gets the same doors you do.",
-  body: "Officers already work in Claude, ChatGPT and Cursor, so Coppice meets them there. Its MCP server gives an assistant 54 tools, everything an officer can do: claim a company, log the email you just sent, set the follow-up, read the queue, build the handoff.",
-  points: [
-    { title: "Same rules as a person", body: "An assistant claims before it logs, and a company someone else holds stays blocked for it too." },
-    { title: "Marked and listed", body: "Its changes carry a via assistant stamp, and Settings lists each one with the assistant and the person it worked for." },
-    { title: "Off until an owner says so", body: "An owner switches assistants on for the workspace. Each member picks read only, or read and change as them." },
-  ],
+  body: "Coppice has an MCP server, so Claude, ChatGPT, Cursor or another assistant can do what an officer does: claim a company, log the email you just sent, set the follow-up, read the queue.",
   link: { href: "/agent", label: "See agent mode", hint: "The page your agent reads: every tool in plain text." },
   more: {
     summary: "How it stays light on your agent",
@@ -237,15 +248,15 @@ export const AGENTS = {
     ],
   },
   mock: {
-    label: "Example, made-up company",
+    label: "Example from the Northfield Motorsport demo",
     assistant: "Claude",
-    ask: "I just emailed Dunmore Engineering about the race car. Log it and remind me in a week.",
+    ask: "I just emailed Voltline Motors about a panel on the race car. Log it and remind me in a week.",
     calls: [
-      { tool: "claim_company", detail: "Dunmore Engineering" },
+      { tool: "claim_company", detail: "Voltline Motors" },
       { tool: "log_outreach", detail: "Email, follow up in 7 days" },
     ],
-    reply: "Done. You hold Dunmore Engineering for 14 days, and it comes back to your queue in a week.",
-    row: { name: "Dunmore Engineering", stage: "Contacted", via: "via assistant" },
+    reply: "Done. You hold Voltline Motors for 14 days, and it comes back to your queue in a week.",
+    row: { name: "Voltline Motors", stage: "Contacted", via: "via assistant" },
   },
 };
 
@@ -255,27 +266,25 @@ export const PHILOSOPHY = {
   tenets: [
     {
       line: "Every door a person has, an agent has too.",
-      body: "Whatever an officer can do in the app, their assistant can do over MCP, under the same claim rules. Members, roles and the AI budget stay with people.",
+      body: "Whatever an officer can do in the app, their assistant can do over MCP, under the same claim rules. Its changes are stamped via assistant and listed in Settings. Members, roles and the AI budget stay with people.",
     },
     {
       line: "The model writes the words. Code writes the facts.",
-      body: "In Ask Coppice, the Monday brief and the stats explainer, every count, date and company on screen is read from your workspace. The AI only writes the sentence around them.",
+      body: "In Ask Coppice, the Monday brief and the stats explainer, every count, date and company is read from your workspace. The AI only writes the sentence around them.",
     },
     {
       line: "AI proposes. A person commits.",
-      body: "Drafts open in your own mail, and suggestions wait as cards for your yes. Coppice never sends an email, and AI stays off until an owner switches it on.",
+      body: "Drafts open in your own mail, and suggestions wait as cards for your yes. Coppice never sends an email. AI and assistants stay off until an owner switches them on, and each member picks read only or read and change.",
     },
   ],
 };
 
 export const FEATURES = {
-  headline: "What's in the app",
-  // The ones shown before "See all features", in this order, by icon key. The rest follow when the
-  // list is opened, in the order below.
-  featured: ["claim", "queue", "log", "import", "draft", "board"],
+  headline: "Everything in the app",
+  sub: "Claims, the queue and the board, plus Smart import, research briefs, Prospect Scout, the Monday brief and the rest, each with the detail of how it works.",
   seeAll: "See all features",
   seeFewer: "Show fewer",
-  // On a phone each feature's long paragraph opens on request.
+  // Each feature's long paragraph opens on request.
   moreDetail: "More about this",
   lessDetail: "Less",
   items: [
@@ -383,14 +392,10 @@ export const FEATURES = {
   ],
 };
 
-export const AUDIENCE = {
-  body: "Built for student clubs. Hackathon teams and volunteer boards use it the same way.",
-};
-
+// The name, told in two lines beside the final call's stool.
 export const NAME = {
-  headline: "Why it's called Coppice",
   pronunciation: "KOP-iss",
-  paragraph: "Coppicing is an old woodland practice. A woodcutter cuts a tree down to its stump, and new stems grow from the same roots. A club board works the same way: it graduates every year, and the next one grows from what the last one kept.",
+  paragraph: "Coppicing is an old woodland practice: cut a tree to its stump and new stems grow from the same roots. A club board graduates every year, and the next one grows from what the last one kept.",
 };
 
 export const TRUST = {
@@ -439,9 +444,9 @@ export const START = {
   note: "You need a Google account and last year's sheet, if you have one.",
   steps: [
     { title: "Sign in with Google", body: "One click, with no new password to remember." },
-    { title: "Create your workspace, or join your chair's", body: "A chair names the workspace and becomes its Owner. Officers sign in with the email address they were invited by and press Join." },
-    { title: "Invite your officers and set your claim window", body: "Owners invite officers by email address and set the claim window, 1 to 60 days, 14 by default. Coppice never sends email, so Settings gives you an invite message to copy and send yourself." },
-    { title: "Import your sheet and start claiming", body: "Upload last year's CSV, review any duplicate groups, then press Claim on the first company you plan to contact." },
+    { title: "Create your workspace, or join your chair's", body: "The chair who creates it becomes its Owner. Invited officers sign in and press Join." },
+    { title: "Invite officers and set the claim window", body: "1 to 60 days, 14 by default. Coppice never sends email, so Settings gives you an invite message to send yourself." },
+    { title: "Import your sheet and start claiming", body: "Upload last year's CSV, sort out any look-alikes, then claim the first company you plan to contact." },
   ],
 };
 
@@ -493,7 +498,6 @@ export const FOOTER = {
   contact: "Contact",
   agentMode: "For AI agents",
   builder: "We built Coppice after running sponsorship outreach out of a shared sheet.",
-  disclaimer: "Coppice is independent and is not affiliated with or endorsed by any university.",
   copyright: "© 2026 Coppice",
 };
 
@@ -512,12 +516,14 @@ export const PROOF = {
   schools: ["Purdue University", "University of Michigan", "University of Waterloo", "Vanderbilt University", "Carnegie Mellon University", "New York University", "University of Toronto"],
 } as const;
 
-/* The launch video behind the hero's video button. To ship a new cut, replace the
-   file at public/video/coppice-launch.mp4 (and the poster) and keep these paths. */
+/* The launch video behind the hero's poster. To ship a new cut, replace the file at
+   public/video/coppice-launch.mp4 and keep this path. The poster is a still of the demo workspace's
+   queue (public/landing/video-poster.webp), so the first thing a visitor sees is made-up data. */
 export const DEMO = {
-  label: "Watch the 77-second video",
+  label: "Watch Coppice in action",
+  length: "77 seconds",
   title: "Coppice in 77 seconds",
   close: "Close",
   src: "/video/coppice-launch.mp4",
-  poster: "/video/coppice-launch-poster.jpg",
+  poster: "/landing/video-poster.webp",
 } as const;
