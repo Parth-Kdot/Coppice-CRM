@@ -2,34 +2,7 @@
 
 import Link from "next/link";
 import { useId, useState, type ReactNode } from "react";
-import { SHOOTS_FIVE, Stool } from "../brand/stool";
-import { AUDIENCE, NAME, TRUST } from "./copy";
-
-// The name: the old woodland practice beside the engraved stool, then who it is for in one line.
-// Nothing here scrubs or loops.
-export function WhoAndName() {
-  return (
-    <section id="name" className="ld-sec ld-who" aria-labelledby="name-title">
-      <div className="ld-wrap">
-        <div className="ld-grid ld-name-grid">
-          <div className="ld-name-art">
-            <Stool shoots={SHOOTS_FIVE} title="An engraved coppice stool: a cut stump with five shoots rising from its rim" className="ld-stool ld-name-stool" />
-          </div>
-          <div className="ld-name-copy">
-            <h2 id="name-title" className="ld-h2">
-              {NAME.headline}
-            </h2>
-            <p className="ld-lede">{NAME.paragraph}</p>
-            <p className="ld-sub ld-aud-line">{AUDIENCE.body}</p>
-            <p className="ld-said">
-              Coppice is said <b>{NAME.pronunciation}</b>. The first syllable sounds like &ldquo;cop.&rdquo;
-            </p>
-          </div>
-        </div>
-      </div>
-    </section>
-  );
-}
+import { TRUST } from "./copy";
 
 // A closed accordion in the trust section. The panel is inert while closed, so nothing in it can take focus.
 function Accordion({ title, note, children }: { title: string; note?: string; children: ReactNode }) {
@@ -57,8 +30,8 @@ function Accordion({ title, note, children }: { title: string; note?: string; ch
   );
 }
 
-// Trust: four choices the team made, with the privacy notes under them in the same column. The
-// notes open on request so the section stays short. A body may hold blank lines, which become
+// Trust: the heading across the top, the four choices the team made two to a row under it, and
+// the privacy notes under them. The notes open on request so the section stays short. A body may hold blank lines, which become
 // separate paragraphs.
 export function Trust() {
   return (

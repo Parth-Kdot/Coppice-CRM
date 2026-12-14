@@ -6,10 +6,11 @@ import { AGENT_ICON_PATHS } from "./agent-icons";
 import { AGENTS, PHILOSOPHY } from "./copy";
 import { useReveal } from "./reveal";
 
-// Your agents: connecting an AI assistant over MCP, told beside a made-up exchange (one request,
-// the two tool calls it makes, and the row it leaves in the queue). A folded "How it stays light"
+// Your agents: connecting an AI assistant over MCP, told beside an exchange set in the made-up
+// demo workspace (one request, the two tool calls it makes, and the row it leaves in the queue). A folded "How it stays light"
 // part covers agent mode, Code Mode, skills and paging for readers who care about context size.
-// The section closes on the design philosophy from the launch talk, three numbered tenets.
+// The section closes on the design philosophy from the launch talk, three numbered tenets that
+// also carry the rules an assistant works under.
 // Nothing here is a live control; the example lines appear one after another once scrolled to,
 // and are simply there under reduced motion or without script.
 export function AgentsSection() {
@@ -25,14 +26,6 @@ export function AgentsSection() {
             {AGENTS.headline}
           </h2>
           <p className="ld-sub">{AGENTS.body}</p>
-          <ul className="ld-agents-points">
-            {AGENTS.points.map((point) => (
-              <li key={point.title}>
-                <h3 className="ld-h4">{point.title}</h3>
-                <p>{point.body}</p>
-              </li>
-            ))}
-          </ul>
           <details className="ld-agents-more">
             <summary>
               <span>{AGENTS.more.summary}</span>

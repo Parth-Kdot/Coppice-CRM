@@ -6,9 +6,10 @@ import { PROBLEM } from "./copy";
 import { MOTION_OK, setupGsap } from "./motion";
 import { useReveal } from "./reveal";
 
-// The problem, as one mock spreadsheet. As each of the five problems scrolls into view its row is
-// struck through in rust ink (a line drawn left to right), and what Coppice does about it is
-// written under the title. Without script or with reduced motion every row is already struck.
+// The problem, as one mock spreadsheet: the heading across the top, then the five problems as
+// cells of the sheet, two to a row on a wide screen. As each scrolls into view its row is struck
+// through in rust ink (a line drawn left to right), and what Coppice does about it is written under
+// the title. The sixth cell says the old sheet can come along as it is. Without script or with reduced motion every row is already struck.
 export function Problem() {
   const root = useRef<HTMLElement>(null);
   useReveal(root);
@@ -39,43 +40,46 @@ export function Problem() {
 
   return (
     <section ref={root} id="problem" className="ld-sec ld-problem" aria-labelledby="problem-title">
-      <div className="ld-wrap ld-grid ld-problem-grid">
+      <div className="ld-wrap">
         <header className="ld-problem-head">
           <h2 id="problem-title" className="ld-h2">
             {PROBLEM.headline}
           </h2>
           <p className="ld-sub">{PROBLEM.subhead}</p>
-          <p className="ld-problem-closing">{PROBLEM.closing}</p>
         </header>
 
-        <div className="ld-sheetfile ld-reveal" role="list">
+        <div className="ld-sheetfile ld-reveal">
           <p className="ld-sheetfile-name" aria-hidden="true">
             {PROBLEM.fileName}
           </p>
-          {PROBLEM.items.map((item, i) => (
-            <div key={item.title} className="ld-prob" role="listitem">
-              <div className="ld-sheet-row" aria-hidden="true">
-                <span className="ld-sheet-num">{item.sheet.row}</span>
-                {item.sheet.cells.map((cell, k) => (
-                  <span key={k} className="ld-sheet-cell">
-                    {cell}
-                  </span>
-                ))}
-                <span className="ld-strike" />
-              </div>
-              <div className="ld-prob-title">
-                <h3 className="ld-h3">
-                  {i + 1}. {item.title}
-                </h3>
-                <p className="ld-prob-note">{item.note}</p>
-              </div>
-              <p className="ld-prob-body">{item.body}</p>
-              <p className="ld-prob-fix">
-                <CheckIcon size={18} />
-                <span>{item.fix}</span>
-              </p>
-            </div>
-          ))}
+          <ol className="ld-probs">
+            {PROBLEM.items.map((item, i) => (
+              <li key={item.title} className="ld-prob">
+                <div className="ld-sheet-row" aria-hidden="true">
+                  <span className="ld-sheet-num">{item.sheet.row}</span>
+                  {item.sheet.cells.map((cell, k) => (
+                    <span key={k} className="ld-sheet-cell">
+                      {cell}
+                    </span>
+                  ))}
+                  <span className="ld-strike" />
+                </div>
+                <div className="ld-prob-title">
+                  <h3 className="ld-h3">
+                    {i + 1}. {item.title}
+                  </h3>
+                  <p className="ld-prob-note">{item.note}</p>
+                </div>
+                <p className="ld-prob-fix">
+                  <CheckIcon size={18} />
+                  <span>{item.fix}</span>
+                </p>
+              </li>
+            ))}
+            <li className="ld-prob ld-prob-closing">
+              <p>{PROBLEM.closing}</p>
+            </li>
+          </ol>
         </div>
       </div>
     </section>

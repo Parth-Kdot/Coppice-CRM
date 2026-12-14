@@ -3,14 +3,15 @@
 import Link from "next/link";
 import { useEffect, useRef } from "react";
 import { SHOOTS_MANY, Stool } from "../brand/stool";
-import { FINAL, HERO } from "./copy";
+import { FINAL, HERO, NAME } from "./copy";
 import { SiteFooter } from "./footer";
 import type { Visitor } from "./landing";
 import { MOTION_OK, setupGsap } from "./motion";
 
 // The final call to action. When the stool scrolls into view its shoots draw once, one after
 // another, and the leaves open along them. Nothing repeats. With reduced motion (or without script)
-// the finished stool is simply there. The footer carries the one line about who built this.
+// the finished stool is simply there. Under the buttons, the name in two lines: the stool is what a
+// coppiced tree looks like. The footer carries the one line about who built this.
 export function Final({ visitor }: { visitor: Visitor }) {
   const root = useRef<HTMLElement>(null);
   const stool = useRef<SVGSVGElement>(null);
@@ -78,6 +79,9 @@ export function Final({ visitor }: { visitor: Visitor }) {
               </>
             )}
           </div>
+          <p className="ld-final-name">
+            <b>Coppice</b> (said <span className="ld-final-say">{NAME.pronunciation}</span>). {NAME.paragraph}
+          </p>
         </div>
       </div>
 
