@@ -1,4 +1,5 @@
 import type { z } from "zod";
+import type { Stage } from "@/generated/prisma/client";
 import { previewImport, runImport, type CheckedRow, type ImportPreview } from "@/lib/csv";
 import { DEMO_REFUSAL, isDemoWorkspace } from "@/lib/demo/create";
 import { MCP_IMPORT_SEEN_MAX_BYTES, type mcpPreviewImportSchema, type mcpRunImportSchema } from "@/lib/validation";
@@ -34,6 +35,14 @@ const existingOut = (c: { id: string; name: string; website: string | null; arch
   archived: c.archived,
 });
 
+function rowsByStage(preview: ImportPreview): Partial<Record<Stage, number>> {
+  const counts = { ...preview.stageCounts };
+  const staged = Object.entries(counts).reduce((n, [stage, count]) => n + (stage === "NOT_CONTACTED" ? 0 : (count ?? 0)), 0);
+  const notContacted = preview.names.length - staged;
+  if (notContacted > 0) counts.NOT_CONTACTED = notContacted;
+  return counts;
+}
+
 export function previewAnswer(preview: ImportPreview): ToolResult {
   const errors = cap(preview.errors);
   const warnings = cap(preview.warnings);
@@ -59,7 +68,9 @@ export function previewAnswer(preview: ImportPreview): ToolResult {
     // The stage column's values (lower case, as stageValues takes them), with code's mapping.
     // Show these to the person; null means the rows stay at NOT_CONTACTED.
     statuses: preview.statuses.map((v) => ({ value: untrusted(v.key), rows: v.count, stage: v.stage })),
-    rowsByStage: preview.stageCounts,
+    // Every importable row, by the stage it would land in. Rows with no stage value (a blank
+    // status cell, or no stage column) land in NOT_CONTACTED, so they are counted there too.
+    rowsByStage: rowsByStage(preview),
     rowCount: preview.rowCount,
     importableRows: preview.names.length,
     rowsWithProblems: preview.errors.length,

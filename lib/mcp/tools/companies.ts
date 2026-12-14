@@ -9,8 +9,8 @@ import { filterClauses } from "@/lib/copilot/query";
 import { dayString } from "@/lib/dates";
 import { withTenant } from "@/lib/db";
 import { recentDrafts } from "@/lib/drafts";
-import { notFoundMessage } from "@/lib/messages";
-import { getQueue, type QueueRow } from "@/lib/queue";
+import { COMPANY_ARCHIVED, notFoundMessage } from "@/lib/messages";
+import { getNeedsOwner, getQueue, type QueueRow } from "@/lib/queue";
 import { latestBrief } from "@/lib/research/brief";
 import { STAGE_LABELS, TERMINAL_STAGES } from "@/lib/stages";
 import { PREVIOUS_VERSION_MS } from "@/lib/previous-versions";
@@ -38,6 +38,8 @@ import {
 } from "@/lib/validation";
 import {
   BAD_CURSOR,
+  CLIENT_KEY_REUSED,
+  followUpFields,
   claimInfo,
   confirmNeeded,
   confirmNeededLater,
@@ -133,7 +135,7 @@ export async function listCompanies(principal: McpPrincipal, args: z.infer<typeo
       website: untrusted(c.website),
       stage: c.stage,
       archived: c.archivedAt !== null,
-      nextFollowUpAt: iso(c.nextFollowUpAt),
+      ...followUpFields(c.nextFollowUpAt),
       claim: claimInfo(c, now, member.userId),
     })),
     ...moreFields(rows.length > MCP_LIST_LIMIT, offset, MCP_LIST_LIMIT, "Search with query or add filters to narrow it down."),
@@ -165,7 +167,7 @@ export async function getCompany(principal: McpPrincipal, args: z.infer<typeof m
       archived: c.archivedAt !== null,
       archivedAt: iso(c.archivedAt),
       lastContactedAt: iso(c.lastContactedAt),
-      nextFollowUpAt: iso(c.nextFollowUpAt),
+      ...followUpFields(c.nextFollowUpAt),
       claim: claimInfo(c, now, member.userId),
       claimedVia: live ? c.claimedVia : null,
     },
@@ -255,18 +257,30 @@ export async function getFollowUpQueue(principal: McpPrincipal, args: z.infer<ty
   const row = (c: QueueRow) => ({
     id: c.id,
     name: untrusted(c.name),
-    nextFollowUpAt: iso(c.nextFollowUpAt),
+    stage: c.stage,
+    ...followUpFields(c.nextFollowUpAt),
     claim: claimInfo(c, queue.now, member.userId),
     lastNote: untrusted(c.lastNote),
   });
   const more = offset + queue.due.length < queue.dueCount || (queue.never !== null && offset + queue.never.length < queue.neverCount);
+  // Replied or In conversation companies that nobody holds and that aren't due yet: the home
+  // screen's "Needs an owner". Only on the first page; the first MCP_LIST_LIMIT of them.
+  const needsOwner = offset === 0 && !args.onlyMine ? await getNeedsOwner(member, queue.now, MCP_LIST_LIMIT) : null;
   return ok({
     now: iso(queue.now),
+    today: dayString(queue.now),
     due: queue.due.map(row),
     dueCount: queue.dueCount,
     neverContacted: queue.never?.map(row),
     neverContactedCount: queue.neverCount,
     yoursNotDue: queue.yoursNotDue,
+    ...(needsOwner
+      ? {
+          needsAnOwner: needsOwner.rows.map((c) => ({ id: c.id, name: untrusted(c.name), stage: c.stage, ...followUpFields(c.nextFollowUpAt) })),
+          needsAnOwnerCount: needsOwner.count,
+          needsAnOwnerNote: "Replied or In conversation companies nobody holds and that aren't due yet. Someone should claim them so the conversation isn't dropped.",
+        }
+      : {}),
     ...moreFields(more, offset, MCP_LIST_LIMIT, "Both lists move on together."),
   });
 }
@@ -290,7 +304,7 @@ export async function listMyClaims(principal: McpPrincipal, args: z.infer<typeof
   return ok({
     claims: rows
       .slice(0, MCP_LIST_LIMIT)
-      .map((c) => ({ id: c.id, name: untrusted(c.name), stage: c.stage, heldUntil: iso(c.claimExpiresAt), nextFollowUpAt: iso(c.nextFollowUpAt) })),
+      .map((c) => ({ id: c.id, name: untrusted(c.name), stage: c.stage, heldUntil: iso(c.claimExpiresAt), ...followUpFields(c.nextFollowUpAt) })),
     ...moreFields(rows.length > MCP_LIST_LIMIT, offset, MCP_LIST_LIMIT, "Claims are listed by company name."),
   });
 }
@@ -301,6 +315,14 @@ export async function claimCompanyTool(principal: McpPrincipal, args: z.infer<ty
   const gate = await openWorkspace(principal, args.workspaceId, "action");
   if (gate.refused) return gate.refused;
   const result = await claimCompany(gate.member, args.companyId, "ASSISTANT");
+  // lib/claims.ts answers "Company not found." for an archived company too; an assistant can do
+  // something about an archived one, so say which it is.
+  if (!result.ok && result.error === notFoundMessage("Company")) {
+    const archived = await withTenant(gate.member, (tx) =>
+      tx.company.findFirst({ where: { id: args.companyId, workspaceId: gate.member.workspaceId, archivedAt: { not: null } }, select: { id: true } }),
+    );
+    if (archived) return refusedBy(COMPANY_ARCHIVED);
+  }
   return fromResult(result, async (data) => {
     await recordActivity(principal, gate.member, { tool: "claim_company", action: "claimed", companyId: args.companyId });
     return ok({ claimed: true, heldUntil: iso(data.claimExpiresAt) });
@@ -314,8 +336,16 @@ export async function logOutreachTool(principal: McpPrincipal, args: z.infer<typ
   // A retry with the same clientKey is answered with the entry already logged and writes nothing,
   // so it leaves no second activity row either. Looked up before the call to tell the two apart.
   const replay = args.clientKey
-    ? await withTenant(member, (tx) => tx.outreach.findFirst({ where: { workspaceId: member.workspaceId, clientKey: args.clientKey }, select: { id: true } }))
+    ? await withTenant(member, (tx) =>
+        tx.outreach.findFirst({
+          where: { workspaceId: member.workspaceId, clientKey: args.clientKey },
+          select: { id: true, companyId: true, channel: true, sentAt: true, company: { select: { nextFollowUpAt: true } } },
+        }),
+      )
     : null;
+  // A key belongs to one entry. Reused on another company it is a mistake in the assistant, not a
+  // missing company, so say that instead of the "Company not found." lib/claims.ts would give.
+  if (replay && replay.companyId !== args.companyId) return fail(CLIENT_KEY_REUSED);
   const result = await logOutreach(member, args.companyId, {
     channel: args.channel,
     note: args.note || null,
@@ -326,7 +356,20 @@ export async function logOutreachTool(principal: McpPrincipal, args: z.infer<typ
   });
   if (!result.ok) return refusedBy(result.error);
   if (!replay) await recordActivity(principal, member, { tool: "log_outreach", action: "logged", companyId: args.companyId });
-  return ok({ logged: true, outreachId: result.data.outreachId, followUpOn: args.followUpOn, ...(replay ? { replayed: true } : {}) });
+  // A replay saved nothing, so it answers with the entry that was saved the first time and the
+  // company's follow-up date as it stands, never with this call's arguments.
+  if (replay) {
+    return ok({
+      logged: true,
+      outreachId: replay.id,
+      replayed: true,
+      note: "This clientKey was already logged, so nothing new was saved. These are the saved values.",
+      channel: replay.channel,
+      sentAt: iso(replay.sentAt),
+      ...followUpFields(replay.company.nextFollowUpAt),
+    });
+  }
+  return ok({ logged: true, outreachId: result.data.outreachId, followUpOn: args.followUpOn });
 }
 
 export async function changeStageTool(principal: McpPrincipal, args: z.infer<typeof mcpChangeStageSchema>): Promise<ToolResult> {
@@ -481,10 +524,20 @@ export async function setCompanyArchivedTool(principal: McpPrincipal, args: z.in
   if (found.refused) return found.refused;
   // Already where the person wants it: nothing changes, so nothing is logged.
   if ((found.company.archivedAt !== null) === args.archived) return ok({ archived: args.archived, changed: false });
+  // An owner may archive a company someone else holds; that clears their claim, so say whose.
+  const { claimedById, claimExpiresAt } = found.company;
+  const clears =
+    args.archived && claimedById && claimedById !== member.userId && claimExpiresAt && claimExpiresAt > (await dbNow())
+      ? await withTenant(member, (tx) => tx.user.findFirst({ where: { id: claimedById }, select: { name: true } }))
+      : null;
   const result = args.archived ? await archiveCompany(member, args.companyId) : await unarchiveCompany(member, args.companyId);
   return fromResult(result, async () => {
     await recordActivity(principal, member, { tool: "set_company_archived", action: args.archived ? "archived" : "unarchived", companyId: args.companyId });
-    return ok({ archived: args.archived, changed: true });
+    return ok({
+      archived: args.archived,
+      changed: true,
+      ...(clears ? { clearedClaimOf: untrusted(clears.name), note: "Archiving cleared this member's live claim. Coppice does not tell them; let the person know." } : {}),
+    });
   });
 }
 
@@ -570,6 +623,6 @@ export async function setFollowUpTool(principal: McpPrincipal, args: z.infer<typ
   const result = await setFollowUp(member, args.companyId, args.followUpOn, "ASSISTANT");
   return fromResult(result, async (data) => {
     await recordActivity(principal, member, { tool: "set_follow_up", action: "follow_up_set", companyId: args.companyId });
-    return ok({ followUpOn: args.followUpOn, nextFollowUpAt: iso(data.nextFollowUpAt) });
+    return ok({ followUpOn: args.followUpOn, ...followUpFields(data.nextFollowUpAt) });
   });
 }

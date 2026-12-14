@@ -31,6 +31,7 @@ export const NOTE_CHARS = 200;
 const ROW = {
   id: true,
   name: true,
+  stage: true,
   nextFollowUpAt: true,
   // Read only, for the claim badge; liveness is decided against `now` by claimState().
   claimedById: true,
@@ -97,6 +98,23 @@ const needsOwnerWhere = (tenant: Tenant, now: Date): Prisma.CompanyWhereInput =>
     { OR: [{ nextFollowUpAt: null }, { nextFollowUpAt: { gt: now } }] },
   ],
 });
+
+// The same "Needs an owner" list for assistants (get_follow_up_queue), which have no home screen.
+export async function getNeedsOwner(tenant: Tenant, now: Date, take: number): Promise<{ count: number; rows: NotDueRow[] }> {
+  return withTenant(tenant, async (tx) => {
+    const count = await tx.company.count({ where: needsOwnerWhere(tenant, now) });
+    const rows =
+      count > 0
+        ? await tx.company.findMany({
+            where: needsOwnerWhere(tenant, now),
+            select: { id: true, name: true, stage: true, nextFollowUpAt: true },
+            orderBy: [{ nextFollowUpAt: { sort: "asc", nulls: "last" } }, { name: "asc" }, { id: "asc" }],
+            take,
+          })
+        : [];
+    return { count, rows };
+  });
+}
 
 export type QueueGroup = { rows: QueueRow[]; count: number };
 // A company you hold that is not due yet, for the short list under Yours.

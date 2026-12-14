@@ -383,6 +383,13 @@ describe("get_handoff", () => {
     expect(data.handoff.calendar).toBeUndefined();
     expect(data.playbook).toBeUndefined();
     expect(data.recap.you).toBeDefined();
+    // Publishing shows members the playbook, as the Time Capsule page does, and each card says where
+    // its company stands now, beside the stage it had when the card was made.
+    expect(data.handoff.playbook).toMatchObject({ year: expect.anything(), byTouch: expect.any(Array) });
+    const atlasNow = await withTenant(OWNER, (tx) => tx.company.findUniqueOrThrow({ where: { id: "co-atlas" }, select: { stage: true } }));
+    expect(card.currentStage).toBe(atlasNow.stage);
+    expect(card).toHaveProperty("nextFollowUpOn");
+    expect(data.handoff.cardsNote).toMatch(/currentStage is where it is now/);
   });
 
   it("refuses a cursor that does not parse", async () => {

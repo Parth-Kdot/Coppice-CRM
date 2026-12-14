@@ -12,13 +12,18 @@ import { confirmNeededLater, fromResult, iso, ok, openWorkspace, recordActivity,
 // startExperiment. They work with AI off.
 
 // A count of sends and replies with its likely range, as plain numbers.
+const round4 = (n: number) => Math.round(n * 10_000) / 10_000;
+const roundRange = <T extends object>(range: T): T =>
+  Object.fromEntries(Object.entries(range).map(([k, v]) => [k, typeof v === "number" ? round4(v) : v])) as T;
+
 export const ratedOut = (stat: Rated) => ({
   sent: stat.sent,
   counted: stat.counted,
   replies: stat.replies,
   stillMaturing: stat.maturing,
   replyRate: stat.rate,
-  likelyRange: stat.interval,
+  // Rounded to four places, so floating-point noise (5.55e-17) reads as the 0 it is.
+  likelyRange: stat.interval ? roundRange(stat.interval) : stat.interval,
   status: stat.status,
 });
 

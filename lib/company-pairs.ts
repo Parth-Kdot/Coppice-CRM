@@ -21,7 +21,20 @@ export const DUPLICATE_PAIR_LIMIT = 50;
 // when only one has it, else the older one).
 export type ReviewPair = DuplicatePair & { keepId: string };
 
-type Candidate = { id: string; name: string; website: string | null; nameKey: string; domainKey: string | null };
+type Candidate = {
+  id: string;
+  name: string;
+  website: string | null;
+  nameKey: string;
+  domainKey: string | null;
+  stage: string;
+  lastContactedAt: Date | null;
+  claimedBy: { id: string } | null;
+};
+
+// A company someone has worked (contacted, moved on from Not contacted, or claimed) holds history
+// and maybe a live claim, so it is kept over an untouched look-alike: archiving it would hide that work.
+const worked = (c: Candidate) => c.stage !== "NOT_CONTACTED" || c.lastContactedAt !== null || c.claimedBy !== null;
 
 // Only companies that share a name key or a website key with another active company can be in a
 // pair, so read those (two GROUP BYs, then the members) instead of every company in the workspace.
@@ -36,7 +49,7 @@ async function lookAlikeGroups(tx: Tx, workspaceId: string): Promise<Candidate[]
   const siteKeys = new Set(sites.map((g) => g.domainKey as string));
   const companies = await tx.company.findMany({
     where: { ...active, OR: [{ nameKey: { in: [...nameKeys] } }, { domainKey: { in: [...siteKeys] } }] },
-    select: { id: true, name: true, website: true, nameKey: true, domainKey: true },
+    select: { id: true, name: true, website: true, nameKey: true, domainKey: true, stage: true, lastContactedAt: true, claimedBy: { select: { id: true } } },
     orderBy: { createdAt: "asc" },
   });
   const groups = new Map<string, Candidate[]>();
@@ -72,8 +85,11 @@ function collectPairs(groups: Candidate[][], separate: Set<string>, limit: numbe
         const [a, b] = aId === group[i].id ? [group[i], group[j]] : [group[j], group[i]];
         const reasons = matchReasons(a, b);
         const view = (c: Candidate) => ({ id: c.id, name: c.name, website: c.website, archived: false, matchedOn: reasons });
-        // group[i] is the older one (the group is oldest first).
-        const keep = !group[i].website && group[j].website ? group[j] : group[i];
+        // group[i] is the older one (the group is oldest first). The worked one wins, then the one
+        // with a website, then the older one.
+        const [older, newer] = [group[i], group[j]];
+        const keep =
+          worked(older) !== worked(newer) ? (worked(newer) ? newer : older) : !older.website && newer.website ? newer : older;
         pairs.set(id, { a: view(a), b: view(b), matchedOn: reasons, keepId: keep.id });
         if (pairs.size >= limit) return [...pairs.values()];
       }

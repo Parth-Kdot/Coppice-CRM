@@ -233,6 +233,25 @@ export function emailDomainTypo(email: string | null | undefined, website: strin
   return editDistance(domain, site) <= 2 ? site : null;
 }
 
+// The big free-mail domains, and endings that are almost always a slip of the keyboard.
+const FREE_MAIL = ["gmail.com", "googlemail.com", "yahoo.com", "outlook.com", "hotmail.com", "live.com", "icloud.com", "aol.com", "protonmail.com", "proton.me"];
+// Real providers a letter or two from one above, never flagged.
+const REAL_NEIGHBOURS = ["mail.com", "gmx.com", "ymail.com", "email.com", "me.com", "msn.com", "yahoo.ca", "outlook.ca", "hotmail.ca", "live.ca"];
+const TLD_SLIPS: Record<string, string> = { con: "com", cmo: "com", ocm: "com", comm: "com", om: "com", cm: "com", ogr: "org", ed: "edu", eud: "edu" };
+
+// Whether an email's domain looks like a typo of a free-mail domain ("gmial.com") or ends in a
+// slipped ".con". Returns the likely domain, or null. Only a warning; the address is saved as typed.
+export function freeMailTypo(email: string | null | undefined): string | null {
+  const domain = email?.trim().toLowerCase().split("@")[1]?.replace(/\.$/, "");
+  if (!domain) return null;
+  const dot = domain.lastIndexOf(".");
+  const tld = dot > 0 ? domain.slice(dot + 1) : "";
+  if (TLD_SLIPS[tld]) return `${domain.slice(0, dot)}.${TLD_SLIPS[tld]}`;
+  if (FREE_MAIL.includes(domain) || REAL_NEIGHBOURS.includes(domain)) return null;
+  const near = FREE_MAIL.find((free) => editDistance(domain, free) <= (free.length > 8 ? 2 : 1));
+  return near ?? null;
+}
+
 function editDistance(a: string, b: string): number {
   if (Math.abs(a.length - b.length) > 2) return 3;
   let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
