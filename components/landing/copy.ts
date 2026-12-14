@@ -200,13 +200,13 @@ export const SCREENS = {
       {
         src: "/landing/draft-1.webp",
         width: 980,
-        height: 1790,
+        height: 1788,
         alt: "Draft 1, a gentle follow-up to Voltline Motors. Its fact check reads: nothing unsupported found.",
       },
       {
         src: "/landing/draft-2.webp",
         width: 980,
-        height: 1870,
+        height: 1772,
         alt: "Draft 2, an easier ask. Its fact check flags one line, that the team placed second at the regional race, because no verified fact mentions it.",
       },
     ],
@@ -214,7 +214,7 @@ export const SCREENS = {
   ask: {
     title: "Ask Coppice",
     body: "Ask in plain words. Every row, date and count comes from your workspace, with Claim one click away.",
-    alt: "Ask Coppice answering \"Who's overdue?\": 13 companies are overdue and 4 are free to claim, listed with how late each is, who holds it, and Claim or Log outreach buttons.",
+    alt: "Ask Coppice answering \"Who's overdue?\": 10 companies are overdue and 3 are free to claim, listed with how late each is, who holds it, and Claim or Log outreach buttons.",
     src: "/landing/ask.webp",
     width: 1600,
     height: 1218,
@@ -224,8 +224,8 @@ export const SCREENS = {
     body: "At the end of the year, a recap counted from your own log, and a handoff the next board can read.",
     shots: [
       { src: "/landing/recap-busiest-month.webp", width: 720, height: 967, alt: "Recap card: the busiest month was October, with 73 outreach entries." },
-      { src: "/landing/recap-replies.webp", width: 720, height: 967, alt: "Recap card: 59% of the companies contacted this year replied, 32 of 54." },
-      { src: "/landing/recap-said-yes.webp", width: 720, height: 967, alt: "Recap card: 8 companies moved to Committed this year." },
+      { src: "/landing/recap-replies.webp", width: 720, height: 967, alt: "Recap card: 67% of the companies contacted this year replied, 36 of 54." },
+      { src: "/landing/recap-said-yes.webp", width: 720, height: 967, alt: "Recap card: 10 companies moved to Committed this year." },
     ],
   },
   scrollHint: "Swipe to see more",
