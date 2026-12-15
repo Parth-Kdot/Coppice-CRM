@@ -14,7 +14,7 @@ import {
   type CompanyFields,
   type SaveResult,
 } from "@/lib/companies";
-import { listPossibleDuplicatePairs, markSeparate, resolveAsDuplicate } from "@/lib/company-pairs";
+import { companiesInOpenPairs, listPossibleDuplicatePairs, markSeparate, resolveAsDuplicate } from "@/lib/company-pairs";
 import type { Membership } from "@/lib/authz";
 import { prisma, withTenant, type Tenant } from "@/lib/db";
 import { resetAndSeed } from "./helpers/seed";
@@ -207,6 +207,16 @@ describe("the 'Possible duplicates' list and resolving pairs", () => {
         matchedOn: ["name", "website"],
       },
     ]);
+  });
+
+  it("tags the companies in an open pair, and stops once the pair is marked separate", async () => {
+    await plantPair("c1", "c2", "same.com");
+    await withTenant(A, (tx) => tx.company.create({ data: { id: "c3", workspaceId: "a", name: "c3", nameKey: "other" } }));
+    expect([...(await companiesInOpenPairs(A))].sort()).toEqual(["c1", "c2"]);
+    // Another workspace sees none of them.
+    expect(await companiesInOpenPairs(B)).toEqual(new Set());
+    expect(await markSeparate(A, "c1", "c2")).toEqual({ ok: true, data: undefined });
+    expect(await companiesInOpenPairs(A)).toEqual(new Set());
   });
 
   it("lists each pair once, smaller id first, whatever order the companies were created in", async () => {

@@ -284,11 +284,12 @@ describe("filter chips", () => {
       { key: "sort", label: "Sorted by most overdue", removable: false },
     ]);
     expect(
-      filterChips({ stages: ["CONTACTED", "IN_CONVERSATION"], industry: "Technology", due: "overdue", claim: "mine", neverContacted: true, nameOrSite: "acme", notesMention: "zebra", sort: "name" }).map((c) => c.label),
+      filterChips({ stages: ["CONTACTED", "IN_CONVERSATION"], industry: "Technology", due: "overdue", claim: "mine", neverContacted: true, nameOrSite: "acme", notesMention: "zebra", sort: "name", heldBy: "Riley" }).map((c) => c.label),
     ).toEqual([
       "Stage: Contacted, In conversation",
       "Overdue",
       "Held by me",
+      "Held by Riley",
       "Industry: Technology",
       "Never contacted",
       'Name or website has "acme"',
@@ -359,7 +360,7 @@ describe("Plan my 30 minutes", () => {
     expect(await buildPlan(OFFICER, 30)).toMatchObject({ rows: [], summary: "Nothing is due and there are no fresh leads right now." });
   });
 
-  it("mentions how many are due in all when the plan can't hold them", async () => {
+  it("mentions how many due companies are yours or free when the plan can't hold them", async () => {
     const plan = await buildPlan(OFFICER, 10);
     expect(plan.summary).toBe("A plan for 10 minutes: 2 companies, about 5 minutes each.");
     for (let i = 0; i < 4; i++) {
@@ -368,7 +369,7 @@ describe("Plan my 30 minutes", () => {
         await withTenant(OWNER, (tx) => tx.$executeRaw`UPDATE "Company" SET stage = 'CONTACTED'::"Stage", "nextFollowUpAt" = now() - interval '2 days' WHERE id = ${made.companyId}`);
       }
     }
-    expect((await buildPlan(OFFICER, 10)).summary).toBe("A plan for 10 minutes: 2 companies, about 5 minutes each. 6 are due in all.");
+    expect((await buildPlan(OFFICER, 10)).summary).toBe("A plan for 10 minutes: 2 companies, about 5 minutes each. 6 due companies are yours or free to claim.");
   });
 });
 

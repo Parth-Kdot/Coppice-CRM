@@ -2,7 +2,7 @@ import { makeSignature } from "better-auth/crypto";
 import { headers } from "next/headers";
 import { auth } from "@/lib/auth";
 import { dbNow } from "@/lib/claims";
-import { createDemoWorkspace, DEMO_TTL_MS, isDemoEmail, liveDemoCopy, takeDemoSlot } from "@/lib/demo/create";
+import { createDemoWorkspace, DEMO_TTL_MS, isDemoEmail, liveDemoCopy, retryMinutes, returnDemoSlot, takeDemoSlot } from "@/lib/demo/create";
 
 // POST /try: the landing page's "Try the demo workspace" button. Makes the visitor their own
 // private copy of the demo workspace (lib/demo/create.ts), signs them in as that copy's throwaway
@@ -13,8 +13,12 @@ import { createDemoWorkspace, DEMO_TTL_MS, isDemoEmail, liveDemoCopy, takeDemoSl
 export const dynamic = "force-dynamic";
 
 const redirectTo = (request: Request, path: string) => Response.redirect(new URL(path, request.url), 303);
-// Back to the landing page, which shows the busy notice beside the button (components/landing/hero.tsx).
+// Back to the landing page, which shows a notice beside the button (components/landing/hero.tsx).
+// Three refusals, worded differently: the site-wide per-minute brake clears within a minute; this
+// network's hourly allowance and the whole site's only when that hour is up, so those two carry the
+// wait in whole minutes.
 const BUSY = "/?demo=busy#top-of-page";
+const hourFull = (kind: "network" | "full", minutes: number) => `/?demo=${kind}&wait=${minutes}#top-of-page`;
 
 // The same check as the weekly brief route: the browser's Sec-Fetch-Site (when it sends one) must
 // say same-origin, and the Origin must be this site's own, so another site can't make copies (and
@@ -56,9 +60,18 @@ export async function POST(request: Request) {
     if (current) return redirectTo(request, `/${current}`);
   }
 
-  if (!(await takeDemoSlot(clientIp(request), now))) return redirectTo(request, BUSY);
+  const ip = clientIp(request);
+  const slot = await takeDemoSlot(ip, now);
+  if (!slot.ok) {
+    if (slot.kind === "sitewide") return redirectTo(request, BUSY);
+    return redirectTo(request, hourFull(slot.kind === "network" ? "network" : "full", retryMinutes(slot.retryAfterMs)));
+  }
   const copy = await createDemoWorkspace();
-  if (!copy) return redirectTo(request, BUSY);
+  if (!copy) {
+    // The per-minute or live-copies brake said no: this press made nothing, so it costs no slot.
+    await returnDemoSlot(ip, now);
+    return redirectTo(request, BUSY);
+  }
 
   // A real Better Auth session row for the throwaway user, with the same signed cookie Better Auth
   // itself sets after Google sign-in. The cookie lasts as long as the copy does.

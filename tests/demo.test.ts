@@ -15,12 +15,17 @@ import { uploadFactSheet } from "@/lib/facts";
 import {
   createDemoWorkspace,
   DEMO_EMAIL_DOMAIN,
+  DEMO_LIMITS,
+  DEMO_MAX_PER_HOUR,
   DEMO_MAX_PER_IP_HOUR,
   DEMO_REFUSAL,
+  DEMO_SITEWIDE_KEY,
   DEMO_SLUG_PREFIX,
   DEMO_TTL_MS,
   isDemoWorkspace,
+  retryMinutes,
   sweepDemoWorkspaces,
+  takeDemoSlot,
 } from "@/lib/demo/create";
 import { DEMO_AI_MESSAGE } from "@/lib/demo/scripted-ai";
 import { DEMO_SPONSORS } from "@/lib/demo/sponsors";
@@ -35,7 +40,7 @@ vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
 async function clearDemos() {
   await prisma.workspace.deleteMany({ where: { slug: { startsWith: DEMO_SLUG_PREFIX } } });
   await prisma.user.deleteMany({ where: { email: { endsWith: DEMO_EMAIL_DOMAIN } } });
-  await prisma.rateLimit.deleteMany({ where: { key: { startsWith: "try:" } } });
+  await prisma.rateLimit.deleteMany({ where: { OR: [{ key: { startsWith: "try:" } }, { key: DEMO_SITEWIDE_KEY }] } });
 }
 
 beforeEach(async () => {
@@ -200,14 +205,96 @@ describe("POST /try", () => {
   });
 
   it(`makes at most ${DEMO_MAX_PER_IP_HOUR} copies an hour for one address`, async () => {
+    expect(DEMO_MAX_PER_IP_HOUR).toBe(25);
     const visitor = ip();
-    const answers = [];
-    for (let i = 0; i < DEMO_MAX_PER_IP_HOUR + 1; i++) answers.push(where(await signedOut(() => press(visitor))));
-    expect(answers.slice(0, DEMO_MAX_PER_IP_HOUR).every((url) => url.pathname.startsWith("/demo-"))).toBe(true);
-    expect(answers[DEMO_MAX_PER_IP_HOUR].pathname + answers[DEMO_MAX_PER_IP_HOUR].search).toBe("/?demo=busy");
-    expect(await copies()).toBe(DEMO_MAX_PER_IP_HOUR);
+    // All but the last of the hour's slots taken straight (making 24 whole copies is slow), then the
+    // last one and one more through the button.
+    for (let i = 0; i < DEMO_MAX_PER_IP_HOUR - 1; i++) expect((await takeDemoSlot(visitor, await dbNow())).ok).toBe(true);
+    expect(where(await signedOut(() => press(visitor))).pathname).toMatch(/^\/demo-/);
+    // The refusal says it is this network's hourly allowance, with the real wait (the hour started
+    // moments ago, so close to the full hour), not "try again in a minute".
+    const refused = where(await signedOut(() => press(visitor)));
+    expect(refused.pathname).toBe("/");
+    expect(refused.searchParams.get("demo")).toBe("network");
+    expect(Number(refused.searchParams.get("wait"))).toBeGreaterThanOrEqual(59);
+    expect(Number(refused.searchParams.get("wait"))).toBeLessThanOrEqual(60);
+    expect(await copies()).toBe(1);
     // Another address still gets one.
     expect(where(await signedOut(() => press(ip()))).pathname).toMatch(/^\/demo-/);
+  });
+
+  it(`makes at most ${DEMO_MAX_PER_HOUR} copies an hour across every address, with its own refusal`, async () => {
+    expect(DEMO_MAX_PER_HOUR).toBe(200);
+    const now = await dbNow();
+    // The site's hour started 20 minutes ago and has one copy left.
+    await prisma.rateLimit.create({ data: { id: "t-sitewide", key: DEMO_SITEWIDE_KEY, count: DEMO_MAX_PER_HOUR - 1, lastRequest: BigInt(now.getTime() - 20 * 60_000) } });
+    expect(where(await signedOut(() => press(ip()))).pathname).toMatch(/^\/demo-/);
+
+    // The next address is refused with the site's hour and how long is left of it.
+    const visitor = ip();
+    const refused = where(await signedOut(() => press(visitor)));
+    expect(refused.pathname).toBe("/");
+    expect(refused.searchParams.get("demo")).toBe("full");
+    expect(Number(refused.searchParams.get("wait"))).toBeGreaterThanOrEqual(39);
+    expect(Number(refused.searchParams.get("wait"))).toBeLessThanOrEqual(40);
+    expect(await copies()).toBe(1);
+    // That refused press cost its network nothing.
+    expect((await prisma.rateLimit.findUnique({ where: { key: `try:${visitor}` } }))?.count).toBe(0);
+    const slot = await takeDemoSlot(ip(), now);
+    if (slot.ok || slot.kind !== "sitewideHour") throw new Error("expected the site-wide hourly refusal");
+    expect(retryMinutes(slot.retryAfterMs)).toBe(40);
+
+    // Once the site's hour is up, copies start again.
+    expect((await takeDemoSlot(ip(), new Date(now.getTime() + 41 * 60_000))).ok).toBe(true);
+  });
+
+  it("never takes more than the site's hourly copies when presses race", async () => {
+    const now = await dbNow();
+    await prisma.rateLimit.create({ data: { id: "t-sitewide", key: DEMO_SITEWIDE_KEY, count: DEMO_MAX_PER_HOUR - 3, lastRequest: BigInt(now.getTime() - 60_000) } });
+    const slots = await Promise.all(Array.from({ length: 8 }, () => takeDemoSlot(ip(), now)));
+    expect(slots.filter((s) => s.ok)).toHaveLength(3);
+    expect((await prisma.rateLimit.findUnique({ where: { key: DEMO_SITEWIDE_KEY } }))?.count).toBe(DEMO_MAX_PER_HOUR);
+  });
+
+  it("says how long is left of a network's hour, not the whole hour", async () => {
+    const visitor = ip();
+    const now = await dbNow();
+    // The hour started 45 minutes ago and its copies are used up.
+    await prisma.rateLimit.create({
+      data: { id: `t-${visitor}`, key: `try:${visitor}`, count: DEMO_LIMITS.perNetworkPerHour, lastRequest: BigInt(now.getTime() - 45 * 60_000) },
+    });
+    const slot = await takeDemoSlot(visitor, now);
+    expect(slot.ok).toBe(false);
+    if (slot.ok || slot.kind !== "network") throw new Error("expected the network refusal");
+    expect(retryMinutes(slot.retryAfterMs)).toBe(15);
+    expect(where(await signedOut(() => press(visitor))).search).toBe("?demo=network&wait=15");
+    // Once that hour is up the same network gets a copy again.
+    expect((await takeDemoSlot(visitor, new Date(now.getTime() + 16 * 60_000))).ok).toBe(true);
+  });
+
+  it("keeps the site-wide refusal short: try again in a minute", async () => {
+    // Fill the last minute's site-wide allowance with copies made just now.
+    const now = await dbNow();
+    await prisma.workspace.createMany({
+      data: Array.from({ length: DEMO_LIMITS.sitewidePerMinute }, (_, i) => ({ id: `busy-${i}`, name: "Busy", createdAt: now, slug: `${DEMO_SLUG_PREFIX}${now.getTime() - 1000}-b${i}` })),
+    });
+    const visitor = ip();
+    const response = await signedOut(() => press(visitor));
+    expect(where(response).search).toBe("?demo=busy");
+    expect(await copies()).toBe(DEMO_LIMITS.sitewidePerMinute);
+    // The press made nothing, so the network's and the site's hourly slots it took are given back.
+    expect((await prisma.rateLimit.findUnique({ where: { key: `try:${visitor}` } }))?.count).toBe(0);
+    expect((await prisma.rateLimit.findUnique({ where: { key: DEMO_SITEWIDE_KEY } }))?.count).toBe(0);
+  });
+
+  it("sends a visitor with a live copy back to it even when their network's hour is used up", async () => {
+    const copy = await createDemoWorkspace();
+    if (!copy) throw new Error("no copy");
+    const visitor = ip();
+    for (let i = 0; i < DEMO_LIMITS.perNetworkPerHour; i++) expect((await takeDemoSlot(visitor, await dbNow())).ok).toBe(true);
+    const response = await asUser(copy.userId, () => press(visitor));
+    expect(where(response).pathname).toBe(`/${copy.workspaceId}`);
+    expect(await copies()).toBe(1);
   });
 
   it("sends a demo visitor back to the copy they already have", async () => {

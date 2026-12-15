@@ -3,7 +3,7 @@ import { AI_ERROR_MESSAGES, AI_OFF_MESSAGE, copilotToday, DAILY_COPILOT_PER_PERS
 import { isConfigured } from "@/lib/ai/client";
 import { dbNow, dbToday } from "@/lib/claims";
 import { listIndustries } from "@/lib/companies";
-import { prisma } from "@/lib/db";
+import { prisma, withTenant } from "@/lib/db";
 import { isDemoWorkspace } from "@/lib/demo/create";
 import { scriptedCopilot } from "@/lib/demo/scripts/copilot";
 import { buildView, type BuiltView, type CopilotView, type ViewParts } from "@/lib/copilot/answer";
@@ -13,7 +13,8 @@ import { checkIntent, NONE_INTENT, questionProblem, recheckStored, type CheckCon
 import { namesOf, newThread, openForTurn, readThread, readTurn, recordTurn, saveEdit, type Turn } from "@/lib/copilot/memory";
 import { buildPrompt } from "@/lib/copilot/prompt";
 import { starterById, STARTERS, type Starter, type StarterId } from "@/lib/copilot/starters";
-import { copilotIntentSchema, type ActionResult, type CopilotFilter } from "@/lib/validation";
+import type { z } from "zod";
+import { copilotIntentSchema, copilotModelIntentSchema, fromModelIntent, type ActionResult, type CopilotFilter, type CopilotModelIntent } from "@/lib/validation";
 
 // Ask Coppice: the entry points the screen calls. A person asks a question in plain English; one
 // Groq call turns it into an intent; code checks the intent, reads the workspace and builds
@@ -36,10 +37,10 @@ export { GUIDE, type GuideTopic } from "@/lib/copilot/guide";
 export { legalMoves, nextBestMove, type LegalMoves, type Move, type MoveType, type NextMove } from "@/lib/copilot/moves";
 export type { CopilotRow } from "@/lib/copilot/query";
 export type { CopilotView } from "@/lib/copilot/answer";
-export { STARTERS, type Starter, type StarterId } from "@/lib/copilot/starters";
+export { STARTER_QUICK, STARTERS, type Starter, type StarterId } from "@/lib/copilot/starters";
 export { COPILOT_ROWS } from "@/lib/copilot/query";
 
-export const COPILOT_NOT_CONFIGURED = "Ask Coppice isn't available right now. The starter chips still work.";
+export const COPILOT_NOT_CONFIGURED = "Ask Coppice isn't available right now. The starter questions still work.";
 export const COPILOT_RATE_LIMITED = "The AI service is busy this minute. Wait a minute, then try again.";
 const THREAD_NOT_FOUND = "Conversation not found.";
 const TURN_UNANSWERED = "That question didn't get an answer. Ask it again.";
@@ -102,6 +103,15 @@ const messageOfCode = (code: string | null): string =>
   code === "rate_limited" ? COPILOT_RATE_LIMITED : code === "broke_rules" ? BROKE_RULES_MESSAGE : (AI_ERROR_MESSAGES as Record<string, string>)[code ?? ""] ?? AI_ERROR_MESSAGES.unavailable;
 const retryableCode = (code: string | null) => code === "rate_limited" || isRetryableAiError(messageOfCode(code));
 
+// The names the demo's script matches a question against: the workspace's companies and members.
+async function demoDirectory(member: Membership): Promise<{ companies: { id: string; name: string }[]; people: { id: string; name: string }[] }> {
+  const [companies, members] = await Promise.all([
+    withTenant(member, (tx) => tx.company.findMany({ where: { workspaceId: member.workspaceId, archivedAt: null }, select: { id: true, name: true }, take: 500 })),
+    prisma.membership.findMany({ where: { workspaceId: member.workspaceId }, select: { user: { select: { id: true, name: true } } } }),
+  ]);
+  return { companies, people: members.map((m) => ({ id: m.user.id, name: m.user.name })) };
+}
+
 // ----- Building an answer -----
 
 function present(built: BuiltView, ids: { threadId: string; turnId: string; question: string; createdAt: Date }): CopilotAnswer {
@@ -124,7 +134,8 @@ export async function askCopilot(member: Membership, input: AskInput): Promise<C
   const question = input.question.trim();
   // Refused before anything is written: AI off, no key, the workspace's limit, this person's 50 a day.
   if (await aiTurnedOff(member)) return failure(AI_OFF_MESSAGE);
-  if (!isConfigured("groq") && !(await isDemoWorkspace(member.workspaceId))) return failure(COPILOT_NOT_CONFIGURED);
+  const demo = await isDemoWorkspace(member.workspaceId);
+  if (!isConfigured("groq") && !demo) return failure(COPILOT_NOT_CONFIGURED);
   const gate = await aiGate(member, "COPILOT", { scripted: true });
   if (!gate.ok) return failure(gate.error);
 
@@ -155,20 +166,25 @@ export async function askCopilot(member: Membership, input: AskInput): Promise<C
   // The call is reserved (counted) first, in its own transaction under the workspace lock, then made
   // here, outside any transaction: nothing holds a database connection while Groq answers.
   const reserved = await reserveAi(member, "COPILOT", { scripted: true });
+  // The model answers in the smaller schema; the demo's script may also name a teammate (heldBy).
+  const schema: z.ZodType<CopilotModelIntent> = demo ? copilotIntentSchema : copilotModelIntentSchema;
+  // Only the demo's script sees every company and member name, so it can tell a named company or
+  // teammate from a list. Nothing here is sent anywhere: the script runs in this process.
+  const directory = demo ? await demoDirectory(member) : { companies: [], people: [] };
   if (!reserved.ok) return failure(reserved.error);
   let brokeRules = false;
   const result = await runAi(
     member,
-    { feature: "COPILOT", system, prompt, schema: copilotIntentSchema },
+    { feature: "COPILOT", system, prompt, schema },
     {
       reservation: reserved.data,
       accept: (raw) => {
-        if (checkIntent(raw, check).usable) return null;
+        if (checkIntent(fromModelIntent(raw), check).usable) return null;
         brokeRules = true;
         return "broke_rules";
       },
       messages: { rate_limited: COPILOT_RATE_LIMITED },
-      demo: () => scriptedCopilot({ question, industries, shown, guideIds: GUIDE_IDS }),
+      demo: () => scriptedCopilot({ question, industries, shown, guideIds: GUIDE_IDS, ...directory }),
     },
   );
 
@@ -182,7 +198,7 @@ export async function askCopilot(member: Membership, input: AskInput): Promise<C
     return failure(result.error, { retryable: retryableCode(code), rateLimited: code === "rate_limited", threadId: saved.threadId, turnId: saved.turnId });
   }
 
-  const checked = checkIntent(result.data, check);
+  const checked = checkIntent(fromModelIntent(result.data), check);
   const built = await buildView(member, checked.intent, checked.notes, now);
   const saved = await recordTurn(
     member,
@@ -297,4 +313,4 @@ export async function openThread(member: Membership, threadId: string | null = n
   return { threadId: thread.threadId, turns: thread.turns.map(turnView), latest };
 }
 
-export const STARTER_CHIPS = STARTERS.map(({ id, label }) => ({ id, label }));
+export const STARTER_CHIPS = STARTERS.map(({ id, label, blurb }) => ({ id, label, blurb }));

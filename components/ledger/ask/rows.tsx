@@ -5,6 +5,7 @@ import { useCallback, useRef, useState } from "react";
 import { logOutreach } from "@/app/(app)/[workspaceId]/companies/actions";
 import { previewCard } from "@/app/(app)/[workspaceId]/ask/actions";
 import { focusSoon } from "@/components/ledger/focus";
+import { DuplicateTag } from "@/components/ledger/duplicate-tag";
 import { HourglassIcon } from "@/components/ledger/icons";
 import { LogOutreachForm } from "@/components/ledger/log-form";
 import { removeAway } from "@/components/ledger/motion-kit";
@@ -83,6 +84,7 @@ function AskRow({ row, workspaceId, today, onChanged }: { row: Row; workspaceId:
           <span className="lg-askrow-meta">
             {row.stageLabel}
             {row.industry ? `, ${row.industry}` : ""}
+            {row.duplicate && <DuplicateTag workspaceId={workspaceId} />}
           </span>
         </span>
         {/* A plan says why each company is listed ("Free and overdue"), which also says who holds it. */}

@@ -84,14 +84,13 @@
 .ld-seasons[data-season="0"] .ld-stab[data-i="0"],
 .ld-seasons[data-season="1"] .ld-stab[data-i="1"],
 .ld-seasons[data-season="2"] .ld-stab[data-i="2"],
-.ld-seasons[data-season="3"] .ld-stab[data-i="3"],
-.ld-seasons[data-season="4"] .ld-stab[data-i="3"] {
+.ld-seasons[data-season="3"] .ld-stab[data-i="3"] {
   background: var(--moss);
   border-color: var(--moss);
   color: var(--paper);
 }
 
-/* The stage holds the book (captions, scene, ledger) and the framed queue. */
+/* The stage holds the book: captions, scene and ledger. */
 .ld-stage {
   position: relative;
 }
@@ -545,34 +544,52 @@
   display: inline-block;
 }
 
-/* The framed queue. In the static page it follows the book. */
-.ld-frame {
-  margin: 32px auto 0;
-  max-width: 980px;
-}
-.ld-frame-win {
-  padding: 10px;
-  border: 1px solid var(--edge);
-  background: var(--paper-2);
-}
-.ld-frame figcaption {
-  display: grid;
-  gap: 2px;
-  margin-top: 14px;
-  text-align: left;
-}
-.ld-frame-title {
-  font-family: var(--font-display);
-  font-weight: 400;
-  font-size: var(--fs-4);
-  line-height: 1.2;
-}
-.ld-frame-body {
-  color: var(--ink-2);
-}
-/* The framed queue shows the first seven rows; the real page keeps going. */
-.ld-frame .ldm-rows li:nth-child(n + 8) {
+/* Without motion (reduced motion, a phone, or no script) the section is short: the summer scene
+   beside the four steps, two to a row. The right page's panes are part of the animation, so they stay
+   out of the static page; the screenshots above show the real app. */
+.ld-seasons:not([data-motion="on"]) .ld-page-right {
   display: none;
+}
+.ld-seasons:not([data-motion="on"]) .ld-book {
+  grid-template-columns: minmax(0, 0.62fr) minmax(0, 1.38fr);
+  grid-template-areas: "scene captions";
+  gap: 28px;
+  align-items: center;
+}
+.ld-seasons:not([data-motion="on"]) .ld-captions {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 22px 28px;
+}
+.ld-seasons:not([data-motion="on"]) .ld-caption + .ld-caption {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+@media (max-width: 900px) {
+  .ld-seasons:not([data-motion="on"]) .ld-book {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "scene"
+      "captions";
+    gap: 12px;
+  }
+  .ld-seasons:not([data-motion="on"]) .ld-scene {
+    max-width: 300px;
+  }
+}
+@media (max-width: 560px) {
+  .ld-seasons:not([data-motion="on"]) .ld-captions {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+  .ld-seasons:not([data-motion="on"]) .ld-caption + .ld-caption {
+    margin-top: 16px;
+    padding-top: 16px;
+    border-top: 1px solid var(--edge);
+  }
+  .ld-seasons:not([data-motion="on"]) .ld-caption-who {
+    display: none;
+  }
 }
 
 /* Without motion the scene shows the regrown shoots, and the shoots of autumn and the falling slips stay away. */
@@ -657,8 +674,7 @@
 .ld-seasons[data-motion="on"][data-season="0"] .ld-caption[data-i="0"],
 .ld-seasons[data-motion="on"][data-season="1"] .ld-caption[data-i="1"],
 .ld-seasons[data-motion="on"][data-season="2"] .ld-caption[data-i="2"],
-.ld-seasons[data-motion="on"][data-season="3"] .ld-caption[data-i="3"],
-.ld-seasons[data-motion="on"][data-season="4"] .ld-caption[data-i="3"] {
+.ld-seasons[data-motion="on"][data-season="3"] .ld-caption[data-i="3"] {
   opacity: 1;
   transform: none;
 }
@@ -694,39 +710,8 @@
   grid-area: zone;
   align-self: start;
 }
-.ld-seasons[data-motion="on"] .ld-frame {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  width: 100%;
-  max-width: none;
-  margin: 0;
-  opacity: 0;
-  pointer-events: none;
-}
-.ld-seasons[data-motion="on"][data-season="4"] .ld-frame {
-  pointer-events: auto;
-}
-.ld-seasons[data-motion="on"] .ld-frame-win {
-  width: 100%;
-  max-width: 980px;
-  margin: 0 auto;
-}
-.ld-seasons[data-motion="on"] .ld-frame figcaption {
-  width: 100%;
-  max-width: 980px;
-  margin: 10px auto 0;
-}
-
 @media (max-height: 820px) and (min-width: 901px) {
   .ld-seasons[data-motion="on"] .ld-seasons-head .ld-sub {
-    display: none;
-  }
-  /* A short window shows the first five rows of the framed queue, and a one-line caption. */
-  .ld-seasons[data-motion="on"] .ld-frame .ldm-rows li:nth-child(n + 6),
-  .ld-seasons[data-motion="on"] .ld-frame-body {
     display: none;
   }
 }
@@ -833,17 +818,7 @@
     line-height: 1.45;
   }
 }
-/* On a phone the page is compact: the captions and the framed queue, without the finished panes. */
-@media (max-width: 699px) {
-  .ld-seasons:not([data-motion="on"]) .ld-page-right {
-    display: none;
-  }
-  .ld-seasons:not([data-motion="on"]) .ld-book {
-    grid-template-areas:
-      "scene"
-      "captions";
-  }
-}
+
 @media (max-width: 560px) {
   .ld-captions {
     grid-template-columns: 1fr;
@@ -864,16 +839,6 @@
   }
   .ld-look-no {
     display: none;
-  }
-  /* On a phone the framed queue shows its first five rows, so the frame and its caption fit one screen. */
-  .ld-frame .ldm-rows li:nth-child(n + 6) {
-    display: none;
-  }
-  .ld-frame-win {
-    padding: 6px;
-  }
-  .ld-frame-title {
-    font-size: var(--fs-3);
   }
 }
 

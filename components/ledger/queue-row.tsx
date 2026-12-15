@@ -8,6 +8,7 @@ import { loadFreshLeads, type FreshRow } from "@/app/(app)/[workspaceId]/queue-a
 import type { ActionResult } from "@/lib/validation";
 import { ClaimChip, type ClaimView } from "./claim-chip";
 import { Disclosure } from "./disclosure";
+import { DuplicateTag } from "./duplicate-tag";
 import { focusSoon } from "./focus";
 import { ChevronRightIcon, WarningIcon } from "./icons";
 import { LogOutreachForm } from "./log-form";
@@ -41,6 +42,8 @@ export type QueueRowData = {
   // A fresh lead's first note line, shown after the industry.
   noteLine?: string | null;
   claim: ClaimView;
+  // In an open look-alike pair: a small "Possible duplicate" tag after the name.
+  duplicate?: boolean;
 };
 
 export type RowVariant = "yours" | "grabs" | "held" | "fresh";
@@ -304,6 +307,7 @@ export function QueueRow({
               </span>
             )}
           </Link>
+          {row.duplicate && <DuplicateTag workspaceId={workspaceId} />}
           {variant === "fresh" && (row.industry || row.noteLine) && (
             <span className="lg-qind lg-trunc" title={[row.industry, row.noteLine].filter(Boolean).join(" · ")}>
               {[row.industry, row.noteLine].filter(Boolean).join(" · ")}
@@ -379,7 +383,7 @@ export function HeldByOthers({ count, ids, children }: { count: number; ids: str
 
 // ----- Fresh leads: a client-side disclosure that loads 20 at a time when opened -----
 
-const toRow = (r: FreshRow): QueueRowData => ({ id: r.id, name: r.name, industry: r.industry, noteLine: r.noteLine, days: null, dueOn: null, note: null, claim: r.claim });
+const toRow = (r: FreshRow): QueueRowData => ({ id: r.id, name: r.name, industry: r.industry, noteLine: r.noteLine, days: null, dueOn: null, note: null, claim: r.claim, duplicate: r.duplicate });
 
 export function FreshLeads({ workspaceId, count, defaultOpen = false, windowDays }: { workspaceId: string; count: number; defaultOpen?: boolean; windowDays?: number }) {
   const [open, setOpen] = useState(false);

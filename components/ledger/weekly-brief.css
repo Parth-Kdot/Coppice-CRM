@@ -40,8 +40,7 @@
     white-space: nowrap;
   }
   /* The chip reads as part of the sentence: a little weight and a dotted underline, no box. Every
-     property is set here, because the fact sheet's rows use the same class name (facts.css) and
-     its styles stay loaded after a visit there. */
+     property is set here so the brief keeps its look whatever other page styles are still loaded. */
   .lg-wbrief .lg-wbrief-text .lg-fact {
     display: inline;
     margin: 0;

@@ -32,6 +32,7 @@ export const DEFAULT_FILTER: CopilotFilter = {
   nameOrSite: null,
   notesMention: null,
   sort: "most_overdue",
+  heldBy: null,
 };
 export const MAX_ACTION_COMPANIES = 10;
 export const PLAN_MINUTES = { min: 10, max: 120, fallback: 30 } as const;
@@ -67,7 +68,7 @@ export const CODE_REPLIES: Record<StoredIntent["view"], string> = {
   plan: "Here is a plan.",
   stats: "Here are your stats.",
   guide: "Here is what the Coppice guide says.",
-  none: "We can't help with that here. Try a starter instead.",
+  none: "I can't answer that from your outreach log. Coppice tracks who was contacted, their replies and stages, not amounts or anything outside the log.",
 };
 
 const NOTE_INDUSTRY = "Coppice couldn't match that industry, so the list isn't filtered by it.";
@@ -170,6 +171,7 @@ export function checkFilter(filter: CopilotFilter, ctx: Pick<CheckContext, "indu
       nameOrSite: searchText(filter.nameOrSite),
       notesMention: searchText(filter.notesMention),
       sort: filter.sort,
+      heldBy: searchText(filter.heldBy ?? null),
     },
     notes,
   };

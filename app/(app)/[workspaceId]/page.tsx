@@ -17,6 +17,7 @@ import { claimState, dbToday } from "@/lib/claims";
 import { isFeatureOn } from "@/lib/features";
 import { daysBetween, day } from "@/lib/dates";
 import { prisma, withTenant } from "@/lib/db";
+import { companiesInOpenPairs } from "@/lib/company-pairs";
 import { clampUpto, getQueueHome, QUEUE_STEP, type QueueGroup, type QueueRow as QueueRecord } from "@/lib/queue";
 import { queueFiltersSchema, queueQuery } from "@/lib/validation";
 import { STAGE_LABELS } from "@/lib/stages";
@@ -66,7 +67,7 @@ export default async function QueuePage({ params, searchParams }: PageProps<"/[w
   const upto = clampUpto(filters.upto);
 
   // `today` is for the rows' own log form ("Log outreach" opens it under the row); fetched alongside.
-  const [home, today] = await Promise.all([getQueueHome(membership, { upto, now }), dbToday()]);
+  const [home, today, duplicates] = await Promise.all([getQueueHome(membership, { upto, now }), dbToday(), companiesInOpenPairs(membership)]);
   // The Monday brief: with AI off, only the week counted by code. Reads what is stored and makes no
   // AI call; the card's browser side asks for a write after the page is on screen.
   // A brand-new workspace (under a week old, nothing logged yet) has no week to sum up, so no card.
@@ -95,6 +96,7 @@ export default async function QueuePage({ params, searchParams }: PageProps<"/[w
     days: row.nextFollowUpAt ? daysBetween(row.nextFollowUpAt, now) : null,
     dueOn: row.nextFollowUpAt ? day(row.nextFollowUpAt) : null,
     note: row.lastNote,
+    duplicate: duplicates.has(row.id),
     claim: {
       state: claimState(row, now, membership.userId),
       holderName: row.claimedBy?.name ?? null,
@@ -156,7 +158,12 @@ export default async function QueuePage({ params, searchParams }: PageProps<"/[w
   return (
     <QueueProvider today={today}>
       <div className="lg-queue">
-        <PageHead title="Queue" count={total > 0 ? total : undefined}>
+        <PageHead
+          title="Queue"
+          count={total > 0 ? total : undefined}
+          countLabel="due"
+          countTitle={`${total.toLocaleString("en-US")} ${total === 1 ? "follow-up is" : "follow-ups are"} due today or overdue: yours, up for grabs and claimed by others`}
+        >
           {/* The same choices as the phone tab bar's Add sheet (components/ledger/shell.tsx), so at phone
               widths, where that bar shows (760 px and under), this button is hidden. */}
           <div className="max-[761px]:hidden">

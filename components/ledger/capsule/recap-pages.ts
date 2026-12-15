@@ -200,7 +200,8 @@ export function recapPages(recap: Recap): RecapPage[] {
           kicker: "The best template",
           value: `${pct(team.bestTemplate.rate)}%`,
           line: `${team.bestTemplate.name} got a reply on ${pct(team.bestTemplate.rate)}% of its counted sends this board year.`,
-          note: `${plural(team.bestTemplate.replies, "reply", "replies")} from ${plural(team.bestTemplate.counted, "counted send", "counted sends")}.`,
+          // Stats counts every board year, so its rate for the same template can differ: say which is which.
+          note: `${plural(team.bestTemplate.replies, "reply", "replies")} from ${plural(team.bestTemplate.counted, "counted send", "counted sends")} this board year. Stats shows all time, so its rate for this template can differ.`,
         }
       : {
           key: "template",

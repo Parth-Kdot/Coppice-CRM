@@ -9,9 +9,9 @@ import { AiDraftIcon, CheckIcon } from "./icons";
 //   with the sample sheet under it for someone with no sheet to hand), or add one company, then
 //   invite officers (ticks once a second member or a pending invitation exists).
 //   Officer: the same two ways in (anyone can add companies), without the invite step.
-// Beside the steps (under them on a phone), two things worth knowing on day one: connecting an AI
-// assistant over MCP (Settings, Connect your agents), and the workspace's AI switch, which is off
-// until an owner turns it on.
+// Beside the steps (under them on a phone), two things worth knowing on day one: connecting your
+// agents over MCP (Settings, Connect your agents), and Coppice's own AI features, which are off
+// until an owner turns them on.
 // The onboarding tour starts here (data-tour firstrun, firstrun-import, firstrun-add, firstrun-invite;
 // also firstrun-sample, firstrun-agents and firstrun-ai). A link under the steps offers it too.
 
@@ -39,10 +39,10 @@ export function FirstRun({ workspaceId, owner, invited, ai }: { workspaceId: str
     <aside className="lg-firstrun-side" aria-label="Also worth knowing">
       <section className="lg-firstrun-card" aria-labelledby="firstrun-agents" data-tour="firstrun-agents">
         <h2 id="firstrun-agents" className="lg-h3">
-          Connect your AI assistant
+          Connect your agents
         </h2>
         <p>
-          Ask Claude, ChatGPT or any assistant that supports MCP about your sponsors, and let it log outreach for you. It works with your
+          Ask Claude, ChatGPT or any agent that supports MCP about your sponsors, and let it log outreach for you. It works with your
           permissions, and every change it makes carries its name.
         </p>
         <Link href={`${base}/settings#agents`} className="lg-link">
@@ -55,7 +55,7 @@ export function FirstRun({ workspaceId, owner, invited, ai }: { workspaceId: str
           AI features
           <span className="lg-firstrun-aistate">{ai === "on" ? "On" : ai === "off" ? "Off" : "Not available"}</span>
         </h2>
-        <p>Drafting emails from your fact sheet, Smart import for messy sheets, Ask Coppice and the Monday brief.</p>
+        <p>Coppice&apos;s own AI: drafting emails from your fact sheet, Smart import for messy sheets, Ask Coppice and the Monday brief.</p>
         {ai === "on" ? (
           <p className="lg-hint">On for everyone in this workspace.</p>
         ) : ai === "unavailable" ? (

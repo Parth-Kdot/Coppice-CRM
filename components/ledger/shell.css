@@ -494,6 +494,13 @@
     color: var(--ink-2);
     font-weight: 400;
   }
+  /* What the count counts ("due"), small, in the body face, after the number. */
+  .lg-h1-countlabel {
+    margin-left: 0.15em;
+    font-family: var(--font-sans);
+    font-size: var(--fs-3);
+    letter-spacing: 0;
+  }
   .lg-actions {
     display: flex;
     flex-wrap: wrap;

@@ -21,7 +21,7 @@ vi.mock("next/navigation", async (original) => ({
   useSearchParams: () => new URLSearchParams(),
 }));
 
-// "What assistants changed" in Settings: the list every member sees, built from the rows the tools
+// "What agents changed" in Settings: the list every member sees, built from the rows the tools
 // write. The rows are made by real tool calls through the official client, the page is the real
 // Settings page rendered as a signed-in member, and the labels are checked for what each viewer may
 // see. Seed: workspace "a" (ownerA owner, officerA officer) and "b" (ownerB owner).
@@ -43,9 +43,9 @@ const page = async (userId: string, workspaceId = "a") =>
   renderToStaticMarkup(await asUser(userId, async () => SettingsPage({ params: Promise.resolve({ workspaceId }) } as Parameters<typeof SettingsPage>[0])));
 // The part of the page between the list's heading and the next one.
 const section = (markup: string) => {
-  const start = markup.indexOf("What assistants changed");
+  const start = markup.indexOf("What agents changed");
   expect(start).toBeGreaterThan(-1);
-  const end = markup.indexOf("Allow AI assistants in this workspace", start);
+  const end = markup.indexOf("How it works under the hood", start);
   return markup.slice(start, end === -1 ? undefined : end);
 };
 
@@ -79,9 +79,9 @@ describe("the list on the Settings page", () => {
   it("is one sentence saying so for a workspace with no activity, and shows no list", async () => {
     for (const user of ["ownerA", "officerA"]) {
       const text = section(await page(user));
-      expect(text).toContain("Nothing yet. Changes an assistant makes will be listed here.");
+      expect(text).toContain("Nothing yet. Changes an agent makes will be listed here.");
       expect(text).not.toContain("<ul");
-      expect(text).toContain("Every member sees this list, with each assistant&#x27;s name.");
+      expect(text).toContain("Every member sees this list, with each agent&#x27;s name.");
     }
     // Your own connections keep their own line.
     expect(await page("ownerA")).toContain("Only you see this list.");
@@ -93,13 +93,13 @@ describe("the list on the Settings page", () => {
     await callAs("ownerA", "set_company_archived", { companyId: acme, archived: true });
     const markup = await page("officerA");
     const text = section(markup);
-    expect(text).toContain(`<bdi>ownerA</bdi>&#x27;s assistant archived`);
-    expect(text).toContain(`<bdi>officerA</bdi>&#x27;s assistant claimed`);
+    expect(text).toContain(`<bdi>ownerA</bdi>&#x27;s agent archived`);
+    expect(text).toContain(`<bdi>officerA</bdi>&#x27;s agent claimed`);
     expect(text).toContain(`<a class="lg-link" href="/a/companies/${acme}"><bdi>Acme Corp</bdi></a>`);
     expect(text).toContain("<bdi>Test Assistant</bdi>");
     expect(text).toContain("<time dateTime=");
     // Newest first: the archive came after the claim.
-    expect(text.indexOf("assistant archived")).toBeLessThan(text.indexOf("assistant claimed"));
+    expect(text.indexOf("agent archived")).toBeLessThan(text.indexOf("agent claimed"));
   });
 
   it("escapes a name that is HTML or tries to steer the line, and keeps it inside <bdi>", async () => {
@@ -118,7 +118,7 @@ describe("the list on the Settings page", () => {
     for (const user of ["officerA", "ownerA"]) {
       const markup = await page(user);
       const text = section(markup);
-      expect(text).toContain("assistant added a fact.");
+      expect(text).toContain("agent added a fact.");
       expect(markup).not.toContain("4,200");
       expect(markup).not.toContain("Pat Kim runs it");
     }
@@ -179,14 +179,14 @@ describe("the list on the Settings page", () => {
       expect(await activityRows("a")).toHaveLength(5);
 
       const owner = section(await page("ownerA"));
-      expect(owner).toContain("<bdi>ownerA</bdi>&#x27;s assistant marked <bdi>Sam Lee</bdi> as leaving.");
-      expect(owner).toContain("<bdi>ownerA</bdi>&#x27;s assistant cleared the leaving mark for <bdi>Sam Lee</bdi>.");
-      expect(owner).toContain("assistant released the claims of members who are leaving.");
+      expect(owner).toContain("<bdi>ownerA</bdi>&#x27;s agent marked <bdi>Sam Lee</bdi> as leaving.");
+      expect(owner).toContain("<bdi>ownerA</bdi>&#x27;s agent cleared the leaving mark for <bdi>Sam Lee</bdi>.");
+      expect(owner).toContain("agent released the claims of members who are leaving.");
 
       // An officer sees the other lines, and nothing about who is leaving, not even that a mark was made.
       const officer = section(await page("officerA"));
       const list = officer.slice(officer.indexOf("<ul"), officer.indexOf("</ul>"));
-      expect(list).toContain("assistant claimed");
+      expect(list).toContain("agent claimed");
       expect(list).not.toMatch(/leaving|marked|cleared/);
       // Sam's name appears once, as the person whose assistant claimed the company.
       expect(list.match(/Sam Lee/g)).toHaveLength(1);
@@ -225,8 +225,8 @@ describe("the list on the Settings page", () => {
     // A row from a later version of Coppice, with a tool and action this one does not know.
     await withTenant(OWNER_A, (tx) => tx.assistantActivity.create({ data: { workspaceId: "a", userId: "ownerA", clientId: null, tool: "a_future_tool", action: "done", companyId: acme } }));
     const text = section(await page("officerA"));
-    expect(text).toContain("assistant deleted a contact.");
-    expect(text).toContain("assistant changed <a class=\"lg-link\"");
+    expect(text).toContain("agent deleted a contact.");
+    expect(text).toContain("agent changed <a class=\"lg-link\"");
     expect(text).not.toContain("Sam Lee");
   });
 
@@ -238,7 +238,7 @@ describe("the list on the Settings page", () => {
     const [slot] = await allVersions();
     expect((await callAs("officerA", "restore_previous_version", { companyId: acme, versionId: slot.id, current: "Newer private notes" })).isError).toBeFalsy();
     const text = section(await page("officerA"));
-    expect(text).toContain("assistant restored a previous version on <a class=\"lg-link\"");
+    expect(text).toContain("agent restored a previous version on <a class=\"lg-link\"");
     expect(text).toContain("Acme Corp");
     expect(text).not.toContain("Secret old notes");
     expect(text).not.toContain("Newer private notes");
@@ -290,10 +290,10 @@ describe("the list on the Settings page", () => {
 });
 
 describe("what each action says", () => {
-  it("every verb in the table reads as a sentence with the person's assistant in front", () => {
+  it("every verb in the table reads as a sentence with the person's agent in front", () => {
     for (const [tool, lines] of Object.entries(ACTIVITY_LINES)) {
       for (const [action, found] of Object.entries(lines)) {
-        expect(`ownerA's assistant ${found?.verb}`, `${tool} ${action}`).toMatch(/^ownerA's assistant [a-z]/);
+        expect(`ownerA's agent ${found?.verb}`, `${tool} ${action}`).toMatch(/^ownerA's agent [a-z]/);
         expect(found?.verb, `${tool} ${action}`).not.toMatch(/[.!?]$/);
       }
     }

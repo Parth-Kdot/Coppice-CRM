@@ -206,6 +206,10 @@
     gap: 10px;
     min-width: 0;
   }
+  .lg-qn > .lg-duptag {
+    align-self: center;
+    margin-left: 0;
+  }
   .lg-qopen {
     display: block;
     min-width: 0;
@@ -540,6 +544,10 @@
       flex-direction: column;
       align-items: flex-start;
       gap: 0;
+    }
+    .lg-qn > .lg-duptag {
+      align-self: flex-start;
+      margin-bottom: 6px;
     }
     /* The name (and the note under it) is one link at least 44 px tall. */
     .lg-qopen {

@@ -107,6 +107,14 @@ export function listDuplicateReview(tenant: Tenant, limit = DUPLICATE_PAIR_LIMIT
   });
 }
 
+// The companies in an open look-alike pair (not marked separate, not archived), for the small
+// "Possible duplicate" tag on company rows (queue, board, Ask Coppice). The same pairs, and the same
+// cap, as the board's review sheet, so a tagged row is always one the sheet lists.
+export async function companiesInOpenPairs(tenant: Tenant): Promise<Set<string>> {
+  const pairs = await listDuplicateReview(tenant, DUPLICATE_PAIR_LIMIT);
+  return new Set(pairs.flatMap((p) => [p.a.id, p.b.id]));
+}
+
 export async function listPossibleDuplicatePairs(tenant: Tenant, limit = DUPLICATE_PAIR_LIMIT): Promise<DuplicatePair[]> {
   const pairs = await listDuplicateReview(tenant, limit);
   return pairs.map(({ a, b, matchedOn }) => ({ a, b, matchedOn }));

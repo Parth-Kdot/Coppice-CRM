@@ -1,10 +1,10 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { previewImport as previewAction, removeSampleCompanies, runImport as runAction } from "@/app/(app)/[workspaceId]/import/actions";
 import { createCompany } from "@/lib/companies";
-import type { ImportPreview } from "@/lib/csv";
+import { parseCsv, type ImportPreview } from "@/lib/csv";
 import { prisma, withTenant } from "@/lib/db";
 import { createDemoWorkspace, DEMO_EMAIL_DOMAIN, DEMO_REFUSAL, DEMO_SLUG_PREFIX } from "@/lib/demo/create";
-import { SAMPLE_COUNT, SAMPLE_CSV, SAMPLE_NAMES, SAMPLE_NOTE } from "@/lib/import-sample";
+import { LEGACY_SAMPLE_NOTE, SAMPLE_COUNT, SAMPLE_CSV, SAMPLE_NAMES, SAMPLE_NOTE } from "@/lib/import-sample";
 import { asUser } from "./helpers/next-request";
 import { resetAndSeed } from "./helpers/seed";
 
@@ -51,6 +51,15 @@ describe("the sample sheet", () => {
       expect(line).toContain(SAMPLE_NOTE);
       for (const address of line.match(/[\w.-]+\.[a-z]+(?=,|$)/g) ?? []) expect(address).toMatch(/example\.com$/);
     }
+    // The marker closes each note, so a row on the queue or board leads with what differs.
+    const table = parseCsv(SAMPLE_CSV);
+    if (!table.ok) throw new Error(table.error);
+    const notes = table.data.rows.map((r) => r.cells[3]);
+    expect(notes).toHaveLength(10);
+    for (const note of notes) {
+      expect(note.endsWith(` ${SAMPLE_NOTE}`)).toBe(true);
+      expect(note.startsWith(SAMPLE_NOTE)).toBe(false);
+    }
   });
 
   it("imports in a demo copy, which still refuses any file of the visitor's own", async () => {
@@ -92,6 +101,21 @@ describe("the sample sheet", () => {
     );
     expect(left.filter((c) => c.archivedAt === null).map((c) => c.name)).toEqual(["Harborline Tools"]);
     expect(await asUser("officerA", () => removeSampleCompanies("a"))).toEqual({ ok: true, data: { archived: 0, kept: 0 } });
+  });
+
+  it("Remove also finds samples imported with the old leading marker, and leaves rewritten ones", async () => {
+    const OWNER = { userId: "ownerA", workspaceId: "a" };
+    const legacy = await createCompany(OWNER, { name: "Kestrel Battery Labs", notes: `${LEGACY_SAMPLE_NOTE} Runs a student design award in the spring.` });
+    const current = await createCompany(OWNER, { name: "Pinecrest Credit Union", notes: `Funds local student groups each fall. ${SAMPLE_NOTE}` });
+    // Made their own: the marker is no longer at the end of the note.
+    const rewritten = await createCompany(OWNER, { name: "Tidewater Composites", notes: `${SAMPLE_NOTE} Met their buyer at the expo.` });
+    for (const made of [legacy, current, rewritten]) if (made.status !== "saved") throw new Error("seed");
+
+    expect(await asUser("ownerA", () => removeSampleCompanies("a"))).toEqual({ ok: true, data: { archived: 2, kept: 0 } });
+    const left = await withTenant(OWNER, (tx) =>
+      tx.company.findMany({ where: { workspaceId: "a", name: { in: [...SAMPLE_NAMES] }, archivedAt: null }, select: { name: true } }),
+    );
+    expect(left.map((c) => c.name)).toEqual(["Tidewater Composites"]);
   });
 
   it("refuses Remove for someone outside the workspace", async () => {

@@ -4,6 +4,7 @@ import { AuthzError, requireMembership } from "@/lib/authz";
 import { claimState, type ClaimState } from "@/lib/claims";
 import { day } from "@/lib/dates";
 import { notFound } from "@/lib/messages";
+import { companiesInOpenPairs } from "@/lib/company-pairs";
 import { getFreshLeads } from "@/lib/queue";
 import { freshLeadsSchema, type ActionResult } from "@/lib/validation";
 
@@ -18,6 +19,8 @@ export type FreshRow = {
   // The first line of the company's notes, short, so a lead from an import isn't a bare name.
   noteLine: string | null;
   claim: { state: ClaimState; holderName: string | null; until: string | null };
+  // In an open look-alike pair (lib/company-pairs.ts).
+  duplicate: boolean;
 };
 
 const NOTE_LINE_CHARS = 90;
@@ -39,7 +42,7 @@ export async function loadFreshLeads(workspaceId: string, offset: number): Promi
     throw e;
   }
 
-  const page = await getFreshLeads(member, parsed.data.offset, undefined, { free: true });
+  const [page, duplicates] = await Promise.all([getFreshLeads(member, parsed.data.offset, undefined, { free: true }), companiesInOpenPairs(member)]);
   return {
     ok: true,
     data: {
@@ -49,6 +52,7 @@ export async function loadFreshLeads(workspaceId: string, offset: number): Promi
         name: c.name,
         industry: c.industry,
         noteLine: firstLine(c.notes),
+        duplicate: duplicates.has(c.id),
         claim: {
           state: claimState(c, page.now, member.userId),
           holderName: c.claimedBy?.name ?? null,

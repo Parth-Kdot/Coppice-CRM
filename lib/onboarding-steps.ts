@@ -13,7 +13,7 @@
 //   aiSteps(ctx)      The optional AI tour, offered after the basics when AI works here (otherwise
 //                     in Settings once an owner switches AI on, and always in the account menu), grouped by page so it moves as
 //                     little as it can: fact sheet, Smart import, Pitch Drafter, Claim Checker, Who to
-//                     contact (one company page), Ask Coppice, Explain these numbers (template stats), assistant access,
+//                     contact (one company page), Ask Coppice, Explain these numbers (template stats), agent access,
 //                     AI usage (Settings), done. With AI
 //                     unavailable or off, the AI-only cards collapse into one card that says so. With
 //                     no company yet, the company-page cards show a drawing instead of a page.
@@ -42,7 +42,9 @@ export type Illustration = "queue" | "claim" | "log" | "board" | "check" | "draf
 //   walk    (the queue) moves down the first rows, saying how due each one is, and ends on Log
 //           outreach.
 //   preview rests on the button while the card plays a drawing of what it gives you (`preview`).
-//           Only for what can't be run on the page (Smart import needs your file).
+//           Only for what can't be run on the page (the research brief).
+//   smart   loads the sample sheet into the real importer (nothing is saved until Import), shows a
+//           notes cell from it, then opens Smart import's own switch where it is offered.
 //   claim   live, presses Claim on the first fresh lead (the card then says whose it is and until
 //           when); otherwise rests on it with its caption.
 //   log     picks another follow-up date and types a note, then puts both back.
@@ -62,8 +64,8 @@ export type Illustration = "queue" | "claim" | "log" | "board" | "check" | "draf
 //           draft yet); otherwise in the card's own drawing of one.
 //   explain live: presses Explain these numbers and points at the explanation.
 //   recap   opens "Your year in Coppice" and turns a few of its pages, then closes it.
-//   mcp     walks the list of what assistants changed, then points at the owner's switch.
-export type TourDemo = "point" | "walk" | "preview" | "claim" | "log" | "board" | "add" | "search" | "invite" | "ask" | "agents" | "facts" | "draft" | "check" | "explain" | "recap" | "mcp";
+//   mcp     walks the list of what agents changed (when it is open), then rests on the owner's switch.
+export type TourDemo = "point" | "walk" | "preview" | "claim" | "log" | "board" | "add" | "search" | "invite" | "ask" | "agents" | "facts" | "draft" | "check" | "explain" | "recap" | "mcp" | "smart";
 
 // A done card's ways on: concrete things to try next (tour.tsx turns each into a link).
 //   fresh   the queue's Fresh leads, opened, with the first Claim button focused
@@ -107,6 +109,9 @@ export type TourStep = {
   spot?: string[];
   // A short faint line under the body: what to try yourself after "Show me".
   tip?: string;
+  // Desktop: the card sits right under this box, at its width, when the window has room there
+  // (Connect your agents: under the example chat, in the section's right column).
+  dockBelow?: string;
   // Desktop: scroll the control to the top of the window rather than centring it, so the card's
   // corner sits on the less important end of the page (the log form: the contacts stay in view).
   alignTop?: boolean;
@@ -130,7 +135,7 @@ export const PRINCIPLES = {
 // does here rather than the connect steps: the ring goes round the example chat ("Then just ask"),
 // and Show me opens "How it works under the hood". A try-it copy shows the block too, with
 // connecting switched off, so its tip says where connecting works.
-const agentsStep = (demo: boolean): TourStep => ({
+const agentsStep = (demo: boolean, role: TourRole): TourStep => ({
   key: "agents",
   kind: "coach",
   title: "Connect your agents",
@@ -140,10 +145,17 @@ const agentsStep = (demo: boolean): TourStep => ({
   // The example's question and answer; the card keeps off them and off the section's heading.
   spot: [".lg-agents-ask", ".lg-agents-reply"],
   keep: [".lg-agents-head", ".lg-agents-lead", ".lg-agents-example"],
+  // The example goes to the top of the window and the card sits under it, in the right column, so
+  // neither the setup steps nor the lead are covered.
+  alignTop: true,
+  dockBelow: ".lg-agents-example",
   demo: "agents",
+  // Agents start switched off: an owner is told where the switch is, an officer who turns it on.
   tip: demo
-    ? "Connecting is off in the demo. In your own workspace it takes a minute: copy the address into your assistant as a custom connector."
-    : "Copy the address and add it to your assistant as a custom connector. Then ask it something like \"What's due this week?\"",
+    ? "Connecting is off in the demo. In your own workspace, add the address to your agent as a custom connector."
+    : role === "owner"
+      ? "Switch on Allow agents at the top of this section, then add the address to your agent as a custom connector."
+      : "Add the address to your agent as a custom connector. If agents are off here, an owner switches them on.",
 });
 
 export type BasicsContext = {
@@ -170,13 +182,13 @@ export type AiContext = {
   aiConfigured: boolean;
   // An owner switched AI on for this workspace.
   aiOn: boolean;
-  // An owner allowed outside AI assistants (MCP) for this workspace.
+  // An owner allowed outside agents (MCP) for this workspace.
   mcpOn: boolean;
   // The workspace has no companies yet, so there is no company page to show.
   empty?: boolean;
   // The Who to contact brief is shown (lib/features.ts SHOW_RESEARCH_BRIEF). Off: no card for it.
   researchOn?: boolean;
-  // A try-it copy: assistants can't be switched on there, so the card says where they can.
+  // A try-it copy: agents can't be switched on there, so the card says where they can.
   demo?: boolean;
 };
 
@@ -248,6 +260,8 @@ export function basicsSteps({ role, empty, basicsRole, claimWindowDays = 14, aiC
       route: "queue",
       // Fresh leads, opened for you, with its Claim buttons; with no fresh leads, any Claim button.
       anchors: empty ? [] : ["#fresh", "queue-claim"],
+      // A phone: the section is taller than the window, so the ring goes round the first lead.
+      phoneAnchors: empty ? undefined : ["#fresh .lg-qlist > li:first-child"],
       open: empty ? undefined : "#fresh",
       illustration: "claim",
       ...(empty
@@ -331,7 +345,7 @@ export function basicsSteps({ role, empty, basicsRole, claimWindowDays = 14, aiC
   ];
   // Invites are off in a demo copy: no card that only says so.
   if (role === "owner" && !demo) steps.push(inviteStep);
-  steps.push(agentsStep(demo));
+  steps.push(agentsStep(demo, role));
   const aiWorks = aiConfigured && aiOn;
   steps.push({
     key: "done",
@@ -405,11 +419,14 @@ export function aiSteps({ role, aiConfigured, aiOn, mcpOn, empty = false, resear
         title: "Smart import",
         body: "Messy notes column? Smart import reads stages and dates out of it.",
         route: "import",
-        anchors: ["smart-switch", "import-drop"],
-        demo: "preview",
-        preview: "smart",
+        // Before a file is chosen, the drop zone; once the sample sheet is in (Show me loads it),
+        // Smart import's switch, or in a demo copy (no Smart import there) the file's first rows.
+        anchors: ["smart-switch", "import-drop", ".lg-impnote"],
+        demo: "smart",
         say: "Smart import reads messy notes",
-        tip: "Choose your tracker file as it is. Smart import then offers to read messy notes and status columns, and you check every row before anything is added.",
+        tip: demo
+          ? "Press Import to bring the sample rows in. In your own workspace with AI on, Smart import offers to read messy notes and status columns, and you check every row before anything is added."
+          : "Choose your tracker file as it is. Smart import then offers to read messy notes and status columns, and you check every row before anything is added.",
       },
       onCompany({
         key: "drafter",
@@ -467,8 +484,8 @@ export function aiSteps({ role, aiConfigured, aiOn, mcpOn, empty = false, resear
         body: "Ask about your pipeline in plain words. Anything it proposes waits for you to confirm.",
         route: "ask",
         anchors: ["ask-coppice"],
-        // The answer appears above the box: the card keeps off it.
-        keep: [".lg-askturn:last-child"],
+        // The answer appears above the box, and the Ask button sits beside it: the card keeps off both.
+        keep: [".lg-askturn:last-child", ".lg-askgo"],
         demo: "ask",
         tip: 'Try "Who\'s overdue?", "Which companies replied but have no follow-up?" or "Plan my 30 minutes".',
       },
@@ -527,29 +544,36 @@ export function aiSteps({ role, aiConfigured, aiOn, mcpOn, empty = false, resear
     });
   }
 
-  // Connecting is the basics' card; this one is about access: the owner's switch, and the list of
-  // what assistants changed, which every member sees.
+  // Connecting is the basics' card; this one is about access: the owner's switch (at the top of
+  // Connect your agents), and for officers the list of what agents changed, which every member sees.
   steps.push({
     key: "mcp",
     kind: "coach",
-    title: "Assistant access",
+    title: "Agent access",
     body: owner
       ? demo
-        ? "Assistants stay off in the demo. In your own workspace, an owner switches this on so members can connect Claude, ChatGPT or Cursor."
+        ? "Agents stay off in the demo. In your own workspace, an owner switches them on at the top of Connect your agents, and every change one makes is listed here."
         : mcpOn
-          ? "Assistants are allowed here. Every change one makes is listed with its name, and you can switch them off for everyone."
-          : "Assistants are off here. Switch them on so members can connect Claude, ChatGPT or Cursor."
+          ? "Agents are allowed here. Every change one makes is listed with its name, and you can switch them off for everyone."
+          : "Agents are off here. Switch them on so members can connect Claude, ChatGPT or Cursor."
       : mcpOn
-        ? "Every change an assistant makes is listed here with its name. Disconnect yours here any time."
-        : "Assistants are off here until an owner switches them on. Then connect yours from Connect your agents.",
+        ? "Every change an agent makes is listed here with its name. Disconnect yours here any time."
+        : "Agents are off here until an owner switches them on. Then connect yours with the steps above.",
     route: "settings",
-    // The whole subsection, inside the collapsed section: pointing at it opens it. For an owner the
-    // switch is the part that matters: it is brought into view and the card stays off it.
-    anchors: [".lg-set-mcp", "mcp"],
-    // Show me reads down the list of what assistants changed, then (owners) rests on the switch.
-    ...(owner ? { spot: ['.lg-mcpset [role="switch"]', ".lg-mcpset"], say: demo ? "An owner switches this on" : "Allow assistants here" } : { say: "Changes assistants made show here" }),
+    // An owner: the switch at the top of Connect your agents, with the card beside it. An officer:
+    // Agent access and activity, folded at the end of that section (pointing inside it opens it).
+    anchors: owner ? ["mcp-switch", ".lg-agents-access", "mcp"] : [".lg-agents-access", "mcp"],
+    // A phone, where there is no switch to point at: the whole block is taller than the window, so
+    // the ring goes round the list of what agents changed.
+    phoneAnchors: owner && !demo ? undefined : ["#set-mcp-changes ~ .lg-set-invites"],
+    // Show me (officers) reads down the list of what agents changed; (owners) rests on the switch.
+    ...(owner
+      ? { spot: ['[data-tour="mcp-switch"] [role="switch"]'], say: demo ? "An owner switches this on" : "Allow agents here" }
+      : { say: "Changes agents made show here" }),
     demo: "mcp",
-    tip: "The address and the steps for each assistant are in Connect your agents, near the top of Settings.",
+    tip: owner
+      ? "The list of what agents changed, and your own connected agents, are under Agent access and activity at the end of this section."
+      : "The address and the steps for each agent are in Connect your agents, just above.",
   });
 
   if (aiWorks) {

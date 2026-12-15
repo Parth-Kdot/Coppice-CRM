@@ -90,7 +90,7 @@ function AiFeatures({ items }: { items: string[] }) {
   );
 }
 
-// A name an assistant registered with, set apart (first-strong isolate) inside a sentence, so a
+// A name an agent registered with, set apart (first-strong isolate) inside a sentence, so a
 // name in a right-to-left script can't reorder the punctuation around it, as <bdi> does in the row.
 const isolate = (name: string) => `\u2068${name}\u2069`;
 
@@ -251,52 +251,127 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
         address={mcpResourceUrl()}
         status={inDemo ? "demo" : workspace.mcpEnabled ? "on" : "off"}
         isOwner={isOwner}
-        workspaceId={workspaceId}
-        workspaceName={workspace.name}
+        control={
+          // A demo copy can't switch agents on: it shows the "Demo" pill and its note instead.
+          isOwner && !inDemo ? (
+            // The owner's switch, at the top of the section it governs. Saves the moment it is
+            // switched (the same server action, owners only, refused in a demo copy).
+            <SettingSwitch
+              title="Allow agents in this workspace"
+              description={
+                <p>
+                  {workspace.mcpEnabled
+                    ? "Members can connect their own agent and work here as themselves. Turning it off blocks every one at once."
+                    : "Off, so a connection would be refused. Turn it on and the steps below work straight away."}
+                </p>
+              }
+              enabled={workspace.mcpEnabled}
+              fields={{ workspaceId }}
+              action={updateMcpSettings}
+              onText="Agents are on. Members can connect theirs with the steps below."
+              offText="Agents are off. Every connected one is blocked here until you turn them back on."
+              dataTour="mcp-switch"
+            />
+          ) : null
+        }
+        accessHint={`Your connected agents (${connections.length === 0 ? "none yet" : connections.length}) and what agents changed`}
+        access={
+          <div className="lg-agents-access">
+            <Disclosure variant="inline" summary="What an agent can and cannot do">
+              <p className="max-w-[66ch]">
+                Members can connect their own agent (any that supports remote MCP servers) to read this workspace and, if they allow it, make
+                changes as them: companies, contacts, claims, outreach, follow-ups, stages, imports and, for owners, facts, templates, research
+                pages, template experiments and the year-end handoff. It follows the same rules as the member. Permanent deletes need the
+                member&apos;s agreement, and an agent cannot change members, roles, invitations, the claim window, the AI settings or this
+                switch. Claims, outreach, stage moves and follow-up dates are marked &quot;via assistant&quot; in a company&apos;s history, and
+                every change is listed below. Lines about who is leaving show to owners only.
+              </p>
+            </Disclosure>
+            {/* One calm line on where read data goes; the full list waits behind the disclosure. */}
+            <p className="lg-mcp-privacy max-w-[66ch]">Whatever an agent reads here is also seen by the AI company behind it.</p>
+            <Disclosure variant="inline" summary="What an agent can read">
+              <p className="max-w-[66ch]">
+                Company names and notes, contact names, emails and titles, the values a change replaced in the last hour, outreach notes,
+                members&apos; names, facts, templates, stats and handoff cards. Owners&apos; agents also get members&apos; emails and unverified
+                facts. It goes to the AI company under that company&apos;s terms, and Coppice&apos;s own masking does not apply.
+              </p>
+            </Disclosure>
+            <h3 className="lg-h3 mt-4" id="set-mcp-mine">
+              Your connected agents
+            </h3>
+            <p className="lg-hint max-w-[66ch]">
+              Only you see this list. Removing Coppice inside your agent may not cut its access. Disconnect here to cut it right away, in every
+              workspace you are in. If an owner turns agents off, every one is blocked in this workspace until they are turned back on.
+            </p>
+            {connections.length === 0 ? (
+              <p className="mt-2">None connected.</p>
+            ) : (
+              <div className="lg-set-invites !mt-2">
+                <ShowMore initial={5} label="agents" as="ul" listClassName="lg-invitelist" listLabel="Your connected agents">
+                  {connections.map((c) => (
+                    <li key={c.clientId}>
+                      <div className="lg-invite-text">
+                        {/* The name is whatever the agent registered with: cleaned, and isolated so it can't reorder the text around it. */}
+                        <p className="lg-invite-email">
+                          <bdi>{c.name}</bdi>
+                        </p>
+                        <p className="lg-hint">
+                          {!workspace.mcpEnabled && <>Off in this workspace · </>}
+                          Returns to {c.returnsTo} · {accessLabel(c)} · allowed {day(c.allowedAt)}
+                          {c.identifiedBy && (
+                            <>
+                              {" "}
+                              · Its details come from <bdi>{c.identifiedBy}</bdi>
+                            </>
+                          )}
+                          {c.lastRenewedAt && <> · last connected {day(c.lastRenewedAt)}</>}
+                        </p>
+                      </div>
+                      <ActionForm
+                        action={disconnectAssistant}
+                        submitLabel="Disconnect"
+                        danger
+                        submitAriaLabel={`Disconnect ${isolate(c.name)}`}
+                        confirmMessage={`Disconnect ${isolate(c.name)}? It loses access to Coppice at once, in every workspace. To use it again, connect it again.`}
+                        successMessage={`${isolate(c.name)} disconnected.`}
+                        focusAfter="#set-mcp-mine"
+                        leaveRow
+                        refreshOnError
+                        className="lg-invite-cancel"
+                        small
+                      >
+                        {ids}
+                        <input type="hidden" name="clientId" value={c.clientId} />
+                      </ActionForm>
+                    </li>
+                  ))}
+                </ShowMore>
+              </div>
+            )}
+            <h3 className="lg-h3 mt-4" id="set-mcp-changes">
+              What agents changed
+            </h3>
+            <p className="lg-hint max-w-[66ch]">
+              Every member sees this list, with each agent&apos;s name. Lines about who is leaving show to owners only. It shows the last{" "}
+              {ACTIVITY_SHOWN} changes in this workspace, newest first.
+            </p>
+            <AssistantActivityList items={activity} />
+            {!isOwner && (
+              <p className="mt-3">
+                Agents are {workspace.mcpEnabled ? "allowed" : "off"} in this workspace. Only owners can change this.
+              </p>
+            )}
+          </div>
+        }
       />
 
       <div className="lg-set-more">
-        <TemplatesSection
-          isOwner={isOwner}
-          workspaceId={workspaceId}
-          templates={templates}
-          factNumbers={factNumbers(facts)}
-          lab={{
-            aiOn,
-            running: experiment?.status === "RUNNING",
-            arms: experiment?.status === "RUNNING" ? Object.fromEntries(experiment.arms.map((a) => [a.templateId, a.label])) : {},
-          }}
-        />
-
-        {isOwner ? (
-          <Disclosure summary="Claim window" count={claimLine} data-tour="settings-claim-window">
-            <p className="lg-set-note">How long an officer holds a company after claiming it, before anyone else can take it.</p>
-            <ActionForm
-              action={updateClaimWindow}
-              submitLabel="Save"
-              submitAriaLabel="Save claim window"
-              successMessage="Saved."
-              savedNote
-              className="lg-setrow lg-claimform"
-              focusAfter=".lg-claimform button[type=submit]"
-            >
-              {ids}
-              <Stepper name="days" label="Claim window in days" defaultValue={workspace.claimWindowDays} min={CLAIM_WINDOW_MIN_DAYS} max={CLAIM_WINDOW_MAX_DAYS} />
-              <span>days</span>
-            </ActionForm>
-            <p className="lg-hint mt-2">Claims already taken keep the expiry they were given.</p>
-          </Disclosure>
-        ) : (
-          // Laid out like the rows around it: a lock where their chevron is (it doesn't open), the
-          // title, then its value and who can change it.
-          <p className="lg-set-line" data-tour="settings-claim-window">
-            <LockIcon size={16} className="lg-set-line-icon" />
-            <span className="lg-set-line-title">Claim window</span>
-            <span className="lg-disc-count">{claimLine}. Only owners can change this.</span>
-          </p>
-        )}
-
         <Disclosure summary="AI features" count={aiSummary} data-tour="ai-usage" id="ai">
+          {/* Coppice's own AI, kept apart from the agents section above: different switch, different
+              credits, different data paths. */}
+          <p className="lg-set-aikind">
+            Coppice&apos;s own AI, built into the app. Separate from the agents you connect above, which never use these credits.
+          </p>
           {demo ? (
             <p className="mb-3">AI drafting is switched off in the demo.</p>
           ) : (
@@ -419,7 +494,7 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
                 research pages and Scout pages never move to Groq.
               </li>
               <li>Email addresses and phone numbers are masked first. A name in a note, a packet or a template can still reach them, so keep names out.</li>
-              <li>Nothing is sent while AI is off. AI assistants a member connects are separate and see more: read AI assistants below.</li>
+              <li>Nothing is sent while AI is off. Agents a member connects are separate and see more: read Agent access under Connect your agents.</li>
             </ul>
             <p className="lg-hint mt-2">
               The same details are on the{" "}
@@ -495,14 +570,54 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
               <p className="max-w-[66ch]">{WEEKLY_BRIEF_PRIVACY}</p>
               <h4 className="lg-privacy-h">Time Capsule</h4>
               <p className="max-w-[66ch]">{CAPSULE_PRIVACY}</p>
-              <h4 className="lg-privacy-h">AI assistants</h4>
+              <h4 className="lg-privacy-h">Agents</h4>
               <p className="max-w-[66ch]">
-                An AI assistant a member connects is separate (see AI assistants below): what it reads, including contact names and emails, notes and the values a change replaced in the last hour,
+                An agent a member connects is separate (see Agent access under Connect your agents): what it reads, including contact names and emails, notes and the values a change replaced in the last hour,
                 facts, templates and stats, goes to the company behind it, and Coppice&apos;s masking does not apply.
               </p>
             </Disclosure>
           </div>
         </Disclosure>
+
+        <TemplatesSection
+          isOwner={isOwner}
+          workspaceId={workspaceId}
+          templates={templates}
+          factNumbers={factNumbers(facts)}
+          lab={{
+            aiOn,
+            running: experiment?.status === "RUNNING",
+            arms: experiment?.status === "RUNNING" ? Object.fromEntries(experiment.arms.map((a) => [a.templateId, a.label])) : {},
+          }}
+        />
+
+        {isOwner ? (
+          <Disclosure summary="Claim window" count={claimLine} data-tour="settings-claim-window">
+            <p className="lg-set-note">How long an officer holds a company after claiming it, before anyone else can take it.</p>
+            <ActionForm
+              action={updateClaimWindow}
+              submitLabel="Save"
+              submitAriaLabel="Save claim window"
+              successMessage="Saved."
+              savedNote
+              className="lg-setrow lg-claimform"
+              focusAfter=".lg-claimform button[type=submit]"
+            >
+              {ids}
+              <Stepper name="days" label="Claim window in days" defaultValue={workspace.claimWindowDays} min={CLAIM_WINDOW_MIN_DAYS} max={CLAIM_WINDOW_MAX_DAYS} />
+              <span>days</span>
+            </ActionForm>
+            <p className="lg-hint mt-2">Claims already taken keep the expiry they were given.</p>
+          </Disclosure>
+        ) : (
+          // Laid out like the rows around it: a lock where their chevron is (it doesn't open), the
+          // title, then its value and who can change it.
+          <p className="lg-set-line" data-tour="settings-claim-window">
+            <LockIcon size={16} className="lg-set-line-icon" />
+            <span className="lg-set-line-title">Claim window</span>
+            <span className="lg-disc-count">{claimLine}. Only owners can change this.</span>
+          </p>
+        )}
 
         {researchShown && (isOwner || aiOn) && (
           <Disclosure
@@ -521,113 +636,6 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
             />
           </Disclosure>
         )}
-
-        <Disclosure summary="AI assistants" count={inDemo ? "Demo" : workspace.mcpEnabled ? "On" : "Off"} data-tour="mcp" id="mcp">
-          <div className="lg-set-mcp">
-            <p className="max-w-[66ch]">
-              Members can connect an AI assistant such as ChatGPT to read this workspace and, if you allow it, make changes as them. It
-              follows the same rules as that member, and every change it makes is listed below.
-            </p>
-            <Disclosure variant="inline" summary="What an assistant can and cannot do">
-              <p className="max-w-[66ch]">
-              Members can connect their own AI assistant (any that supports remote MCP servers) to read this workspace and, if they allow it,
-              make changes as them: companies, contacts, claims, outreach, follow-ups, stages, imports and, for owners, facts, templates, research
-              pages, template experiments and the year-end handoff. It follows the same rules as the member. Permanent deletes need the member&apos;s
-              agreement, and an assistant cannot change members, roles, invitations, the claim window, the AI settings or this switch. Claims,
-              outreach, stage moves and follow-up dates are marked &quot;via assistant&quot; in a company&apos;s history, and every change is listed below. Lines about who is leaving show to owners only.
-              </p>
-            </Disclosure>
-            {/* One calm line on where read data goes; the full list waits behind the disclosure. */}
-            <p className="lg-mcp-privacy max-w-[66ch]">Whatever an assistant reads here is also seen by the AI company behind it.</p>
-            <Disclosure variant="inline" summary="What an assistant can read">
-              <p className="max-w-[66ch]">
-                Company names and notes, contact names, emails and titles, the values a change replaced in the last hour, outreach notes,
-                members&apos; names, facts, templates, stats and handoff cards. Owners&apos; assistants also get members&apos; emails and unverified
-                facts. It goes to the AI company under that company&apos;s terms, and Coppice&apos;s own masking does not apply.
-              </p>
-            </Disclosure>
-            <p className="mt-3 max-w-[66ch]">
-              The address and the steps for each assistant are in <a href="#agents">Connect your agents</a>, near the top of this page.
-            </p>
-            <h3 className="lg-h3 mt-4" id="set-mcp-mine">
-              Your connected assistants
-            </h3>
-            <p className="lg-hint max-w-[66ch]">
-              Only you see this list. Removing Coppice inside your assistant may not cut its access. Disconnect here to cut it right away, in every
-              workspace you are in. If an owner turns assistants off, every one is blocked in this workspace until they are turned back on.
-            </p>
-            {connections.length === 0 ? (
-              <p className="mt-2">None connected.</p>
-            ) : (
-              <div className="lg-set-invites !mt-2">
-                <ShowMore initial={5} label="assistants" as="ul" listClassName="lg-invitelist" listLabel="Your connected assistants">
-                  {connections.map((c) => (
-                    <li key={c.clientId}>
-                      <div className="lg-invite-text">
-                        {/* The name is whatever the assistant registered with: cleaned, and isolated so it can't reorder the text around it. */}
-                        <p className="lg-invite-email">
-                          <bdi>{c.name}</bdi>
-                        </p>
-                        <p className="lg-hint">
-                          {!workspace.mcpEnabled && <>Off in this workspace · </>}
-                          Returns to {c.returnsTo} · {accessLabel(c)} · allowed {day(c.allowedAt)}
-                          {c.identifiedBy && (
-                            <>
-                              {" "}
-                              · Its details come from <bdi>{c.identifiedBy}</bdi>
-                            </>
-                          )}
-                          {c.lastRenewedAt && <> · last connected {day(c.lastRenewedAt)}</>}
-                        </p>
-                      </div>
-                      <ActionForm
-                        action={disconnectAssistant}
-                        submitLabel="Disconnect"
-                        danger
-                        submitAriaLabel={`Disconnect ${isolate(c.name)}`}
-                        confirmMessage={`Disconnect ${isolate(c.name)}? It loses access to Coppice at once, in every workspace. To use it again, connect it again.`}
-                        successMessage={`${isolate(c.name)} disconnected.`}
-                        focusAfter="#set-mcp-mine"
-                        leaveRow
-                        refreshOnError
-                        className="lg-invite-cancel"
-                        small
-                      >
-                        {ids}
-                        <input type="hidden" name="clientId" value={c.clientId} />
-                      </ActionForm>
-                    </li>
-                  ))}
-                </ShowMore>
-              </div>
-            )}
-            <h3 className="lg-h3 mt-4" id="set-mcp-changes">
-              What assistants changed
-            </h3>
-            <p className="lg-hint max-w-[66ch]">
-              Every member sees this list, with each assistant&apos;s name. Lines about who is leaving show to owners only. It shows the last {ACTIVITY_SHOWN} changes in this workspace, newest first.
-            </p>
-            <AssistantActivityList items={activity} />
-            {isOwner ? (
-              // Saves the moment it is switched (the same server action, owners only, refused in a demo copy).
-              <div className="lg-mcpset">
-                <SettingSwitch
-                  title="Allow AI assistants in this workspace"
-                  description={<p>Members can connect their own assistant and work here as themselves. Turning it off blocks every one at once.</p>}
-                  enabled={workspace.mcpEnabled}
-                  fields={{ workspaceId }}
-                  action={updateMcpSettings}
-                  onText="Assistants are on. Members can connect theirs from Connect your agents."
-                  offText="Assistants are off. Every connected one is blocked here until you turn them back on."
-                />
-              </div>
-            ) : (
-              <p className="mt-3">
-                Assistants are {workspace.mcpEnabled ? "allowed" : "off"} in this workspace. Only owners can change this.
-              </p>
-            )}
-          </div>
-        </Disclosure>
 
         {isOwner && (
           <Disclosure summary="Workspace" count="Rename or delete" id="workspace">
