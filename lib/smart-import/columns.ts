@@ -194,7 +194,9 @@ export const notFreeText = (mapping: ImportMapping) => new Set([mapping.name, ma
 // ("Company", "Industry", "Notes", "Contact name") is kept for that field: no other field can take
 // it, and if the AI clears the field or names a column it can't have, the plain column is used.
 const EMAIL_CELL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const isWebCell = (cell: string) => !/\s/.test(cell) && !cell.includes("@") && domainKey(cell) !== null;
+// A host ends in letters ("acme.com"), so a date ("3/2/2026", "11.14.2025") is no web address.
+const HOST_CELL = /^(?:[a-z][a-z0-9+.-]*:\/\/)?[^/:?#]*\.\p{L}[\p{L}\p{N}-]+\.?(?:[/:?#]|$)/iu;
+const isWebCell = (cell: string) => !/\s/.test(cell) && !cell.includes("@") && HOST_CELL.test(cell) && domainKey(cell) !== null;
 const PLAIN_HEADERS: Partial<Record<ImportField, Set<string>>> = {
   contactEmail: new Set(["email", "e mail", "emails", "contact email", "email address", "e mail address"]),
   website: new Set(["website", "web site", "url", "site", "domain", "web address", "homepage"]),

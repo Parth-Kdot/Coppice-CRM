@@ -132,7 +132,7 @@ const GUESSES: [ImportField, RegExp][] = [
   ["contactEmail", /\be ?mail\b/],
   ["website", /\b(website|web site|url|domain|site|link)\b/],
   ["contactName", /\b(contact|recruiter|poc|point of contact|person|rep)\b/],
-  ["industry", /\b(industry|sector|category|field)\b/],
+  ["industry", /\b(industry|sector|category|field|what they do)\b/],
   ["notes", /\b(notes?|comments?|status|history|details|remarks)\b/],
   ["name", /\b(company|organization|organisation|org|sponsor|business|employer|name)\b/],
 ];
