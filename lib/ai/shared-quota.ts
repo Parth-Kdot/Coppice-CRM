@@ -46,6 +46,14 @@ export async function sharedRefusal(tx: Prisma.TransactionClient, workspaceId: s
   return mine >= fairShare(calls) ? SHARE_USED : null;
 }
 
+// Gives back a call that was counted and never made, so refused clicks can't use up the day.
+export async function returnSharedCall(tx: Prisma.TransactionClient, feature: AiFeature, now: Date): Promise<void> {
+  await tx.siteCounter.updateMany({
+    where: { key: quotaKey(providerOf(feature)), count: { gt: 0 }, windowStart: { gte: dayStart(now) } },
+    data: { count: { decrement: 1 } },
+  });
+}
+
 // Counts one call. False when the day's last one went to someone else a moment ago.
 export const takeSharedCall = async (tx: Prisma.TransactionClient, feature: AiFeature, now: Date): Promise<boolean> =>
   (await takeSiteSlot(tx, quotaKey(providerOf(feature)), dailyCalls(providerOf(feature)), now, dayStart(now))).ok;

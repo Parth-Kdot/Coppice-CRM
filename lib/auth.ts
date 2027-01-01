@@ -14,6 +14,7 @@ import { cimdFetch } from "@/lib/mcp/cimd-fetch";
 import { guardClientLookup } from "@/lib/mcp/cimd-gate";
 import { endGrantsWithoutConsent } from "@/lib/mcp/connections";
 import { SCOPE_CHECKED_PATHS, registrationProblem, scopeProblem } from "@/lib/mcp/oauth-limits";
+import { registrationAllowed } from "@/lib/mcp/registration-limit";
 import { canCreateWorkspace } from "@/lib/workspace-rules";
 
 // Fail fast: a missing setting stops the server at startup with a clear message,
@@ -70,7 +71,8 @@ const workspaceHttpPaths = Object.values(workspaces.endpoints)
 // whole workspace and sent to Groq. The rest change or remove accounts and linked logins, which
 // Coppice doesn't offer either. The session and account lists are off too: nothing in the app
 // lists or revokes sessions (sign-out uses /sign-out), and each would show a stolen session every
-// other device and linked login of its owner.
+// other device and linked login of its owner. So are the ones that hand out the person's Google
+// tokens, which Coppice never uses, and everything to do with passwords, which Coppice doesn't have.
 const unusedAccountPaths = [
   "/update-user",
   "/change-email",
@@ -84,6 +86,18 @@ const unusedAccountPaths = [
   "/revoke-sessions",
   "/revoke-other-sessions",
   "/list-accounts",
+  "/get-access-token",
+  "/refresh-token",
+  "/account-info",
+  "/sign-up/email",
+  "/sign-in/email",
+  "/change-password",
+  "/verify-password",
+  "/request-password-reset",
+  "/reset-password",
+  "/reset-password/:token",
+  "/send-verification-email",
+  "/verify-email",
 ];
 
 // The MCP server (app/api/mcp): outside AI assistants sign in here with OAuth and get a short-lived
@@ -292,6 +306,9 @@ export const auth = betterAuth({
       if (ctx.path === "/oauth2/register") {
         const problem = registrationProblem(ctx.body);
         if (problem) throw new APIError("BAD_REQUEST", { error: "invalid_client_metadata", error_description: problem });
+        if (!(await registrationAllowed(ctx.headers))) {
+          throw new APIError("TOO_MANY_REQUESTS", { error: "temporarily_unavailable", error_description: "Too many agents were registered from this network today. Try again tomorrow." });
+        }
       }
       if (SCOPE_CHECKED_PATHS.has(ctx.path)) {
         const problem = scopeProblem(ctx.query, ctx.body);

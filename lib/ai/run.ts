@@ -7,7 +7,7 @@ import { DAY_MS } from "@/lib/dates";
 import { advisoryXactLock, withTenant, type Tenant } from "@/lib/db";
 import { breakdownAiUsage, type AiBreakdown } from "@/lib/ai/usage";
 import { AI_OFF_MESSAGE, creditsUsedUp } from "@/lib/ai/messages";
-import { sharedRefusal, takeSharedCall } from "@/lib/ai/shared-quota";
+import { returnSharedCall, sharedRefusal, takeSharedCall } from "@/lib/ai/shared-quota";
 import { SCOUT_RUNS_PER_DAY } from "@/lib/limits";
 import type { ActionResult } from "@/lib/validation";
 import { CONTACT_EMAIL } from "@/lib/contact";
@@ -117,6 +117,7 @@ export const didReachModel = (error: AiRunError | null): boolean => error === nu
 // A Draft click whose drafts all broke the rules gives the person nothing, so it costs no credit and
 // none of their daily drafts. The day's shared quota (lib/ai/shared-quota.ts) still counts it.
 const notThrownAway: Prisma.AiRunWhereInput = { OR: [{ feature: { not: "DRAFT" } }, { error: null }, { error: { not: "broke_rules" } }] };
+export const DAILY_THROWN_AWAY_DRAFTS = 10;
 // The workspace's calls that count toward its limit, since a time.
 export const countedSince = (workspaceId: string, since: Date): Prisma.AiRunWhereInput => ({ workspaceId, createdAt: { gte: since }, AND: [reachedModel, notThrownAway] });
 
@@ -220,6 +221,10 @@ async function refusalIn(tx: Prisma.TransactionClient, tenant: Tenant, feature: 
     if ((await tx.aiRun.count({ where: { ...mine, feature: "DRAFT", AND: [reachedModel, notThrownAway] } })) >= DAILY_DRAFTS_PER_PERSON) {
       return daily(`You've made ${DAILY_DRAFTS_PER_PERSON} drafts in the last 24 hours. Try again tomorrow.`);
     }
+    // Thrown-away drafts are free, but each was a real call, and a note can be written to cause them.
+    if ((await tx.aiRun.count({ where: { ...mine, feature: "DRAFT", status: "FAILED", error: "broke_rules" } })) >= DAILY_THROWN_AWAY_DRAFTS) {
+      return daily(`${DAILY_THROWN_AWAY_DRAFTS} of your drafts broke the drafting rules in the last 24 hours. Try again tomorrow with a different note or template.`);
+    }
   }
   // A brief starts with its RESEARCH_READ call, so those count briefs. requestBrief
   // (lib/research/brief.ts) also counts every brief row, written as RUNNING before any page is
@@ -310,9 +315,14 @@ export async function reserveAi(tenant: Tenant, feature: AiFeature, options: Gat
 }
 
 // A reserved call that won't be made after all (the drafter lost the claim): no model was asked,
-// so it doesn't count.
+// so it doesn't count, here or toward the site's day.
 export async function releaseAi(tenant: Tenant, reservation: AiReservation): Promise<void> {
-  await withTenant(tenant, (tx) => tx.aiRun.deleteMany({ where: { id: reservation.id, workspaceId: tenant.workspaceId, status: "RUNNING" } }));
+  const demo = await isDemoWorkspace(tenant.workspaceId);
+  const now = await dbNow();
+  await withTenant(tenant, async (tx) => {
+    const { count } = await tx.aiRun.deleteMany({ where: { id: reservation.id, workspaceId: tenant.workspaceId, status: "RUNNING" } });
+    if (count > 0 && !demo) await returnSharedCall(tx, reservation.feature, now);
+  });
 }
 
 // This person's drafts in the last 24 hours, as the daily limit counts them (for the Draft panel).

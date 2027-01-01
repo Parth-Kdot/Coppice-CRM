@@ -22,8 +22,8 @@ import { currentBoardYear, listMembers, listYears, loadCalendar, loadPlaybook, l
 import { yearLabel } from "@/lib/smart-import/dates";
 import { yearAllowed } from "@/lib/capsule/year";
 import { dbNow, dbToday } from "@/lib/claims";
-import { prisma } from "@/lib/db";
 import { capsulePageSchema } from "@/lib/validation";
+import { workspaceRow } from "@/lib/workspace-row";
 import "@/components/ledger/pages.css";
 import "@/components/ledger/stats.css";
 import "@/components/ledger/capsule/capsule.css";
@@ -155,11 +155,9 @@ export default async function CapsulePage({ params, searchParams }: PageProps<"/
 async function CapsuleRest({ member, current, requested, recapEmpty }: { member: Membership; current: number; requested: number | null; recapEmpty: boolean }) {
   const { workspaceId } = member;
   const owner = member.role === "owner";
-  const today = await dbToday(member.workspaceId);
-  const usage = await aiUsage(member);
+  const [today, usage, years] = await Promise.all([dbToday(workspaceId), aiUsage(member), listYears(member)]);
   // The try-it workspace answers from a script, so it needs no key.
   const archiveOn = usage.enabled && (isConfigured("groq") || (await isDemoWorkspace(member.workspaceId)));
-  const years = await listYears(member);
 
   // The board year the capsule section shows. An owner may open this year or one of the last few;
   // an officer only a year that was published.
@@ -170,16 +168,21 @@ async function CapsuleRest({ member, current, requested, recapEmpty }: { member:
     : (years.find((y) => y.boardYearStart === requested) ?? years[0])?.boardYearStart ?? current;
   const label = yearLabel(year);
 
-  const view = owner ? unwrap(await ownerView(member, year)) : null;
+  // Each reads on its own, so they run side by side.
+  const [view, members, published] = await Promise.all([
+    owner ? ownerView(member, year).then(unwrap) : null,
+    owner ? listMembers(member).then(unwrap) : [],
+    memberView(member, year),
+  ]);
   // A brand-new or empty workspace has nothing to hand off for a long while, so the handoff starts
   // folded away (still one press from open) until a handoff exists or the year has outreach and the
   // workspace is past its first month.
-  const createdAt = owner && !view ? (await prisma.workspace.findUniqueOrThrow({ where: { id: workspaceId }, select: { createdAt: true } })).createdAt : null;
+  const createdAt = owner && !view ? (await workspaceRow(workspaceId)).createdAt : null;
   const dormant = owner && !view && year === current && (recapEmpty || (createdAt !== null && (await dbNow()).getTime() - createdAt.getTime() < NEW_WORKSPACE_DAYS * 86_400_000));
-  const members = owner ? unwrap(await listMembers(member)) : [];
-  const calendar = owner && view && view.counts.approved > 0 ? unwrap(await loadCalendar(member, view.report.id)) : [];
-  const published = await memberView(member, year);
-  const playbook = owner || published ? await loadPlaybook(member, year) : null;
+  const [calendar, playbook] = await Promise.all([
+    owner && view && view.counts.approved > 0 ? loadCalendar(member, view.report.id).then(unwrap) : [],
+    owner || published ? loadPlaybook(member, year) : null,
+  ]);
 
   const yearOptions = owner
     ? Array.from({ length: PAST_YEARS + 1 }, (_, i) => current - i).map((y) => {

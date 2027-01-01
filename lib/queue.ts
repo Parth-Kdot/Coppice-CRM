@@ -1,6 +1,6 @@
 import type { Prisma } from "@/generated/prisma/client";
 import type { Stage } from "@/generated/prisma/enums";
-import { dbNow, heldBy, latestClaimFirst, notHeldByOthers } from "@/lib/claims";
+import { dbNow, heldBy, notHeldByOthers, queueLists, type QueueListRow } from "@/lib/claims";
 import { withTenant, type Tenant } from "@/lib/db";
 import { TERMINAL_STAGES } from "@/lib/stages";
 import { FRESH_PAGE } from "@/lib/limits";
@@ -63,8 +63,6 @@ const open = (workspaceId: string) => ({ workspaceId, archivedAt: null, stage: {
 // are never empty, so "not held by anyone but ''" is "not held by anyone".
 const NOBODY = "";
 const unclaimed = (now: Date): Prisma.CompanyWhereInput => notHeldByOthers(NOBODY, now);
-// Someone else holds it with a live claim.
-const heldByOthers = (userId: string, now: Date): Prisma.CompanyWhereInput => ({ NOT: notHeldByOthers(userId, now) });
 const freshWhere = (tenant: Tenant, now: Date): Prisma.CompanyWhereInput => ({
   ...open(tenant.workspaceId),
   stage: "NOT_CONTACTED",
@@ -150,69 +148,34 @@ export const clampUpto = (upto: number | null | undefined): number =>
 export async function getQueueHome(tenant: Tenant, options: { upto?: number | null; now?: Date } = {}): Promise<QueueHome> {
   const now = options.now ?? (await dbNow());
   const take = clampUpto(options.upto);
-  return withTenant(tenant, async (tx) => {
-    const due: Prisma.CompanyWhereInput = { ...open(tenant.workspaceId), nextFollowUpAt: { lte: now } };
-
-    // A group's count is only asked for when its page came back full; otherwise the rows are all of it.
-    const yoursWhere = { ...due, ...heldBy(tenant.userId, now) };
-    const yoursRows = (await tx.company.findMany({ where: yoursWhere, select: ROW_WITH_NOTE, orderBy: DUE_ORDER, take })).map(withNote);
-    const yoursCount = yoursRows.length < take ? yoursRows.length : await tx.company.count({ where: yoursWhere });
-
-    const grabsWhere = { AND: [due, unclaimed(now)] };
-    const grabsRows = (await tx.company.findMany({ where: grabsWhere, select: ROW_WITH_NOTE, orderBy: DUE_ORDER, take })).map(withNote);
-    const grabsCount = grabsRows.length < take ? grabsRows.length : await tx.company.count({ where: grabsWhere });
-
-    // Read-only rows: no note needed.
-    const heldWhere = { AND: [due, heldByOthers(tenant.userId, now)] };
-    const heldRows = await tx.company.findMany({ where: heldWhere, select: ROW, orderBy: DUE_ORDER, take: HELD_SHOWN });
-    const heldCount = heldRows.length < HELD_SHOWN ? heldRows.length : await tx.company.count({ where: heldWhere });
-
-    const freshCount = await tx.company.count({ where: freeFreshWhere(tenant, now) });
-    const yoursNotDue = await tx.company.count({ where: yoursNotDueWhere(tenant, now) });
-    // No date yet first (a company just claimed, which needs one), then the soonest date.
-    const yoursNotDueRows =
-      yoursNotDue > 0
-        ? await tx.company.findMany({
-            where: yoursNotDueWhere(tenant, now),
-            select: { id: true, name: true, stage: true, nextFollowUpAt: true },
-            orderBy: [{ nextFollowUpAt: { sort: "asc", nulls: "first" } }, latestClaimFirst, { name: "asc" }, { id: "asc" }],
-            take: NOT_DUE_SHOWN,
-          })
-        : [];
-    const needsOwner = await tx.company.count({ where: needsOwnerWhere(tenant, now) });
-    const needsOwnerRows =
-      needsOwner > 0
-        ? await tx.company.findMany({
-            where: needsOwnerWhere(tenant, now),
-            select: { id: true, name: true, stage: true, nextFollowUpAt: true },
-            orderBy: [{ nextFollowUpAt: { sort: "asc", nulls: "last" } }, { name: "asc" }, { id: "asc" }],
-            take: NOT_DUE_SHOWN,
-          })
-        : [];
-
-    // Asked only when nothing is due (the only time the queue shows it), in one query.
-    const nothingDue = yoursCount + grabsCount + heldCount === 0;
-    const upcoming = nothingDue
-      ? await tx.company.aggregate({
-          where: { ...open(tenant.workspaceId), nextFollowUpAt: { gt: now } },
-          _count: { _all: true },
-          _min: { nextFollowUpAt: true },
-        })
-      : null;
-
-    return {
-      now,
-      upcoming: { count: upcoming?._count._all ?? 0, first: upcoming?._min.nextFollowUpAt ?? null },
-      yours: { rows: yoursRows, count: yoursCount },
-      grabs: { rows: grabsRows, count: grabsCount },
-      heldByOthers: { rows: heldRows.map((r) => ({ ...r, lastNote: null })), count: heldCount },
-      freshCount,
-      yoursNotDue,
-      yoursNotDueRows,
-      needsOwner,
-      needsOwnerRows,
-    };
+  // One query for every list and count (lib/claims.ts queueLists), so the home screen waits for the
+  // database once instead of once per list.
+  const all = await withTenant(tenant, (tx) => queueLists(tx, tenant, now, { due: take, held: HELD_SHOWN, short: NOT_DUE_SHOWN }));
+  const list = (grp: QueueListRow["grp"]) => all.filter((r) => r.grp === grp);
+  const count = (grp: QueueListRow["grp"]) => list(grp)[0]?.n ?? 0;
+  const group = (grp: QueueListRow["grp"]): QueueGroup => ({
+    count: count(grp),
+    rows: list(grp).map(({ holderName, note, ...row }) => ({
+      ...row,
+      claimedBy: holderName === null ? null : { name: holderName },
+      lastNote: trimNote(note),
+    })),
   });
+  const short = (grp: QueueListRow["grp"]): NotDueRow[] => list(grp).map(({ id, name, stage, nextFollowUpAt }) => ({ id, name, stage, nextFollowUpAt }));
+  const [yours, grabs, heldByOthers] = [group("yours"), group("grabs"), group("held")];
+  const nothingDue = yours.count + grabs.count + heldByOthers.count === 0;
+  return {
+    now,
+    upcoming: { count: nothingDue ? (all[0]?.comingCount ?? 0) : 0, first: nothingDue ? (all[0]?.comingFirst ?? null) : null },
+    yours,
+    grabs,
+    heldByOthers,
+    freshCount: count("fresh"),
+    yoursNotDue: count("later"),
+    yoursNotDueRows: short("later"),
+    needsOwner: count("needs"),
+    needsOwnerRows: short("needs"),
+  };
 }
 
 export type FreshLead = Prisma.CompanyGetPayload<{ select: typeof ROW & { industry: true; notes: true } }>;

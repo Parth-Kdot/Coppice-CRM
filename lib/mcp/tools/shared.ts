@@ -9,6 +9,7 @@ import type { ActivityAction } from "@/lib/mcp/activity";
 import { MCP_LIMITS, returnMcpCall, takeMcpCall, type McpCallKind } from "@/lib/mcp/rate-limit";
 import type { Via } from "@/generated/prisma/enums";
 import type { ActionResult } from "@/lib/validation";
+import { dayRefusal } from "@/lib/write-limits";
 
 // What every MCP tool file under lib/mcp/tools/ builds on (lib/mcp/server.ts registers the tools,
 // one group at a time). Every tool that touches a workspace goes through openWorkspace first: the
@@ -79,17 +80,20 @@ export function nextStepFor(error: string): string | null {
   return NEXT_STEPS.find(([pattern]) => pattern.test(error))?.[1] ?? null;
 }
 
-// A refusal is Coppice's own sentence and is sent as plain text, so an agent trusts it. Two kinds quote
+// A refusal is Coppice's own sentence and is sent as plain text, so an agent trusts it. Three kinds quote
 // something a member typed: a claim names its holder ("Sam has claimed this company until ..."), and a
-// restore names look-alike companies. Those names are taken out and sent beside the sentence, wrapped as
+// restore names look-alike companies, and a broken CSV names the row's company. Those names are taken out and sent beside the sentence, wrapped as
 // untrusted. A new refusal in lib/ that quotes typed text needs a line here.
 const HELD = /^([\s\S]+)( claimed this first\. It's theirs until | has claimed this company until )([^\n]*)$/;
 const LOOKS_LIKE = /^(Restoring it would make this company look like )([\s\S]+)(\. Use Edit details to make the change there [^\n]*)$/;
+const UNCLOSED = /^(Row \d+) \(([\s\S]+)\)( has a quote mark \("\) that opens but never closes[^\n]* search for )“[^\n]*”\.$/;
 export function splitNames(error: string): Record<string, unknown> {
   const held = HELD.exec(error);
   if (held) return { notice: UNTRUSTED_NOTICE, error: `Someone else${held[2]}${held[3]}`, holder: untrusted(held[1]) };
   const like = LOOKS_LIKE.exec(error);
   if (like) return { notice: UNTRUSTED_NOTICE, error: `${like[1]}another one here${like[3]}`, looksLike: untrusted(like[2]) };
+  const quoted = UNCLOSED.exec(error);
+  if (quoted) return { notice: UNTRUSTED_NOTICE, error: `${quoted[1]}${quoted[3]}the quote mark.`, company: untrusted(quoted[2]) };
   return { error };
 }
 
@@ -126,7 +130,11 @@ export const READ_ONLY = "This connection can only read. To make changes as you,
 
 export async function limited(principal: McpPrincipal, kind: McpCallKind): Promise<ToolResult | null> {
   const result = await takeMcpCall(principal.userId, kind);
-  if (result.ok) return null;
+  if (result.ok) {
+    // Changes also count toward what one person may save in a day, in the app and through agents together.
+    const refusal = kind === "action" ? await dayRefusal(principal.userId) : null;
+    return refusal ? fail(refusal) : null;
+  }
   const what = kind === "read" ? "reads" : "changes";
   return fail(`Rate limit reached: ${MCP_LIMITS[kind]} ${what} a minute per person. Try again in ${result.retryAfterSeconds} seconds.`);
 }

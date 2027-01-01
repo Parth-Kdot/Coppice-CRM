@@ -128,10 +128,13 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
   const me = await requireMembershipOr404(workspaceId);
   const isOwner = me.role === "owner";
 
-  // Separate queries (and separate withTenant transactions) side by side, in two rounds of at most
-  // four connections each, so one render never asks for more than the pool's default of five.
-  const [workspace, members, invitations, connections] = await Promise.all([
-    workspaceRow(workspaceId),
+  // Already read by the membership check (React cache).
+  const workspace = await workspaceRow(workspaceId);
+  const isAiOn = aiState(workspace.aiEnabled) === "on";
+  // None of these needs another's answer, so all are asked for at once. Each is a query or a withTenant
+  // transaction of its own; past the pool's five connections (lib/db.ts) the rest wait for a free
+  // one, which is still sooner than waiting for a whole round to finish.
+  const [members, invitations, connections, ai, templates, ownerSources, activity, experiment, facts, progress, needMore, inDemo, soleOwned, samples] = await Promise.all([
     prisma.membership.findMany({
       where: { workspaceId },
       // Emails are only loaded for owners, so they never reach an officer's browser at all.
@@ -146,26 +149,27 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
           orderBy: { createdAt: "desc" },
         })
       : [],
-    // Your own assistants only (lib/mcp/connections.ts): its three queries run one after the other.
+    // Your own assistants only (lib/mcp/connections.ts).
     listConnections(me.userId),
-  ]);
-  // aiUsageDetail makes one query of its own besides the workspace row both rounds share; the activity
-  // list is one withTenant call, so neither round asks for more than four connections.
-  const [ai, templates, ownerSources, activity] = await Promise.all([
     aiUsageDetail(me),
     listTemplates(me),
     isOwner ? listSources(me) : null,
-    listActivity(me, { aiOn: aiState(workspace.aiEnabled) === "on" }),
+    listActivity(me, { aiOn: isAiOn }),
+    // The running experiment's templates are locked in the list below (their text, and archiving them).
+    getExperimentView(me),
+    // The verified facts' numbers feed the template rule warnings.
+    verifiedFacts(me),
+    // The person's tour progress, for the AI tour offered once AI is on.
+    getProgress(me),
+    // Owners also get whether the workspace ran into an AI limit lately, for "Need more?".
+    isOwner ? needMoreState(me) : null,
+    // A try-it copy says plainly that AI is off there, so it never reads as a broken product.
+    isDemoWorkspace(workspaceId),
+    // The workspaces that keep this person from deleting their account, if any.
+    soleOwnerOf(me.userId),
+    isOwner ? liveSampleCompanies(me).then((found) => found.length) : 0,
   ]);
-  // The running experiment's templates are locked in the list below (their text, and archiving them).
-  // The verified facts' numbers feed the template rule warnings. Two connections at most.
-  // The person's tour progress (one more connection), for the AI tour offered once AI is on. Owners
-  // also get whether the workspace ran into an AI limit lately, for "Need more?" (four at most).
-  const [experiment, facts, progress, needMore] = await Promise.all([getExperimentView(me), verifiedFacts(me), getProgress(me), isOwner ? needMoreState(me) : null]);
   const state = aiState(ai.enabled);
-  // A try-it copy says plainly that AI is off there, so it never reads as a broken product.
-  // The workspaces that keep this person from deleting their account, if any.
-  const [inDemo, soleOwned, samples] = await Promise.all([isDemoWorkspace(workspaceId), soleOwnerOf(me.userId), isOwner ? liveSampleCompanies(me).then((found) => found.length) : 0]);
   const demo = state === "unavailable" && inDemo;
   const aiOn = state === "on";
   // The owner's feature switches (lib/features.ts). Research pages only feed the brief and Scout,

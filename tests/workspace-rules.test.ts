@@ -2,7 +2,7 @@ import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vites
 import { updateAiSettings } from "@/app/(app)/[workspaceId]/settings/actions";
 import { prisma } from "@/lib/db";
 import { DEMO_SLUG_PREFIX } from "@/lib/demo/create";
-import { AI_TAKEN_BY_COOWNER, AI_TAKEN_BY_YOU } from "@/lib/workspace-rules";
+import { ACCOUNT_DELETED, AI_TAKEN_BY_COOWNER, AI_TAKEN_BY_YOU, createRefusal, DELETED_LIMIT_MESSAGE, MAX_DELETED_WORKSPACES } from "@/lib/workspace-rules";
 import { form } from "./helpers/form";
 import { asUser } from "./helpers/next-request";
 import { resetAndSeed } from "./helpers/seed";
@@ -116,5 +116,25 @@ describe("the AI switch: one workspace with AI on per owner", () => {
     expect(await turnOn("officerA", "a")).toEqual({ ok: false, error: "Only owners can change this, and your role here is Officer now." });
     expect(await turnOn("ownerB", "a")).toEqual({ ok: false, error: expect.any(String) });
     expect(await aiOn("a")).toBe(false);
+  });
+});
+
+describe("starting over", () => {
+  const someone = { id: "ownerA", email: "ownerA@example.com" };
+
+  it("waits after three deleted workspaces in a week, and still lets one of them be restored", async () => {
+    for (let i = 0; i < MAX_DELETED_WORKSPACES; i++) {
+      expect(await createRefusal(someone)).toBeNull();
+      await workspace(`gone${i}`, `Gone ${i}`);
+      await own("ownerA", `gone${i}`);
+      await prisma.workspace.update({ where: { id: `gone${i}` }, data: { deletedAt: new Date() } });
+    }
+    expect(await createRefusal(someone)).toBe(DELETED_LIMIT_MESSAGE);
+    expect(await createRefusal(someone, { restoring: true })).toBeNull();
+  });
+
+  it("refuses an account that was deleted while another browser was still signed in", async () => {
+    await prisma.user.update({ where: { id: "ownerA" }, data: { email: "deleted-1@deleted.coppice.invalid" } });
+    expect(await createRefusal(someone)).toBe(ACCOUNT_DELETED);
   });
 });

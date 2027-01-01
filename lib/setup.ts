@@ -16,10 +16,11 @@ export type WaitingInvite = { email: string; role: string | null; expiresAt: Dat
 // the club's own.
 export async function setupLeft(member: Membership, sampleIds: string[], now: Date): Promise<{ steps: SetupStep[]; waiting: WaitingInvite | null } | null> {
   const { workspaceId } = member;
-  const own = await withTenant(member, (tx) =>
-    tx.company.findMany({ where: { workspaceId, archivedAt: null, id: { notIn: sampleIds } }, select: { id: true }, take: SETUP_COMPANIES }),
-  );
-  const joined = (await prisma.membership.count({ where: { workspaceId } })) > 1;
+  const [own, members] = await Promise.all([
+    withTenant(member, (tx) => tx.company.findMany({ where: { workspaceId, archivedAt: null, id: { notIn: sampleIds } }, select: { id: true }, take: SETUP_COMPANIES })),
+    prisma.membership.count({ where: { workspaceId } }),
+  ]);
+  const joined = members > 1;
   const waiting = joined
     ? null
     : await prisma.invitation.findFirst({ where: { workspaceId, status: "pending", expiresAt: { gt: now } }, select: { email: true, role: true, expiresAt: true }, orderBy: { createdAt: "desc" } });

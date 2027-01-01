@@ -3,7 +3,7 @@ import { auth } from "@/lib/auth";
 import { OAUTH_CORS_PATHS, preflight, withCors } from "@/lib/mcp/cors";
 import { withErrorPage } from "@/lib/mcp/authorize-error";
 import { readCappedText, withBody } from "@/lib/mcp/body";
-import { OAUTH_BODY_LIMIT, OAUTH_PATH_PREFIX, REGISTRATION_PATH } from "@/lib/mcp/oauth-limits";
+import { AUTH_BODY_LIMIT, OAUTH_PATH_PREFIX, REGISTRATION_BODY_LIMIT, REGISTRATION_PATH } from "@/lib/mcp/oauth-limits";
 import { withRetryAfter } from "@/lib/mcp/retry-after";
 
 // Every /api/auth/* request (Google redirect, callback, session, sign-out) goes to Better Auth.
@@ -19,14 +19,14 @@ export async function GET(request: Request) {
 // site, so those two answer with CORS headers (lib/mcp/cors.ts). Every other path is unchanged.
 const needsCors = (request: Request) => OAUTH_CORS_PATHS.has(new URL(request.url).pathname);
 
-// Every OAuth POST (registration, consent, token and the rest) has its body capped before Better
-// Auth reads it (lib/mcp/oauth-limits.ts): registration needs no account and a refresh needs only a
-// refresh token, and the plugin stores what they send.
-async function boundedOAuthBody(request: Request): Promise<Request | Response> {
+// Every POST has its body capped before Better Auth reads it (lib/mcp/oauth-limits.ts). Starting a
+// Google sign-in, registering an assistant and refreshing a token need no session, and Better Auth
+// stores what they send: a sign-in keeps its return address and any extra data until it ends.
+async function boundedBody(request: Request): Promise<Request | Response> {
   const path = new URL(request.url).pathname;
-  if (!path.startsWith(OAUTH_PATH_PREFIX)) return request;
-  const body = await readCappedText(request, OAUTH_BODY_LIMIT);
+  const body = await readCappedText(request, path === REGISTRATION_PATH ? REGISTRATION_BODY_LIMIT : AUTH_BODY_LIMIT);
   if (body === null) {
+    if (!path.startsWith(OAUTH_PATH_PREFIX)) return Response.json({ message: "The request is too large." }, { status: 413 });
     const error = path === REGISTRATION_PATH ? "invalid_client_metadata" : "invalid_request";
     return Response.json({ error, error_description: "The request is too large." }, { status: 413 });
   }
@@ -34,7 +34,7 @@ async function boundedOAuthBody(request: Request): Promise<Request | Response> {
 }
 
 export async function POST(request: Request) {
-  const bounded = await boundedOAuthBody(request);
+  const bounded = await boundedBody(request);
   const answered = bounded instanceof Response ? bounded : await handlers.POST(bounded);
   const response = withRetryAfter(request, answered);
   return needsCors(request) ? withCors(response) : response;

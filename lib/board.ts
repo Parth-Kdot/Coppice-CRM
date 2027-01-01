@@ -32,10 +32,11 @@ const CARD = {
   nextFollowUpAt: true,
   claimedById: true,
   claimExpiresAt: true,
-  claimedBy: { select: { name: true } },
 } as const;
 
-export type BoardCard = Prisma.CompanyGetPayload<{ select: typeof CARD }>;
+// The holders' names are read once for every column together (readColumns), not once per column.
+type CardRow = Prisma.CompanyGetPayload<{ select: typeof CARD }>;
+export type BoardCard = CardRow & { claimedBy: { name: string } | null };
 // `pinned`: the id of a card shown at the top of the column although it sorts past the cards
 // loaded (a company just moved here, ?moved=). `shown` is how many cards the column asked for.
 export type BoardColumn = { stage: Stage; count: number; open: boolean; cards: BoardCard[]; hasMore: boolean; shown: number; pinned: string | null };
@@ -104,22 +105,26 @@ export function withPaging(query: string, paging: BoardPaging): string {
 // Postgres treats % and _ in a LIKE pattern as wildcards; a search for "100%" means the text.
 export const literal = (text: string) => text.replace(/[\\%_]/g, (c) => `\\${c}`);
 
-export function getBoard(tenant: Tenant, filters: BoardFilters, paging: BoardPaging = NO_PAGING): Promise<Board> {
-  return withTenant(tenant, async (tx) => {
-    const matching: Prisma.CompanyWhereInput = {
-      workspaceId: tenant.workspaceId,
-      ...(filters.q ? { name: { contains: literal(filters.q), mode: "insensitive" } } : {}),
-      ...(filters.industry ? { industry: filters.industry } : {}),
-    };
-    const active = { ...matching, archivedAt: null };
+export async function getBoard(tenant: Tenant, filters: BoardFilters, paging: BoardPaging = NO_PAGING): Promise<Board> {
+  const matching: Prisma.CompanyWhereInput = {
+    workspaceId: tenant.workspaceId,
+    ...(filters.q ? { name: { contains: literal(filters.q), mode: "insensitive" } } : {}),
+    ...(filters.industry ? { industry: filters.industry } : {}),
+  };
+  // Two transactions, so the archive is counted while the columns are read.
+  const [columns, archive] = await Promise.all([readColumns(tenant, filters, paging, { ...matching, archivedAt: null }), readArchive(tenant, filters, paging, matching)]);
+  return { ...columns, ...archive };
+}
 
+function readColumns(tenant: Tenant, filters: BoardFilters, paging: BoardPaging, active: Prisma.CompanyWhereInput): Promise<Pick<Board, "columns" | "workspaceTotal">> {
+  return withTenant(tenant, async (tx) => {
     const grouped = await tx.company.groupBy({ by: ["stage"], where: active, _count: { _all: true } });
     const counts = new Map(grouped.map((g) => [g.stage, g._count._all]));
 
     // A company just moved, if it still matches the board's search and filter.
     const moved = paging.moved ? await tx.company.findFirst({ where: { ...active, id: paging.moved }, select: CARD }) : null;
 
-    const columns: BoardColumn[] = [];
+    const columns: (Omit<BoardColumn, "cards"> & { cards: CardRow[] })[] = [];
     for (const stage of STAGES) {
       const count = counts.get(stage) ?? 0;
       const open = !TERMINAL_STAGES.includes(stage) || filters.show.includes(stage);
@@ -149,6 +154,16 @@ export function getBoard(tenant: Tenant, filters: BoardFilters, paging: BoardPag
       ? await tx.company.count({ where: { workspaceId: tenant.workspaceId, archivedAt: null } })
       : [...counts.values()].reduce((sum, n) => sum + n, 0);
 
+    const holderIds = [...new Set(columns.flatMap((c) => c.cards.flatMap((card) => card.claimedById ?? [])))];
+    const holders = holderIds.length > 0 ? await tx.user.findMany({ where: { id: { in: holderIds } }, select: { id: true, name: true } }) : [];
+    const byId = new Map(holders.map(({ id, name }) => [id, { name }]));
+    const withHolder = (card: CardRow): BoardCard => ({ ...card, claimedBy: (card.claimedById && byId.get(card.claimedById)) || null });
+    return { columns: columns.map((c) => ({ ...c, cards: c.cards.map(withHolder) })), workspaceTotal };
+  });
+}
+
+function readArchive(tenant: Tenant, filters: BoardFilters, paging: BoardPaging, matching: Prisma.CompanyWhereInput): Promise<Pick<Board, "archivedCount" | "archivedMatching" | "archived">> {
+  return withTenant(tenant, async (tx) => {
     const archivedWhere = { ...matching, archivedAt: { not: null } };
     const archivedCount = await tx.company.count({ where: archivedWhere });
     let archived: ArchivedCompany[] | null = null;
@@ -170,6 +185,6 @@ export function getBoard(tenant: Tenant, filters: BoardFilters, paging: BoardPag
       });
     }
 
-    return { columns, workspaceTotal, archivedCount, archivedMatching, archived };
+    return { archivedCount, archivedMatching, archived };
   });
 }

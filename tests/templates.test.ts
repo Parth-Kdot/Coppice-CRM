@@ -587,7 +587,7 @@ describe("drafting from a template", () => {
   it("still drops a draft that leaves out a placeholder, template or not", async () => {
     const id = await template(OWNER, "Alumni angle");
     fakeGemini(answer(JSON.stringify({ variants: [{ ...variant(1), body: "Hi there,\n\nOur hackathon draws 600 students.\n\nSam\n{{orgName}}" }] })));
-    expect(await draft(id)).toEqual({ ok: false, error: "The AI's drafts broke the drafting rules. Try again." });
+    expect(await draft(id)).toEqual({ ok: false, error: expect.stringContaining("The AI's drafts broke the drafting rules") });
   });
 
   it("without a template, the prompt has none", async () => {

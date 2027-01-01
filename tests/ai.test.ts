@@ -3,7 +3,7 @@ import { afterAll, afterEach, beforeEach, describe, expect, it, test, vi } from 
 import { z } from "zod";
 import { updateAiSettings } from "@/app/(app)/[workspaceId]/settings/actions";
 import { generate, isCutOffJson, ROUTES } from "@/lib/ai/client";
-import { AI_ERROR_MESSAGES, aiBreakdown, aiUsage, DAILY_DRAFTS_PER_PERSON, DAILY_FEATURE_CAPS, draftsToday, isRetryableAiError, releaseAi, reserveAi, runAi } from "@/lib/ai/run";
+import { AI_ERROR_MESSAGES, aiBreakdown, aiUsage, DAILY_DRAFTS_PER_PERSON, DAILY_FEATURE_CAPS, DAILY_THROWN_AWAY_DRAFTS, draftsToday, isRetryableAiError, releaseAi, reserveAi, runAi } from "@/lib/ai/run";
 import { clamped, clampText, droppedItems, keptItems, toGeminiSchema } from "@/lib/ai/schema";
 import { dbNow } from "@/lib/claims";
 import { prisma, withTenant, type Tenant } from "@/lib/db";
@@ -698,6 +698,29 @@ describe("runAi: reserving each call before it is made", () => {
     expect((await reserveAi(OFFICER_A, "DRAFT")).ok).toBe(false);
     await releaseAi(A, reserved.data);
     expect(await runs()).toEqual([]);
+    expect((await reserveAi(OFFICER_A, "DRAFT")).ok).toBe(true);
+  });
+
+  it("gives the site's shared call back when a reservation is released, once", async () => {
+    await turnOn();
+    const counted = async () => (await prisma.siteCounter.findUnique({ where: { key: "ai:gemini" } }))?.count ?? 0;
+    const before = await counted();
+    const reserved = await reserveAi(A, "DRAFT");
+    if (!reserved.ok) throw new Error(reserved.error);
+    expect(await counted()).toBe(before + 1);
+    await releaseAi(A, reserved.data);
+    await releaseAi(A, reserved.data);
+    expect(await counted()).toBe(before);
+  });
+
+  it("stops a person whose drafts keep breaking the rules, which cost no credit", async () => {
+    await turnOn();
+    await withTenant(A, (tx) =>
+      tx.aiRun.createMany({
+        data: Array.from({ length: DAILY_THROWN_AWAY_DRAFTS }, () => ({ workspaceId: "a", userId: "ownerA", feature: "DRAFT" as const, model: "m", status: "FAILED" as const, error: "broke_rules", latencyMs: 1 })),
+      }),
+    );
+    expect(await reserveAi(A, "DRAFT")).toMatchObject({ ok: false, error: expect.stringContaining("broke the drafting rules") });
     expect((await reserveAi(OFFICER_A, "DRAFT")).ok).toBe(true);
   });
 

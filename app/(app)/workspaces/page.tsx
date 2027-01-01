@@ -52,27 +52,27 @@ export default async function WorkspacesPage({ searchParams }: { searchParams: P
   // The old address of a deleted workspace leads here (lib/authz.ts requireMemberPage).
   const gone = typeof deleted === "string" ? await deletedWorkspace(user.id, deleted) : null;
 
-  // Oldest membership first, up to WORKSPACES_SHOWN, the same cap as the header's switcher.
-  const memberships = await listMyWorkspaces(user.id);
-
-  // Only invitations addressed to this user's own verified email. Workspaces are never
-  // listed or searchable, and there is no form to look up other emails.
-  const invitations = user.emailVerified
-    ? await prisma.invitation.findMany({
-        where: { email: user.email.toLowerCase(), status: "pending", expiresAt: { gt: new Date() }, workspace: { deletedAt: null } },
-        select: { id: true, role: true, workspace: { select: { name: true } }, user: { select: { name: true } } },
-        orderBy: { createdAt: "desc" },
-      })
-    : [];
+  const [memberships, invitations] = await Promise.all([
+    // Oldest membership first, up to WORKSPACES_SHOWN, the same cap as the header's switcher.
+    listMyWorkspaces(user.id),
+    // Only invitations addressed to this user's own verified email. Workspaces are never
+    // listed or searchable, and there is no form to look up other emails.
+    user.emailVerified
+      ? prisma.invitation.findMany({
+          where: { email: user.email.toLowerCase(), status: "pending", expiresAt: { gt: new Date() }, workspace: { deletedAt: null } },
+          select: { id: true, role: true, workspace: { select: { name: true } }, user: { select: { name: true } } },
+          orderBy: { createdAt: "desc" },
+        })
+      : [],
+  ]);
 
   // One workspace and nothing to decide: open it.
   if (memberships.length === 1 && invitations.length === 0 && !list && !gone) redirect(`/${memberships[0].workspace.id}`);
   // Anyone may create a workspace until they own as many as one person may (lib/workspace-rules.ts).
-  const createBlocked = await createRefusal(user);
+  const [createBlocked, soleOwned, deletedOnes] = await Promise.all([createRefusal(user), soleOwnerOf(user.id), listRestorable(user.id)]);
   const canCreate = createBlocked === null;
-  const soleOwned = await soleOwnerOf(user.id);
   // The one the notice at the top is about is not listed again.
-  const restorable = (await listRestorable(user.id)).filter((w) => w.id !== gone?.id);
+  const restorable = deletedOnes.filter((w) => w.id !== gone?.id);
   const nothingHere = !gone && memberships.length === 0 && invitations.length === 0 && restorable.length === 0;
 
   const createForm = (

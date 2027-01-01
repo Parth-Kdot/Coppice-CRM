@@ -7,6 +7,7 @@ import { oauthScopeListSchema } from "@/lib/validation";
 // the plugin sees it.
 // - Every POST body is capped (checked in app/api/auth/[...all]/route.ts, before Better Auth reads
 //   it). Real bodies are far smaller: a consent is about 1 KB, a token request a few hundred bytes.
+// - Registration also has a limit per network per day (lib/mcp/registration-limit.ts).
 // - A scope list may name each scope once, and no more scopes than Coppice defines.
 // - On open registration, which needs no account: client_name is capped, since it is shown on the
 //   consent page, and backchannel_logout_uri and jwks_uri are refused: the server would later send
@@ -17,7 +18,9 @@ import { oauthScopeListSchema } from "@/lib/validation";
 
 export const OAUTH_PATH_PREFIX = "/api/auth/oauth2/";
 export const REGISTRATION_PATH = "/api/auth/oauth2/register";
-export const OAUTH_BODY_LIMIT = 16 * 1024;
+export const AUTH_BODY_LIMIT = 16 * 1024;
+// The same as a metadata document may hold (lib/mcp/cimd-fetch.ts). Real registrations are 1 to 2 KB.
+export const REGISTRATION_BODY_LIMIT = 5 * 1024;
 const CLIENT_NAME_LIMIT = 100;
 const REFUSED_FIELDS = ["backchannel_logout_uri", "jwks_uri"] as const;
 

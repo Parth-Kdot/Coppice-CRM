@@ -134,7 +134,7 @@ export const RESTORE_GONE = "That workspace can't be restored any more.";
 export async function restoreWorkspace(user: { id: string; email: string }, workspaceId: string): Promise<void> {
   const where = { userId: user.id, workspaceId, role: { contains: "owner" }, workspace: { deletedAt: { gt: restorableSince(await dbNow()) } } };
   if (!(await prisma.membership.findFirst({ where, select: { id: true } }))) throw new AuthzError(RESTORE_GONE);
-  const refusal = await createRefusal(user);
+  const refusal = await createRefusal(user, { restoring: true });
   if (refusal) throw new AuthzError(refusal);
   const aiTaken = (await aiElsewhere(prisma, workspaceId)) !== null;
   await prisma.workspace.update({ where: { id: workspaceId }, data: { deletedAt: null, ...(aiTaken ? { aiEnabled: false } : {}) } });

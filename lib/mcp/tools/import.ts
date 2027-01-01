@@ -3,7 +3,8 @@ import type { Stage } from "@/generated/prisma/client";
 import { previewImport, runImport, type CheckedRow, type ImportPreview } from "@/lib/csv";
 import { DEMO_REFUSAL, isDemoWorkspace } from "@/lib/demo/create";
 import { MCP_IMPORT_SEEN_MAX_BYTES, type mcpPreviewImportSchema, type mcpRunImportSchema } from "@/lib/validation";
-import { confirmNeeded, fromResult, ok, openWorkspace, recordActivity, refusedBy, untrusted, type McpPrincipal, type ToolResult } from "./shared";
+import { dayRefusal, importSaves } from "@/lib/write-limits";
+import { confirmNeeded, fail, fromResult, ok, openWorkspace, recordActivity, refusedBy, untrusted, type McpPrincipal, type ToolResult } from "./shared";
 
 // Group I, CSV import from text, in the app's two steps: preview_import shows what would happen
 // and finds look-alikes, run_import does it, in one transaction, with the choices the preview
@@ -138,6 +139,8 @@ export async function runImportTool(principal: McpPrincipal, args: z.infer<typeo
   if (gate.refused) return gate.refused;
   const { member } = gate;
   if (await isDemoWorkspace(member.workspaceId)) return refusedBy(DEMO_REFUSAL);
+  const refusal = await dayRefusal(member.userId, importSaves(args.csv));
+  if (refusal) return fail(refusal);
   const result = await runImport(member, args.csv, args.mapping, args.skip, args.seen);
   if (!result.ok) return refusedBy(result.error);
   // The activity list says that an import ran: no company or target is named, and an import that

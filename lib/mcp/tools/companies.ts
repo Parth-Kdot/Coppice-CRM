@@ -255,7 +255,13 @@ export async function getFollowUpQueue(principal: McpPrincipal, args: z.infer<ty
   const gate = await openWorkspace(principal, args.workspaceId, "read");
   if (gate.refused) return gate.refused;
   const { member, dates } = gate;
-  const queue = await getQueue(member, { mine: args.onlyMine ?? false, never: args.includeNeverContacted ?? false, all: null }, undefined, offset);
+  const now = await dbNow();
+  const [queue, needsOwner] = await Promise.all([
+    getQueue(member, { mine: args.onlyMine ?? false, never: args.includeNeverContacted ?? false, all: null }, now, offset),
+    // Replied or In conversation companies that nobody holds and that aren't due yet: the home
+    // screen's "Needs an owner". Only on the first page; the first MCP_LIST_LIMIT of them.
+    offset === 0 && !args.onlyMine ? getNeedsOwner(member, now, MCP_LIST_LIMIT) : null,
+  ]);
   const row = (c: QueueRow) => ({
     id: c.id,
     name: untrusted(c.name),
@@ -265,9 +271,6 @@ export async function getFollowUpQueue(principal: McpPrincipal, args: z.infer<ty
     lastNote: untrusted(c.lastNote),
   });
   const more = offset + queue.due.length < queue.dueCount || (queue.never !== null && offset + queue.never.length < queue.neverCount);
-  // Replied or In conversation companies that nobody holds and that aren't due yet: the home
-  // screen's "Needs an owner". Only on the first page; the first MCP_LIST_LIMIT of them.
-  const needsOwner = offset === 0 && !args.onlyMine ? await getNeedsOwner(member, queue.now, MCP_LIST_LIMIT) : null;
   return ok({
     now: iso(queue.now),
     today: dates.dayString(queue.now),

@@ -4,6 +4,7 @@ import { releaseClaimsOf } from "@/lib/claims";
 import { prisma, withTenant } from "@/lib/db";
 import { isDemoEmail } from "@/lib/demo/display";
 import { toRole } from "@/lib/roles";
+import { DELETED_EMAIL_DOMAIN } from "@/lib/workspace-rules";
 
 // "Delete my account": what identifies the person goes, and what their clubs recorded stays. The
 // user row can't be removed, because every outreach entry and stage move points at it and the club
@@ -66,7 +67,7 @@ export async function deleteAccount(user: { id: string; email: string }): Promis
     prisma.mcpRateLimit.deleteMany({ where }),
     prisma.user.update({
       where: { id: user.id },
-      data: { name: FORMER_MEMBER, email: `deleted-${randomBytes(12).toString("hex")}@deleted.coppice.invalid`, emailVerified: false, image: null },
+      data: { name: FORMER_MEMBER, email: `deleted-${randomBytes(12).toString("hex")}${DELETED_EMAIL_DOMAIN}`, emailVerified: false, image: null },
     }),
   ]);
 }

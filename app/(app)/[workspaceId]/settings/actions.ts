@@ -244,6 +244,7 @@ export async function answerNeedMore(_prev: ActionResult | null, form: FormData)
   try {
     const owner = await requireOwner(workspaceId);
     await refuseInDemo(workspaceId);
+    await limitWrites(owner.userId);
     await recordNeedMore({ userId: owner.userId, workspaceId }, answer);
   } catch (e) {
     return refused(e, "answerNeedMore", workspaceId);
