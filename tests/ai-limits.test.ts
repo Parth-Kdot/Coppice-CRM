@@ -42,7 +42,6 @@ const pastRuns = async (tenant: Tenant, count: number, feature: "DRAFT" | "CLAIM
 
 beforeEach(async () => {
   await resetAndSeed();
-  await prisma.siteCounter.deleteMany();
   process.env.GEMINI_API_KEY = "test-key";
   process.env.GROQ_API_KEY = "test-groq-key";
 });
