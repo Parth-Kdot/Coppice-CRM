@@ -388,15 +388,16 @@ export async function createDemoWorkspace(): Promise<{ userId: string; workspace
     await tx.outreach.createMany({ data: rows.outreach });
     await tx.factSheetItem.createMany({ data: rows.facts });
   });
-  // An assistant's row can only be written as the person it acted for (the table's insert policy),
-  // so each person's rows go in under their own tenant.
-  for (const userId of new Set(rows.activity.map((a) => a.userId))) {
-    await withTenant({ userId, workspaceId }, (tx) => tx.assistantActivity.createMany({ data: rows.activity.filter((a) => a.userId === userId) }));
-  }
-
-  // Open companies are held by whoever is working them, the visitor included, through lib/claims.ts
-  // like prisma/seed-demo.ts does (only that file writes a claim): one statement a person.
-  await Promise.all([...rows.claims.entries()].map(([userId, companyIds]) => claimCompanies({ userId, workspaceId }, companyIds)));
+  await Promise.all([
+    // An assistant's row can only be written as the person it acted for (the table's insert policy),
+    // so each person's rows go in under their own tenant.
+    ...[...new Set(rows.activity.map((a) => a.userId))].map((userId) =>
+      withTenant({ userId, workspaceId }, (tx) => tx.assistantActivity.createMany({ data: rows.activity.filter((a) => a.userId === userId) })),
+    ),
+    // Open companies are held by whoever is working them, the visitor included, through lib/claims.ts
+    // like prisma/seed-demo.ts does (only that file writes a claim): one statement a person.
+    ...[...rows.claims.entries()].map(([userId, companyIds]) => claimCompanies({ userId, workspaceId }, companyIds)),
+  ]);
 
   return { userId: visitor.id, workspaceId };
 }
