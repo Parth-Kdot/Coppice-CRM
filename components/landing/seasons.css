@@ -145,11 +145,6 @@
   color: var(--moss);
   font-weight: 600;
 }
-.ld-caption .ld-caption-who {
-  margin-top: 8px;
-  color: var(--ink);
-  font-weight: 600;
-}
 .ld-scene-wrap {
   min-height: 0;
   display: flex;
@@ -549,7 +544,7 @@
 
 /* Without motion (reduced motion, a phone, or no script) the section is short: the summer scene
    beside the four steps, two to a row. The right page's panes are part of the animation, so they stay
-   out of the static page; the screenshots below show the real app. */
+   out of the static page, except on a phone, where each one sits under its own step. */
 .ld-seasons:not([data-motion="on"]) .ld-page-right {
   display: none;
 }
@@ -590,12 +585,56 @@
     gap: 0;
   }
   .ld-seasons:not([data-motion="on"]) .ld-caption + .ld-caption {
-    margin-top: 16px;
-    padding-top: 16px;
+    margin-top: 28px;
+    padding-top: 20px;
     border-top: 1px solid var(--edge);
   }
-  .ld-seasons:not([data-motion="on"]) .ld-caption-who {
+  /* Each step with its picture under it: the two pages and their lists dissolve into one column, and
+     the order puts every pane after its caption. */
+  .ld-seasons:not([data-motion="on"]) .ld-book {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+    padding: 18px 16px;
+    border: 1px solid var(--edge);
+    background: var(--sheet);
+  }
+  .ld-seasons:not([data-motion="on"]) :is(.ld-page-left, .ld-page-right, .ld-captions, .ld-pane-ledger) {
+    display: contents;
+  }
+  .ld-seasons:not([data-motion="on"]) :is(.ld-pane-season, .ld-due, .ld-import-card, .ld-attempt, .ld-row-tick) {
     display: none;
+  }
+  .ld-seasons:not([data-motion="on"]) :is(.ld-pane-import, .ld-pane-claim, .ld-log, .ld-chair) {
+    margin: 14px 0 0;
+    padding: 0;
+    border: 0;
+  }
+  .ld-seasons .ld-caption[data-i="1"] {
+    order: 2;
+  }
+  .ld-seasons .ld-caption[data-i="2"] {
+    order: 4;
+  }
+  .ld-seasons .ld-caption[data-i="3"] {
+    order: 6;
+  }
+  .ld-seasons .ld-pane-import {
+    order: 1;
+  }
+  .ld-seasons .ld-pane-claim {
+    order: 3;
+  }
+  .ld-seasons .ld-log {
+    order: 5;
+  }
+  .ld-seasons .ld-chair {
+    order: 7;
+  }
+  .ld-seasons .ld-ledger {
+    order: 8;
+    margin-top: 14px;
   }
 }
 

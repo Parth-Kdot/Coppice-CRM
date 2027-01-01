@@ -9,14 +9,13 @@ import { isDemoEmail } from "@/lib/demo/create";
 export const metadata: Metadata = { alternates: { canonical: "/" } };
 
 // The landing page. A visitor who is already signed in sees the same page with its buttons
-// pointing at their workspaces instead of at sign-in. Someone in a demo copy still sees sign-in,
-// with a way back to their copy beside it.
+// pointing at their workspaces instead of at sign-in. Someone in a demo copy sees what a guest sees.
 // "?demo=busy", "?demo=network&wait=<minutes>" and "?demo=full&wait=<minutes>" are where /try sends
 // a visitor when no demo copy could be made just now (app/try/route.ts says which is which).
 export default async function Home({ searchParams }: { searchParams: Promise<{ demo?: string | string[]; wait?: string | string[] }> }) {
   const session = await auth.api.getSession({ headers: await headers() });
   const { demo, wait } = await searchParams;
-  const visitor = !session ? "guest" : isDemoEmail(session.user.email) ? "demo" : "member";
+  const visitor = !session || isDemoEmail(session.user.email) ? "guest" : "member";
   return <Landing visitor={visitor} demoBusy={demoBusyNotice(demo, wait)} />;
 }
 
