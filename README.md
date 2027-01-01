@@ -286,6 +286,8 @@ Set these in Vercel (names only):
 
 Vercel runs one cron a day (`vercel.json`): `/api/cron/purge-previous-versions` deletes what has already expired (`lib/cleanup.ts`): previous versions older than an hour, demo copies past their time, sign-ins that ran out more than a day ago, workspaces an Owner deleted more than seven days ago, and assistants that registered more than seven days ago and that nobody allowed. If a run fails, ordinary use or the next run catches up. Database backups can keep a deleted value for their retention period.
 
+When a club's longest-standing Owner is gone for good and another Owner asks to take over, check who is asking, then run `UPDATE membership SET role = 'member' WHERE "workspaceId" = '<id>' AND "userId" = '<their id>';` as the owner role. The next Owner is then first.
+
 `DIRECT_URL` and `SEED_OWNER_EMAIL` are local only. The `app_user` role is created by the migrations without a password, and its password is set by hand in Supabase. The seed and `db:setup` refuse to run against anything that is not localhost. Preview builds that lack secrets get placeholders from `scripts/build-with-preview-fallbacks.sh`, which let the build finish but cannot sign anyone in.
 
 ## Status

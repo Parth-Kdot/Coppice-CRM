@@ -393,7 +393,7 @@ export function DeleteWorkspaceForm({ workspaceId, workspaceName, action }: { wo
     >
       <input type="hidden" name="workspaceId" value={workspaceId} />
       <p>
-        This closes the workspace for everyone at once: every company, contact, outreach entry and template. An owner can restore it from the workspace list for 7
+        Nobody can open the workspace after this, or the companies, contacts, outreach and templates in it. An owner can restore it from the workspace list for 7
         days. After that it is gone for good.
       </p>
       <div>
