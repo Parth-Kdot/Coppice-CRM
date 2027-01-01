@@ -10,7 +10,7 @@ import { dbToday } from "@/lib/claims";
 import { withTenant, type Tenant } from "@/lib/db";
 import { scriptedClaimCheck } from "@/lib/demo/scripts/draft";
 import { verifiedFacts } from "@/lib/facts";
-import { notFound } from "@/lib/messages";
+import { OWNERS_ONLY, notFound } from "@/lib/messages";
 import { fill, greetingName, unfill, type Names } from "@/lib/placeholders";
 import { templateProblem } from "@/lib/template-lab/check";
 import { restore, TEMPLATE_GONE } from "@/lib/template-lab/propose";
@@ -126,10 +126,9 @@ export async function aiCheck(
 // result is not stored: the AiRun row is the only write, and `body` is the exact text that was
 // checked, so the page can hide the findings once the template changes.
 export type TemplateCheck = { templateId: string; body: string; ai: Finding[] };
-const ownersOnly = { ok: false, error: "Only the workspace owner can do that." } as const;
 
 export async function checkTemplate(owner: Membership, templateId: string): Promise<ActionResult<TemplateCheck>> {
-  if (owner.role !== "owner") return ownersOnly;
+  if (owner.role !== "owner") return OWNERS_ONLY;
   const template = await withTenant(owner, (tx) =>
     tx.template.findFirst({ where: { id: templateId, workspaceId: owner.workspaceId, archivedAt: null }, select: { body: true } }),
   );

@@ -509,7 +509,7 @@ export async function restorePreviousVersion(_prev: ActionResult | null, form: F
   return refusal ? { ok: false, error: refusal } : { ok: true, data: undefined };
 }
 
-// Sets a company's next follow-up date and nothing else: no claim, no outreach entry (lib/claims.ts
+// Sets a company's next follow-up date, or takes it off when followUpOn is empty, and nothing else: no claim, no outreach entry (lib/claims.ts
 // setFollowUp). Refused under someone else's live claim, on an archived company and on a closed one.
 export async function setFollowUp(_prev: ActionResult | null, form: FormData): Promise<ActionResult> {
   const parsed = setFollowUpSchema.safeParse({

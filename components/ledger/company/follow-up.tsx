@@ -73,7 +73,8 @@ export function FollowUpDate({ workspaceId, companyId, companyName, on, today, c
     );
   }
 
-  const pick = (ymd: string) => {
+  // null takes the date off.
+  const pick = (ymd: string | null) => {
     setOpen(false);
     button.current?.focus();
     if (ymd === shown) return;
@@ -82,9 +83,9 @@ export function FollowUpDate({ workspaceId, companyId, companyName, on, today, c
       const form = new FormData();
       form.set("workspaceId", workspaceId);
       form.set("companyId", companyId);
-      form.set("followUpOn", ymd);
+      form.set("followUpOn", ymd ?? "");
       const result = await setFollowUp(null, form);
-      if (result.ok) notify(`Follow-up set for ${ymdMaybeYear(ymd, today)}.`);
+      if (result.ok) notify(ymd === null ? "Follow-up date removed." : `Follow-up ${on === null ? "set for" : "moved to"} ${ymdMaybeYear(ymd, today)}.`);
       else notify(result.error, "error");
     });
   };
@@ -127,6 +128,7 @@ export function FollowUpDate({ workspaceId, companyId, companyName, on, today, c
           max={addDays(today, MAX_DAYS)}
           today={today}
           onPick={pick}
+          onClear={shown === null ? undefined : () => pick(null)}
           onClose={(restore) => {
             setOpen(false);
             if (restore) button.current?.focus();

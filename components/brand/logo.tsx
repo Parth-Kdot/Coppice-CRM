@@ -1,3 +1,5 @@
+"use client";
+
 import type { SVGProps } from "react";
 
 // The Coppice mark: the coppice stool drawn solid so it holds up at favicon size. A low cut stump

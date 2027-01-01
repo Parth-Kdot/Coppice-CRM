@@ -9,6 +9,7 @@ import { ARM_LABELS, experimentVerdict, suggestArm, type ArmView, type Experimen
 import { EXPERIMENT_ALREADY_RUNNING, TEMPLATE_GONE } from "@/lib/template-lab/propose";
 import { LAB_FACTS_SHOWN } from "@/lib/template-lab/prompt";
 import { TEMPLATE_LIMITS, type ActionResult } from "@/lib/validation";
+import { OWNERS_ONLY } from "@/lib/messages";
 
 // Template Lab experiments (AI feature 7, part 2): starting one, ending one, and reading the one
 // the stats page shows. Owners only (checked here as well as in the server actions). One RUNNING
@@ -16,7 +17,6 @@ import { TEMPLATE_LIMITS, type ActionResult } from "@/lib/validation";
 // unique index in the database. Nothing is ever deleted: ending archives the arms the owner did
 // not keep, and the stats keep every arm's history.
 
-const ownersOnly = { ok: false, error: "Only the workspace owner can do that." } as const;
 export const VARIANTS_FAILED = "One of those variants no longer passes Coppice's checks. Ask for new variants.";
 export const VARIANT_NAME_TAKEN = "A template was just saved with one of these names. Try again.";
 const NOT_RUNNING = { ok: false, error: "That experiment isn't running." } as const;
@@ -38,7 +38,7 @@ export type StartedExperiment = { experimentId: string; arms: { templateId: stri
 // checked again here, against the template as it is now and the verified facts as they are now:
 // they came back from the browser, so they are never trusted. Arm A is the original.
 export async function startExperiment(owner: Membership, baseTemplateId: string, picks: LabVariant[]): Promise<ActionResult<StartedExperiment>> {
-  if (owner.role !== "owner") return ownersOnly;
+  if (owner.role !== "owner") return OWNERS_ONLY;
   if (picks.length < 1 || picks.length > ARM_LABELS.length - 1) return { ok: false, error: "Pick one or two variants to try." };
   const facts = await verifiedFacts(owner, LAB_FACTS_SHOWN);
   const context = checkContext(facts);
@@ -96,7 +96,7 @@ export async function startExperiment(owner: Membership, baseTemplateId: string,
 // Ends a running experiment and keeps one of its arms. The others are archived in the same
 // transaction (never deleted, so the stats keep their history); the arm kept stays as it is.
 export async function endExperiment(owner: Membership, experimentId: string, keepTemplateId: string): Promise<ActionResult> {
-  if (owner.role !== "owner") return ownersOnly;
+  if (owner.role !== "owner") return OWNERS_ONLY;
   const at = await dbNow();
   return withTenant(owner, async (tx): Promise<ActionResult> => {
     const { workspaceId } = owner;

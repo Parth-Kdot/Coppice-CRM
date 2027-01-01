@@ -185,11 +185,11 @@ export async function getCompany(principal: McpPrincipal, args: z.infer<typeof m
     })),
     stageChanges: c.stageChanges.map((s) => ({ changedAt: iso(s.changedAt), from: s.fromStage, to: s.toStage, by: untrusted(s.changedBy.name), via: s.via })),
     // Moves of the next follow-up date, newest first. from and to are calendar days in the
-    // workspace's time zone ("2026-12-04"), the same form set_follow_up takes; from is null for a first date.
+    // workspace's time zone ("2026-12-04"), the same form set_follow_up takes; from is null for a first date, to when the date was taken off.
     followUpChanges: c.followUpChanges.map((f) => ({
       changedAt: iso(f.changedAt),
       from: f.fromAt ? dates.followUpDay(f.fromAt) : null,
-      to: dates.followUpDay(f.toAt),
+      to: f.toAt ? dates.followUpDay(f.toAt) : null,
       by: untrusted(f.changedBy.name),
       via: f.via,
     })),

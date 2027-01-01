@@ -2,6 +2,7 @@ import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { cache } from "react";
 import { prisma } from "@/lib/db";
+import { OWNERS_ONLY } from "@/lib/messages";
 import { REQUEST_PATH_HEADER } from "@/lib/request-path";
 import { toRole, type Role } from "@/lib/roles";
 import { currentSession } from "@/lib/session";
@@ -52,7 +53,7 @@ export const checkMembership = cache(async (userId: string, workspaceId: string)
 
 export async function checkOwner(userId: string, workspaceId: string): Promise<Membership> {
   const membership = await checkMembership(userId, workspaceId);
-  if (membership.role !== "owner") throw new AuthzError("Only the workspace owner can do that.");
+  if (membership.role !== "owner") throw new AuthzError(OWNERS_ONLY.error);
   return membership;
 }
 

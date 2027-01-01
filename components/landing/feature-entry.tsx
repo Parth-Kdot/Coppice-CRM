@@ -16,7 +16,7 @@ import {
   EngravedSheet,
   EngravedStats,
   EngravedWeek,
-} from "../ledger/icons";
+} from "../ledger/icons-engraved";
 import Link from "next/link";
 import { useId, useState } from "react";
 import { FEATURES } from "./copy";

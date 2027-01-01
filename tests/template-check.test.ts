@@ -75,7 +75,7 @@ describe("checkTemplate refusals", () => {
   };
 
   it("refuses an officer", async () => {
-    await refusedBeforeAnyCall(() => checkTemplate(OFFICER, base), "Only the workspace owner can do that.");
+    await refusedBeforeAnyCall(() => checkTemplate(OFFICER, base), "Only owners can do that.");
   });
 
   it("refuses a template from another workspace", async () => {
@@ -185,7 +185,7 @@ describe("checkTemplate action", () => {
 
   it("refuses an officer, a non-member and a signed-out visitor through requireOwner, with no call", async () => {
     fakeGemini();
-    expect(await check("officerA", { workspaceId: "a", templateId: base })).toEqual({ ok: false, error: "Only the workspace owner can do that." });
+    expect(await check("officerA", { workspaceId: "a", templateId: base })).toEqual({ ok: false, error: "Only owners can do that." });
     expect(await check("ownerB", { workspaceId: "a", templateId: base })).toEqual({ ok: false, error: "You are not a member of this workspace." });
     await expect(signedOut(() => checkAction(null, form({ workspaceId: "a", templateId: base })))).rejects.toEqual(redirectTo("/signin"));
     expect(calls).toHaveLength(0);
