@@ -450,15 +450,24 @@ describe("managing facts", () => {
     const result = await facts.uploadFactSheet(OWNER, "packet.pdf", PACKET);
     expect(result).toMatchObject({ ok: true, data: { facts: 1 } });
     expect((await items()).map((f) => f.text)).toEqual([EXTRACTED.facts[0].text]);
-    expect(await facts.addFact(OWNER, "Reach us at [email].")).toEqual({ ok: false, error: facts.MASKED_FACT });
+    expect(await facts.addFact(OWNER, "Reach us at [email].")).toEqual({ ok: false, error: facts.CONTACT_FACT });
+    // A real address or number would be masked on its way to the AI, with the same result.
+    for (const text of ["Contact us at team@solarcar.example.org or 555-201-3344.", "Call +44 20 7946 0958 for tiers."])
+      expect(await facts.addFact(OWNER, text)).toEqual({ ok: false, error: facts.CONTACT_FACT });
     const [first] = await items();
     const id = (await withTenant(OWNER, (tx) => tx.factSheetItem.findFirstOrThrow({ where: { text: first.text }, select: { id: true } }))).id;
-    expect(await facts.updateFact(OWNER, id, "Write to [email].")).toEqual({ ok: false, error: facts.MASKED_FACT });
+    expect(await facts.updateFact(OWNER, id, "Write to [email].")).toEqual({ ok: false, error: facts.CONTACT_FACT });
     // One stored before this check can't be verified, and never reaches the drafter.
     await withTenant(OWNER, (tx) => tx.factSheetItem.update({ where: { id }, data: { text: "Old [phone] fact." } }));
-    expect(await facts.setFactVerified(OWNER, id, true)).toEqual({ ok: false, error: expect.stringContaining("[email] or [phone]") });
+    expect(await facts.setFactVerified(OWNER, id, true)).toEqual({ ok: false, error: expect.stringContaining("email address or phone number") });
     await withTenant(OWNER, (tx) => tx.factSheetItem.update({ where: { id }, data: { verifiedAt: new Date(), verifiedById: "ownerA" } }));
     expect(await facts.verifiedFacts(OWNER)).toEqual([]);
+    // The same for a real address, and "verify all" leaves it waiting.
+    await withTenant(OWNER, (tx) => tx.factSheetItem.update({ where: { id }, data: { text: "Write to team@solarcar.example.org." } }));
+    expect(await facts.verifiedFacts(OWNER)).toEqual([]);
+    await withTenant(OWNER, (tx) => tx.factSheetItem.update({ where: { id }, data: { verifiedAt: null, quoteFound: true } }));
+    expect(await facts.setFactVerified(OWNER, id, true)).toMatchObject({ ok: false });
+    expect(await facts.verifyQuotedFacts(OWNER)).toEqual({ ok: true, data: { verified: 0 } });
   });
 
   it("strips NUL characters from the PDF's text before saving it", async () => {

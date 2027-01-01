@@ -12,7 +12,7 @@ import { requireMembershipOr404 } from "@/lib/authz";
 import { dbNow } from "@/lib/claims";
 import { datesOf } from "@/lib/workspace-row";
 import { plural } from "@/lib/format";
-import { getFactSheet, hasMaskToken, isStale, type FactSheetView } from "@/lib/facts";
+import { getFactSheet, holdsContact, isStale, type FactSheetView } from "@/lib/facts";
 import { FACT_MAX } from "@/lib/validation";
 import { addFact, deleteFact, deleteFactSheet, setFactVerified, updateFact, uploadFactSheet, verifyQuotedFacts } from "./actions";
 import { FactBoard } from "./fact-board";
@@ -56,7 +56,8 @@ export default async function FactSheetPage({ params }: PageProps<"/[workspaceId
     verified: f.verifiedAt !== null,
     verifiedLine: f.verifiedAt ? `Verified by ${f.verifiedBy?.name ?? "a former member"} on ${day(f.verifiedAt)}` : null,
     stale: isStale(f, now),
-    masked: hasMaskToken(f.text),
+    masked: holdsContact(f.text),
+    agentLine: f.agentOf ? `Added by ${f.agentOf}'s agent` : null,
   });
   const facts = sheet.facts.map(view);
   const sub = aiReady

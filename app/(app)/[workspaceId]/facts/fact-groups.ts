@@ -1,18 +1,17 @@
 // The fact sheet lists facts under the page of the packet they came from ("Page 2"), in page
-// order, with facts typed by hand last under "Added by hand". With more than one packet the
+// order, with facts typed by hand last under "Added by hand", and ones an agent saved under "Added by an agent". With more than one packet the
 // heading names the file too ("Page 2 of packet.pdf"). Pure, so the client list can regroup while
 // a fact is on its way from one section to the other (tests/fact-groups.test.ts).
 
-export type Groupable = { id: string; fromPdf: boolean; pageNumber: number | null; fileName: string | null };
+export type Groupable = { id: string; fromPdf: boolean; pageNumber: number | null; fileName: string | null; agentLine?: string | null };
 export type FactGroup<T extends Groupable> = { key: string; title: string; facts: T[] };
 
-const HAND = "hand";
 
 export function groupByPage<T extends Groupable>(facts: T[], showFile: boolean): FactGroup<T>[] {
   const groups = new Map<string, FactGroup<T> & { page: number; order: number }>();
   for (const fact of facts) {
-    let key = HAND;
-    let title = "Added by hand";
+    let key = fact.agentLine ? "agent" : "hand";
+    let title = fact.agentLine ? "Added by an agent" : "Added by hand";
     let page = Number.POSITIVE_INFINITY;
     if (fact.fromPdf) {
       const file = fact.fileName ?? "a deleted file";

@@ -11,10 +11,14 @@ import { startExperiment } from "@/lib/template-lab/lab";
 import { createTemplate, listTemplates } from "@/lib/templates";
 import { MCP_LIST_LIMIT } from "@/lib/validation";
 import { activityRows, clearActivity, defineToolTables, OWNER_A, tokenCache, type ToolRow } from "./helpers/mcp-tools";
-import { deleteOAuthClients, mcpClient, resultJson, resultText, restoreFetch, routeAppFetches } from "./helpers/oauth";
+import { deleteOAuthClients, mcpClient, resultJson, refusalText, resultText, restoreFetch, routeAppFetches } from "./helpers/oauth";
 import { allVersions } from "./helpers/previous-versions";
 import { resetAndSeed } from "./helpers/seed";
 import { datesIn, DEFAULT_TIME_ZONE } from "@/lib/dates";
+
+// The research tools are registered only while the app shows those features (lib/features.ts).
+process.env.COPPICE_SHOW_SCOUT = "1";
+process.env.COPPICE_SHOW_RESEARCH_BRIEF = "1";
 
 // Group K of the MCP server, knowledge (facts, templates, prepare_email, research sources and
 // accept_brief_item), against the real database and the official client. Nothing here calls a
@@ -34,7 +38,7 @@ const json = async (userId: string, name: string, args: Record<string, unknown> 
 const said = (result: { content?: unknown; isError?: boolean }) => {
   const text = resultText(result);
   try {
-    return (JSON.parse(text).error?.untrusted_text as string | undefined) ?? text;
+    return refusalText(JSON.parse(text)) ?? text;
   } catch {
     return text;
   }
@@ -332,7 +336,7 @@ describe("save_fact", () => {
     expect(resultText(await callAs("ownerA", "save_fact", { text: "   " }))).toBe("Write the fact.");
     const masked = await callAs("ownerA", "save_fact", { text: "Write to [email] for details." });
     expect(masked.isError).toBe(true);
-    expect(said(masked)).toMatch(/Facts can't hold \[email\] or \[phone\]/);
+    expect(said(masked)).toMatch(/can't hold an email address or a phone number/);
     const tooLong = await callAs("ownerA", "save_fact", { text: "x".repeat(301) });
     expect(tooLong.isError).toBe(true);
     expect(await factRows()).toEqual([]);
@@ -400,7 +404,7 @@ describe("set_fact_verified", () => {
       await withTenant(OWNER_A, (tx) => tx.factSheetItem.create({ data: { workspaceId: "a", source: "MANUAL", text: "Call [phone] for details.", createdById: "ownerA" }, select: { id: true } }))
     ).id;
     const refused = await callAs("ownerA", "set_fact_verified", { factId: masked, verified: true, confirm: true });
-    expect(said(refused)).toMatch(/holds \[email\] or \[phone\]/);
+    expect(said(refused)).toMatch(/holds an email address or phone number/);
     expect(said(await callAs("ownerA", "set_fact_verified", { factId: "nope", verified: true, confirm: true }))).toBe("Fact not found.");
     const plain = await waiting();
     expect(resultText(await callAs("officerA", "set_fact_verified", { factId: plain, verified: true, confirm: true }))).toBe("Only the workspace owner can do that.");

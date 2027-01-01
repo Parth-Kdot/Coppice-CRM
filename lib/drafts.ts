@@ -77,7 +77,8 @@ function usable(text: string): boolean {
   return !/[^\s@]+@[^\s@]+\.\w+|\[email\]|\[phone\]/.test(text);
 }
 
-export const DRAFT_RULES_BROKEN = "The AI's drafts broke the drafting rules. Try again.";
+export const DRAFT_RULES_BROKEN = 
+  "The AI's drafts broke the drafting rules, so they weren't kept and no credit was used. Take any email address or phone number out of your note or template, then try again.";
 
 // templateId: an optional template (lib/templates.ts) to base both drafts on.
 export type DraftRequest = { kind: DraftKind; contactId: string | null; note: string | null; templateId?: string | null };
