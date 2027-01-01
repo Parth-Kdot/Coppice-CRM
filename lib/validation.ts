@@ -554,6 +554,9 @@ const json = <T extends z.ZodType>(schema: T, message: string) =>
     })
     .pipe(schema);
 
+// The importer's actions take "sample=1" to read the sample sheet instead of an uploaded file.
+export const sampleFlagSchema = z.literal("1").nullable().catch(null);
+
 export const previewImportSchema = z.object({
   workspaceId: id,
   // Optional: on the first preview the server guesses the mapping from the headers.

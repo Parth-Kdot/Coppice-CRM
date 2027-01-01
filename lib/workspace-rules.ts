@@ -17,6 +17,11 @@ import { DEMO_EMAIL_DOMAIN, DEMO_SLUG_PREFIX } from "@/lib/demo/create";
 export const MAX_OWNED_WORKSPACES = 2;
 
 export const OWNED_LIMIT_MESSAGE = `You already own ${MAX_OWNED_WORKSPACES} workspaces. To start another, delete one or step down as its Owner first.`;
+// Deleted workspaces are kept for a week (lib/workspaces.ts), so this is per week.
+export const MAX_DELETED_WORKSPACES = 3;
+export const DELETED_LIMIT_MESSAGE = `You've deleted ${MAX_DELETED_WORKSPACES} workspaces in the last week. Restore one of them, or start a new one when the oldest is gone for good.`;
+export const DELETED_EMAIL_DOMAIN = "@deleted.coppice.invalid";
+export const ACCOUNT_DELETED = "This account was deleted. Sign in again to start a new one.";
 export const DEMO_CANNOT_CREATE = "The demo can't create workspaces. Sign in with Google to start your own.";
 export const AI_TAKEN_BY_YOU = (name: string) => `AI is already on in ${name}, which you own. Each person can own one workspace with AI on, so turn it off there first.`;
 export const AI_TAKEN_BY_COOWNER = "Another owner of this workspace already owns a workspace with AI on. Each person can own one workspace with AI on.";
@@ -33,10 +38,18 @@ export function isListedCreator(email: string): boolean {
 export const ownedWorkspaceCount = (userId: string) => prisma.membership.count({ where: { userId, role: "owner", workspace: { deletedAt: null } } });
 
 // Why this person may not create one more workspace, or null when they may. A try-it visitor
-// (lib/demo/create.ts) never may.
-export async function createRefusal(user: { id: string; email: string }): Promise<string | null> {
+// (lib/demo/create.ts) never may. A deleted workspace takes its AI limits with it, so someone who keeps
+// deleting and starting over waits; restoring one of those is always fine (`restoring`).
+export async function createRefusal(user: { id: string; email: string }, { restoring = false } = {}): Promise<string | null> {
   if (isListedCreator(user.email)) return null;
   if (user.email.toLowerCase().endsWith(DEMO_EMAIL_DOMAIN)) return DEMO_CANNOT_CREATE;
+  // Another browser's session can outlive a deleted account by a few minutes (lib/auth.ts), so this asks the row.
+  const row = await prisma.user.findUnique({ where: { id: user.id }, select: { email: true } });
+  if (row?.email.endsWith(DELETED_EMAIL_DOMAIN)) return ACCOUNT_DELETED;
+  if (!restoring) {
+    const deleted = await prisma.membership.count({ where: { userId: user.id, role: "owner", workspace: { deletedAt: { not: null } } } });
+    if (deleted >= MAX_DELETED_WORKSPACES) return DELETED_LIMIT_MESSAGE;
+  }
   return (await ownedWorkspaceCount(user.id)) < MAX_OWNED_WORKSPACES ? null : OWNED_LIMIT_MESSAGE;
 }
 

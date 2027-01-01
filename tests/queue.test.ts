@@ -6,7 +6,7 @@ import { datesIn, DAY_MS, DEFAULT_TIME_ZONE } from "@/lib/dates";
 import { prisma, withTenant, type Tenant } from "@/lib/db";
 import { nameKey } from "@/lib/duplicates";
 import { loadFreshLeads } from "@/app/(app)/[workspaceId]/queue-actions";
-import { clampUpto, FRESH_CAP, FRESH_PAGE, getFreshLeads, getQueue, getQueueHome, NOTE_CHARS, QUEUE_CAP, QUEUE_SIZE, type Queue } from "@/lib/queue";
+import { clampUpto, FRESH_CAP, FRESH_PAGE, getFreshLeads, getNeedsOwner, getQueue, getQueueHome, NOTE_CHARS, QUEUE_CAP, QUEUE_SIZE, type Queue } from "@/lib/queue";
 import { queueFiltersSchema, queueQuery, type QueueFilters } from "@/lib/validation";
 import { asUser } from "./helpers/next-request";
 import { resetAndSeed } from "./helpers/seed";
@@ -339,7 +339,28 @@ describe("home groups: yours, up for grabs, held by others, fresh leads", () => 
     expect(row.lastNote?.endsWith("…")).toBe(true);
   });
 
-  it("runs a fixed number of queries, one at a time: 7 for a small queue", async () => {
+  // The one query writes the claim and due rules in SQL; the agents' tools read the same lists through the
+  // filters. Every mix of stage, date and holder has to come out the same both ways.
+  it("agrees with the lists the agents' tools read, for every mix of stage, date and holder", async () => {
+    const mixes: Seed[] = (["NOT_CONTACTED", "CONTACTED", "REPLIED", "IN_CONVERSATION", "COMMITTED", "DECLINED"] as Stage[]).flatMap((stage) =>
+      [null, -2, 3].flatMap((followUpDays) =>
+        [{}, { holder: "ownerA" }, { holder: "officerA" }, { holder: "ownerA", claimDays: -1 }, { holder: "officerA", claimDays: -1 }].flatMap((claim) =>
+          [false, true].map((archived) => ({ stage, followUpDays, archived, ...claim })),
+        ),
+      ),
+    ).map((mix, i) => ({ name: `Mix ${String(i).padStart(3, "0")}`, ...mix }));
+    await seed(OWNER, mixes);
+    const now = await dbNow();
+    const [all, due, needs, fresh] = [await getQueueHome(OWNER, { now }), await getQueue(OWNER, { ...NONE, all: "due" }, now), await getNeedsOwner(OWNER, now, 5), await getFreshLeads(OWNER, 0, now, { free: true })];
+    const ids = (rows: { id: string }[]) => rows.map((r) => r.id).sort();
+    expect(ids([...all.yours.rows, ...all.grabs.rows, ...all.heldByOthers.rows])).toEqual(ids(due.due));
+    expect(ids(all.yours.rows)).toEqual(ids((await getQueue(OWNER, { ...NONE, mine: true }, now)).due));
+    expect(all.yoursNotDue).toBe(due.yoursNotDue);
+    expect({ count: all.needsOwner, rows: all.needsOwnerRows }).toEqual(needs);
+    expect(all.freshCount).toBe(fresh.rows.length);
+  });
+
+  it("reads every list and count in one query, however small the queue", async () => {
     await seed(OWNER, [
       { name: "Mine", followUpDays: -1, holder: "ownerA" },
       { name: "Free", followUpDays: -1 },
@@ -349,22 +370,20 @@ describe("home groups: yours, up for grabs, held by others, fresh leads", () => 
     const small = countQueries();
     try {
       await getQueueHome(OWNER, { now });
-      // set_config, then rows for yours, grabs and held by others, the fresh count, the not-due count
-      // and the needs-an-owner count.
-      expect(small.count()).toBe(7);
+      // The tenant goes out with BEGIN (lib/db.ts), so this is the only query.
+      expect(small.count()).toBe(1);
     } finally {
       small.restore();
     }
   });
 
-  it("asks for a group's count only when its page came back full: 10 queries at most", async () => {
+  it("still needs one query when every list is longer than its page", async () => {
     await seed(OWNER, Array.from({ length: 180 }, (_, i) => ({ name: `Bulk ${i}`, followUpDays: -2, holder: i % 3 === 0 ? "ownerA" : i % 3 === 1 ? "officerA" : undefined })));
     const now = await dbNow();
     const full = countQueries();
     try {
       const queue = await getQueueHome(OWNER, { now });
-      // Each full page also asks for its count.
-      expect(full.count()).toBe(10);
+      expect(full.count()).toBe(1);
       expect([queue.yours.count, queue.grabs.count, queue.heldByOthers.count]).toEqual([60, 60, 60]);
     } finally {
       full.restore();

@@ -6,9 +6,9 @@ import { requireMembership } from "@/lib/authz";
 import { refuseInDemo } from "@/lib/demo/create";
 import * as csv from "@/lib/csv";
 import { readCsvFile, readFile } from "@/lib/csv-file";
-import { SAMPLE_CSV, sampleFlagSchema } from "@/lib/import-sample";
+import { SAMPLE_CSV } from "@/lib/import-sample";
 import { archiveSamples, importSamples } from "@/lib/import-sample-server";
-import { previewImportSchema, runImportSchema, workspaceIdSchema, type ActionResult } from "@/lib/validation";
+import { previewImportSchema, runImportSchema, sampleFlagSchema, workspaceIdSchema, type ActionResult } from "@/lib/validation";
 import { importSaves, limitDay, limitWrites } from "@/lib/write-limits";
 
 // Both steps send the file itself; the server parses and checks it again every time (lib/csv.ts).

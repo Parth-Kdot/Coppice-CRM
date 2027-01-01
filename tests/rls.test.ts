@@ -323,6 +323,27 @@ describe("withTenant itself", () => {
     results.forEach((seen, i) => expect(seen.companies).toEqual([i % 2 === 0 ? "co-a" : "co-b"]));
   });
 
+  it("leaves no workspace set on a connection once the transaction is over", async () => {
+    await Promise.all(Array.from({ length: 10 }, () => visibleIds(A)));
+    // More reads than the pool has connections, so every one that served a workspace is used again.
+    const after = await Promise.all(Array.from({ length: 20 }, () => prisma.company.findMany({ select: { id: true } })));
+    expect(after.flat()).toEqual([]);
+  });
+
+  it("treats an id with quotes and backslashes as text, and a nested call keeps its own workspace", async () => {
+    for (const workspaceId of ["a', true); SELECT ('", "a\\' OR 1=1 --", "'"]) expect(await visibleIds({ userId: "ownerA", workspaceId })).toEqual(NOTHING);
+    const [outer, inner] = await withTenant(A, async (tx) => {
+      const other = await visibleIds(B);
+      return [(await tx.company.findMany({ select: { id: true } })).map((c) => c.id), other.companies];
+    });
+    expect([outer, inner]).toEqual([["co-a"], ["co-b"]]);
+  });
+
+  it("sets the workspace for a serializable transaction too", async () => {
+    const rows = await withTenant(A, (tx) => tx.company.findMany({ select: { id: true } }), { isolationLevel: "Serializable" });
+    expect(rows.map((c) => c.id)).toEqual(["co-a"]);
+  });
+
   it("deleting a workspace still removes its rows (cascades aren't blocked by row-level security)", async () => {
     await prisma.workspace.delete({ where: { id: "b" } });
     await prisma.membership.create({

@@ -1,5 +1,6 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { PrismaPg } from "@prisma/adapter-pg";
-import type { PoolConfig } from "pg";
+import { Client, type PoolConfig, type QueryConfig } from "pg";
 import { PrismaClient, type Prisma } from "@/generated/prisma/client";
 
 // One PrismaClient per server process. Each client owns a connection pool, so
@@ -57,9 +58,29 @@ export const CONNECT_TIMEOUT_MS = 10_000;
 // usually opens fresh ones instead (pg's default is 10 seconds).
 export const IDLE_TIMEOUT_MS = 5_000;
 
+// A transaction withTenant is about to open, and whether its BEGIN has gone out with the tenant on it.
+const opening = new AsyncLocalStorage<{ tenant: Tenant; told: boolean }>();
+
+// Sends withTenant's BEGIN and its set_config as one message, which saves a round trip on every read and
+// write of workspace data. Only the first BEGIN of a withTenant call is changed; if it ever isn't (a
+// Prisma update that opens transactions another way), withTenant sees that and sets the tenant itself.
+class TenantClient extends Client {
+  // pg's own signature is a dozen overloads; whatever comes in is passed on as it is.
+  override query(...args: unknown[]): never {
+    const [query, ...rest] = args as [QueryConfig, ...unknown[]];
+    const start = opening.getStore();
+    const sent = start && !start.told && query?.text === "BEGIN" ? { ...query, text: `BEGIN; ${setTenant(this, start.tenant)}` } : query;
+    if (start && sent !== query) start.told = true;
+    return (super.query as (...all: unknown[]) => never).call(this, sent, ...rest);
+  }
+}
+// The ids as quoted literals: a message with two statements can't take parameters.
+const setTenant = (client: Client, { userId, workspaceId }: Tenant) =>
+  `SELECT set_config('app.user_id', ${client.escapeLiteral(userId)}, true), set_config('app.workspace_id', ${client.escapeLiteral(workspaceId)}, true)`;
+
 function createPrismaClient(): PrismaClient {
   return new PrismaClient({
-    adapter: new PrismaPg({ ...connectionConfig(), max: poolMax(), connectionTimeoutMillis: CONNECT_TIMEOUT_MS, idleTimeoutMillis: IDLE_TIMEOUT_MS }),
+    adapter: new PrismaPg({ ...connectionConfig(), Client: TenantClient, max: poolMax(), connectionTimeoutMillis: CONNECT_TIMEOUT_MS, idleTimeoutMillis: IDLE_TIMEOUT_MS }),
   });
 }
 
@@ -92,13 +113,18 @@ export function withTenant<T>(
   run: (tx: Prisma.TransactionClient) => Promise<T>,
   options: { isolationLevel?: Prisma.TransactionIsolationLevel } = {},
 ): Promise<T> {
-  return prisma.$transaction(
-    async (tx) => {
-      await tx.$executeRaw`SELECT set_config('app.user_id', ${tenant.userId}, true), set_config('app.workspace_id', ${tenant.workspaceId}, true)`;
-      return run(tx);
-    },
-    // Room for the pooler and network latency to Supabase.
-    { maxWait: 10_000, timeout: 15_000, ...options },
+  // A chosen isolation level has to be set before any query, so those set the tenant as their own step.
+  const start = { tenant, told: false };
+  const open = options.isolationLevel ? <R,>(work: () => R) => work() : <R,>(work: () => R) => opening.run(start, work);
+  return open(() =>
+    prisma.$transaction(
+      async (tx) => {
+        if (!start.told) await tx.$executeRaw`SELECT set_config('app.user_id', ${tenant.userId}, true), set_config('app.workspace_id', ${tenant.workspaceId}, true)`;
+        return run(tx);
+      },
+      // Room for the pooler and network latency to Supabase.
+      { maxWait: 10_000, timeout: 15_000, ...options },
+    ),
   );
 }
 

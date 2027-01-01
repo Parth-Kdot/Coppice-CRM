@@ -1,5 +1,5 @@
-import { z } from "zod";
-
+// Read in the browser too (the company page, the tour), so nothing here may import zod.
+//
 // The sample sheet: ten made-up companies anyone can run through the normal import, so a new
 // workspace (or a demo visitor, who has no file to hand) sees the whole flow: the columns, the
 // review, the import and the board. Every name is invented and every address is on example.com,
@@ -60,6 +60,3 @@ export const SAMPLE_CSV = [
   .map((row) => row.map(cell).join(","))
   .join("\n")
   .concat("\n");
-
-// The importer's actions take "sample=1" to read this sheet instead of an uploaded file.
-export const sampleFlagSchema = z.literal("1").nullable().catch(null);
