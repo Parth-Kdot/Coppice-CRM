@@ -580,7 +580,7 @@ describe("explainScorecard", () => {
     await prisma.workspace.update({ where: { id: "a" }, data: { aiEnabled: true, aiMonthlyLimit: 1 } });
     fakeGemini(answer(JSON.stringify(GOOD)), answer(JSON.stringify(GOOD)));
     expect((await explainScorecard(OWNER)).ok).toBe(true);
-    expect(await explainScorecard(OWNER)).toMatchObject({ ok: false, error: expect.stringContaining("has used its 1 AI credits") });
+    expect(await explainScorecard(OWNER)).toMatchObject({ ok: false, error: expect.stringContaining("AI credits are used up for now (1 of 1 in the last 30 days)") });
     expect(calls).toHaveLength(1);
   });
 

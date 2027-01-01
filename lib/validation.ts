@@ -370,6 +370,9 @@ export const checkDraftSchema = z.object({
     .refine((v) => v.trim() !== "", "Write the email first."),
 });
 
+// The new drafts to fact-check once they are on screen: one Draft click makes two at most.
+export const newDraftsSchema = z.object({ draftIds: z.array(id).min(1).max(2) });
+
 // The board's "Possible duplicates" box: two companies, kept as separate or one archived.
 export const duplicatePairSchema = companyRefSchema.extend({ otherId: id });
 export const archiveDuplicateSchema = z.object({ workspaceId: id, keepId: id, archiveId: id });

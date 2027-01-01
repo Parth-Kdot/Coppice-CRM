@@ -167,7 +167,7 @@ describe("canonical host redirect (next.config.ts redirects)", () => {
     expect(canonicalHostRedirects(undefined)).toEqual([]);
     expect(canonicalHostRedirects("  ")).toEqual([]);
     expect(canonicalHostRedirects("boilerpitch.vercel.app")).toEqual([]);
-    if (!process.env.CANONICAL_HOST) expect(await nextConfig.redirects!()).toEqual([]);
+    if (!process.env.CANONICAL_HOST) expect((await nextConfig.redirects!()).map((r) => r.source)).toEqual(["/skills"]);
   });
 
   it("sends every path on the old Vercel host to the same path on the real domain, keeping the method", () => {

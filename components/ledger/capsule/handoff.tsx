@@ -24,6 +24,7 @@ export function Handoff({
   calendar,
   today,
   playbook,
+  aiReads,
   initialStep,
 }: {
   workspaceId: string;
@@ -34,6 +35,8 @@ export function Handoff({
   today: string;
   // The playbook page, drawn on the server.
   playbook: ReactNode;
+  // Whether AI can read the notes here: on in this workspace and set up on the server.
+  aiReads: boolean;
   initialStep: number;
 }) {
   const [step, setStep] = useState(initialStep);
@@ -126,7 +129,7 @@ export function Handoff({
 
       <div className="lg-cap-step" key={current.key} data-step={current.key}>
         {current.key === "leaving" && <StepLeaving workspaceId={workspaceId} members={members} />}
-        {current.key === "cards" && <StepReading workspaceId={workspaceId} year={year} view={view} locked={!!locked} />}
+        {current.key === "cards" && <StepReading workspaceId={workspaceId} year={year} view={view} aiReads={aiReads} locked={!!locked} />}
         {current.key === "review" && <StepReview workspaceId={workspaceId} view={view} locked={!!locked} />}
         {current.key === "playbook" && (
           <div>

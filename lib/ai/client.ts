@@ -41,10 +41,11 @@ import { toGeminiSchema, toGroqSchema } from "@/lib/ai/schema";
 // 3.6 Flash, with the thinking levels it was proven at, goes first and 3.8 is the fallback, because
 // 3.8 can answer nothing for long stretches on a free key (503 "high demand", or a hang), and a
 // call that tried it first waited out its whole first try. `tryMs` caps one try on a model that
-// isn't first or last in line, so a hanging middle model can't eat the drafting call's deadline.
+// isn't first in line, so a hanging fallback can't eat the drafting call's time budget.
 type Model = { model: string; thinkingLevel?: ThinkingLevel; tryMs?: number };
-// `overallMs` shortens the whole call's deadline for a feature that is only a convenience (Smart
-// import's column suggestions and look-alikes): the person shouldn't wait the full 100 s for it.
+// `overallMs` is the whole call's time budget, every model included, when it isn't the usual minute
+// (OVERALL_TIMEOUT_MS): shorter for a convenience (Smart import's column suggestions), longer for
+// reading a long document. The wait lines on screen quote these, so change them together.
 type GeminiRoute = Model & { provider?: "gemini"; firstTryMs: number; fallback: Model; lastResort?: Model; overallMs?: number };
 // Groq (Smart import's row pass, which reads cells that can hold names): one model, one try. Its
 // free tier allows about 30 requests and 8,000 tokens a minute, so a 429 is reported to the person
@@ -62,6 +63,7 @@ export const ROUTES: Record<AiFeature, Route> = {
     thinkingLevel: ThinkingLevel.MEDIUM,
     firstTryMs: 50_000,
     fallback: { model: "gemini-3.8-flash", thinkingLevel: ThinkingLevel.MEDIUM },
+    overallMs: 90_000,
   },
   // The officer is waiting with nothing else to do, so drafting tries a third model before giving
   // up. Flash-Lite's drafts pass the same rules and Claim Checker as any other.
@@ -72,13 +74,15 @@ export const ROUTES: Record<AiFeature, Route> = {
     fallback: { model: "gemini-3.8-flash", thinkingLevel: ThinkingLevel.LOW, tryMs: 15_000 },
     // At its default (minimal) thinking it sometimes skipped the placeholders and line breaks;
     // LOW followed them, at the same speed. It must stay at LOW.
-    lastResort: { model: "gemini-3.5-flash-lite", thinkingLevel: ThinkingLevel.LOW },
+    lastResort: { model: "gemini-3.5-flash-lite", thinkingLevel: ThinkingLevel.LOW, tryMs: 25_000 },
+    overallMs: 60_000,
   },
   // Flash-Lite's default (minimal) thinking is right for a quick check.
   CLAIM_CHECK: {
     model: "gemini-3.5-flash-lite",
     firstTryMs: 15_000,
     fallback: { model: "gemini-3.6-flash", thinkingLevel: ThinkingLevel.LOW },
+    overallMs: 40_000,
   },
   // Smart import: which column is which, from the headers and a few sample rows (mostly cell shapes).
   IMPORT_MAPPING: {
@@ -106,6 +110,7 @@ export const ROUTES: Record<AiFeature, Route> = {
     thinkingLevel: ThinkingLevel.MEDIUM,
     firstTryMs: 50_000,
     fallback: { model: "gemini-3.8-flash", thinkingLevel: ThinkingLevel.MEDIUM },
+    overallMs: 100_000,
   },
   RESEARCH_BRIEF: {
     model: "gemini-3.5-flash-lite",
@@ -122,6 +127,7 @@ export const ROUTES: Record<AiFeature, Route> = {
     thinkingLevel: ThinkingLevel.LOW,
     firstTryMs: 40_000,
     fallback: { model: "gemini-3.6-flash", thinkingLevel: ThinkingLevel.LOW },
+    overallMs: 90_000,
   },
   // Ask Coppice (lib/copilot): one short call per question that turns it into an intent. The
   // question and the names of companies just shown can hold names, so Groq (never Gemini), the same
@@ -139,6 +145,7 @@ export const ROUTES: Record<AiFeature, Route> = {
     thinkingLevel: ThinkingLevel.LOW,
     firstTryMs: 15_000,
     fallback: { model: "gemini-3.6-flash", thinkingLevel: ThinkingLevel.LOW },
+    overallMs: 40_000,
   },
   // The Template Lab (lib/template-lab/propose.ts): rewriting an email takes the drafter's route
   // without its last resort. The owner is not waiting on a click mid-task, and can ask again.
@@ -216,7 +223,7 @@ export type GenerateRequest<S extends z.ZodType> = {
 const MAX_OUTPUT_TOKENS = 8192;
 // Per attempt after the first try; the whole call is capped by OVERALL_TIMEOUT_MS.
 const ATTEMPT_TIMEOUT_MS = 45_000;
-const OVERALL_TIMEOUT_MS = 100_000;
+const OVERALL_TIMEOUT_MS = 60_000;
 
 // Without an argument, whether Gemini (the main AI provider) has a key.
 export const isConfigured = (provider: Provider = "gemini") => Boolean(provider === "groq" ? process.env.GROQ_API_KEY : process.env.GEMINI_API_KEY);
@@ -254,7 +261,9 @@ export async function generate<S extends z.ZodType>(request: GenerateRequest<S>)
   if (!isConfigured()) return { ok: false, error: "not_configured", model: route.model, usage: null };
 
   // One deadline for the whole call, every model included. Only the last model in line is retried.
-  const overall = Math.min(OVERALL_TIMEOUT_MS, route.overallMs ?? OVERALL_TIMEOUT_MS, request.deadlineMs ?? OVERALL_TIMEOUT_MS);
+  const budget = route.overallMs ?? OVERALL_TIMEOUT_MS;
+  const overall = Math.min(budget, request.deadlineMs ?? budget);
+  const begun = performance.now();
   const signal = AbortSignal.timeout(overall);
   // With no fallback, the one model gets the whole deadline.
   const firstTry = request.fallback === false ? overall : Math.min(route.firstTryMs, overall);
@@ -264,8 +273,8 @@ export async function generate<S extends z.ZodType>(request: GenerateRequest<S>)
     if (route.lastResort) line.push([route.lastResort, { attempts: 2, timeoutMs: ATTEMPT_TIMEOUT_MS }]);
   }
 
-  // A model in the middle of the line gets its own shorter try, if it has one.
-  if (line.length === 3 && line[1][0].tryMs) line[1][1].timeoutMs = Math.min(line[1][0].tryMs, ATTEMPT_TIMEOUT_MS);
+  // A model after the first gets its own shorter try, if it has one.
+  for (const [model, tries] of line.slice(1)) if (model.tryMs) tries.timeoutMs = Math.min(model.tryMs, ATTEMPT_TIMEOUT_MS);
 
   const failed: FailedTry[] = [];
   const noted = (r: GenerateResult<z.output<S>>): GenerateResult<z.output<S>> => (failed.length ? { ...r, fellBack: failed } : r);
@@ -293,10 +302,12 @@ export async function generate<S extends z.ZodType>(request: GenerateRequest<S>)
   // of it, one try on Groq (see OVERFLOW_ROUTE). A call that asked for no fallback gets none here.
   if (result.ok) return noted(result);
   const quotaOut = result.error === "quota_exhausted" || failed.some((t) => t.error === "quota_exhausted");
-  if (quotaOut && request.fallback !== false && OVERFLOW_FEATURES.includes(request.feature) && isConfigured("groq")) {
+  if (quotaOut && request.fallback !== false && OVERFLOW_FEATURES.includes(request.feature) && isConfigured("groq") && !signal.aborted) {
     failed.push({ model: result.model, error: result.error, ms: lastMs });
     console.warn(`[ai] ${request.feature}: Gemini's daily quota is out, moving to ${OVERFLOW_ROUTE.model}`);
-    return noted(await callGroq(OVERFLOW_ROUTE, request));
+    // Inside the same budget as the models before it.
+    const left = Math.max(1, Math.round(overall - (performance.now() - begun)));
+    return noted(await callGroq({ ...OVERFLOW_ROUTE, timeoutMs: Math.min(OVERFLOW_ROUTE.timeoutMs, left) }, request));
   }
   return noted(result);
 }

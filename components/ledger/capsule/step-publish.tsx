@@ -39,7 +39,7 @@ export function StepPublish({
   // The press wins only until the server's own status moves away from what it was when pressed.
   const published = pressed && pressed.from === report.status ? pressed.status === "PUBLISHED" : report.status === "PUBLISHED";
   const usable = counts.approved - view.cards.filter((c) => c.approved && c.hidden).length;
-  const dated = calendar.filter((r) => r.date).length;
+  const dated = calendar.filter((r) => !r.closed && r.date && r.date === r.followUp).length;
   const waiting = unappliedDates(calendar);
   const leaving = members.filter((m) => m.departingAt).length;
 
@@ -60,7 +60,7 @@ export function StepPublish({
           <dd>{counts.hidden}</dd>
         </div>
         <div>
-          <dt>Re-contact dates saved</dt>
+          <dt>Re-contact dates on companies</dt>
           <dd>{dated}</dd>
         </div>
         <div>
@@ -68,7 +68,7 @@ export function StepPublish({
           <dd>{leaving}</dd>
         </div>
       </dl>
-      {waiting > 0 && !published && <p className="lg-hint">{plural(waiting, "saved date is", "saved dates are")} not on its company yet. You can still publish, and apply them on the Calendar step later.</p>}
+      {waiting > 0 && !published && <p className="lg-hint">{waiting === 1 ? "1 re-contact date is proposed but not on its company yet." : `${waiting} re-contact dates are proposed but not on their companies yet.`} You can still publish, and apply them on the Calendar step later.</p>}
 
       {published ? (
         <>

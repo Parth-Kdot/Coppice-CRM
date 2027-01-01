@@ -120,7 +120,7 @@ export function accessLabel(connection: Pick<Connection, "canWrite" | "scopes">)
   return "Can't read workspaces";
 }
 
-export const NOT_CONNECTED = "That assistant isn't connected any more.";
+export const NOT_CONNECTED = "That agent isn't connected any more.";
 
 // Ends one assistant's access for this person: their consent for it and every access and refresh
 // token it was issued for them, in one transaction. Other people's connections to the same

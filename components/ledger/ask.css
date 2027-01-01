@@ -143,19 +143,6 @@
   .lg-askans .lg-askstarters {
     margin-top: 14px;
   }
-  .lg-askwait {
-    margin-top: 12px;
-    padding-left: 14px;
-    border-left: 2px solid var(--rule);
-  }
-  .lg-askwait-bar {
-    display: block;
-    width: min(320px, 70%);
-    height: 14px;
-    border-radius: 2px;
-    background: var(--rule);
-    animation: lg-skel-pulse 1200ms ease-in-out infinite alternate;
-  }
   .lg-askfail {
     display: flex;
     flex-wrap: wrap;
@@ -690,12 +677,6 @@
   @media (max-width: 1099px) and (min-width: 761px) {
     .lg-askrow-grid {
       grid-template-columns: 120px minmax(0, 1fr) 150px 112px;
-    }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .lg-askwait-bar {
-      animation: none;
     }
   }
 }

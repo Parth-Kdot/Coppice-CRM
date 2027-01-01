@@ -8,6 +8,6 @@ export type ConsentRefusal = { status?: number; error?: string; error_descriptio
 
 export function consentRefusalText(refused: ConsentRefusal | null | undefined): string {
   if (refused?.error === "invalid_request" && refused.error_description?.startsWith("You have connected ")) return refused.error_description;
-  if (refused?.status === 429) return "Coppice is busy connecting assistants right now. Wait a minute, then try again.";
-  return "This request has expired. Go back to your assistant and connect again.";
+  if (refused?.status === 429) return "Coppice is busy connecting agents right now. Wait a minute, then try again.";
+  return "This request has expired. Go back to your agent and connect again.";
 }

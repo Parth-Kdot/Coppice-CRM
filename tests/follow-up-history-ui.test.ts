@@ -48,7 +48,7 @@ describe("follow-up date moves in History", () => {
 
   it("marks an assistant's move", () => {
     const html = render([move("f1", "2026-11-30", "2026-12-04", { via: "ASSISTANT" })]);
-    expect(html).toContain('<span class="lg-via">via assistant</span>');
+    expect(html).toContain('<span class="lg-via">via agent</span>');
   });
 
   it("adds the year to a date in another year", () => {

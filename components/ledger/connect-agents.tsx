@@ -21,7 +21,7 @@ const SKILL_COUNT: Record<number, string> = { 2: "Two", 3: "Three", 4: "Four", 5
 
 export type AgentsStatus = "on" | "off" | "demo";
 
-const PILL: Record<AgentsStatus, string> = { on: "On for this club", off: "Off", demo: "Demo" };
+const PILL: Record<AgentsStatus, string> = { on: "On in this workspace", off: "Off", demo: "Demo" };
 
 type Client = { key: string; name: string; mark: string; steps: string[]; copy: { value: string; label: string; button: string }; command?: string };
 
@@ -153,7 +153,7 @@ export function ConnectAgents({
       ) : status === "off" && !isOwner ? (
         <div className="lg-agents-note" role="note">
           <p>
-            Agents are off for this club. <strong>Ask an owner</strong> to turn them on, then connect with the steps below.
+            Agents are off in this workspace. <strong>Ask an owner</strong> to turn them on, then connect with the steps below.
           </p>
         </div>
       ) : null}
@@ -279,8 +279,8 @@ export function ConnectAgents({
           <div className="lg-agents-fact lg-agents-fact-wide">
             <h3>Code Mode</h3>
             <p>
-              Instead of loading all {cost.tools} tools before it does anything, the agent loads two, search_tools and call_tool, looks up the
-              tool it needs when it needs it, and runs it with the same checks.
+              Instead of loading all {cost.tools} tools before it does anything, the agent loads two, search_tools and call_tool, finds the
+              one it needs among the other {cost.tools - 2} when it needs it, and runs it with the same checks.
             </p>
             <TokenBars all={cost.allTokens} code={cost.codeModeTokens} tools={cost.tools} percent={cost.percentSaved} />
           </div>
@@ -293,7 +293,6 @@ export function ConnectAgents({
             </p>
           </div>
         </div>
-        <p className="lg-agents-motto">Built for agents. Answerable to people.</p>
       </details>
     </section>
   );

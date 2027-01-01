@@ -25,9 +25,9 @@ export type CopilotScriptInput = {
 // Replies for the "none" view. No digits, dates or number words ("one"), so they pass the reply
 // checks (lib/copilot/intent.ts replyProblem) instead of being swapped for the generic sentence.
 export const CANT_ANSWER_MONEY =
-  "I can't answer that from your outreach log. Coppice tracks who was contacted, their replies and stages, not amounts.";
+  "I can't answer that from your outreach log. Coppice tracks who was contacted, their replies and stages, not amounts. The demo answers a fixed set of questions. Sign in to ask your own.";
 export const CANT_ANSWER_OTHER =
-  "I can't answer that from your outreach log. Coppice tracks who was contacted, their replies, stages and claims. Try a question like these.";
+  "I can't answer that from your outreach log. Coppice tracks who was contacted, their replies, stages and claims. The demo answers a fixed set of questions. Sign in to ask your own.";
 
 const intent = (rest: Partial<CopilotIntent> & Pick<CopilotIntent, "view">): CopilotIntent => ({
   reply: "",

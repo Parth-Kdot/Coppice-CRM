@@ -70,12 +70,12 @@ const inIndustry = (industry: string | null) => (industry?.trim() ? ` in ${indus
 function firstTouch(name: string, industry: string | null): Variant[] {
   return [
     {
-      angle: `Lead with why ${name} fits`,
+      angle: `Leads with why ${name} fits`,
       subject: `${name} and {{orgName}} this season`,
       body: `Hi {{firstName}},\n\nI'm on the sponsorship team at {{orgName}}. We reached out to ${name} because teams like ours learn a lot from companies working${inIndustry(industry)}, and we'd love to have you alongside us this season.\n\nWould you be open to a short call about a partnership?\n\nThanks,\n${SIGN_OFF}`,
     },
     {
-      angle: "Simple ask: the sponsorship packet",
+      angle: "Leads with the sponsorship packet",
       subject: `A sponsorship packet for ${name}`,
       body: `Hi {{firstName}},\n\nI'd love to send ${name} the {{orgName}} sponsorship packet. It covers what we build, where we compete and how partners are recognized.\n\nShould I send it to you, or is there someone better at ${name} to talk to?\n\n${SIGN_OFF}`,
     },
@@ -86,12 +86,12 @@ function followUp(name: string, replied: boolean, declined: boolean): Variant[] 
   if (declined) {
     return [
       {
-        angle: "Thank them, leave the door open",
+        angle: "Leads with thanks and leaves the door open",
         subject: `Thanks again, ${name}`,
         body: `Hi {{firstName}},\n\nThanks for getting back to us earlier, and I understand the timing didn't work for ${name}. If anything changes, we'd be glad to share an update on how our season is going.\n\n${SIGN_OFF}`,
       },
       {
-        angle: "A smaller ask for later",
+        angle: "Leads with a smaller ask for later",
         subject: `A quick update for ${name}`,
         body: `Hi {{firstName}},\n\nI know sponsorship wasn't a fit last time. Would it be all right if I sent ${name} a short note at the end of our season, so you can see what we built?\n\n${SIGN_OFF}`,
       },
@@ -100,12 +100,12 @@ function followUp(name: string, replied: boolean, declined: boolean): Variant[] 
   if (replied) {
     return [
       {
-        angle: "Thank them and suggest a call",
+        angle: "Leads with thanks and suggests a call",
         subject: `Next steps with ${name}`,
         body: `Hi {{firstName}},\n\nThanks for replying, it was great to hear from ${name}. Would a short call work to talk through what a partnership could look like?\n\n${SIGN_OFF}`,
       },
       {
-        angle: "Thank them and send the packet",
+        angle: "Leads with thanks and offers the packet",
         subject: `Our sponsorship packet for ${name}`,
         body: `Hi {{firstName}},\n\nThanks again for getting back to us. I can send the {{orgName}} sponsorship packet so your team at ${name} has everything in one place. Should I send it to you?\n\n${SIGN_OFF}`,
       },
@@ -113,12 +113,12 @@ function followUp(name: string, replied: boolean, declined: boolean): Variant[] 
   }
   return [
     {
-      angle: "A gentle nudge",
+      angle: "Leads with a reminder of the last email",
       subject: `Following up, ${name}`,
       body: `Hi {{firstName}},\n\nI wanted to follow up on my earlier note about ${name} sponsoring {{orgName}}. Would a short call sometime soon work for you?\n\n${SIGN_OFF}`,
     },
     {
-      angle: "An easier ask",
+      angle: "Leads with an easier ask",
       subject: `Quick question for ${name}`,
       body: `Hi {{firstName}},\n\nIf a call is too much right now, could I simply send our sponsorship packet? It's a quick read and covers how partners are recognized.\n\n${SIGN_OFF}`,
     },
@@ -128,7 +128,7 @@ function followUp(name: string, replied: boolean, declined: boolean): Variant[] 
 // The template's own wording for the first variant (it already greets and signs off through the
 // placeholders), and the matching scripted variant for the second.
 function fromTemplate(template: string, name: string, kind: DraftKind, base: Variant[]): Variant[] {
-  return [{ angle: "Based on your template", subject: kind === "FIRST_TOUCH" ? `${name} and {{orgName}}` : `Following up, ${name}`, body: template.trim() }, base[0]];
+  return [{ angle: "Follows your template", subject: kind === "FIRST_TOUCH" ? `${name} and {{orgName}}` : `Following up, ${name}`, body: template.trim() }, base[0]];
 }
 
 export function scriptedDrafts(input: DraftScriptInput): { variants: Variant[] } {

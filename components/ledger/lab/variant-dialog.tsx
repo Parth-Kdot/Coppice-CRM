@@ -2,9 +2,11 @@
 
 import { useActionState, useId, useRef, useState } from "react";
 import { proposeVariants, startExperiment, type ProposalView, type ProposedVariant } from "@/app/(app)/[workspaceId]/stats/actions";
+import { AiRefusal } from "@/components/ledger/ai-refusal";
+import { AiWait, useStoppable, type WaitStep } from "@/components/ledger/ai-wait";
+import { DemoAiNote } from "@/components/ledger/demo-note";
 import { Disclosure } from "@/components/ledger/disclosure";
 import { focusSoon } from "@/components/ledger/focus";
-import { QuillWait } from "@/components/ledger/marks";
 import { completeStamp, removeAway } from "@/components/ledger/motion-kit";
 import { useNotify } from "@/components/ledger/providers";
 import { ErrorLine } from "@/components/ledger/shared";
@@ -23,6 +25,11 @@ import "./lab.css";
 
 const KIND_LABEL: Record<string, string> = { opening: "Opening", ask: "The ask", closing: "Closing", shorter: "Shorter" };
 const MAX_PICKS = 2;
+// The TEMPLATE_LAB route in lib/ai/client.ts: 20 seconds for the first model, a minute in all.
+const WAIT: readonly WaitStep[] = [
+  { from: 0, say: "Writing variants. This usually takes 10 to 20 seconds." },
+  { from: 21, say: "Still writing. The first AI model was slow, so Coppice is trying another. It gives up after a minute." },
+];
 
 type Props = { workspaceId: string; templateId: string; templateName: string; onClose: () => void };
 
@@ -38,7 +45,7 @@ export function VariantDialog({ workspaceId, templateId, templateName, onClose }
   const [picked, setPicked] = useState<Set<number>>(new Set());
   const [gone, setGone] = useState<Set<number>>(new Set());
 
-  const [proposal, ask, asking] = useActionState(async (prev: ActionResult<ProposalView> | null, form: FormData) => {
+  const { state: proposal, pending: asking, start: ask, stop } = useStoppable<ProposalView>(async (prev, form) => {
     const result = await proposeVariants(prev, form);
     setPicked(new Set());
     setGone(new Set());
@@ -46,7 +53,7 @@ export function VariantDialog({ workspaceId, templateId, templateName, onClose }
     // The button was disabled while asking, which drops focus to the page: it goes to the first variant, or back to the button.
     focusSoon(result.ok ? () => dialog.current?.querySelector<HTMLElement>(".lg-variants input") ?? null : () => askButton.current);
     return result;
-  }, null);
+  });
   const variants = proposal?.ok ? proposal.data.variants : [];
   const shown = variants.map((v, i) => ({ v, i })).filter(({ i }) => !gone.has(i));
   const chosen = shown.filter(({ i }) => picked.has(i)).map(({ v }) => ({ kind: v.kind, summary: v.summary, body: v.body }));
@@ -116,7 +123,13 @@ export function VariantDialog({ workspaceId, templateId, templateName, onClose }
         </h2>
 
         {(!proposal?.ok || again) && (
-          <form action={ask} className="lg-variantdlg-ask">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void ask(new FormData(e.currentTarget));
+            }}
+            className="lg-variantdlg-ask"
+          >
             <input type="hidden" name="workspaceId" value={workspaceId} />
             <input type="hidden" name="templateId" value={templateId} />
             <p>
@@ -124,8 +137,9 @@ export function VariantDialog({ workspaceId, templateId, templateName, onClose }
               you see it. Nothing is saved until you start an experiment.
             </p>
             <p className="lg-hint">Sends Google this template&apos;s text and your verified facts. Uses one AI credit.</p>
-            {!asking && !again && proposal && !proposal.ok && <ErrorLine>{proposal.error}</ErrorLine>}
-            {asking && <QuillWait label="Writing variants. This usually takes under a minute." />}
+            {!asking && !again && proposal && !proposal.ok && <AiRefusal workspaceId={workspaceId}>{proposal.error}</AiRefusal>}
+            <DemoAiNote />
+            {asking && <AiWait steps={WAIT} onStop={stop} />}
             <div className="lg-variantdlg-acts">
               <button type="button" className="lg-btn" onClick={close} disabled={asking}>
                 Close

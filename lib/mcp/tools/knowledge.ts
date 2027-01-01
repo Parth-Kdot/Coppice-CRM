@@ -105,7 +105,7 @@ export async function listFactsTool(principal: McpPrincipal, args: z.infer<typeo
 }
 
 export const FACT_HAS_CONTACT =
-  "Facts saved by an assistant can't hold an email address or a phone number, because a verified fact can go into an email to a sponsor. Leave the contact detail out, or the owner can add it in Coppice. Nothing was saved.";
+  "Facts saved by an agent can't hold an email address or a phone number, because a verified fact can go into an email to a sponsor. Leave the contact detail out, or the owner can add it in Coppice. Nothing was saved.";
 
 export async function saveFactTool(principal: McpPrincipal, args: z.infer<typeof mcpSaveFactSchema>): Promise<ToolResult> {
   const text = formCheck(factTextSchema, args.text);

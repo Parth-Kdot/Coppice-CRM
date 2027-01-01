@@ -7,6 +7,7 @@ import { TourGate } from "@/components/ledger/tour-gate";
 import { TourMenuItems } from "@/components/ledger/user-menu";
 import { isConfigured } from "@/lib/ai/client";
 import { roleLabel } from "@/lib/authz";
+import { DemoProvider } from "@/components/ledger/demo-note";
 import { DEMO_TTL_MS, isDemoWorkspace } from "@/lib/demo/create";
 import { features } from "@/lib/features";
 import { onlySamples } from "@/lib/import-sample-server";
@@ -99,7 +100,7 @@ export default async function WorkspaceLayout({ children, params }: LayoutProps<
         </Suspense>
       }
     >
-      {children}
+      <DemoProvider demo={demo}>{children}</DemoProvider>
     </WorkspaceShell>
   );
 }

@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { AiRefusal } from "@/components/ledger/ai-refusal";
 import { Disclosure } from "@/components/ledger/disclosure";
-import { CloseIcon, WarningIcon } from "@/components/ledger/icons";
+import { CloseIcon } from "@/components/ledger/icons";
 import type { CopilotAnswer, FilterChip, Starter } from "./types";
 
 // The small parts of an answer: the filter chips, the stats lines, the guide sections, the starter
@@ -135,14 +136,11 @@ function useCountdown(active: boolean): number {
 
 // A question that failed, in the thread, in plain words. "Try again" when asking again can help;
 // after Groq's per-minute limit it waits out the minute first, counting the seconds like Smart import.
-export function FailedLine({ message, retryable, rateLimited, busy, onRetry }: { message: string; retryable: boolean; rateLimited: boolean; busy: boolean; onRetry: () => void }) {
+export function FailedLine({ workspaceId, message, retryable, rateLimited, busy, onRetry }: { workspaceId: string; message: string; retryable: boolean; rateLimited: boolean; busy: boolean; onRetry: () => void }) {
   const left = useCountdown(rateLimited);
   return (
-    <div className="lg-askfail" role="alert">
-      <p className="lg-error">
-        <WarningIcon size={16} />
-        <span>{message}</span>
-      </p>
+    <div className="lg-askfail">
+      <AiRefusal workspaceId={workspaceId}>{message}</AiRefusal>
       {retryable && (
         <div className="lg-askfail-act">
           <button type="button" className="lg-btn lg-btn-sm" aria-disabled={busy || left > 0 || undefined} onClick={() => !busy && left <= 0 && onRetry()}>

@@ -48,7 +48,7 @@ export function ClaimPanel(props: Props) {
   const first = holder.split(/\s+/)[0] || holder;
   // Joined with no-break spaces, so "Dec 27" never splits across two lines.
   const date = expiresAt ? day(expiresAt).replace(/ /g, "\u00a0") : "";
-  const via = (state === "mine" || state === "theirs") && props.claimedVia === "ASSISTANT" ? <span className="lg-via">via assistant</span> : null;
+  const via = (state === "mine" || state === "theirs") && props.claimedVia === "ASSISTANT" ? <span className="lg-via">via agent</span> : null;
   const ids = { workspaceId: props.workspaceId, companyId: props.companyId };
 
   let stub: string;

@@ -387,7 +387,7 @@ describe("requestBrief", () => {
 
   it("returns the AI's failure, keeps the brief as FAILED so it still counts, and never shows it", async () => {
     fakeGemini(apiError(400, "bad request"), apiError(400, "bad request"));
-    expect(await ask(OWNER, [careersId])).toEqual({ ok: false, error: "The AI service refused this request. If it keeps happening, let us know." });
+    expect(await ask(OWNER, [careersId])).toEqual({ ok: false, error: "The AI service refused this request. If it keeps happening, write to hello@coppicecrm.com." });
     expect(await withTenant(OWNER, (tx) => tx.companyBrief.findMany({ select: { status: true, createdById: true } }))).toEqual([{ status: "FAILED", createdById: "ownerA" }]);
     expect(await latestBrief(OWNER, companyId)).toBeNull();
   });
@@ -780,7 +780,7 @@ describe("requestBrief: names and masked contacts are dropped in code", () => {
 
   it("the writing call failing after a good reading: both calls logged, the brief FAILED and not shown", async () => {
     fakeGemini(GOOD_RUN()[0], apiError(400, "Invalid argument", "INVALID_ARGUMENT"));
-    expect(await ask(OWNER, [careersId, givingId])).toEqual({ ok: false, error: "The AI service refused this request. If it keeps happening, let us know." });
+    expect(await ask(OWNER, [careersId, givingId])).toEqual({ ok: false, error: "The AI service refused this request. If it keeps happening, write to hello@coppicecrm.com." });
     const logged = await withTenant(OWNER, (tx) => tx.aiRun.findMany({ select: { feature: true, status: true, error: true }, orderBy: { createdAt: "asc" } }));
     expect(logged).toEqual([
       { feature: "RESEARCH_READ", status: "SUCCEEDED", error: null },

@@ -1,6 +1,9 @@
 "use client";
 
-import { startTransition, useActionState, useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
+import { AiRefusal } from "@/components/ledger/ai-refusal";
+import { AiWait, useStoppable, type WaitStep } from "@/components/ledger/ai-wait";
+import { useInDemo } from "@/components/ledger/demo-note";
 import { focusSoon } from "@/components/ledger/focus";
 import { Tick } from "@/components/ledger/marks";
 import { celebrate } from "@/components/ledger/motion-kit";
@@ -11,17 +14,12 @@ import type { ActionResult } from "@/lib/validation";
 import "./pages.css";
 import "./facts.css";
 
-// A quill line that writes itself while the packet is being read.
-function Quill({ label }: { label: string }) {
-  return (
-    <div className="lg-quill-wait lg-uploadwait" role="status">
-      <svg viewBox="0 0 240 28" preserveAspectRatio="none" fill="none" stroke="currentColor" strokeWidth={1.600} strokeLinecap="round" aria-hidden="true">
-        <path pathLength={1} d="M2 15 C14 3 26 3 38 15 S62 27 74 15 S98 3 110 15 S134 27 146 15 S170 3 182 15 S206 27 218 15 S232 6 238 12" />
-      </svg>
-      <span>{label}</span>
-    </div>
-  );
-}
+// The FACT_EXTRACTION route in lib/ai/client.ts: 50 seconds for the first model, 90 in all.
+const WAIT: readonly WaitStep[] = [
+  { from: 0, say: "Reading the packet. This usually takes about half a minute." },
+  { from: 30, say: "Still reading. A long packet can take close to a minute." },
+  { from: 52, say: "Still reading. The first AI model was slow, so Coppice is trying another. It gives up at a minute and a half." },
+];
 
 // Facts the AI listed that couldn't be kept (over the length limit, or missing their quote or page).
 const leftOutLine = (n: number) =>
@@ -41,7 +39,7 @@ function celebrateNewFacts(before: string | undefined) {
 }
 
 // The packet upload: pick a PDF, then "Upload and read". The server reads the PDF and asks the AI for
-// its facts, which usually takes under a minute, so the button and a written line say that it is working.
+// its facts, which can take a minute and a half, so the button and a written line say that it is working.
 export function PacketUpload({
   workspaceId,
   action,
@@ -51,7 +49,8 @@ export function PacketUpload({
 }) {
   const id = useId();
   const notify = useNotify();
-  const [state, formAction, pending] = useActionState(async (prev: ActionResult<{ leftOut: number }> | null, form: FormData) => {
+  const demo = useInDemo();
+  const { state, pending, stopped, start, stop } = useStoppable<{ leftOut: number }>(async (prev, form) => {
     const before = document.getElementById("facts-waiting")?.dataset.count;
     const result = await action(prev, form);
     if (result.ok) celebrateNewFacts(before);
@@ -59,7 +58,7 @@ export function PacketUpload({
     // another packet"), so the note lives in the message as well as under the button.
     if (result.ok) notify(`Packet read. Check the facts below.${result.data.leftOut > 0 ? ` ${leftOutLine(result.data.leftOut)}` : ""}`);
     return result;
-  }, null);
+  });
   // The chosen name belongs to the result it was chosen before: once the packet is read, it clears.
   // When the upload failed, the file stays chosen, so Try again (or Upload and read) sends it again.
   // A file the server would refuse (not a PDF, over 3.5 MB) is refused here, before it is sent.
@@ -78,7 +77,7 @@ export function PacketUpload({
   const sent = useRef<FormData | null>(null);
   const send = (data: FormData) => {
     sent.current = data;
-    startTransition(() => formAction(data));
+    void start(data);
   };
   // The button is disabled while the packet is read, so the browser drops focus to the page; when
   // the answer comes, focus goes to what it says.
@@ -87,6 +86,14 @@ export function PacketUpload({
     if (state && document.activeElement === document.body) focusSoon(() => result.current?.querySelector<HTMLElement>("p") ?? null);
   }, [state]);
 
+  if (demo) {
+    return (
+      <p className="lg-hint lg-demoai">
+        Uploading is off in the demo, so there is nothing to choose here. In your own workspace you pick your packet&apos;s PDF, AI lists the facts in it with the page
+        each one came from, and you check them. The facts below are made up for the demo.
+      </p>
+    );
+  }
   return (
     <form
       onSubmit={(e) => {
@@ -122,7 +129,12 @@ export function PacketUpload({
           {pending ? "Working..." : "Upload and read"}
         </button>
       </div>
-      {pending && <Quill label="Working... reading the packet. This usually takes under a minute." />}
+      {pending && <AiWait steps={WAIT} onStop={stop} />}
+      {stopped && !pending && (
+        <p className="lg-hint mt-3" role="status">
+          You can carry on. If the packet still gets read, its facts appear below to check.
+        </p>
+      )}
       <div ref={result}>
         {state?.ok && !pending && (
           <p className="lg-ok mt-3" role="status">
@@ -134,7 +146,7 @@ export function PacketUpload({
         {problem && !pending && <ErrorLine>{problem}</ErrorLine>}
         {state && !state.ok && !pending && !problem && (
           <>
-            <ErrorLine>{state.error}</ErrorLine>
+            <AiRefusal workspaceId={workspaceId}>{state.error}</AiRefusal>
             {/* Only when waiting can help: the AI messages that can clear on their own all say "Try again". */}
             {name && /try again/i.test(state.error) && (
               <p className="mt-2">

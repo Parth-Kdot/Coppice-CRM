@@ -99,8 +99,8 @@ export default function PrivacyPage() {
           Google and Groq&rdquo;.
         </p>
         <p>
-          An AI assistant a member connects to Coppice is separate, with its own switch in Settings that is also off by default. Whatever
-          that assistant reads goes to the company behind it.
+          An agent a member connects to Coppice is separate, with its own switch in Settings that is also off by default. Whatever
+          that agent reads goes to the company behind it.
         </p>
       </LegalSection>
 

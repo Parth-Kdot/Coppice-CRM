@@ -144,7 +144,7 @@ function OutreachEntry({ o, label, turnover, unmark }: { o: OutreachData; label:
               </span>
             )}
             {by}
-            {o.via === "ASSISTANT" && <span className="lg-via">via assistant</span>}
+            {o.via === "ASSISTANT" && <span className="lg-via">via agent</span>}
           </p>
           {o.note && <Clamp text={o.note} className="lg-entrynote" />}
         </div>
@@ -302,7 +302,7 @@ function StageMoves({ changes, total, thisYear, olderHref, older }: { changes: C
               </time>
               <p className="lg-entrybody">
                 {s.changedBy.name} moved it from {STAGE_LABELS[s.fromStage]} to {STAGE_LABELS[s.toStage]}
-                {s.via === "ASSISTANT" && <span className="lg-via">via assistant</span>}
+                {s.via === "ASSISTANT" && <span className="lg-via">via agent</span>}
               </p>
             </div>
           </li>
@@ -343,7 +343,7 @@ function FollowUpMoves({ changes, total, thisYear, olderHref, older }: { changes
                 {f.fromAt
                   ? `${f.changedBy.name} moved the follow-up to ${dateLabel(f.toAt, thisYear, false)} (was ${dateLabel(f.fromAt, thisYear, false)})`
                   : `${f.changedBy.name} set the follow-up to ${dateLabel(f.toAt, thisYear, false)}`}
-                {f.via === "ASSISTANT" && <span className="lg-via">via assistant</span>}
+                {f.via === "ASSISTANT" && <span className="lg-via">via agent</span>}
               </p>
             </div>
           </li>

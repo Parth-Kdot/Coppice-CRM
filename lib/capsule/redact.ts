@@ -1,7 +1,7 @@
 import { dbNow, dbToday } from "@/lib/claims";
 import type { Membership } from "@/lib/authz";
 import { withTenant } from "@/lib/db";
-import { proposeRecontact } from "./calendar";
+import { proposeRecontact, startingDate } from "./calendar";
 import { fail, findReport, isOwner, NO_CARD, NO_HANDOFF, OWNER_ONLY, PUBLISHED_LOCK, type Done, type Tx } from "./shared";
 import { cardBody } from "./types";
 
@@ -9,14 +9,14 @@ import { cardBody } from "./types";
 // bullet or hides the whole card. Hiding writes an ArchiveRedaction row and can be undone (the row
 // is deleted) until the handoff is published; bullet text can't be edited, which would break the
 // quote that proves it. Nothing here touches a company. Approving a card also proposes its
-// re-contact date (lib/capsule/calendar.ts), and hiding or showing a bullet keeps that date in step
+// re-contact date (lib/capsule/calendar.ts), unless the company has an earlier one coming up, and hiding or showing a bullet keeps that date in step
 // while it is still the proposal.
 
 // A card of this workspace, in a handoff that can still be changed.
 async function openCard(tx: Tx, actor: Membership, cardId: string) {
   const card = await tx.relationshipCard.findFirst({
     where: { id: cardId, workspaceId: actor.workspaceId },
-    select: { id: true, reportId: true, bullets: true, approvedAt: true, recontactOn: true, company: { select: { stage: true } }, report: { select: { status: true } }, redactions: { select: { bulletIndex: true } } },
+    select: { id: true, reportId: true, bullets: true, approvedAt: true, recontactOn: true, company: { select: { stage: true, nextFollowUpAt: true } }, report: { select: { status: true } }, redactions: { select: { bulletIndex: true } } },
   });
   if (!card) return { ok: false, error: NO_CARD } as const;
   if (card.report.status !== "DRAFT") return { ok: false, error: PUBLISHED_LOCK } as const;
@@ -54,7 +54,7 @@ export async function setHidden(actor: Membership, cardId: string, bulletIndex: 
       else after.delete(bulletIndex);
       const was = proposal(before);
       const now = proposal(after);
-      if (was !== null && card.recontactOn === was && was !== now) await tx.relationshipCard.updateMany({ where: { id: cardId, workspaceId: actor.workspaceId }, data: { recontactOn: now } });
+      if (was !== null && card.recontactOn === was && was !== now) await tx.relationshipCard.updateMany({ where: { id: cardId, workspaceId: actor.workspaceId }, data: { recontactOn: startingDate(now, card.company.nextFollowUpAt, today) } });
     }
     return { ok: true, data: undefined };
   });
@@ -75,7 +75,7 @@ export async function approveCard(actor: Membership, cardId: string): Promise<Do
     const visible = cardBody(card.bullets).bullets.filter((_, i) => !hidden.has(i));
     await tx.relationshipCard.updateMany({
       where: { id: cardId, workspaceId: actor.workspaceId, approvedAt: null },
-      data: { approvedAt: now, approvedById: actor.userId, recontactOn: proposeRecontact(visible, card.company.stage, today) },
+      data: { approvedAt: now, approvedById: actor.userId, recontactOn: startingDate(proposeRecontact(visible, card.company.stage, today), card.company.nextFollowUpAt, today) },
     });
     return { ok: true, data: undefined };
   });
@@ -91,13 +91,14 @@ export async function approveRest(actor: Membership, reportId: string): Promise<
     if (report.status !== "DRAFT") return fail(PUBLISHED_LOCK);
     const cards = await tx.relationshipCard.findMany({
       where: { reportId, workspaceId: actor.workspaceId, approvedAt: null, redactions: { none: { bulletIndex: null } } },
-      select: { id: true, bullets: true, company: { select: { stage: true } }, redactions: { select: { bulletIndex: true } } },
+      select: { id: true, bullets: true, company: { select: { stage: true, nextFollowUpAt: true } }, redactions: { select: { bulletIndex: true } } },
     });
     // One update for each distinct proposed date (at most a dozen), not one per card.
     const groups = new Map<string | null, string[]>();
     for (const card of cards) {
       const hidden = new Set(card.redactions.map((r) => r.bulletIndex));
-      const proposed = proposeRecontact(cardBody(card.bullets).bullets.filter((_, i) => !hidden.has(i)), card.company.stage, today);
+      const visible = cardBody(card.bullets).bullets.filter((_, i) => !hidden.has(i));
+      const proposed = startingDate(proposeRecontact(visible, card.company.stage, today), card.company.nextFollowUpAt, today);
       const list = groups.get(proposed);
       if (list) list.push(card.id);
       else groups.set(proposed, [card.id]);

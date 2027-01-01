@@ -66,7 +66,7 @@ const unauthorized = () => rpcError(401, -32001, "This token can't be used with 
 // refresh tokens (lib/mcp/grant.ts), so the assistant's refresh gets invalid_grant and its SDK
 // goes on to a fresh sign-in.
 const CHALLENGE_SCOPES = [READ_SCOPE, WRITE_SCOPE];
-const REVOKED_MESSAGE = "This connection to Coppice was revoked. Connect your assistant again.";
+const REVOKED_MESSAGE = "This connection to Coppice was revoked. Connect your agent again.";
 function revoked(): Response {
   const challenge = createResourceServerChallenge(new APIError("UNAUTHORIZED", { message: REVOKED_MESSAGE }), mcpResourceUrl(), {
     challengeScopes: CHALLENGE_SCOPES,

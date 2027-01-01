@@ -1,11 +1,13 @@
 "use client";
 
-import { useActionState, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { AiRefusal } from "./ai-refusal";
+import { AiWait, useStoppable, type WaitStep } from "./ai-wait";
+import { useInDemo } from "./demo-note";
 import { FindingList } from "./finding-list";
 import { AiDraftIcon, WarningIcon } from "./icons";
 import { focusSoon } from "./focus";
-import { QuillWait, Tick } from "./marks";
-import { ErrorLine } from "./shared";
+import { Tick } from "./marks";
 import type { DraftCheck } from "@/lib/claim-check";
 import { checkRules, type RuleContext } from "@/lib/claim-rules";
 import type { ActionResult } from "@/lib/validation";
@@ -21,8 +23,16 @@ type Props = {
   subject: string;
   body: string;
   initial: DraftCheck | null;
+  // The check that follows new drafts is still on its way (components/draft-panel.tsx).
+  running?: boolean;
   n: number;
 };
+
+// The CLAIM_CHECK route in lib/ai/client.ts: 15 seconds for the first model, 40 in all.
+const WAIT: readonly WaitStep[] = [
+  { from: 0, say: "Checking. This usually takes a few seconds." },
+  { from: 16, say: "Still checking. The first AI model was slow, so Coppice is trying another." },
+];
 
 // The text with each flagged quote underlined, so the officer sees what to check in context.
 function Flagged({ text, quotes }: { text: string; quotes: string[] }) {
@@ -63,13 +73,20 @@ function Flagged({ text, quotes }: { text: string; quotes: string[] }) {
 // count only while the text is exactly what the AI checked, and "Check again" asks it about the
 // text as edited. Rule findings and AI findings sit in their own parts, so it is always clear which
 // is which.
-export function ClaimCheck({ draftId, subject, body, initial, n, ...props }: Props) {
-  const [check, setCheck] = useState(initial);
-  const [state, checkAction, checking] = useActionState(async (prev: ActionResult<DraftCheck> | null, form: FormData) => {
+//
+// In the demo no AI reads anything: the script knows only the drafts it wrote (and the one claim it
+// planted). So there the box never says a text passed, and an edited draft offers no check at all.
+export function ClaimCheck({ draftId, subject, body, initial, running = false, n, ...props }: Props) {
+  const demo = useInDemo();
+  // "Check again" on this page wins over the check that came with the draft.
+  const [asked, setCheck] = useState<DraftCheck | null>(null);
+  const check = asked ?? initial;
+  const { state, pending, start, stop } = useStoppable<DraftCheck>(async (prev, form) => {
     const result = await props.actions.check(prev, form);
     if (result.ok) setCheck(result.data);
     return result;
-  }, null);
+  });
+  const checking = pending || running;
   // "Check again" is disabled, then gone, once the check is back: focus goes to what it found.
   const statusLine = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
@@ -80,8 +97,8 @@ export function ClaimCheck({ draftId, subject, body, initial, n, ...props }: Pro
   const ruleFindings = useMemo(() => checkRules(`${subject}\n${body}`, props.rules), [subject, body, props.rules]);
   const aiFindings = fresh && check ? check.ai : [];
   const all = [...ruleFindings, ...aiFindings];
-  const aiRan = fresh && check !== null && !check.error;
-  const needsCheck = !fresh || (check !== null && check.error !== null);
+  const aiRan = !demo && fresh && check !== null && !check.error;
+  const needsCheck = !running && (demo ? check === null : !fresh || (check !== null && check.error !== null));
 
   let summary: string;
   if (all.length > 0) summary = all.length === 1 ? "1 thing to look at" : `${all.length} things to look at`;
@@ -89,8 +106,10 @@ export function ClaimCheck({ draftId, subject, body, initial, n, ...props }: Pro
   const tone = all.length > 0 ? "flag" : aiRan ? "clean" : "idle";
 
   let status: string;
-  if (checking) status = "The AI is reading this draft against your verified facts, accepted research and this company's history.";
+  if (checking) status = "The AI is reading this draft against your verified facts and this company's history. You can use the draft meanwhile.";
   else if (!check) status = "The AI hasn't checked this yet.";
+  else if (demo && !fresh) status = "The demo's AI check is a sample and only knows the drafts it wrote, so it can't judge your edits. Sign in to check your own emails.";
+  else if (demo && !check.error) status = aiFindings.length > 0 ? "A sample of what the AI check finds. Nothing was sent to an AI provider." : "The demo's AI check is a sample. It has nothing to show on this draft, which doesn't mean every line is true.";
   else if (!fresh) status = "You've edited this since the AI checked it. Its earlier findings are hidden.";
   else if (check.error) status = `The AI check didn't run: ${check.error}`;
   else status = "The AI checked this exact text.";
@@ -124,16 +143,22 @@ export function ClaimCheck({ draftId, subject, body, initial, n, ...props }: Pro
       <div className="lg-cc-part">
         <p className="lg-cc-label">
           <strong>AI check</strong>
-          <span className="lg-hint">Reads against facts, accepted research and history</span>
+          <span className="lg-hint">Reads against facts and history</span>
         </p>
         {aiFindings.length > 0 && <FindingList findings={aiFindings} />}
-        {aiRan && aiFindings.length === 0 && <p className="lg-hint">The AI found no statement the facts don&apos;t support.</p>}
+        {aiRan && aiFindings.length === 0 && <p className="lg-hint">{ruleFindings.length > 0 ? "The AI found nothing beyond what the rules flagged above." : "The AI found no statement the facts don't support."}</p>}
         <p className="lg-hint mt-1" ref={statusLine}>
           {status}
         </p>
-        {checking && <QuillWait label="Checking..." />}
+        {checking && <AiWait steps={WAIT} onStop={pending ? stop : undefined} />}
         {needsCheck && (
-          <form action={checkAction} className="lg-cc-actions">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void start(new FormData(e.currentTarget));
+            }}
+            className="lg-cc-actions"
+          >
             <input type="hidden" name="workspaceId" value={props.workspaceId} />
             <input type="hidden" name="draftId" value={draftId} />
             <input type="hidden" name="subject" value={subject} />
@@ -144,7 +169,7 @@ export function ClaimCheck({ draftId, subject, body, initial, n, ...props }: Pro
             </button>
           </form>
         )}
-        {state && !state.ok && <ErrorLine>{state.error}</ErrorLine>}
+        {state && !state.ok && !pending && <AiRefusal workspaceId={props.workspaceId}>{state.error}</AiRefusal>}
       </div>
 
       {all.length > 0 && (

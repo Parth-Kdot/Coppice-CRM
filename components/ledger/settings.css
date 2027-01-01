@@ -833,14 +833,6 @@
   .lg-agents-bar-code {
     fill: var(--moss);
   }
-  .lg-agents-motto {
-    margin-top: 16px;
-    padding-top: 12px;
-    border-top: 1px dashed var(--rule);
-    font-family: var(--font-display);
-    font-style: italic;
-    color: var(--ink-2);
-  }
   @media (prefers-reduced-motion: no-preference) {
     .lg-agents-more[open] .lg-agents-facts {
       animation: lg-agents-open 0.25s ease-out;

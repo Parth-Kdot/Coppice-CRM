@@ -169,7 +169,7 @@ export function LedgerProviders({ children }: { children: ReactNode }) {
     current?.resolve(ok);
   };
 
-  const [question, detail] = splitQuestion(pending?.options.message ?? "");
+  const [question, detail] = pending?.options.title ? [pending.options.title, pending.options.message] : splitQuestion(pending?.options.message ?? "");
   const noteTarget = sheetLane ?? lane;
   const dismiss = (id: number) => setNotes((current) => current.filter((n) => n.id !== id));
   const noteList = notes.map((note) => (

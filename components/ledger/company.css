@@ -1315,7 +1315,7 @@
     min-height: 64px;
     margin-top: 6px;
   }
-  .lg-letters-slot > .lg-quill-wait {
+  .lg-letters-slot .lg-quill-wait {
     padding: 0;
   }
   .lg-letter-head {
@@ -1338,7 +1338,8 @@
     overflow-wrap: anywhere;
   }
   .lg-letter .lg-letter-bodybox {
-    min-height: 280px;
+    min-height: 200px;
+    field-sizing: content;
     line-height: 1.5;
   }
   .lg-letter-send {
