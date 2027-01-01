@@ -64,7 +64,7 @@ export function BulletBody({ bullet, workspaceId, companyId }: { bullet: CardBul
       <p className="lg-cap-quote">
         {!sameWords(bullet.text, bullet.quote) && <q className="lg-quote">{bullet.quote}</q>}
         <span className="lg-hint">
-          {" "}
+          {!sameWords(bullet.text, bullet.quote) && " "}
           From {where}.{" "}
         </span>
         <Link className="lg-link lg-cap-src" href={`/${workspaceId}/companies/${companyId}${bullet.source.kind === "outreach" ? "#history" : ""}`}>

@@ -237,6 +237,7 @@ export function LedgerProviders({ children }: { children: ReactNode }) {
               ref={dialogRef}
               className="lg-dialog"
               aria-labelledby="lg-confirm-message"
+              aria-describedby={pending?.options.title ? "lg-confirm-detail" : undefined}
               onCancel={(event) => {
                 event.preventDefault();
                 finish(false);
@@ -249,9 +250,16 @@ export function LedgerProviders({ children }: { children: ReactNode }) {
                 <div className="p-5">
                   <div className="flex items-start gap-3">
                     <WarningIcon className="mt-0.5 flex-none text-ink-2" />
-                    <p id="lg-confirm-message" className="font-display text-[length:var(--fs-4)] font-normal leading-snug">
-                      {pending.options.message}
-                    </p>
+                    <div>
+                      <p id="lg-confirm-message" className="font-display text-[length:var(--fs-4)] font-normal leading-snug">
+                        {pending.options.title ?? pending.options.message}
+                      </p>
+                      {pending.options.title && (
+                        <p id="lg-confirm-detail" className="mt-2">
+                          {pending.options.message}
+                        </p>
+                      )}
+                    </div>
                   </div>
                   <div className="mt-5 flex flex-wrap justify-end gap-2">
                     <button type="button" className="lg-btn whitespace-normal" onClick={() => finish(false)} autoFocus>

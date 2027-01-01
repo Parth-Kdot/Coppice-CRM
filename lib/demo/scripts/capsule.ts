@@ -41,7 +41,7 @@ function sectionOf(sentence: string): Section {
 // A shorter wording for a note that lists what a company gave, so the sample shows a summary beside
 // its quote: "Committed $2,000 in cloud credits for the dashboards." is "They committed $2,000 in
 // cloud credits." A sentence with a condition in it keeps every word.
-const GIVING = /^(Committed|Gave|Offered|Renewed|Lent|Donated) ([^,:;]+?)(?:[,:;]| for (?:the|a|our)\b|\.$)/;
+const GIVING = /^(Committed|Gave|Offered|Renewed|Lent|Donated) (.+?)(?:[:;]|,\s| for (?:the|a|our)\b|\.$)/;
 function shorter(sentence: string): string {
   const said = /\b(?:but|if|unless|not|until|only)\b/i.test(sentence) ? null : GIVING.exec(sentence);
   return said ? `They ${said[1].toLowerCase()} ${said[2]}.` : sentence;

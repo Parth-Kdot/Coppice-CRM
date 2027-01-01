@@ -205,7 +205,7 @@ export function StepReading({ workspaceId, year, view, aiReads, locked }: { work
       <p className="lg-muted lg-cap-stepsub">
         {plural(view.report.companies, "company", "companies")} from {view.report.label} {view.report.companies === 1 ? "is" : "are"} in this handoff.
         {outsideLine(view.outside)}
-        {canRead ? ` AI reads the notes for up to ${CARD_AI_COMPANIES} companies. The rest get facts only, with the company's notes shown as written.` : " Every card is made from facts, with the company's notes shown as written."}
+        {canRead ? view.report.companies <= CARD_AI_COMPANIES ? " AI reads the notes for each of them." : ` AI reads the notes for the first ${CARD_AI_COMPANIES}. The rest get facts only, with the company's notes shown as written.` : " Every card is made from facts, with the company's notes shown as written."}
         {started && started.callsLeft !== null && started.callsLeft < total && ` The workspace has ${plural(started.callsLeft, "AI credit", "AI credits")} left in its 30 days, fewer than the ${total} this takes.`}
       </p>
 

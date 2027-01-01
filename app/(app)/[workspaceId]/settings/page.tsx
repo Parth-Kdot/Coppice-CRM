@@ -402,7 +402,7 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
                   : {
                       title: `Turn AI on for everyone in ${workspace.name}?`,
                       message:
-                        "Text your team gives an AI feature, such as notes, packets and questions, is sent to Google or Groq. Google may use it to improve its products. Email addresses and phone numbers are masked first. The full list is under What is sent to Google and Groq.",
+                        "Notes, packets and questions your team gives to AI features go to Google or Groq, and Google may use them to improve its products. This page lists everything that is sent.",
                       confirmLabel: "Turn AI on",
                     }
               }

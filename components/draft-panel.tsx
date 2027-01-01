@@ -4,7 +4,7 @@ import Link from "next/link";
 import { type Ref, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { AiRefusal } from "@/components/ledger/ai-refusal";
 import { AiWait, useStoppable, type WaitStep } from "@/components/ledger/ai-wait";
-import { DemoAiNote } from "@/components/ledger/demo-note";
+import { DemoAiNote, useInDemo } from "@/components/ledger/demo-note";
 import { AiDraftIcon, CheckIcon, CopyLinkIcon, ExternalIcon } from "@/components/ledger/icons";
 import { ChipGroup, type ChipOption } from "@/components/ledger/chips";
 import { ClaimCheck } from "@/components/ledger/draft-check";
@@ -121,6 +121,7 @@ export function DraftPanel(props: Props) {
   const [kind, setKind] = useState<DraftKind>(props.hasOutreach ? "FOLLOW_UP" : "FIRST_TOUCH");
   // The template picked in "Base it on" (nothing at first), so the running experiment's "Use it" can pick one.
   const [baseOn, setBaseOn] = useState("");
+  const inDemo = useInDemo();
   const limitReached = props.usage.used >= props.usage.limit;
   // The server refuses the 41st draft of the day too; this says so before the click.
   const dailyReached = props.daily.used >= props.daily.limit;
@@ -197,7 +198,7 @@ export function DraftPanel(props: Props) {
             className="lg-textarea"
             rows={3}
             maxLength={DRAFT_NOTE_MAX}
-            placeholder="Optional: what to emphasize. No names or emails; this goes to an AI provider (see Settings)."
+            placeholder={inDemo ? "Optional: what to emphasize. Nothing is sent to an AI provider in the demo." : "Optional: what to emphasize. No names or emails; this goes to an AI provider (see Settings)."}
           />
         </div>
         <div className="lg-draftgo">

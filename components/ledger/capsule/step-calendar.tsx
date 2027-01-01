@@ -221,7 +221,7 @@ function CalendarRows({ workspaceId, reportId, rows, today, locked, report }: { 
             <button type="button" className={`lg-btn ${toApply > 0 ? "lg-btn-primary" : ""}`} disabled={busy || toApply === 0} onClick={onApply}>
               {apply.pending ? "Applying..." : toApply > 0 ? `Apply ${plural(toApply, "date", "dates")} to companies` : "Apply to companies"}
             </button>
-            <p className="lg-hint">{toApply > 0 ? "Each date is set one company at a time, and anything refused is listed." : "Every saved date is already on its company."}</p>
+            <p className="lg-hint">{toApply > 0 ? "Each date is set one company at a time, and anything refused is listed." : rows.some((r) => !r.closed && r.date) ? "Every saved date is already on its company." : "No date is filled in yet."}</p>
           </div>
         </div>
       )}

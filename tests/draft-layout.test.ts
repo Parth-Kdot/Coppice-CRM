@@ -44,6 +44,13 @@ describe("nameCompany", () => {
     expect(named.body).toContain("Hi {{firstName}},\n\nI'm writing to Harbor Tool Works on behalf of {{orgName}}.\n\nWe have 41 members.");
   });
 
+  it("does not introduce the organization twice", () => {
+    const opens = { ...draft, body: `Hi {{firstName}},\n\nI am reaching out from {{orgName}}. We have 41 members.\n\nWould you read our packet?\n\n${SIGN}` };
+    expect(nameCompany(opens, "Harbor Tool Works", "FIRST_TOUCH").body).toBe(
+      `Hi {{firstName}},\n\nI am reaching out from {{orgName}}. We have 41 members.\n\nWe'd like to talk with Harbor Tool Works about sponsoring us.\n\nWould you read our packet?\n\n${SIGN}`,
+    );
+  });
+
   it("puts it in a follow-up's subject instead", () => {
     const named = nameCompany(draft, "Harbor Tool Works", "FOLLOW_UP");
     expect(named.subject).toContain("Harbor Tool Works");

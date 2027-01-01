@@ -146,7 +146,7 @@ export function ClaimCheck({ draftId, subject, body, initial, running = false, n
           <span className="lg-hint">Reads against facts and history</span>
         </p>
         {aiFindings.length > 0 && <FindingList findings={aiFindings} />}
-        {aiRan && aiFindings.length === 0 && <p className="lg-hint">The AI found no statement the facts don&apos;t support.</p>}
+        {aiRan && aiFindings.length === 0 && <p className="lg-hint">{ruleFindings.length > 0 ? "The AI found nothing beyond what the rules flagged above." : "The AI found no statement the facts don't support."}</p>}
         <p className="lg-hint mt-1" ref={statusLine}>
           {status}
         </p>

@@ -80,11 +80,15 @@ export function namesCompany(text: string, company: string): boolean {
 }
 
 // A draft that never says who it is to reads as a mass email, so one plain sentence that does goes
-// first. A follow-up opens on the earlier exchange instead, so its subject names the company.
+// in near the top. A follow-up opens on the earlier exchange instead, so its subject names the company.
 export function nameCompany(draft: { subject: string; body: string }, company: string, kind: "FIRST_TOUCH" | "FOLLOW_UP"): { subject: string; body: string } {
   const name = company.trim();
   if (namesCompany(draft.body, name) || (kind === "FOLLOW_UP" && namesCompany(draft.subject, name))) return draft;
   if (kind === "FOLLOW_UP") return { ...draft, subject: `${name}: ${draft.subject}` };
-  const [greeting, ...rest] = draft.body.split("\n\n");
-  return { ...draft, body: [greeting, `I'm writing to ${name} on behalf of {{orgName}}.`, ...rest].join("\n\n") };
+  const [greeting, first, ...rest] = draft.body.split("\n\n");
+  // An opening that already says who is writing is followed by the company, not introduced again.
+  if (rest.length > 1 && ORG.test(first) && !first.endsWith("?")) {
+    return { ...draft, body: [greeting, first, `We'd like to talk with ${name} about sponsoring us.`, ...rest].join("\n\n") };
+  }
+  return { ...draft, body: [greeting, `I'm writing to ${name} on behalf of {{orgName}}.`, first, ...rest].join("\n\n") };
 }
