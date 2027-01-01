@@ -36,7 +36,10 @@ export function filterChips(filter: CopilotFilter): FilterChip[] {
   if (filter.neverContacted) chips.push({ key: "neverContacted", label: "Never contacted", removable: true });
   if (filter.nameOrSite) chips.push({ key: "nameOrSite", label: `Name or website has "${filter.nameOrSite}"`, removable: true });
   if (filter.notesMention) chips.push({ key: "notesMention", label: `Notes mention "${filter.notesMention}"`, removable: true });
-  chips.push({ key: "sort", label: `Sorted by ${SORT_LABELS[filter.sort]}`, removable: false });
+  // Companies nobody has contacted and ones with no follow-up date have nothing to be overdue for, so
+  // the default order says nothing there.
+  const undated = filter.neverContacted || filter.due === "no_date" || filter.stages.join() === "NOT_CONTACTED";
+  if (!(undated && filter.sort === "most_overdue")) chips.push({ key: "sort", label: `Sorted by ${SORT_LABELS[filter.sort]}`, removable: false });
   return chips;
 }
 

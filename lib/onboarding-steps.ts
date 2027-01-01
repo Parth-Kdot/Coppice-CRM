@@ -379,14 +379,18 @@ export function basicsSteps({ role, empty, basicsRole, claimWindowDays = 14, aiC
 export function aiSteps({ role, aiConfigured, aiOn, mcpOn, empty = false, researchOn = true, demo = false }: AiContext): TourStep[] {
   const owner = role === "owner";
   const aiWorks = aiConfigured && aiOn;
+  // The try-it workspace has no upload: its facts are already there, and the card says what it would do.
+  const canUpload = aiWorks && !demo;
   const steps: TourStep[] = [
     {
       key: "facts",
       kind: "coach",
       title: "The fact sheet",
       body: owner
-        ? aiWorks
+        ? canUpload
           ? "Drafts only state facts an owner verified. Upload your sponsorship packet, then verify each fact."
+          : aiWorks
+          ? "Drafts only state facts an owner verified. In your own workspace, AI can read them from your sponsorship packet."
           : "Drafts only state facts an owner verified. Add facts by hand here; turn AI on to read a packet."
         : "Drafts only state facts an owner verified; owners upload the packet and verify each fact here.",
       route: "facts",
@@ -396,9 +400,11 @@ export function aiSteps({ role, aiConfigured, aiOn, mcpOn, empty = false, resear
       ...(owner
         ? {
             // A verified fact first (what drafts may use), then the upload that adds more.
-            ...(aiWorks ? { demo: "facts" as const, say: "Upload your packet here" } : { demo: "point" as const, say: "Add a fact by hand" }),
-            tip: aiWorks
+            ...(aiWorks ? { demo: "facts" as const, say: canUpload ? "Upload your packet here" : "A packet would go here" } : { demo: "point" as const, say: "Add a fact by hand" }),
+            tip: canUpload
               ? "Choose your packet PDF, then press Upload and read. Each fact AI finds waits here until you verify it, and drafts use only verified facts."
+              : aiWorks
+              ? "In your own workspace you upload a packet PDF here. Each fact AI finds waits until you verify it, and drafts use only verified facts."
               : "Add a fact like your team's member count or a sponsor tier, then verify it.",
           }
         : {}),

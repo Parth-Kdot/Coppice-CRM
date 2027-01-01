@@ -351,15 +351,17 @@ function FactsPreview() {
 
 export function FactsEmptyState({
   isOwner,
+  aiReady,
   note,
 }: {
   isOwner: boolean;
+  aiReady: boolean;
   note?: ReactNode;
 }) {
   return (
     <EmptyState
       labelId="facts-empty-h"
-      kicker={isOwner ? "Start here before drafting" : "Nothing verified yet"}
+      kicker={isOwner ? (aiReady ? "Start here before drafting" : "Start here") : "Nothing verified yet"}
       title="The facts your sponsor emails can stand on"
       body={
         <p>

@@ -38,6 +38,15 @@ function sectionOf(sentence: string): Section {
   return "worked";
 }
 
+// A shorter wording for a note that lists what a company gave, so the sample shows a summary beside
+// its quote: "Committed $2,000 in cloud credits for the dashboards." is "They committed $2,000 in
+// cloud credits." A sentence with a condition in it keeps every word.
+const GIVING = /^(Committed|Gave|Offered|Renewed|Lent|Donated) ([^,:;]+?)(?:[,:;]| for (?:the|a|our)\b|\.$)/;
+function shorter(sentence: string): string {
+  const said = /\b(?:but|if|unless|not|until|only)\b/i.test(sentence) ? null : GIVING.exec(sentence);
+  return said ? `They ${said[1].toLowerCase()} ${said[2]}.` : sentence;
+}
+
 export function scriptedCards(companies: readonly PromptCompany[], sent: ReadonlyMap<string, SentNote>): CardsReadOutput {
   return {
     companies: companies.map((company) => {
@@ -48,8 +57,10 @@ export function scriptedCards(companies: readonly PromptCompany[], sent: Readonl
           if (bullets.length >= BULLETS_PER_COMPANY) break;
           const section = sectionOf(sentence);
           const month = section === "next" ? (monthsIn(sentence, { written: false })[0] ?? null) : null;
-          const bullet: BulletReadOutput = { section, text: sentence, noteId: note.id, quote: sentence, month };
-          if (checkBullet(bullet, company.companyId, sent).ok) bullets.push(bullet);
+          const bullet = [shorter(sentence), sentence]
+            .map((text): BulletReadOutput => ({ section, text, noteId: note.id, quote: sentence, month }))
+            .find((b) => checkBullet(b, company.companyId, sent).ok);
+          if (bullet) bullets.push(bullet);
         }
       }
       return { company: company.key, bullets };
@@ -65,7 +76,13 @@ export function scriptedCards(companies: readonly PromptCompany[], sent: Readonl
 // that says whose notes these are (unless code already leads with a direct answer), then quotes the sentence of each note that holds the most of the
 // words. A note that only flags a possible duplicate is skipped. Nothing that passes means "the
 // notes don't answer that".
-export function scriptedArchive(terms: readonly string[], notes: readonly SentNote[], options: { hasLead?: boolean; prefer?: readonly string[] } = {}): ArchiveReadOutput {
+// What a question does with its subject ("who prefers LinkedIn", "who likes photos").
+const ASKING_VERBS = new Set("prefer prefers preferred like likes liked love loves need needs use uses used answer answers say mention mentioned".split(" "));
+
+export function scriptedArchive(asked: readonly string[], notes: readonly SentNote[], options: { hasLead?: boolean; prefer?: readonly string[] } = {}): ArchiveReadOutput {
+  // The subject finds the notes; the verb counts only when no note holds the subject.
+  const subject = asked.filter((t) => !ASKING_VERBS.has(t));
+  const terms = subject.some((t) => notes.some((n) => holdsWord(n.text, t) || holdsWord(n.companyName ?? "", t))) ? subject : asked;
   const byId = new Map(notes.map((n) => [n.id, n]));
   const textHits = (text: string) => terms.filter((t) => holdsWord(text, t)).length;
   // A sentence that names one of the people asked about ("Dana answers email on Mondays") is worth a
