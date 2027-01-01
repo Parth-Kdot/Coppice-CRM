@@ -1,13 +1,13 @@
-import type { Metadata } from "next";
 import { TRUST } from "@/components/landing/copy";
 import { LegalPage, LegalSection } from "@/components/landing/legal-page";
 import { CONTACT_EMAIL, GOVERNING_STATE, MINIMUM_AGE, OPERATOR_NAME, deletionRequestHref } from "@/lib/contact";
+import { publicPageMetadata } from "@/lib/page-metadata";
 
-export const metadata: Metadata = {
-  title: "Privacy",
-  description: "What Coppice stores, where it lives, what its optional AI sends to Google and Groq, and how to have your data deleted.",
-  alternates: { canonical: "/privacy" },
-};
+export const metadata = publicPageMetadata(
+  "Privacy",
+  "What Coppice stores, where it lives, what its optional AI sends to Google and Groq, and how to have your data deleted.",
+  "/privacy",
+);
 
 // One full note is a long paragraph. Printed a sentence to a line it can be read and checked.
 // A sentence ends at a full stop that is followed by a space and a capital letter or an opening quote.
@@ -99,7 +99,7 @@ export default function PrivacyPage() {
           Google and Groq&rdquo;.
         </p>
         <p>
-          An agent a member connects to Coppice is separate, with its own switch in Settings that is also off by default. Whatever
+          An AI agent a member connects to Coppice is separate, with its own switch in Settings that is also off by default. Whatever
           that agent reads goes to the company behind it.
         </p>
       </LegalSection>

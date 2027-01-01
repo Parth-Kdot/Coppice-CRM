@@ -1,13 +1,13 @@
 import { SCREENS } from "./copy";
 import { Features } from "./features";
+import { ScrollFrame } from "./scroll-frame";
 import { Shot } from "./shot";
 
 // The app as it is: screenshots of the demo workspace (Northfield Motorsport, made up), each with a
-// title and one line. The board runs wide beside its caption; under it, the two drafts with their fact
-// check sit beside a column with Ask Coppice and three Time Capsule cards, and the full feature list
-// is folded under them all. On a phone everything stacks: the wide board and the Ask answer scroll
-// sideways inside their frames, and the drafts and cards become a swipeable row.
-// No script: these are plain images in figures.
+// title and one line. The board runs wide beside its caption; under it, a draft and its fact check sit
+// beside Ask Coppice, then three Time Capsule cards, and the full feature list is folded under them
+// all. On a phone everything stacks: the wide board scrolls sideways inside its frame, and the draft
+// and its check become a row to swipe.
 export function Screens() {
   const { board, drafts, ask, capsule } = SCREENS;
   return (
@@ -26,9 +26,9 @@ export function Screens() {
             <h3 className="ld-h3">{board.title}</h3>
             <p>{board.body}</p>
           </figcaption>
-          <div className="ld-shotframe ld-shotframe-wide" tabIndex={0} role="region" aria-label={board.title}>
-            <Shot image={board} sizes="(max-width: 640px) 760px, (max-width: 960px) 92vw, 880px" className="ld-shot" />
-          </div>
+          <ScrollFrame className="ld-shotframe ld-shotframe-wide" label={board.title}>
+            <Shot image={board} sizes="(max-width: 640px) 900px, (max-width: 960px) 92vw, 880px" className="ld-shot" />
+          </ScrollFrame>
         </figure>
 
         <div className="ld-screens-grid">
@@ -38,44 +38,43 @@ export function Screens() {
               <p>{drafts.body}</p>
               <p className="ld-screen-note">{drafts.optional}</p>
             </figcaption>
-            <div className="ld-swipe" tabIndex={0} role="region" aria-label={drafts.title}>
+            <ScrollFrame className="ld-swipe" label={drafts.title}>
               {drafts.shots.map((shot) => (
                 <div key={shot.src} className="ld-shotframe ld-swipe-item">
                   <Shot image={shot} sizes="(max-width: 640px) 78vw, (max-width: 960px) 45vw, 330px" className="ld-shot" />
                 </div>
               ))}
-            </div>
+            </ScrollFrame>
             <p className="ld-swipe-hint" aria-hidden="true">
               {SCREENS.scrollHint}
             </p>
           </figure>
 
-          <div className="ld-screens-side">
-            <figure className="ld-screen ld-screen-ask">
-              <figcaption className="ld-screen-cap">
-                <h3 className="ld-h3">{ask.title}</h3>
-                <p>{ask.body}</p>
-              </figcaption>
-              <div className="ld-shotframe ld-shotframe-ask" tabIndex={0} role="region" aria-label={ask.title}>
-                <Shot image={ask} sizes="(max-width: 640px) 600px, (max-width: 960px) 92vw, 480px" className="ld-shot" />
-              </div>
-            </figure>
-
-            <figure className="ld-screen ld-screen-capsule">
-              <figcaption className="ld-screen-cap">
-                <h3 className="ld-h3">{capsule.title}</h3>
-                <p>{capsule.body}</p>
-              </figcaption>
-              <div className="ld-swipe ld-cards" tabIndex={0} role="region" aria-label={capsule.title}>
-                {capsule.shots.map((shot) => (
-                  <div key={shot.src} className="ld-swipe-item ld-card">
-                    <Shot image={shot} sizes="(max-width: 640px) 56vw, 180px" className="ld-shot" />
-                  </div>
-                ))}
-              </div>
-            </figure>
-          </div>
+          <figure className="ld-screen ld-screen-ask">
+            <figcaption className="ld-screen-cap">
+              <h3 className="ld-h3">{ask.title}</h3>
+              <p>{ask.body}</p>
+              <p className="ld-screen-note">{ask.optional}</p>
+            </figcaption>
+            <div className="ld-shotframe">
+              <Shot image={ask} sizes="(max-width: 640px) 92vw, 430px" className="ld-shot" />
+            </div>
+          </figure>
         </div>
+
+        <figure className="ld-screen ld-screen-capsule">
+          <figcaption className="ld-screen-cap">
+            <h3 className="ld-h3">{capsule.title}</h3>
+            <p>{capsule.body}</p>
+          </figcaption>
+          <div className="ld-cards">
+            {capsule.shots.map((shot) => (
+              <div key={shot.src} className="ld-card">
+                <Shot image={shot} sizes="(max-width: 640px) 38vw, 190px" className="ld-shot" />
+              </div>
+            ))}
+          </div>
+        </figure>
 
         <Features />
       </div>

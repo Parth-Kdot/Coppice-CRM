@@ -10,6 +10,7 @@ import { NAV_LINKS } from "./copy";
 // phone the main button stays beside Menu with a shorter label.
 export function LandingNav({ signedIn }: { signedIn: boolean }) {
   const [open, setOpen] = useState(false);
+  const header = useRef<HTMLElement>(null);
   const menuButton = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
@@ -20,15 +21,27 @@ export function LandingNav({ signedIn }: { signedIn: boolean }) {
       // Closing with Escape puts focus back on the Menu button, so keyboard users keep their place.
       menuButton.current?.focus();
     };
+    // The open menu comes before its button, so focus moves to its first link, and the page behind
+    // takes no focus until the menu closes. A window made wider has no menu to close.
+    header.current?.querySelector<HTMLElement>("#ld-sections a")?.focus();
+    const behind = Array.from(header.current?.parentElement?.children ?? []).filter((el) => el !== header.current);
+    behind.forEach((el) => el.toggleAttribute("inert", true));
+    const wide = window.matchMedia("(min-width: 861px)");
+    const onWide = () => setOpen(false);
+    wide.addEventListener("change", onWide);
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    return () => {
+      behind.forEach((el) => el.toggleAttribute("inert", false));
+      wide.removeEventListener("change", onWide);
+      window.removeEventListener("keydown", onKey);
+    };
   }, [open]);
 
   const main = signedIn
     ? { href: "/workspaces", label: "Open your workspaces", short: "Workspaces" }
     : { href: "/signin", label: "Sign in with Google", short: "Sign in" };
   return (
-    <header className="ld-nav" data-open={open}>
+    <header ref={header} className="ld-nav" data-open={open}>
       <a className="lg-skip" href="#top-of-page">
         Skip to content
       </a>

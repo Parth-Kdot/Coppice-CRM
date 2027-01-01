@@ -53,7 +53,7 @@ export function SiteFooter({ onLanding = false, showSignIn = true, current, clas
         </nav>
         <div className="ld-foot-small">
           <p>{FOOTER.builder}</p>
-          <p>{FOOTER.copyright}</p>
+          <p>&copy; {new Date().getFullYear()} Coppice</p>
           <p className="ld-foot-tag">{FOOTER.tagline}</p>
         </div>
       </div>

@@ -9,8 +9,8 @@ import { useReveal } from "./reveal";
 // Your agents: connecting an AI agent over MCP, told beside an exchange set in the made-up
 // demo workspace (one request, the two tool calls it makes, and the row it leaves in the queue). A folded "How it stays light"
 // part covers agent mode, Code Mode, skills and paging for readers who care about context size.
-// The section closes on the design philosophy from the launch talk, three numbered tenets that
-// also carry the rules an agent works under.
+// The section closes on the design philosophy from the launch talk, with the rules an agent works
+// under.
 // Nothing here is a live control; the example lines appear one after another once scrolled to,
 // and are simply there under reduced motion or without script.
 export function AgentsSection() {
@@ -88,20 +88,10 @@ export function AgentsSection() {
           <p className="ld-eyebrow">{PHILOSOPHY.eyebrow}</p>
           <h2 id="philo-title" className="ld-h2 ld-philo-title">
             {PHILOSOPHY.headline.map((line) => (
-              <span key={line}>{line}</span>
+              <span key={line}>{line} </span>
             ))}
           </h2>
-          <ol className="ld-philo-tenets">
-            {PHILOSOPHY.tenets.map((tenet, i) => (
-              <li key={tenet.line} className="ld-reveal">
-                <span className="ld-philo-num" aria-hidden="true">
-                  {String(i + 1).padStart(2, "0")}
-                </span>
-                <h3 className="ld-h3">{tenet.line}</h3>
-                <p>{tenet.body}</p>
-              </li>
-            ))}
-          </ol>
+          <p className="ld-philo-body">{PHILOSOPHY.body}</p>
         </div>
       </div>
     </section>

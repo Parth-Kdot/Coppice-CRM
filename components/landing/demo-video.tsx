@@ -1,14 +1,14 @@
 "use client";
 
 import { getImageProps } from "next/image";
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { DEMO } from "./copy";
 
 /* The launch video, shown in the hero as a large poster: a close crop of the demo workspace's queue
    (the Monday brief and the first rows), with a play mark in the corner so the text stays readable,
    and the video's length under it. A phone gets a tighter crop of the same page, so the words are
    still large enough to read at its width. Pressing it opens the video in a native modal dialog. The
-   video loads only when opened (preload none) and pauses when the dialog closes. */
+   video and its own poster load only when opened, and it pauses when the dialog closes. */
 function Poster() {
   const common = { alt: "", priority: true, quality: 75 } as const;
   const {
@@ -31,7 +31,11 @@ export function DemoVideo() {
   const dialog = useRef<HTMLDialogElement>(null);
   const video = useRef<HTMLVideoElement>(null);
 
+  // A closed dialog's video would still download its poster, so it gets one on the first opening.
+  const [opened, setOpened] = useState(false);
+
   const open = () => {
+    setOpened(true);
     dialog.current?.showModal();
     void video.current?.play().catch(() => {});
   };
@@ -69,7 +73,9 @@ export function DemoVideo() {
               {DEMO.close}
             </button>
           </div>
-          <video ref={video} className="ld-demo-video" src={DEMO.src} poster={DEMO.posterWide.src} controls playsInline preload="none" />
+          <video ref={video} className="ld-demo-video" src={DEMO.src} poster={opened ? DEMO.posterWide.src : undefined} controls playsInline preload="none">
+            <track kind="captions" srcLang="en" label="English" src={DEMO.captions} />
+          </video>
         </div>
       </dialog>
     </>

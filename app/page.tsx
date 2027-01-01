@@ -1,8 +1,12 @@
+import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { HERO } from "@/components/landing/copy";
 import { Landing } from "@/components/landing/landing";
 import { auth } from "@/lib/auth";
 import { isDemoEmail } from "@/lib/demo/create";
+
+// "?demo=busy" and the like are the same page to a search engine.
+export const metadata: Metadata = { alternates: { canonical: "/" } };
 
 // The landing page. A visitor who is already signed in sees the same page with its buttons
 // pointing at their workspaces instead of at sign-in. Someone in a demo copy still sees sign-in,
