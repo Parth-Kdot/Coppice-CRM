@@ -836,6 +836,28 @@
     animation: lg-quill-write 1500ms linear infinite;
   }
 
+  /* The wait line with its Stop button: beside it where there is room, under it on a phone. */
+  .lg-aiwait {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 16px;
+  }
+  .lg-aiwait > .lg-quill-wait {
+    flex: 1 1 260px;
+  }
+  .lg-aiwait > .lg-quill-wait svg {
+    flex: 1 1 60px;
+    max-width: 240px;
+  }
+  .lg-aiwait > .lg-quill-wait span {
+    flex: 0 1 auto;
+  }
+  .lg-hint.lg-demoai {
+    padding-left: 10px;
+    border-left: 2px solid var(--gilt);
+  }
+
   /* ---------- Margin notes: the one place feedback is written ---------- */
   /* In the workspace shell a note is written in the lane at the foot of the content column;
      elsewhere it is fixed at the bottom left. The same place on every page, never over the header
@@ -866,6 +888,7 @@
     background: var(--sheet);
     border: 1px solid var(--edge);
     border-radius: 2px;
+    box-shadow: 0 12px 26px rgb(31 27 20 / 0.22);
     color: var(--ink);
     font-size: var(--fs-2);
     font-weight: 500;

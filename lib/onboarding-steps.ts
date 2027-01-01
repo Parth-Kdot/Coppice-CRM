@@ -72,8 +72,9 @@ export type TourDemo = "point" | "walk" | "preview" | "claim" | "log" | "board" 
 //   draft   the tour's company page, at Draft an email
 //   ask     Ask Coppice
 //   new     Add a company
+//   import  Import, and invite: Settings, at the invite form (an owner whose companies are all samples)
 //   signin  sign in to make your own workspace (demo copies)
-export type TryNext = { label: string; to: "fresh" | "draft" | "ask" | "new" | "signin" };
+export type TryNext = { label: string; to: "fresh" | "draft" | "ask" | "new" | "import" | "invite" | "signin" };
 
 export type TourStep = {
   key: string;
@@ -109,6 +110,10 @@ export type TourStep = {
   spot?: string[];
   // A short faint line under the body: what to try yourself after "Show me".
   tip?: string;
+  // What the tip says on a phone instead (there is no Enter key to press there).
+  phoneTip?: string;
+  // The tip only says what a demo copy leaves out, so it is never introduced as the person's turn.
+  tipIsNote?: boolean;
   // Desktop: the card sits right under this box, at its width, when the window has room there
   // (Connect your agents: under the example chat, in the section's right column).
   dockBelow?: string;
@@ -150,6 +155,7 @@ const agentsStep = (demo: boolean, role: TourRole): TourStep => ({
   alignTop: true,
   dockBelow: ".lg-agents-example",
   demo: "agents",
+  ...(demo ? { tipIsNote: true } : {}),
   // Agents start switched off: an owner is told where the switch is, an officer who turns it on.
   tip: demo
     ? "Connecting is off in the demo. In your own workspace, add the address to your agent as a custom connector."
@@ -174,6 +180,8 @@ export type BasicsContext = {
   aiOn?: boolean;
   // A try-it copy: tips say what only works in your own workspace.
   demo?: boolean;
+  // Every company here came from the sample sheet: an owner's next step is their own list.
+  samplesOnly?: boolean;
 };
 
 export type AiContext = {
@@ -217,7 +225,7 @@ const inviteStep: TourStep = {
   tip: "Officers claim companies and log outreach. Owners can also change Settings and hand the year on to the next board.",
 };
 
-export function basicsSteps({ role, empty, basicsRole, claimWindowDays = 14, aiCards, aiConfigured = true, aiOn = true, demo = false }: BasicsContext): TourStep[] {
+export function basicsSteps({ role, empty, basicsRole, claimWindowDays = 14, aiCards, aiConfigured = true, aiOn = true, demo = false, samplesOnly = false }: BasicsContext): TourStep[] {
   // Finished as an officer, an owner now: the one card they have not seen.
   if (basicsRole === "member" && role === "owner") return [inviteStep];
 
@@ -336,6 +344,7 @@ export function basicsSteps({ role, empty, basicsRole, claimWindowDays = 14, aiC
       anchors: ["search"],
       phoneAnchors: ["search-tab"],
       demo: "search",
+      phoneTip: "Type the start of a company name and tap it in the list.",
       // Ask Coppice is only a page to jump to while AI works here.
       tip:
         aiConfigured && aiOn
@@ -368,6 +377,7 @@ export function basicsSteps({ role, empty, basicsRole, claimWindowDays = 14, aiC
     tryNext: empty
       ? [{ label: "Add one company by hand", to: "new" as const }, ...(demo ? [{ label: "Make your own workspace", to: "signin" as const }] : [])]
       : [
+          ...(samplesOnly && role === "owner" && !demo ? [{ label: "Import your sponsor list", to: "import" as const }, { label: "Invite your officers", to: "invite" as const }] : []),
           { label: "Claim a fresh lead", to: "fresh" as const },
           ...(aiWorks ? [{ label: "Draft an email with AI", to: "draft" as const }, { label: "Ask who's overdue", to: "ask" as const }] : []),
           ...(demo ? [{ label: "Make your own workspace", to: "signin" as const }] : []),
@@ -379,14 +389,18 @@ export function basicsSteps({ role, empty, basicsRole, claimWindowDays = 14, aiC
 export function aiSteps({ role, aiConfigured, aiOn, mcpOn, empty = false, researchOn = true, demo = false }: AiContext): TourStep[] {
   const owner = role === "owner";
   const aiWorks = aiConfigured && aiOn;
+  // The try-it workspace has no upload: its facts are already there, and the card says what it would do.
+  const canUpload = aiWorks && !demo;
   const steps: TourStep[] = [
     {
       key: "facts",
       kind: "coach",
       title: "The fact sheet",
       body: owner
-        ? aiWorks
+        ? canUpload
           ? "Drafts only state facts an owner verified. Upload your sponsorship packet, then verify each fact."
+          : aiWorks
+          ? "Drafts only state facts an owner verified. In your own workspace, AI can read them from your sponsorship packet."
           : "Drafts only state facts an owner verified. Add facts by hand here; turn AI on to read a packet."
         : "Drafts only state facts an owner verified; owners upload the packet and verify each fact here.",
       route: "facts",
@@ -396,9 +410,11 @@ export function aiSteps({ role, aiConfigured, aiOn, mcpOn, empty = false, resear
       ...(owner
         ? {
             // A verified fact first (what drafts may use), then the upload that adds more.
-            ...(aiWorks ? { demo: "facts" as const, say: "Upload your packet here" } : { demo: "point" as const, say: "Add a fact by hand" }),
-            tip: aiWorks
+            ...(aiWorks ? { demo: "facts" as const, say: canUpload ? "Upload your packet here" : "A packet would go here" } : { demo: "point" as const, say: "Add a fact by hand" }),
+            tip: canUpload
               ? "Choose your packet PDF, then press Upload and read. Each fact AI finds waits here until you verify it, and drafts use only verified facts."
+              : aiWorks
+              ? "In your own workspace you upload a packet PDF here. Each fact AI finds waits until you verify it, and drafts use only verified facts."
               : "Add a fact like your team's member count or a sponsor tier, then verify it.",
           }
         : {}),
@@ -412,22 +428,23 @@ export function aiSteps({ role, aiConfigured, aiOn, mcpOn, empty = false, resear
   };
 
   if (aiWorks) {
-    steps.push(
-      {
+    // A demo copy has no Smart import to show, so no card for it there.
+    if (!demo) {
+      steps.push({
         key: "smart",
         kind: "coach",
         title: "Smart import",
         body: "Messy notes column? Smart import reads stages and dates out of it.",
         route: "import",
         // Before a file is chosen, the drop zone; once the sample sheet is in (Show me loads it),
-        // Smart import's switch, or in a demo copy (no Smart import there) the file's first rows.
+        // Smart import's switch.
         anchors: ["smart-switch", "import-drop", ".lg-impnote"],
         demo: "smart",
         say: "Smart import reads messy notes",
-        tip: demo
-          ? "Press Import to bring the sample rows in. In your own workspace with AI on, Smart import offers to read messy notes and status columns, and you check every row before anything is added."
-          : "Choose your tracker file as it is. Smart import then offers to read messy notes and status columns, and you check every row before anything is added.",
-      },
+        tip: "Choose your tracker file as it is. Smart import then offers to read messy notes and status columns, and you check every row before anything is added.",
+      });
+    }
+    steps.push(
       onCompany({
         key: "drafter",
         title: "Pitch Drafter",
@@ -571,6 +588,8 @@ export function aiSteps({ role, aiConfigured, aiOn, mcpOn, empty = false, resear
       ? { spot: ['[data-tour="mcp-switch"] [role="switch"]'], say: demo ? "An owner switches this on" : "Allow agents here" }
       : { say: "Changes agents made show here" }),
     demo: "mcp",
+    // It says where the list is: nothing to do yet.
+    tipIsNote: true,
     tip: owner
       ? "The list of what agents changed, and your own connected agents, are under Agent access and activity at the end of this section."
       : "The address and the steps for each agent are in Connect your agents, just above.",

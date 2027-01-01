@@ -36,6 +36,7 @@ import {
   workspaceIdSchema,
   type ActionResult,
 } from "@/lib/validation";
+import { limitWrites } from "@/lib/write-limits";
 
 // Every action checks our own rule first (requireOwner / requireMembership), then calls
 // Better Auth, which checks again (roles, last owner, right workspace) before writing.
@@ -58,7 +59,8 @@ export async function inviteMember(_prev: ActionResult<InviteResult> | null, for
 
   let result: InviteResult;
   try {
-    await requireOwner(workspaceId);
+    const { userId } = await requireOwner(workspaceId);
+    await limitWrites(userId);
     await refuseInDemo(workspaceId);
     const existing = await prisma.invitation.findFirst({
       where: { workspaceId, status: "pending", expiresAt: { gt: new Date() }, email: { equals: email, mode: "insensitive" } },

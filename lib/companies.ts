@@ -1,4 +1,5 @@
 import type { Membership } from "@/lib/authz";
+import { literal } from "@/lib/board";
 import { dbNow, releaseForArchive } from "@/lib/claims";
 import { withTenant, type Tenant } from "@/lib/db";
 import { domainKey, matchReasons, nameKey, orderedPair, type MatchReason } from "@/lib/duplicates";
@@ -6,6 +7,7 @@ import { notFound } from "@/lib/messages";
 import { COMPANY_VERSION_FIELDS, CONTACT_VERSION_FIELDS, purgeQuietly, readPreviousVersions, savePreviousVersions, type ContactKey } from "@/lib/previous-versions";
 import { activeTemplatesIn } from "@/lib/templates";
 import { lf, type ActionResult } from "@/lib/validation";
+import { checkCompanyRoom } from "@/lib/write-limits";
 import type { Channel, Prisma, Via } from "@/generated/prisma/client";
 
 // Company and contact logic. Every function runs inside withTenant, so row-level security limits
@@ -121,6 +123,7 @@ export function createCompany(tenant: Tenant, fields: CompanyFields, separateFro
     const keys = keysFor(fields);
     const { unresolved, unresolvedTotal, confirmedSeparate } = await resolveMatches(tx, tenant.workspaceId, keys, separateFrom);
     if (unresolved.length > 0) return { status: "possible-duplicates", matches: unresolved, total: unresolvedTotal };
+    await checkCompanyRoom(tx, tenant.workspaceId, 1);
     const company = await tx.company.create({
       data: { workspaceId: tenant.workspaceId, ...fields, ...keys },
       select: { id: true },
@@ -378,20 +381,32 @@ export function listIndustries(tenant: Tenant): Promise<string[]> {
 }
 
 async function readIndustries(tx: Tx, tenant: Tenant): Promise<string[]> {
-  const rows = await tx.company.findMany({
+  // groupBy, not findMany with distinct: Prisma does distinct itself, after reading every company.
+  const rows = await tx.company.groupBy({
+    by: ["industry"],
     where: { workspaceId: tenant.workspaceId, industry: { not: null } },
-    distinct: ["industry"],
-    select: { industry: true },
     orderBy: { industry: "asc" },
     take: 200,
   });
   return rows.map((r) => r.industry as string);
 }
 
+// The same address twice on one company is the same person entered twice, so it is refused by name.
+async function contactWithEmail(tx: Tx, tenant: Tenant, companyId: string, email: string | null | undefined, exceptId?: string): Promise<string | null> {
+  if (!email) return null;
+  const found = await tx.contact.findFirst({
+    where: { companyId, workspaceId: tenant.workspaceId, email: { equals: literal(email), mode: "insensitive" }, ...(exceptId ? { id: { not: exceptId } } : {}) },
+    select: { name: true },
+  });
+  return found ? `${found.name} already has that email on this company. Nothing was saved.` : null;
+}
+
 export function addContact(tenant: Tenant, companyId: string, fields: ContactFields): Promise<ActionResult<{ contactId: string }>> {
   return withTenant(tenant, async (tx) => {
     const company = await tx.company.findFirst({ where: { id: companyId, workspaceId: tenant.workspaceId }, select: { id: true } });
     if (!company) return notFound("Company");
+    const taken = await contactWithEmail(tx, tenant, companyId, fields.email);
+    if (taken) return { ok: false, error: taken };
     const contact = await tx.contact.create({
       data: { workspaceId: tenant.workspaceId, companyId, ...fields },
       select: { id: true },
@@ -424,6 +439,10 @@ export async function editContact(
       if ((Object.keys(expected) as ContactKey[]).some((k) => (expected[k] ?? null) !== (current[k] ?? null))) return { ok: true, data: { status: "changed" } };
       const changed = CONTACT_KEYS.filter((k) => fields[k] !== undefined && (fields[k] ?? null) !== (current[k] ?? null));
       if (changed.length === 0) return { ok: true, data: { status: "unchanged" } };
+      if (changed.includes("email")) {
+        const taken = await contactWithEmail(tx, tenant, current.companyId, fields.email, contactId);
+        if (taken) return { ok: false, error: taken };
+      }
       const data = Object.fromEntries(changed.map((k) => [k, fields[k] ?? null])) as Partial<ContactFields>;
       const { count } = await tx.contact.updateMany({ where: { ...where, name: current.name, email: current.email, title: current.title }, data });
       if (count === 1) {

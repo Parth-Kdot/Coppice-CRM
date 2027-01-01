@@ -127,7 +127,7 @@ export function CompanyCard({ company, workspaceId, today, onChanged }: { compan
                 <span className="lg-askco-when">{o.sentLabel}</span>
                 <span className="lg-askco-what">
                   {o.channelLabel} by {o.by}
-                  {o.viaAssistant ? ", via assistant" : ""}
+                  {o.viaAssistant ? ", via agent" : ""}
                   {o.templateName ? `, template ${o.templateName}` : ""}
                   {o.aiDrafted ? ", AI draft" : ""}
                   {o.gotReply ? ", got the reply" : ""}

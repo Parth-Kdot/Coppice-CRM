@@ -1,7 +1,9 @@
 /* ---------- How it works: four seasons, pinned, ending on the queue ---------- */
 .ld-seasons {
-  position: relative;
   background: var(--paper);
+}
+.ld-seasons-hold {
+  position: relative;
 }
 .ld-tints i {
   position: absolute;
@@ -81,10 +83,11 @@
   font-weight: 600;
   white-space: nowrap;
 }
-.ld-seasons[data-season="0"] .ld-stab[data-i="0"],
-.ld-seasons[data-season="1"] .ld-stab[data-i="1"],
-.ld-seasons[data-season="2"] .ld-stab[data-i="2"],
-.ld-seasons[data-season="3"] .ld-stab[data-i="3"] {
+/* One season at a time is current only while the scene plays; the static page shows all four. */
+.ld-seasons[data-motion="on"][data-season="0"] .ld-stab[data-i="0"],
+.ld-seasons[data-motion="on"][data-season="1"] .ld-stab[data-i="1"],
+.ld-seasons[data-motion="on"][data-season="2"] .ld-stab[data-i="2"],
+.ld-seasons[data-motion="on"][data-season="3"] .ld-stab[data-i="3"] {
   background: var(--moss);
   border-color: var(--moss);
   color: var(--paper);
@@ -546,7 +549,7 @@
 
 /* Without motion (reduced motion, a phone, or no script) the section is short: the summer scene
    beside the four steps, two to a row. The right page's panes are part of the animation, so they stay
-   out of the static page; the screenshots above show the real app. */
+   out of the static page; the screenshots below show the real app. */
 .ld-seasons:not([data-motion="on"]) .ld-page-right {
   display: none;
 }
@@ -578,6 +581,10 @@
   }
 }
 @media (max-width: 560px) {
+  /* A phone has the same stump at the top and the bottom of the page, so the steps go without it. */
+  .ld-seasons:not([data-motion="on"]) .ld-scene-wrap {
+    display: none;
+  }
   .ld-seasons:not([data-motion="on"]) .ld-captions {
     grid-template-columns: minmax(0, 1fr);
     gap: 0;
@@ -601,8 +608,14 @@
   opacity: 0;
 }
 
-/* With motion: one pinned screen. The captions cross-fade in place, then the book gives way to the queue. */
+/* With motion: one screen that stays put while the section scrolls past it, seven tenths of a screen
+   for each of the four seasons (seasons-timeline.ts). The captions cross-fade in place. */
 .ld-seasons[data-motion="on"] {
+  height: 380svh;
+}
+.ld-seasons[data-motion="on"] .ld-seasons-hold {
+  position: sticky;
+  top: 0;
   height: 100svh;
   min-height: 640px;
   overflow: hidden;
@@ -620,10 +633,6 @@
 .ld-seasons[data-motion="on"] .ld-seasons-head .ld-h2 {
   font-size: var(--fs-5);
   margin-top: 6px;
-}
-.ld-seasons[data-motion="on"] .ld-seasons-head .ld-sub {
-  margin-top: 8px;
-  font-size: var(--fs-2);
 }
 .ld-seasons[data-motion="on"] .ld-stage {
   flex: 1;
@@ -710,11 +719,6 @@
   grid-area: zone;
   align-self: start;
 }
-@media (max-height: 820px) and (min-width: 901px) {
-  .ld-seasons[data-motion="on"] .ld-seasons-head .ld-sub {
-    display: none;
-  }
-}
 .ld-seasons[data-motion="on"] .ld-pane-season {
   display: none;
 }
@@ -787,35 +791,6 @@
     align-items: flex-start;
     gap: 10px;
     margin-bottom: 14px;
-  }
-  .ld-seasons[data-motion="on"] .ld-seasons-head .ld-sub,
-  .ld-seasons[data-motion="on"] .ld-seasons-head .ld-eyebrow {
-    display: none;
-  }
-  .ld-seasons[data-motion="on"] .ld-seasons-in {
-    padding-top: 76px;
-  }
-  .ld-seasons[data-motion="on"] .ld-book {
-    grid-template-columns: 1fr;
-    grid-template-rows: minmax(0, 1fr) auto;
-    grid-template-areas:
-      "scene"
-      "captions";
-    gap: 8px;
-  }
-  .ld-seasons[data-motion="on"] .ld-page {
-    padding: 16px 18px;
-  }
-  .ld-seasons[data-motion="on"] .ld-page-right {
-    display: none;
-  }
-  .ld-seasons[data-motion="on"] .ld-caption .ld-h3 {
-    font-size: var(--fs-4);
-    margin-bottom: 4px;
-  }
-  .ld-seasons[data-motion="on"] .ld-caption p {
-    font-size: var(--fs-2);
-    line-height: 1.45;
   }
 }
 

@@ -11,7 +11,9 @@ import { TemplateLab } from "@/components/ledger/lab/lab-section";
 import { TryVariantMenu } from "@/components/ledger/lab/variant-menu";
 import { CompareTable, RULES_NOTE, TemplatesTable } from "@/components/ledger/stats-blocks";
 import { isConfigured } from "@/lib/ai/client";
-import { AI_WINDOW_DAYS, aiUsage } from "@/lib/ai/run";
+import { isDemoWorkspace } from "@/lib/demo/create";
+import { creditsUsedUp } from "@/lib/ai/messages";
+import { aiUsage } from "@/lib/ai/run";
 import { requireMembershipOr404 } from "@/lib/authz";
 import { day } from "@/lib/dates";
 import { readNarrative } from "@/lib/scorecard/explain";
@@ -136,8 +138,8 @@ function Verdict({
             to compare like with like.
           </p>
         )}
-        {rated >= 2 && b && !w && <p className="lg-muted">No clear worst: the others&apos; ranges overlap.</p>}
-        {rated >= 2 && w && !b && <p className="lg-muted">No clear best: the others&apos; ranges overlap.</p>}
+        {rated >= 2 && b && !w && <p className="lg-muted">No clear worst: the others&apos; ranges overlap each other, so none stands out as the lowest.</p>}
+        {rated >= 2 && w && !b && <p className="lg-muted">No clear best: the others&apos; ranges overlap each other, so none stands out as the highest.</p>}
         {why && <p>{why}</p>}
         {pair && first && second && (
           <p>
@@ -209,7 +211,6 @@ export default async function StatsPage({ params, searchParams }: PageProps<"/[w
     gaps.noTemplate > 0 && `${formatCount(gaps.noTemplate)} ${gaps.noTemplate === 1 ? "send has" : "sends have"} no template`,
     gaps.maturing > 0 && `${formatCount(gaps.maturing)} too new to count yet`,
   ].filter((part): part is string => typeof part === "string");
-  const gapTotal = gaps.repliedUnmarked + gaps.noTemplate + gaps.maturing;
 
   return (
     <div className="lg-page-stats">
@@ -231,11 +232,11 @@ export default async function StatsPage({ params, searchParams }: PageProps<"/[w
         <ExplainPanel
           workspaceId={workspaceId}
           paragraphs={explained.narrative?.paragraphs ?? null}
-          written={explained.narrative ? `Written by ${explained.narrative.createdByName} on ${day(explained.narrative.createdAt)}` : null}
+          written={explained.narrative ? `${(await isDemoWorkspace(workspaceId)) ? "Sample text from" : "Written by AI on"} ${day(explained.narrative.createdAt)}, asked for by ${explained.narrative.createdByName}` : null}
           changed={explained.changed}
           dropped={explained.narrative?.dropped ?? 0}
           canAsk={aiOn}
-          limitLine={aiOn && usage.used >= usage.limit ? `This workspace has used its ${usage.limit} AI credits for the last ${AI_WINDOW_DAYS} days.` : null}
+          limitLine={aiOn && usage.used >= usage.limit ? creditsUsedUp(usage.used, usage.limit) : null}
         />
       )}
 
@@ -302,7 +303,7 @@ export default async function StatsPage({ params, searchParams }: PageProps<"/[w
       )}
 
       {gapParts.length > 0 && (
-        <Disclosure summary="Missing data" count={gapTotal} className="lg-stats-more">
+        <Disclosure summary="Missing data" count={gaps.repliedUnmarked > 0 ? `${formatCount(gaps.repliedUnmarked)} to fix` : undefined} className="lg-stats-more">
           <p className="lg-hint">{sentenceCase(gapParts.join(", "))}.</p>
           <dl className="lg-tally lg-gaps">
             <div>

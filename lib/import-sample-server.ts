@@ -1,8 +1,11 @@
 import type { Membership } from "@/lib/authz";
+import { claimCompany, dbToday } from "@/lib/claims";
 import { archiveCompany } from "@/lib/companies";
 import { withTenant, type Tenant } from "@/lib/db";
-import { LEGACY_SAMPLE_NOTE, SAMPLE_NAMES, SAMPLE_NOTE } from "@/lib/import-sample";
-import type { ActionResult } from "@/lib/validation";
+import { runImport, type ImportResult, type RowExtras } from "@/lib/csv";
+import { addDays, localMidnight } from "@/lib/dates";
+import { LEGACY_SAMPLE_NOTE, SAMPLE_CSV, SAMPLE_NAMES, SAMPLE_NOTE, SAMPLE_UNDER_WAY } from "@/lib/import-sample";
+import type { ActionResult, ImportMapping } from "@/lib/validation";
 
 // The sample sheet's companies still on the board (lib/import-sample.ts): a name from the sheet
 // and notes that still end with its sample marker (or, imported before that, start with the old
@@ -16,6 +19,38 @@ export function liveSampleCompanies(tenant: Tenant): Promise<{ id: string }[]> {
       take: SAMPLE_NAMES.length * 4,
     }),
   );
+}
+
+// Whether every company on the board came from the sample sheet.
+export async function onlySamples(tenant: Tenant): Promise<boolean> {
+  const samples = (await liveSampleCompanies(tenant)).map((c) => c.id);
+  if (samples.length === 0) return false;
+  return withTenant(tenant, async (tx) => (await tx.company.findFirst({ where: { workspaceId: tenant.workspaceId, archivedAt: null, id: { notIn: samples } }, select: { id: true } })) === null);
+}
+
+// Imports the sample sheet through the normal import, with three of its companies under way
+// (SAMPLE_UNDER_WAY): their stage and dates go in with the import, and each is then claimed for the
+// importer the same way the Claim button does it.
+export async function importSamples(tenant: Tenant, mapping: ImportMapping, skip: number[], seen: string[]): Promise<ActionResult<ImportResult>> {
+  const today = await dbToday();
+  const underWay = new Map(SAMPLE_UNDER_WAY.map((s) => [s.name, s]));
+  const names: string[] = [];
+  const result = await runImport(tenant, SAMPLE_CSV, mapping, skip, seen, async (_tx, rows) => {
+    const extras = new Map<number, RowExtras>();
+    for (const r of rows) {
+      const s = underWay.get(r.company.name);
+      if (!s) continue;
+      names.push(s.name);
+      extras.set(r.row, { stage: s.stage, lastContactedAt: localMidnight(addDays(today, s.contacted)), nextFollowUpAt: localMidnight(addDays(today, s.due)) });
+    }
+    return { ok: true, data: { rows: extras, lookalikes: [] } };
+  });
+  if (!result.ok || names.length === 0) return result;
+  const made = await withTenant(tenant, (tx) =>
+    tx.company.findMany({ where: { workspaceId: tenant.workspaceId, archivedAt: null, name: { in: names }, notes: { endsWith: SAMPLE_NOTE } }, select: { id: true } }),
+  );
+  for (const { id } of made) await claimCompany(tenant, id);
+  return result;
 }
 
 // Archives the sample companies, one at a time through the same rule as the company page's

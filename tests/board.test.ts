@@ -6,6 +6,7 @@ import {
   COLUMN_CAP,
   COLUMN_SIZE,
   getBoard,
+  nextColumnSize,
   NO_PAGING,
   parseBoardPaging,
   pagingParams,
@@ -91,7 +92,7 @@ describe("getBoard", () => {
     expect(names(await getBoard(A, NONE), "NOT_CONTACTED")).toEqual(["Also sooner", "Sooner", "Later", "No date A", "No date B"]);
   });
 
-  it("shows 50 cards per column with a 'show all', and all of them when asked", async () => {
+  it("shows 25 cards per column with a 'show all', and all of them when asked", async () => {
     await seed(A, Array.from({ length: 60 }, (_, i) => ({ name: `Company ${String(i).padStart(2, "0")}` })));
     const first = column(await getBoard(A, NONE), "NOT_CONTACTED");
     expect(first).toMatchObject({ count: 60, open: true, hasMore: true });
@@ -223,7 +224,7 @@ const many = (n: number, extra: Partial<Seed> = {}): Seed[] =>
   Array.from({ length: n }, (_, i) => ({ name: `Company ${String(i).padStart(3, "0")}`, followUp: "2026-11-01T12:00:00Z", ...extra }));
 
 describe("a slip just moved (?moved=)", () => {
-  it("is shown at the top of its new column even when it sorts past the first 50", async () => {
+  it("is shown at the top of its new column even when it sorts past the first page", async () => {
     // 149 replied companies with a follow-up date; the moved one has none, so it sorts last.
     const ids = await seed(A, [...many(149, { stage: "REPLIED" }), { name: "Copperleaf Energy", stage: "REPLIED" }]);
     const moved = ids[149];
@@ -257,6 +258,15 @@ describe("a slip just moved (?moved=)", () => {
 });
 
 describe("column paging: Show 50 more, up to 200", () => {
+  test.each([
+    [25, 50],
+    [50, 100],
+    [150, 200],
+    [200, 200],
+  ])("a column showing %i grows to %i", (shown, next) => {
+    expect(nextColumnSize(shown)).toBe(next);
+  });
+
   it("shows 50 more per step and stops at the cap", async () => {
     await seed(A, many(260));
     const at = async (n: number) => column(await getBoard(A, NONE, page({ more: { NOT_CONTACTED: n } })), "NOT_CONTACTED");
@@ -280,7 +290,8 @@ describe("column paging: Show 50 more, up to 200", () => {
     [{ more: "CONTACTED:100,REPLIED:150" }, { CONTACTED: 100, REPLIED: 150 }],
     [{ more: "CONTACTED:120" }, { CONTACTED: 100 }],
     [{ more: "CONTACTED:9999" }, { CONTACTED: 200 }],
-    [{ more: "CONTACTED:50,WON:100,REPLIED:-50,REPLIED:abc" }, {}],
+    [{ more: "CONTACTED:50" }, { CONTACTED: 50 }],
+    [{ more: "CONTACTED:25,WON:100,REPLIED:-50,REPLIED:abc" }, {}],
     [{ more: null }, {}],
   ])("reads more=%j as %j, dropping anything malformed", (raw, expected) => {
     expect(parseBoardPaging(raw).more).toEqual(expected);

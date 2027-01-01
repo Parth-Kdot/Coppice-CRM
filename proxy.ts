@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { knownPath } from "@/lib/known-path";
 import { REQUEST_PATH_HEADER } from "@/lib/request-path";
 import { contentSecurityPolicy, createNonce } from "@/lib/security-headers";
 
@@ -19,7 +20,9 @@ export function proxy(request: NextRequest) {
   // sign-in. Set on every request, so a value the browser sent is always replaced.
   requestHeaders.set(REQUEST_PATH_HEADER, request.nextUrl.pathname + request.nextUrl.search);
 
-  const response = NextResponse.next({ request: { headers: requestHeaders } });
+  const forward = { request: { headers: requestHeaders } };
+  // The same page either way; an address that can't be one is answered with a 404 (lib/known-path.ts).
+  const response = knownPath(request.nextUrl.pathname) ? NextResponse.next(forward) : NextResponse.rewrite(request.nextUrl, { ...forward, status: 404 });
   response.headers.set("Content-Security-Policy", policy);
   return response;
 }

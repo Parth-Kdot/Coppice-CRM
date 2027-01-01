@@ -6,6 +6,7 @@ import { auth } from "@/lib/auth";
 import { READ_SCOPE, WRITE_SCOPE, mcpResourceUrl } from "@/lib/mcp/config";
 import { readCappedText, withBody } from "@/lib/mcp/body";
 import { grantIsLive } from "@/lib/mcp/grant";
+import { takeMcpCall } from "@/lib/mcp/rate-limit";
 import { buildMcpServer } from "@/lib/mcp/server";
 import type { McpPrincipal } from "@/lib/mcp/tools";
 
@@ -65,7 +66,7 @@ const unauthorized = () => rpcError(401, -32001, "This token can't be used with 
 // refresh tokens (lib/mcp/grant.ts), so the assistant's refresh gets invalid_grant and its SDK
 // goes on to a fresh sign-in.
 const CHALLENGE_SCOPES = [READ_SCOPE, WRITE_SCOPE];
-const REVOKED_MESSAGE = "This connection to Coppice was revoked. Connect your assistant again.";
+const REVOKED_MESSAGE = "This connection to Coppice was revoked. Connect your agent again.";
 function revoked(): Response {
   const challenge = createResourceServerChallenge(new APIError("UNAUTHORIZED", { message: REVOKED_MESSAGE }), mcpResourceUrl(), {
     challengeScopes: CHALLENGE_SCOPES,
@@ -83,11 +84,32 @@ function revoked(): Response {
 // One message per request. The 2025-03-26 protocol allowed a JSON array of up to 100 messages in
 // one POST, which would run 100 tool calls for the price of one request; no current client sends
 // batches, so they are refused before the SDK sees them.
-async function singleMessage(request: Request): Promise<Request | Response> {
+async function singleMessage(request: Request): Promise<{ request: Request; body: string } | Response> {
   const body = await readCappedText(request, BODY_LIMIT);
   if (body === null) return rpcError(413, -32600, "The request is too large. A request can be at most 64 KB. If it holds CSV text, split the file and send each part.");
   if (body.trimStart().startsWith("[")) return rpcError(400, -32600, "Batch requests are not supported. Send one message per request.");
-  return withBody(request, body);
+  return { request: withBody(request, body), body };
+}
+
+// subscriptions/listen asks for a stream of change notices. Coppice has none to send, so the SDK
+// acknowledges it and ends it at once (the capabilities in lib/mcp/server.ts). Some agents open it
+// again as soon as it ends, so after a few a minute the answer is a 429 that says how long to wait.
+// The text check first keeps every other message from being parsed twice.
+function opensListenStream(body: string): boolean {
+  if (!body.includes("subscriptions/listen")) return false;
+  try {
+    return JSON.parse(body).method === "subscriptions/listen";
+  } catch {
+    return false;
+  }
+}
+
+async function refuseListenLoop(userId: string): Promise<Response | null> {
+  const taken = await takeMcpCall(userId, "listen");
+  if (taken.ok) return null;
+  const response = rpcError(429, -32000, "Coppice sends no change notices, so there is nothing to listen for. Call tools directly.");
+  response.headers.set("Retry-After", String(taken.retryAfterSeconds));
+  return response;
 }
 
 export const handleMcpRequest = requireMcpAuth(
@@ -98,7 +120,11 @@ export const handleMcpRequest = requireMcpAuth(
     if (!(await grantIsLive(clientId, userId, scopes))) return revoked();
     const single = await singleMessage(request);
     if (single instanceof Response) return single;
-    return mcp.fetch(single, {
+    if (opensListenStream(single.body)) {
+      const refused = await refuseListenLoop(userId);
+      if (refused) return refused;
+    }
+    return mcp.fetch(single.request, {
       authInfo: {
         token: "",
         clientId,

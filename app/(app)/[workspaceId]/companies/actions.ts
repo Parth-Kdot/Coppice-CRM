@@ -31,6 +31,7 @@ import {
   updateContactSchema,
   type ActionResult,
 } from "@/lib/validation";
+import { limitWrites } from "@/lib/write-limits";
 
 // Every action: validate the form, check membership (every action starts with requireMembership or requireOwner), then call lib/, which runs
 // inside withTenant so row-level security backs up the workspace check. Any member may do these,
@@ -62,6 +63,12 @@ const contactFields = (form: FormData) => ({
   title: form.get("title"),
 });
 
+// Every refusal at once, one per box, so a form with two mistakes isn't fixed one save at a time.
+function formErrors(issues: { message: string }[]): { ok: false; error: string; errors?: string[] } {
+  const errors = [...new Set(issues.map((i) => i.message))];
+  return { ok: false, error: errors[0], ...(errors.length > 1 && { errors }) };
+}
+
 // Saves a new company, or returns the look-alikes to ask about. Once saved, opens its page. Opened
 // from a Prospect Scout suggestion (prospectId), the save is exactly the same; afterwards the
 // suggestion is marked added, once. A stale suggestion (already added, set aside, another
@@ -75,7 +82,7 @@ export async function createCompany(_prev: ActionResult<SaveResult> | null, form
     contactEmail: form.get("contactEmail"),
     ...companyFields(form),
   });
-  if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message };
+  if (!parsed.success) return formErrors(parsed.error.issues);
   const { workspaceId, separateFrom, prospectId, contactName, contactEmail, ...fields } = parsed.data;
   // A name, an email, or both; an email alone names the contact from its first part, like import.
   const contactNamed = contactName ?? contactEmail?.split("@")[0] ?? null;
@@ -84,6 +91,7 @@ export async function createCompany(_prev: ActionResult<SaveResult> | null, form
   let result: SaveResult;
   try {
     const { userId } = await requireMembership(workspaceId);
+    await limitWrites(userId);
     result = await companies.createCompany({ userId, workspaceId }, fields, separateFrom, contact);
     if (result.status === "saved" && prospectId) {
       try {
@@ -113,13 +121,13 @@ export async function updateCompany(_prev: ActionResult<SaveResult> | null, form
   if (!parsed.success) {
     // The "original" values are hidden fields the page fills in, so a problem there means a
     // stale or tampered form, not a typing mistake.
-    const issue = parsed.error.issues[0];
-    return { ok: false, error: issue.path[0] === "original" ? "Reload the page and try again." : issue.message };
+    return parsed.error.issues.some((i) => i.path[0] === "original") ? { ok: false, error: "Reload the page and try again." } : formErrors(parsed.error.issues);
   }
   const { workspaceId, companyId, separateFrom, changes, original } = parsed.data;
 
   try {
     const { userId } = await requireMembership(workspaceId);
+    await limitWrites(userId);
     const result = await companies.updateCompany({ userId, workspaceId }, companyId, { changes, original }, separateFrom);
     if (result.ok && result.data.status === "saved") refresh(workspaceId, companyId);
     return result;
@@ -200,6 +208,7 @@ export async function keepSeparate(_prev: ActionResult | null, form: FormData): 
 
   try {
     const member = await requireMembership(workspaceId);
+    await limitWrites(member.userId);
     const result = await markSeparate(member, companyId, otherId);
     if (!result.ok) return result;
   } catch (e) {
@@ -248,6 +257,7 @@ export async function moveStage(_prev: ActionResult<MoveResult> | null, form: Fo
   let replyChoices: ReplyChoice[] = [];
   try {
     const member = await requireMembership(workspaceId);
+    await limitWrites(member.userId);
     const result = await changeStage(member, companyId, stage);
     if (!result.ok) return result;
     const { changed, fromStage, toStage } = result.data;
@@ -312,6 +322,7 @@ export async function claimCompany(_prev: ActionResult | null, form: FormData): 
 
   try {
     const member = await requireMembership(workspaceId);
+    await limitWrites(member.userId);
     const result = await claims.claimCompany(member, companyId);
     if (!result.ok) {
       // Lost the race: the company page and the queue re-render with the winner, so the strip
@@ -377,8 +388,14 @@ export async function logOutreach(_prev: ActionResult | null, form: FormData): P
 
   try {
     const member = await requireMembership(workspaceId);
+    await limitWrites(member.userId);
     const result = await claims.logOutreach(member, companyId, input);
-    if (!result.ok) return result;
+    if (!result.ok) {
+      // Someone else holds it now, or it was closed or archived: redraw the pages that said otherwise.
+      // The typed note is kept in the browser (components/ledger/kept-note.tsx).
+      refresh(workspaceId, companyId);
+      return result;
+    }
   } catch (e) {
     return failure(e);
   }
@@ -397,6 +414,7 @@ export async function addContact(_prev: ActionResult | null, form: FormData): Pr
 
   try {
     const { userId } = await requireMembership(workspaceId);
+    await limitWrites(userId);
     const result = await companies.addContact({ userId, workspaceId }, companyId, fields);
     if (!result.ok) return result;
   } catch (e) {
@@ -428,6 +446,7 @@ export async function updateContact(_prev: ActionResult | null, form: FormData):
 
   try {
     const { userId } = await requireMembership(workspaceId);
+    await limitWrites(userId);
     const result = await companies.updateContact({ userId, workspaceId }, contactId, fields);
     if (!result.ok) return result;
   } catch (e) {
@@ -475,6 +494,7 @@ export async function restorePreviousVersion(_prev: ActionResult | null, form: F
   let refusal: string | null;
   try {
     const member = await requireMembership(workspaceId);
+    await limitWrites(member.userId);
     const result = await restoreVersion(member, { companyId, versionId, expect: { digest: expected }, subject: { field, contactId } }, "APP");
     if (!result.ok) {
       // An archived company shows no previous versions, so redraw the page without the box.
@@ -502,6 +522,7 @@ export async function setFollowUp(_prev: ActionResult | null, form: FormData): P
 
   try {
     const member = await requireMembership(workspaceId);
+    await limitWrites(member.userId);
     const result = await claims.setFollowUp(member, companyId, followUpOn);
     if (!result.ok) {
       // The page may be showing a claim that has changed since it loaded.

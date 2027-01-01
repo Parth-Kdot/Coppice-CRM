@@ -484,6 +484,28 @@ describe("Show me", () => {
     expect(empty?.tryNext?.map((t) => t.to)).toEqual(["new"]);
   });
 
+  it("an owner whose companies are all samples is pointed at their own list first", () => {
+    const last = (ctx: object) => basicsSteps({ role: "owner", empty: false, basicsRole: null, ...ctx }).at(-1)?.tryNext?.map((t) => t.to);
+    expect(last({ samplesOnly: true })?.slice(0, 2)).toEqual(["import", "invite"]);
+    expect(last({})).not.toContain("import");
+    expect(last({ samplesOnly: true, role: "member" })).not.toContain("import");
+    expect(last({ samplesOnly: true, demo: true })).not.toContain("import");
+  });
+
+  it("the demo has no Smart import card, and its notes are not called the person's turn", () => {
+    const demo = aiSteps({ role: "owner", aiConfigured: true, aiOn: true, mcpOn: false, demo: true });
+    expect(demo.map((s) => s.key)).not.toContain("smart");
+    expect(ai.map((s) => s.key)).toContain("smart");
+    expect(by(demo, "mcp").tipIsNote).toBe(true);
+    expect(by(basicsSteps({ role: "owner", empty: false, basicsRole: null, demo: true }), "agents").tipIsNote).toBe(true);
+    expect(by(basics, "agents").tipIsNote).toBeUndefined();
+  });
+
+  it("the search card's phone tip has no Enter key", () => {
+    expect(by(basics, "search").phoneTip).toMatch(/tap/);
+    expect(by(basics, "search").phoneTip).not.toMatch(/Enter/);
+  });
+
   it("no card ends the tour on something switched off in the demo", () => {
     const demo = basicsSteps({ role: "owner", empty: false, basicsRole: null, demo: true });
     expect(demo.map((s) => s.key)).not.toContain("invite");

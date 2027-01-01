@@ -8,6 +8,9 @@ import { STAGES } from "@/lib/limits";
 
 // A header that names a status or stage column.
 export const STATUS_HEADER = /\b(status|stage|progress|outcome|result)\b/;
+// Looser wordings ("Where we're at", "Last update", "Response"): read as a status only when most of
+// the column's values are one (lib/csv.ts stageColumn).
+export const LOOSE_STATUS_HEADER = /\b(state|updates?|response|replied|contacted|where we|where are we|where they|where it)\b/;
 
 // The most distinct status values one import maps. A real Status column has a handful; a column
 // with hundreds of different cells is notes, not a status.
@@ -17,18 +20,23 @@ export const STATUS_VALUE_MAX = 80;
 // Lower case, single spaces, no punctuation at the ends: the key a status value is mapped by.
 export const statusKey = (cell: string) =>
   cell
+    // A status is a few words; the cut keeps a page-long cell away from the patterns below.
     .trim()
+    .slice(0, STATUS_VALUE_MAX * 4)
     .toLowerCase()
     .replace(/\s+/g, " ")
     .replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "")
     .slice(0, STATUS_VALUE_MAX);
 
-// Word lists, checked in this order: "no reply" is Contacted before "no" could read as a no, and
+// Word lists, checked in this order: "not contacted" before "contacted", "not confirmed" before
+// "confirmed", "no reply" is Contacted before "no" could read as a no, and
 // "not interested" is Declined before "interested" reads as a reply. A one-word "yes" or "no" is
 // only matched on its own.
 const GUESSES: [Stage, RegExp][] = [
-  ["CONTACTED", /\b(no reply|no response|no answer|ghosted|not heard back)\b/],
-  ["DECLINED", /\b(unsuccessful|not successful|declined|decline|rejected|reject|no thanks|said no|turned down|denied|lost|not interested|passed)\b|^no$/],
+  ["NOT_CONTACTED", /\b(not|never|haven.?t|yet to|need to|needs to|to be) (yet |been )*(contact|contacted|email|emailed|sent|started|reached|reach out|called|call)\b/],
+  ["IN_CONVERSATION", /\bnot (yet )?(committed|confirmed|signed|paid|agreed|received)\b/],
+  ["CONTACTED", /\b(no repl(y|ies)|no response|no answer|ghosted|(not|haven.?t|nothing) heard( back)?|waiting (for|on|to hear)|awaiting)\b/],
+  ["DECLINED", /\b(unsuccessful|not successful|declined|decline|rejected|reject|no thanks|said no|turned down|denied|lost|not interested|passed|won.?t|can.?t|cannot|unable)\b|^no$/],
   ["COMMITTED", /\b(successful|success|committed|confirmed|sponsored|secured|won|paid|signed|agreed|received)\b|^yes$/],
   ["IN_CONVERSATION", /\b(in conversation|in talks|talking|meeting|negotiating|negotiation|discussing)\b/],
   ["REPLIED", /\b(replied|reply|responded|response|answered|interested|got back)\b/],

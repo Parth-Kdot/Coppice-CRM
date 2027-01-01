@@ -23,7 +23,7 @@ import { AI_ERROR_MESSAGES, AI_OFF_MESSAGE, CAPSULE_NOT_CONFIGURED, DAILY_ARCHIV
 import { ROUTES } from "@/lib/ai/client";
 import * as capsule from "@/lib/capsule";
 import { findCandidates } from "@/lib/capsule/archive";
-import { nextFirstOf, proposeRecontact } from "@/lib/capsule/calendar";
+import { nextFirstOf, proposeRecontact, startingDate } from "@/lib/capsule/calendar";
 import { ARCHIVE_NO_MATCH, ARCHIVE_UNCLEAR, CAPSULE_PRIVACY } from "@/lib/capsule/limits";
 import { handoffCompanies, NO_CARD, NO_HANDOFF, OWNER_ONLY, PUBLISHED_LOCK } from "@/lib/capsule/shared";
 import { cardBody } from "@/lib/capsule/types";
@@ -801,7 +801,7 @@ describe("2b: reading a chunk of cards (recorded Groq replies)", () => {
     await prisma.workspace.update({ where: { id: "a" }, data: { aiMonthlyLimit: 0 } });
     fakeGemini();
     const started = await startOk();
-    expect(await chunk(started.reportId, 0)).toMatchObject({ ok: false, error: expect.stringContaining("has used its 0 AI credits"), rateLimited: false });
+    expect(await chunk(started.reportId, 0)).toMatchObject({ ok: false, error: expect.stringContaining("AI credits are used up for now (0 of 0 in the last 30 days)"), rateLimited: false });
     expect(calls).toHaveLength(0);
   });
 
@@ -1636,5 +1636,19 @@ describe("provider", () => {
     const started = await startOk();
     await chunk(started.reportId, 0);
     expect(calls).toHaveLength(0);
+  });
+});
+
+describe("the date an approved card starts with", () => {
+  const today = "2026-11-02";
+  const at = (day: string) => new Date(`${day}T12:00:00Z`);
+
+  it("is its proposal, unless the company has an earlier follow-up still coming up", () => {
+    expect(startingDate("2027-10-01", null, today)).toBe("2027-10-01");
+    expect(startingDate("2027-10-01", at("2026-11-14"), today)).toBeNull();
+    expect(startingDate("2026-12-01", at("2027-01-12"), today)).toBe("2026-12-01");
+    // A follow-up that has passed is no plan to protect.
+    expect(startingDate("2027-10-01", at("2026-10-20"), today)).toBe("2027-10-01");
+    expect(startingDate(null, at("2026-11-14"), today)).toBeNull();
   });
 });

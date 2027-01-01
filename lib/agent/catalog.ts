@@ -102,7 +102,7 @@ export function agentCatalog(): AgentCatalog {
   cached = {
     name: "Coppice",
     summary:
-      "A shared sponsorship outreach pipeline for teams that turn over every year. One officer claims a company before contacting it, a follow-up queue brings it back on its date, and the history stays when the board changes. Agents work through the MCP server below, as the person who connected them.",
+      "A shared sponsorship outreach tracker for student clubs. One officer claims a company before contacting it, a follow-up queue brings it back on its date, and the history stays when the board changes. Agents work through the MCP server below, as the person who connected them.",
     site,
     mcp: {
       endpoint: mcpResourceUrl(),
@@ -116,7 +116,7 @@ export function agentCatalog(): AgentCatalog {
           grants: SCOPE_LABELS[scope],
         })),
         setup:
-          "A workspace owner turns on assistants in Settings. The person then adds this endpoint to their MCP client and approves the consent page. Write tools without coppice:write get a 403 insufficient_scope step-up challenge.",
+          "A workspace owner turns on agents in Settings. The person then adds this endpoint to their MCP client and approves the consent page. Write tools without coppice:write get a 403 insufficient_scope step-up challenge.",
       },
       rateLimits: { readsPerMinute: MCP_LIMITS.read, changesPerMinute: MCP_LIMITS.action },
       rules: MCP_INSTRUCTIONS,

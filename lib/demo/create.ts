@@ -1,12 +1,13 @@
 import { randomBytes } from "node:crypto";
-import { cache } from "react";
+import { isIP } from "node:net";
 import type { Prisma } from "@/generated/prisma/client";
 import type { Stage } from "@/generated/prisma/enums";
 import { AuthzError } from "@/lib/authz";
-import { claimCompany, dbNow, dbToday } from "@/lib/claims";
+import { claimCompanies, dbNow, dbToday } from "@/lib/claims";
 import { DAY_MS } from "@/lib/dates";
 import { prisma, withTenant } from "@/lib/db";
 import { domainKey, nameKey } from "@/lib/duplicates";
+import { findWorkspaceRow } from "@/lib/workspace-row";
 import { DEMO_EMAIL_DOMAIN } from "./display";
 import { DEMO_LIMITS } from "./limits";
 import { DEMO_FACTS, DEMO_PEOPLE, DEMO_SPONSORS, DEMO_TEMPLATES, type DemoPerson, type DemoTemplateKey, type DemoTouch } from "./sponsors";
@@ -19,7 +20,7 @@ import { DEMO_FACTS, DEMO_PEOPLE, DEMO_SPONSORS, DEMO_TEMPLATES, type DemoPerson
 // Copies are marked two ways, and both must match before anything is deleted: the workspace slug
 // starts with DEMO_SLUG_PREFIX and carries the time it was made, and the users' emails end with
 // DEMO_EMAIL_DOMAIN (.invalid can never be a real address). Copies older than DEMO_TTL_MS are
-// deleted the next time someone starts the demo.
+// deleted the next time someone starts the demo, and once a day by the cron (lib/cleanup.ts).
 
 export const DEMO_SLUG_PREFIX = "try-demo-";
 export const DEMO_TTL_MS = 45 * 60 * 1000;
@@ -50,10 +51,10 @@ const ANCHOR_DAY = Date.UTC(2026, 11, 6);
 const id = () => randomBytes(12).toString("base64url");
 
 // Whether a workspace is one of the try-it copies. Cached per request.
-export const isDemoWorkspace = cache(async (workspaceId: string): Promise<boolean> => {
-  const row = await prisma.workspace.findUnique({ where: { id: workspaceId }, select: { slug: true } });
+export async function isDemoWorkspace(workspaceId: string): Promise<boolean> {
+  const row = await findWorkspaceRow(workspaceId);
   return row?.slug.startsWith(DEMO_SLUG_PREFIX) ?? false;
-});
+}
 
 // The demo addresses and how they show on screen live in ./display.ts, which client code can import.
 export { DEMO_EMAIL_DOMAIN, demoDisplayEmail, isDemoEmail, shownEmail } from "./display";
@@ -70,20 +71,24 @@ export async function refuseInDemo(workspaceId: string): Promise<void> {
 // sponsor list's history, more than a year ago, so the copy looks lived in.)
 const slugAt = (ms: number) => `${DEMO_SLUG_PREFIX}${ms}`;
 
-// Deletes copies older than DEMO_TTL_MS in one statement (each copy's rows go with it through the
-// workspace's cascades), then demo users left with no workspace. Returns how many copies are still
-// alive and how many were started in the last minute.
-export async function sweepDemoWorkspaces(now: Date): Promise<{ live: number; lastMinute: number }> {
-  const copies = { startsWith: DEMO_SLUG_PREFIX };
-  const expired = await prisma.workspace.deleteMany({ where: { slug: { ...copies, lt: slugAt(now.getTime() - DEMO_TTL_MS) } } });
-  if (expired.count) {
-    await prisma.user.deleteMany({ where: { email: { endsWith: DEMO_EMAIL_DOMAIN }, memberships: { none: {} } } });
-  }
-  const [live, lastMinute] = await Promise.all([
-    prisma.workspace.count({ where: { slug: copies } }),
-    prisma.workspace.count({ where: { slug: { ...copies, gte: slugAt(now.getTime() - 60_000) } } }),
-  ]);
+// How many copies are still within their time, and how many were started in the last minute.
+async function countCopies(now: Date): Promise<{ live: number; lastMinute: number }> {
+  const since = (ms: number) => prisma.workspace.count({ where: { slug: { startsWith: DEMO_SLUG_PREFIX, gte: slugAt(now.getTime() - ms) } } });
+  const [live, lastMinute] = await Promise.all([since(DEMO_TTL_MS), since(60_000)]);
   return { live, lastMinute };
+}
+
+// Deletes copies older than DEMO_TTL_MS in one statement (each copy's rows go with it through the
+// workspace's cascades), then demo users left with no workspace. POST /try runs it after the visitor
+// has their answer, and the daily cron runs it too (lib/cleanup.ts). Returns countCopies.
+export async function sweepDemoWorkspaces(now: Date): Promise<{ live: number; lastMinute: number }> {
+  const expired = await prisma.workspace.deleteMany({ where: { slug: { startsWith: DEMO_SLUG_PREFIX, lt: slugAt(now.getTime() - DEMO_TTL_MS) } } });
+  if (expired.count) {
+    // Not people made in the last minutes: a copy being made right now has its people before its memberships.
+    const before = new Date(now.getTime() - 5 * 60_000);
+    await prisma.user.deleteMany({ where: { email: { endsWith: DEMO_EMAIL_DOMAIN }, createdAt: { lt: before }, memberships: { none: {} } } });
+  }
+  return countCopies(now);
 }
 
 // The copy a demo visitor is already using, while it lasts, so pressing the button again (or the
@@ -96,10 +101,24 @@ export async function liveDemoCopy(userId: string, now: Date): Promise<string | 
   return membership?.workspaceId ?? null;
 }
 
-// The rateLimit rows (the table Better Auth's limits use) that count new copies: one per network
-// address, "try:<address>", and one for the whole site. The site-wide key has no colon after "try",
+// An IPv6 household or campus is given a whole /64, so one computer there can use any of its 2^64
+// addresses: the first four groups name the network. An IPv4 address counts as it is, also when it is
+// written inside an IPv6 one ("::ffff:203.0.113.7").
+export function networkOf(ip: string): string {
+  const inside = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/i.exec(ip);
+  if (inside) return inside[1];
+  if (isIP(ip) !== 6) return ip;
+  const [head, tail = ""] = ip.toLowerCase().split("%")[0].split("::");
+  const groups = (part: string) => (part ? part.split(":") : []);
+  const [start, end] = [groups(head), groups(tail)];
+  const zeros = ip.includes("::") ? Array(Math.max(0, 8 - start.length - end.length)).fill("0") : [];
+  return [...start, ...zeros, ...end].slice(0, 4).map((g) => g.replace(/^0+(?=.)/, "")).join(":") + "::/64";
+}
+
+// The rateLimit rows (the table Better Auth's limits use) that count new copies: one per network,
+// "try:<address>", and one for the whole site. The site-wide key has no colon after "try",
 // so no address can name it. In each row lastRequest is when its hour started.
-const networkKey = (ip: string) => `try:${ip}`;
+const networkKey = (ip: string) => `try:${networkOf(ip)}`;
 export const DEMO_SITEWIDE_KEY = "try-sitewide";
 
 // Takes one of a row's `limit` slots for the hour, or says when the hour that is full started.
@@ -345,7 +364,7 @@ export function demoRows(workspaceId: string, people: Record<DemoPerson, string>
 // brakes above say no.
 export async function createDemoWorkspace(): Promise<{ userId: string; workspaceId: string } | null> {
   const now = await dbNow();
-  const { live, lastMinute } = await sweepDemoWorkspaces(now);
+  const { live, lastMinute } = await countCopies(now);
   if (live >= DEMO_LIMITS.sitewideLive || lastMinute >= DEMO_LIMITS.sitewidePerMinute) return null;
 
   const tag = id().toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 10);
@@ -406,13 +425,8 @@ export async function createDemoWorkspace(): Promise<{ userId: string; workspace
   }
 
   // Open companies are held by whoever is working them, the visitor included, through lib/claims.ts
-  // like prisma/seed-demo.ts does (only that file writes a claim). Each claim is its own short
-  // transaction, so the three people's claims run side by side, one after another within each.
-  await Promise.all(
-    [...rows.claims.entries()].map(async ([userId, companyIds]) => {
-      for (const companyId of companyIds) await claimCompany({ userId, workspaceId }, companyId);
-    }),
-  );
+  // like prisma/seed-demo.ts does (only that file writes a claim): one statement a person.
+  await Promise.all([...rows.claims.entries()].map(([userId, companyIds]) => claimCompanies({ userId, workspaceId }, companyIds)));
 
   return { userId: visitor.id, workspaceId };
 }

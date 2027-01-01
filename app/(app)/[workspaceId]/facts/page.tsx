@@ -42,6 +42,7 @@ export default async function FactSheetPage({ params }: PageProps<"/[workspaceId
   const tenant = { userId: me.userId, workspaceId };
   const isOwner = me.role === "owner";
   const [sheet, ai, now] = await Promise.all([getFactSheet(tenant), aiUsage(tenant), dbNow()]);
+  const aiReady = isConfigured() && ai.enabled;
 
   const view = (f: Fact): FactView => ({
     id: f.id,
@@ -57,15 +58,18 @@ export default async function FactSheetPage({ params }: PageProps<"/[workspaceId
     masked: hasMaskToken(f.text),
   });
   const facts = sheet.facts.map(view);
+  const sub = aiReady
+    ? "The true numbers and details your sponsor emails can point to. Only verified facts appear in AI drafts."
+    : "The true numbers and details your sponsor emails can point to. Drafting is an AI feature and is off. Facts you add now are ready when an owner turns it on.";
   const showFile = sheet.sheets.length > 1;
 
   if (!isOwner) {
     const verified = facts.filter((f) => f.verified);
     return (
       <div className="lg-page-facts">
-        <PageHead title="Fact sheet" sub="The true numbers and details your sponsor emails can point to. Only verified facts appear in AI drafts." />
+        <PageHead title="Fact sheet" sub={sub} />
         {verified.length === 0 ? (
-          <FactsEmptyState isOwner={false} />
+          <FactsEmptyState isOwner={false} aiReady={aiReady} />
         ) : (
           <section className="lg-panel lg-factpanel" aria-labelledby="facts-verified-h">
             <div className="lg-panel-head">
@@ -83,7 +87,6 @@ export default async function FactSheetPage({ params }: PageProps<"/[workspaceId
   }
 
   const ids = <input type="hidden" name="workspaceId" value={workspaceId} />;
-  const aiReady = isConfigured() && ai.enabled;
   const empty = facts.length === 0;
   const hasPacket = sheet.sheets.length > 0;
 
@@ -121,7 +124,7 @@ export default async function FactSheetPage({ params }: PageProps<"/[workspaceId
   ) : (
     <>
       <PacketUpload workspaceId={workspaceId} action={uploadFactSheet} />
-      <p className="lg-uploadnote">A text PDF (not a scan), up to 3.5 MB and 40 pages. Reading usually takes under a minute.</p>
+      <p className="lg-uploadnote">A text PDF (not a scan), up to 3.5 MB and 40 pages. Reading can take up to a minute and a half.</p>
       <Disclosure variant="inline" summary="What is sent">
         <p className="lg-uploadnote">
           The PDF&apos;s text goes to Google&apos;s free Gemini tier. Email addresses and phone numbers in US or international (+) format are masked, so
@@ -133,10 +136,10 @@ export default async function FactSheetPage({ params }: PageProps<"/[workspaceId
 
   return (
     <div className="lg-page-facts">
-      <PageHead title="Fact sheet" sub="The true numbers and details your sponsor emails can point to. Only verified facts appear in AI drafts." />
+      <PageHead title="Fact sheet" sub={sub} />
 
       {/* Nothing yet: what the fact sheet is for, an example, and the first step (the add form below). */}
-      {empty && !hasPacket && <FactsEmptyState isOwner note={!aiReady ? upload : null} />}
+      {empty && !hasPacket && <FactsEmptyState isOwner aiReady={aiReady} note={!aiReady ? upload : null} />}
 
       {hasPacket ? (
         <PacketFiles

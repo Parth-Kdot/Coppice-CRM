@@ -3,13 +3,15 @@ import Papa from "papaparse";
 import type { Prisma, Stage } from "@/generated/prisma/client";
 import type { ContactFields, CompanyFields } from "@/lib/companies";
 import { advisoryXactLock, withTenant, type Tenant } from "@/lib/db";
+import { blankRow, findHeaderRow } from "@/lib/csv-header";
 import { findContained, loadSavedNames, type NameLookalike } from "@/lib/csv-contained";
-import { STATUS_HEADER, statusKey, statusValues } from "@/lib/import-stage";
+import { LOOSE_STATUS_HEADER, STATUS_HEADER, statusKey, statusValues } from "@/lib/import-stage";
 import { COMPANY_LIMITS, type ImportField } from "@/lib/limits";
 import { domainKey, emailDomainTypo, groupLookAlikes, nameKey, orderedPair, type MatchReason } from "@/lib/duplicates";
 import { nameFromEmail } from "@/lib/placeholders";
 import { dbNow } from "@/lib/claims";
 import { addDays, dayString, localMidnight } from "@/lib/dates";
+import { checkCompanyRoom } from "@/lib/write-limits";
 import {
   companyFieldsSchema,
   contactFieldsSchema,
@@ -27,56 +29,101 @@ import {
 
 type Tx = Prisma.TransactionClient;
 
-export type Table = { headers: string[]; rows: { row: number; cells: string[] }[] };
+// headerRow: the spreadsheet row the column names were read from. above: what the rows over it said
+// (a title, a note to the team), which is never imported. top: the sheet's first rows as they are,
+// for a person to point at the right one.
+export type Table = {
+  headers: string[];
+  rows: { row: number; cells: string[] }[];
+  headerRow: number;
+  above: string[];
+  // Most of the columns with something in them had no name of their own, so the row is probably not
+  // the header.
+  headerUnsure: boolean;
+  top: { row: number; cells: string[] }[];
+};
 
-// Parses CSV text into headers and rows. `row` is the spreadsheet row number (the header is row
-// 1, or a later row when blank rows come first), so messages match what people see in Google Sheets or Excel. Handles a byte-order mark,
-// Windows line endings, quoted commas and line breaks, and blank lines; refuses broken quoting.
+// Cells are cut to this before any pattern runs over them, so one huge cell can't hold up the server.
+// Nothing is lost quietly: every field's own limit (5,000 characters for notes) is far below it, so
+// the row already says its cell is too long.
+const CELL_MAX = 20_000;
+const HEADER_MAX = 200;
+const TOP_ROWS = 8;
+const TOP_CELL_MAX = 60;
+const TOP_COLUMNS = 12;
+
 // A quote mark opened and never closed: everything after it reads as one cell, so the file can't
-// be split into rows past that point.
-export const unclosedQuote = (row: number) =>
-  `Row ${row} has a quote mark (") that opens but never closes, so Coppice can't tell where that row ends. Open the file in a text editor, delete that " or add the closing one on row ${row}, save, and choose the file again.`;
+// be split into rows past that point. The row is named by its company, since a text editor counts
+// lines and an earlier cell with a line break in it makes the two counts differ.
+export const unclosedQuote = (row: number, name = "") =>
+  `Row ${row}${name ? ` (${name})` : ""} has a quote mark (") that opens but never closes, so Coppice can't tell where that row ends. Find it in your spreadsheet, delete that " or add the closing one, then export and choose the file again. If the sheet looks fine, open the .csv in a text editor and search for ${name ? `“${name}”` : "the quote mark"}.`;
 const NOT_UTF8 = "This file isn't UTF-8 text. In Excel choose CSV UTF-8; in Google Sheets, File, Download, Comma-separated values.";
-export function parseCsv(text: string): ActionResult<Table> {
+const short = (cell: string, max: number) => (cell.length > max ? `${cell.slice(0, max - 1).trimEnd()}\u2026` : cell);
+
+// Parses CSV text into headers and rows. `row` is the spreadsheet row number, so messages match what
+// people see in Google Sheets or Excel. Handles a byte-order mark, Windows line endings, quoted
+// commas and line breaks, blank lines, and a title or blank rows above the column names
+// (lib/csv-header.ts); refuses broken quoting. `headerRow`: the row a person said holds the column
+// names, instead of the one code finds.
+export function parseCsv(text: string, headerRow?: number): ActionResult<Table> {
   // A NUL character means binary or UTF-16 text read the wrong way; Postgres would refuse it.
   if (text.includes("\u0000")) return { ok: false, error: NOT_UTF8 };
-  const parsed = Papa.parse<string[]>(text.replace(/^﻿/, ""), { skipEmptyLines: false });
+  const parsed = Papa.parse<string[]>(text.replace(/^\uFEFF/, ""), { skipEmptyLines: false });
   const quoteError = parsed.errors.find((e) => e.type === "Quotes");
   if (quoteError) {
-    // Papa Parse always says which record a quote error is in (0 is the header row). The row can't
+    // Papa Parse always says which record a quote error is in (0 is the first row). The row can't
     // be skipped alone: an open quote swallows every line after it, so where the row ends is lost.
-    // The message says exactly what to change.
-    return { ok: false, error: unclosedQuote((quoteError.row as number) + 1) };
+    const at = quoteError.row as number;
+    const first = parsed.data[at]?.[0]?.trim() ?? "";
+    return { ok: false, error: unclosedQuote(at + 1, /[\n"]/.test(first) ? "" : short(first, 80)) };
   }
-
-  // Google Sheets exports often start with blank rows (a sheet whose headers sit on row 2 or 3).
-  // Those rows are skipped, and the first row with anything in it is the header. Row numbers still
-  // count the skipped rows, so they match the spreadsheet.
-  const blank = (cells: string[]) => cells.every((c) => c.trim() === "");
-  const headerIndex = parsed.data.findIndex((cells) => !blank(cells));
+  const headerIndex = headerRow === undefined ? findHeaderRow(parsed.data) : headerRow - 1;
   if (headerIndex < 0) return { ok: false, error: "The file needs a header row with column names." };
-  const headerCells = parsed.data[headerIndex];
-  const records = parsed.data.slice(headerIndex + 1);
+  if (!parsed.data[headerIndex] || blankRow(parsed.data[headerIndex])) return { ok: false, error: `Row ${headerIndex + 1} is empty. Choose the row that holds your column names.` };
+  const raw = parsed.data[headerIndex];
+  // A spreadsheet often exports empty columns at the end ("Acme,,,,"): they are left off.
+  const lastUsed = (cells: string[]) => cells.findLastIndex((c) => c.trim() !== "");
+  const width = Math.min(raw.length, parsed.data.slice(headerIndex).reduce((most, cells) => Math.max(most, lastUsed(cells) + 1), 1));
+  const headerCells = raw.slice(0, width);
   if (headerCells.length > IMPORT_MAX_COLUMNS) return { ok: false, error: `The file has more than ${IMPORT_MAX_COLUMNS} columns.` };
 
   // Blank headers get a name, and repeated ones a number, so every column can be told apart.
   const seen = new Map<string, number>();
   const headers = headerCells.map((h, i) => {
-    const base = h.trim() || `Column ${i + 1}`;
+    const base = short(h.trim(), HEADER_MAX) || `Column ${i + 1}`;
     const count = (seen.get(base) ?? 0) + 1;
     seen.set(base, count);
     return count === 1 ? base : `${base} (${count})`;
   });
 
-  const rows = records
-    .map((cells, i) => ({ row: headerIndex + i + 2, cells }))
-    .filter((r) => r.cells.some((c) => c.trim() !== ""));
+  const rows = parsed.data
+    .slice(headerIndex + 1)
+    .map((cells, i) => ({ row: headerIndex + i + 2, cells: (cells.length <= raw.length ? cells.slice(0, width) : cells).map(cleanCell) }))
+    .filter((r) => !blankRow(r.cells));
   if (rows.length === 0) return { ok: false, error: "The file has no rows under its header." };
   if (rows.length > IMPORT_MAX_ROWS) {
     return { ok: false, error: `The file has ${rows.length} rows; the limit is ${IMPORT_MAX_ROWS}. Split it into smaller files.` };
   }
-  return { ok: true, data: { headers, rows } };
+
+  const shownRows = parsed.data.map((cells, i) => ({ row: i + 1, cells })).filter((r) => !blankRow(r.cells));
+  const nameless = headerCells.filter((h) => h.trim() === "").length;
+  return {
+    ok: true,
+    data: {
+      headers,
+      rows,
+      headerRow: headerIndex + 1,
+      above: shownRows.filter((r) => r.row <= headerIndex).map((r) => short(r.cells.filter((c) => c.trim()).join(", ").replace(/\s+/g, " ").trim(), HEADER_MAX)),
+      headerUnsure: headerRow === undefined && nameless * 2 > headerCells.length,
+      top: shownRows.slice(0, TOP_ROWS).map((r) => ({ row: r.row, cells: r.cells.slice(0, TOP_COLUMNS).map((c) => short(c.replace(/\s+/g, " ").trim(), TOP_CELL_MAX)) })),
+    },
+  };
 }
+
+// The "rows to fix" download puts an apostrophe before a cell a spreadsheet would run as a formula
+// (components/importer/result.tsx): it comes off again when the fixed file is imported.
+const unescaped = (cell: string) => (/^'[=+\-@\t\r]/.test(cell) ? cell.slice(1) : cell);
+const cleanCell = (cell: string) => unescaped(cell.slice(0, CELL_MAX));
 
 // Header words that suggest each field, checked in this order so "Contact Email" becomes the
 // contact's email rather than their name, and "Company Name" the company rather than a contact.
@@ -97,7 +144,9 @@ function nameHeaderFound(headers: string[], mapping: ImportMapping): boolean {
 }
 
 // An email address alone in a cell.
-const EMAIL_CELL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+// No address is longer than 254 characters, so a longer cell never reaches the pattern.
+const EMAIL_CELL = { test: (cell: string) => cell.length <= 254 && EMAIL_PATTERN.test(cell) };
 const SAMPLE_ROWS = 25;
 
 // The column whose filled cells are mostly email addresses (the first such column), or null. Used
@@ -183,14 +232,29 @@ const readable = (value: string) => (/^true$/i.test(value) ? "Yes" : /^false$/i.
 
 // The first column headed like a status whose values code can read as stages (lib/import-stage.ts).
 function stageColumn(normalized: string[], rows: { cells: string[] }[]): { column: number; values: Record<string, Stage> } | null {
-  for (const [column, header] of normalized.entries()) {
-    if (!STATUS_HEADER.test(header)) continue;
+  const read = (column: number, share: number) => {
     const values = statusValues(column, rows);
-    if (!values) continue;
+    if (!values) return null;
     const guessed = values.flatMap((v) => (v.guess ? [[v.key, v.guess] as const] : []));
-    if (guessed.length > 0) return { column, values: Object.fromEntries(guessed) };
+    return guessed.length > 0 && guessed.length >= values.length * share ? { column, values: Object.fromEntries(guessed) } : null;
+  };
+  // A header that says status outright first. A looser one ("Where we're at", "Update", "State")
+  // only when most of its values read as a status, so a column of US states never does.
+  for (const [header, share] of [[STATUS_HEADER, 0], [LOOSE_STATUS_HEADER, 0.6]] as const) {
+    for (const [column, name] of normalized.entries()) {
+      const found = header.test(name) ? read(column, share) : null;
+      if (found) return found;
+    }
   }
   return null;
+}
+
+// A status column chosen with no meanings yet (picked by hand, or sent by an agent) gets code's
+// guesses, the same ones a column found from its header gets, for the person to change.
+function withStageValues(rows: { cells: string[] }[], mapping: ImportMapping): ImportMapping {
+  if (mapping.stage === null || mapping.stage === undefined || mapping.stageValues) return mapping;
+  const values = statusValues(mapping.stage, rows) ?? [];
+  return { ...mapping, stageValues: Object.fromEntries(values.flatMap((v) => (v.guess ? [[v.key, v.guess] as const] : []))) };
 }
 
 export type CheckedRow = {
@@ -218,23 +282,24 @@ export const namedFromEmail = (row: Pick<CheckedRow, "contact" | "warnings">) =>
 // contact: with an email and no name, the name is read from the address (lib/placeholders.ts
 // nameFromEmail: "Tanya Stuart" for tanya.stuart@, the address itself for hello@orbit.com, so no
 // name is guessed); a bad email is left out (with the name kept, when there is one).
-function checkContact(nameCell: string, emailCell: string): { contact: ContactFields | null; warnings: string[] } {
+function checkContact(nameCell: string, emailCell: string): { contact: ContactFields | null; warnings: string[]; emailDropped: boolean } {
   const name = nameCell.trim();
   const email = emailCell.trim();
-  if (!name && !email) return { contact: null, warnings: [] };
+  if (!name && !email) return { contact: null, warnings: [], emailDropped: false };
   const warnings: string[] = [];
   const parsedEmail = email ? contactFieldsSchema.shape.email.safeParse(email) : null;
   const goodEmail = parsedEmail?.success ? parsedEmail.data : null;
-  if (email && !goodEmail) warnings.push(name ? "Contact email left out: not a valid address." : "Contact left out: no valid email.");
+  const emailDropped = email !== "" && !goodEmail;
+  if (emailDropped) warnings.push(name ? "Contact email left out: not a valid address. It's kept in the notes." : "Contact left out: no valid email. What the cell says is kept in the notes.");
   let contactName = name;
   if (!contactName && goodEmail) {
     contactName = nameFromEmail(goodEmail);
     warnings.push(namedFromEmailWarning(contactName));
   }
-  if (!contactName) return { contact: null, warnings };
+  if (!contactName) return { contact: null, warnings, emailDropped };
   const parsed = contactFieldsSchema.safeParse({ name: contactName, email: goodEmail, title: null });
-  if (!parsed.success) return { contact: null, warnings: [...warnings, `Contact left out: ${parsed.error.issues[0].message}`] };
-  return { contact: parsed.data, warnings };
+  if (!parsed.success) return { contact: null, warnings: [...warnings, `Contact left out: ${parsed.error.issues[0].message} It's kept in the notes.`], emailDropped: email !== "" };
+  return { contact: parsed.data, warnings, emailDropped };
 }
 
 // A header short enough to lead a notes line: "Contact info and/or application portal (if any)"
@@ -269,7 +334,8 @@ function extraLines(headers: string[], mapping: ImportMapping, at: (c: number) =
 }
 
 // Every email address in a cell, wherever it sits ("a@x.com & b@x.com", "apply at x.com/jobs or a@x.com").
-const EMAILS = /[^\s@,;:<>()&"'/]+@[^\s@,;:<>()&"'/]+\.[^\s@,;:<>()&"'/]*[a-z0-9]/gi;
+// Each part has its longest real length, so a long cell with no address in it is read in one pass.
+const EMAILS = /[^\s@,;:<>()&"'/]{1,64}@[^\s@,;:<>()&"'/]{1,190}\.[^\s@,;:<>()&"'/]{0,62}[a-z0-9]/gi;
 export function splitEmailCell(cell: string): { email: string; rest: string | null } {
   const text = cell.trim();
   const [first, ...others] = text.match(EMAILS) ?? [];
@@ -296,8 +362,12 @@ function combinedNotes(notesCell: string, lines: string[]): { notes: string; cut
   return { notes, cut };
 }
 
+// What people type to say a cell is empty: read as empty, not as a bad website or email.
+const FILLER = /^\s*(n\/?a|none|tbd|null|[-\u2013\u2014]+)\s*$/i;
+
 // Checks every row with the same rules as the Add company form. The contact is checked like the
-// Add contact form, but only ever leaves the row with a warning.
+// Add contact form, but only ever leaves the row with a warning. A website that isn't an address
+// ("ask Sam") doesn't refuse the company either: it goes to the notes, and the warning says so.
 export function checkRows(table: Table, mapping: ImportMapping): ActionResult<CheckedRow[]> {
   const columns = [...IMPORT_FIELDS.map((f) => mapping[f]), ...(mapping.moreNotes ?? []), mapping.stage ?? null];
   const outOfRange = columns.some((c) => c !== null && c >= table.headers.length);
@@ -308,7 +378,8 @@ export function checkRows(table: Table, mapping: ImportMapping): ActionResult<Ch
     data: table.rows.map(({ row, cells }) => {
       const cell = (field: ImportField) => {
         const index = mapping[field];
-        return index === null ? "" : (cells[index] ?? "");
+        const value = index === null ? "" : (cells[index] ?? "");
+        return FILLER.test(value) && field !== "name" && field !== "notes" ? "" : value;
       };
       const errors: string[] = [];
 
@@ -317,18 +388,27 @@ export function checkRows(table: Table, mapping: ImportMapping): ActionResult<Ch
       // (if any) is the contact's, and the whole cell is kept in the notes.
       const emailCell = splitEmailCell(cell("contactEmail"));
       const emailLine = emailCell.rest && mapping.contactEmail !== null ? [`${table.headers[mapping.contactEmail] ?? "Email"}: ${emailCell.rest}`] : [];
-      const { notes, cut } = combinedNotes(cell("notes"), [...extraLines(table.headers, mapping, at), ...emailLine]);
-      const companyInput = { name: cell("name"), industry: cell("industry"), website: cell("website"), notes };
-      const unreadable = [...Object.values(companyInput), cell("contactName"), cell("contactEmail")].some((v) => v.includes(UNREADABLE));
+      const checkedContact = checkContact(cell("contactName"), emailCell.email);
+      // Whatever a cell says that its field can't hold goes to the notes, so nothing typed is lost.
+      const line = (field: ImportField) => [`${noteLabel(table.headers[mapping[field] ?? -1] ?? field)}: ${cell(field).trim()}`];
+      const website = companyFieldsSchema.shape.website.safeParse(cell("website")).success;
+      const leftOver = [
+        ...(website ? [] : line("website")),
+        ...(checkedContact.emailDropped && !emailCell.rest ? line("contactEmail") : []),
+        ...(cell("contactName").trim() && !checkedContact.contact ? line("contactName") : []),
+      ];
+      const { notes, cut } = combinedNotes(cell("notes"), [...leftOver, ...extraLines(table.headers, mapping, at), ...emailLine]);
+      const companyInput = { name: cell("name"), industry: cell("industry"), website: website ? cell("website") : "", notes };
+      const unreadable = [...Object.values(companyInput), cell("website"), cell("contactName"), cell("contactEmail")].some((v) => v.includes(UNREADABLE));
       const company = companyFieldsSchema.safeParse(companyInput);
       if (unreadable) errors.push(UNREADABLE_ROW);
       else if (!company.success) errors.push(...company.error.issues.map((i) => i.message));
 
-      const checkedContact = errors.length ? { contact: null, warnings: [] } : checkContact(cell("contactName"), emailCell.email);
-      const { contact } = checkedContact;
+      const contact = errors.length ? null : checkedContact.contact;
       const typoOf = contact?.email && company.success ? emailDomainTypo(contact.email, company.data.website) : null;
       const warnings = [
-        ...checkedContact.warnings,
+        ...(website || errors.length ? [] : ["Website left out: not a web address. It's kept in the notes."]),
+        ...(errors.length ? [] : checkedContact.warnings),
         ...(cut && errors.length === 0 ? [NOTES_CUT] : []),
         ...(typoOf ? [`Contact email's domain is close to the website, ${typoOf}, but not the same. Check it isn't a typo.`] : []),
       ];
@@ -340,7 +420,7 @@ export function checkRows(table: Table, mapping: ImportMapping): ActionResult<Ch
       const shown =
         company.success && !unreadable
           ? company.data
-          : { name: companyInput.name.trim(), industry: typed(companyInput.industry), website: typed(companyInput.website), notes: typed(companyInput.notes) };
+          : { name: companyInput.name.trim(), industry: typed(companyInput.industry), website: typed(cell("website")), notes: typed(cell("notes")) };
       return { row, company: shown, contact, errors, warnings, ...(stage && { stage }) };
     }),
   };
@@ -360,13 +440,30 @@ export function malformedReason(cells: string[], headerCount: number, name: stri
   return null;
 }
 
-// Every row that checks out but looks malformed, with its reason (rows with errors are reported as
-// errors instead).
-export function malformedRows(table: Table, checked: CheckedRow[]): { row: number; name: string; reason: string }[] {
+// Names a sheet gives its sums. "Total Energies" and "Total Wine" are companies, so only a whole
+// name, or "total" with a word for what was added up, counts.
+const SUM_ROW = /^(grand |sub ?|running |overall )?totals?( (raised|amount|ask|asked|sponsors?|companies|committed|pledged|received|paid|sponsorship|funds|funding|so far))?$|^(sum|average|avg|count)$/;
+const plainWords = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+
+// A row that is not a company: a sum, the column names again further down, or the club itself.
+// Suggested as a skip with the reason, for a person to decide.
+export function notCompanyReason(cells: string[], headers: string[], name: string, workspaceName: string): string | null {
+  const plain = plainWords(name);
+  if (SUM_ROW.test(plain)) return "This looks like a total at the foot of the sheet, so it may not be a company.";
+  const same = cells.filter((c, i) => c.trim() !== "" && plainWords(c) === plainWords(headers[i] ?? "")).length;
+  if (same >= 2) return "This row repeats the column names, so it may not be a company.";
+  if (plain !== "" && plain === plainWords(workspaceName)) return "This is your own workspace's name, so it may not be a sponsor.";
+  return null;
+}
+
+// Every row that checks out but looks malformed or isn't a company, with its reason (rows with
+// errors are reported as errors instead).
+export function malformedRows(table: Table, checked: CheckedRow[], workspaceName = ""): { row: number; name: string; reason: string }[] {
   const cellsOf = new Map(table.rows.map((r) => [r.row, r.cells]));
   return checked.flatMap((r) => {
     if (r.errors.length > 0) return [];
-    const reason = malformedReason(cellsOf.get(r.row) ?? [], table.headers.length, r.company.name);
+    const cells = cellsOf.get(r.row) ?? [];
+    const reason = malformedReason(cells, table.headers.length, r.company.name) ?? notCompanyReason(cells, table.headers, r.company.name, workspaceName);
     return reason ? [{ row: r.row, name: r.company.name, reason }] : [];
   });
 }
@@ -431,10 +528,16 @@ export type ImportPreview = {
   errors: { row: number; name: string; messages: string[] }[];
   // Rows that import with something left out (a contact without a valid email). Never blocking.
   warnings: { row: number; name: string; messages: string[] }[];
-  // Rows that look like a broken line (malformedReason): suggested as skips, for a person to decide.
+  // Rows that look like a broken line or aren't a company (malformedReason, notCompanyReason): suggested as skips, for a person to decide.
   malformed: { row: number; name: string; reason: string }[];
   // Whether the name column was only assumed (no header looked like a company name).
   nameAssumed: boolean;
+  // Where the column names were read from, and what was above them (lib/csv-header.ts). `top` is the
+  // sheet's first rows, to choose another one from.
+  headerRow: number;
+  headerUnsure: boolean;
+  above: string[];
+  top: Table["top"];
   // Set when the file wasn't UTF-8 and was read as Windows (Western) text instead.
   encodingGuess?: "windows-1252";
   groups: DuplicateGroup[];
@@ -452,6 +555,8 @@ export type ImportPreview = {
   // contacted), and how many importable rows land in each stage. Empty with no stage column.
   statuses: { key: string; label: string; count: number; stage: Stage | null }[];
   stageCounts: Partial<Record<Stage, number>>;
+  // Rows whose own status cell says Committed or Declined: Smart import doesn't hold those back.
+  settled: number[];
   // The columns nothing reads: not imported (also returned by the MCP preview).
   notImported: string[];
 };
@@ -463,22 +568,28 @@ export async function previewImport(
   text: string,
   mapping: ImportMapping | null,
   encodingGuess?: "windows-1252",
+  // The row the person said holds the column names: the columns are then guessed again from it.
+  headerRow?: number,
 ): Promise<ActionResult<ImportPreview>> {
-  const table = parseCsv(text);
+  const pickedRow = mapping ? mapping.headerRow : headerRow;
+  const table = parseCsv(text, pickedRow);
   if (!table.ok) return table;
-  const chosen = mapping ?? guessMapping(table.data.headers, table.data.rows);
+  const chosen: ImportMapping = mapping
+    ? withStageValues(table.data.rows, mapping)
+    : { ...guessMapping(table.data.headers, table.data.rows), ...(pickedRow === undefined ? {} : { headerRow: pickedRow }) };
   const checked = checkRows(table.data, chosen);
   if (!checked.ok) return checked;
 
   const valid = checked.data.filter((r) => r.errors.length === 0);
-  const { groups, saved } = await withTenant(tenant, async (tx) => ({
+  const { groups, saved, workspaceName } = await withTenant(tenant, async (tx) => ({
+    workspaceName: (await tx.workspace.findUnique({ where: { id: tenant.workspaceId }, select: { name: true } }))?.name ?? "",
     groups: await findGroups(tx, tenant.workspaceId, valid),
     saved: valid.length > 0 ? await loadSavedNames(tx, tenant.workspaceId) : [],
   }));
   // Compared after the transaction has closed: it is plain code over every saved name.
   const contained = findContained(valid, saved);
   const grouped = new Set(groups.flatMap((g) => g.rows));
-  const malformed = malformedRows(table.data, checked.data);
+  const malformed = malformedRows(table.data, checked.data, workspaceName);
   return {
     ok: true,
     data: {
@@ -489,6 +600,10 @@ export async function previewImport(
       errors: checked.data.filter((r) => r.errors.length > 0).map((r) => ({ row: r.row, name: r.company.name, messages: r.errors })),
       warnings: valid.filter((r) => r.warnings.length > 0).map((r) => ({ row: r.row, name: r.company.name, messages: r.warnings })),
       nameAssumed: mapping === null && !nameHeaderFound(table.data.headers, chosen),
+      headerRow: table.data.headerRow,
+      headerUnsure: table.data.headerUnsure,
+      above: table.data.above,
+      top: table.data.top,
       ...(encodingGuess ? { encodingGuess } : {}),
       groups,
       contained,
@@ -502,6 +617,7 @@ export async function previewImport(
         if (r.stage) counts[r.stage] = (counts[r.stage] ?? 0) + 1;
         return counts;
       }, {}),
+      settled: valid.filter((r) => r.stage === "COMMITTED" || r.stage === "DECLINED").map((r) => r.row),
       notImported: unusedColumns(table.data.headers, chosen),
     },
   };
@@ -545,13 +661,14 @@ const withNoteLine = (notes: string | null, line: string | undefined) => (line ?
 export async function runImport(
   tenant: Tenant,
   text: string,
-  mapping: ImportMapping,
+  sent: ImportMapping,
   skip: number[],
   seen: string[],
   smart?: SmartHook,
 ): Promise<ActionResult<ImportResult>> {
-  const table = parseCsv(text);
+  const table = parseCsv(text, sent.headerRow);
   if (!table.ok) return table;
+  const mapping = withStageValues(table.data.rows, sent);
   const checked = checkRows(table.data, mapping);
   if (!checked.ok) return checked;
   const valid = checked.data.filter((r) => r.errors.length === 0);
@@ -575,6 +692,7 @@ export async function runImport(
 
     const toImport = valid.filter((r) => !skipped.has(r.row));
     if (closedUnconfirmed(toImport, mapping)) return { ok: false, error: CLOSED_UNCONFIRMED };
+    await checkCompanyRoom(tx, tenant.workspaceId, toImport.length);
     const idOf = new Map(toImport.map((r) => [r.row, randomUUID()]));
     const extras = smart ? await smart(tx, toImport) : null;
     if (extras && !extras.ok) return extras;

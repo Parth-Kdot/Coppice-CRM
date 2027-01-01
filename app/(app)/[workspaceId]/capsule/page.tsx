@@ -197,6 +197,7 @@ async function CapsuleRest({ member, current, requested, recapEmpty }: { member:
       calendar={calendar}
       today={today}
       playbook={playbook ? <PlaybookView playbook={playbook} /> : null}
+      aiReads={archiveOn}
       initialStep={firstStep(view)}
     />
   );

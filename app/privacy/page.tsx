@@ -1,13 +1,13 @@
-import type { Metadata } from "next";
 import { TRUST } from "@/components/landing/copy";
 import { LegalPage, LegalSection } from "@/components/landing/legal-page";
 import { CONTACT_EMAIL, GOVERNING_STATE, MINIMUM_AGE, OPERATOR_NAME, deletionRequestHref } from "@/lib/contact";
+import { publicPageMetadata } from "@/lib/page-metadata";
 
-export const metadata: Metadata = {
-  title: "Privacy",
-  description: "What Coppice stores, where it lives, what its optional AI sends to Google and Groq, and how to have your data deleted.",
-  alternates: { canonical: "/privacy" },
-};
+export const metadata = publicPageMetadata(
+  "Privacy",
+  "What Coppice stores, where it lives, what its optional AI sends to Google and Groq, and how to have your data deleted.",
+  "/privacy",
+);
 
 // One full note is a long paragraph. Printed a sentence to a line it can be read and checked.
 // A sentence ends at a full stop that is followed by a space and a capital letter or an opening quote.
@@ -99,8 +99,8 @@ export default function PrivacyPage() {
           Google and Groq&rdquo;.
         </p>
         <p>
-          An AI assistant a member connects to Coppice is separate, with its own switch in Settings that is also off by default. Whatever
-          that assistant reads goes to the company behind it.
+          An AI agent a member connects to Coppice is separate, with its own switch in Settings that is also off by default. Whatever
+          that agent reads goes to the company behind it.
         </p>
       </LegalSection>
 
@@ -121,13 +121,28 @@ export default function PrivacyPage() {
         </p>
       </LegalSection>
 
+      <LegalSection title="Taking your data with you">
+        <p>
+          A workspace owner can download its companies, contacts and outreach log as CSV files at any time, in Settings under Export your
+          data.
+        </p>
+      </LegalSection>
+
       <LegalSection title="Deleting your data and questions">
         <p>
-          To have your account deleted, or a whole workspace you own, email{" "}
-          <a href={deletionRequestHref()}>{CONTACT_EMAIL}</a> from the Google email you sign in with. Your data is removed from
-          the live database; backups age out on their own schedule. A workspace owner can also remove a member at any time in Settings.
+          You can delete your account yourself, in Settings under Your account or at the bottom of your workspace list. Your name, email
+          address, picture, sign-ins, agent connections and Ask Coppice conversations are deleted, and you leave every workspace. What you
+          logged for a club, such as outreach entries and notes, stays with that club under the name &ldquo;Former member&rdquo;. If you
+          are the only owner of a workspace, make someone else Owner or delete the workspace first.
         </p>
-        <p>Questions about this page go to the same address.</p>
+        <p>
+          An owner can delete a whole workspace in Settings under Workspace, and can remove a member at any time. Deleted data is removed
+          from the live database; backups age out on their own schedule.
+        </p>
+        <p>
+          If you can&apos;t sign in, or your name or address is in a club&apos;s contacts and you want it removed, email{" "}
+          <a href={deletionRequestHref()}>{CONTACT_EMAIL}</a>. Questions about this page go to the same address.
+        </p>
       </LegalSection>
 
       <LegalSection title="Every detail, by feature">

@@ -833,14 +833,6 @@
   .lg-agents-bar-code {
     fill: var(--moss);
   }
-  .lg-agents-motto {
-    margin-top: 16px;
-    padding-top: 12px;
-    border-top: 1px dashed var(--rule);
-    font-family: var(--font-display);
-    font-style: italic;
-    color: var(--ink-2);
-  }
   @media (prefers-reduced-motion: no-preference) {
     .lg-agents-more[open] .lg-agents-facts {
       animation: lg-agents-open 0.25s ease-out;
@@ -931,6 +923,11 @@
   .lg-set-note {
     max-width: 66ch;
     margin-bottom: 10px;
+  }
+  .lg-set-exports {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
   }
   .lg-settings .lg-disc[data-variant="inline"] {
     margin-top: 10px;
@@ -1061,36 +1058,6 @@
     flex: 1 1 260px;
     min-width: 0;
   }
-  .lg-deleteform {
-    display: grid;
-    gap: 10px;
-    max-width: 560px;
-  }
-  .lg-deleteform > .lg-btn {
-    justify-self: start;
-  }
-  .lg-deleteform > .lg-hint:empty {
-    display: none;
-  }
-  .lg-set-danger > .lg-disc-summary,
-  .lg-set-danger > .lg-disc-summary .lg-disc-chev {
-    color: var(--rust);
-  }
-  /* Destructive: rust words and a rust edge, never a fill. */
-  .lg-btn-danger {
-    border-color: var(--rust);
-    background: transparent;
-    color: var(--rust);
-  }
-  .lg-btn-danger:hover:not(:disabled, [aria-disabled="true"]) {
-    background: var(--rust-wash);
-  }
-  .lg-btn-danger[aria-disabled="true"] {
-    border-color: var(--edge);
-    color: var(--ink-2);
-    cursor: not-allowed;
-  }
-
   /* A section's one-line summary drops under its title on a narrow screen instead of squeezing it. */
   .lg-set-more > .lg-disc[data-variant="section"] > .lg-disc-summary {
     flex-wrap: wrap;

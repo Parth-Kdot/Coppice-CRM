@@ -1,6 +1,6 @@
 import type { z } from "zod";
 import { Stage } from "@/generated/prisma/enums";
-import { dbNow, liveClaimCounts } from "@/lib/claims";
+import { dbNow, liveClaimCounts, namedClaimCounts } from "@/lib/claims";
 import { listMembers as listOwnerMembers } from "@/lib/capsule/members";
 import { aiUsage } from "@/lib/ai/run";
 import { listIndustries } from "@/lib/companies";
@@ -90,9 +90,9 @@ export async function listMembers(principal: McpPrincipal, args: z.infer<typeof 
   const page = rows.slice(0, MCP_LIST_LIMIT);
   const owner = isOwner ? await listOwnerMembers(member) : null;
   const extra = new Map((owner?.ok ? owner.data : []).map((m) => [m.userId, m]));
-  // claimsHeld counts every company still in someone's name, as Time Capsule and
-  // release_departing_claims do; a claim that ran out still counts there (its holder renews it by
-  // logging). liveClaims counts only the ones that still block everybody else.
+  // claimsHeld counts every company still in someone's name; a claim that ran out still counts there
+  // (its holder renews it by logging). liveClaims counts only the ones that still block everybody else.
+  const named = isOwner ? await namedClaimCounts(member) : new Map<string, number>();
   const liveClaims = isOwner ? await liveClaimCounts(member) : new Map<string, number>();
   const invitations = isOwner
     ? await prisma.invitation.findMany({
@@ -110,7 +110,7 @@ export async function listMembers(principal: McpPrincipal, args: z.infer<typeof 
         name: untrusted(m.user.name),
         role: roleLabel(toRole(m.role)),
         joinedAt: iso(m.createdAt),
-        ...(isOwner ? { email: untrusted(more?.email), leaving: more?.departingAt != null, leavingSince: more?.departingAt ?? null, claimsHeld: more?.claims ?? 0, liveClaims: liveClaims.get(m.userId) ?? 0 } : {}),
+        ...(isOwner ? { email: untrusted(more?.email), leaving: more?.departingAt != null, leavingSince: more?.departingAt ?? null, claimsHeld: named.get(m.userId) ?? 0, liveClaims: liveClaims.get(m.userId) ?? 0 } : {}),
       };
     }),
     ...(isOwner

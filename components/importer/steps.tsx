@@ -185,11 +185,12 @@ export function RowProblems({ errors, allFail }: { errors: ImportPreview["errors
   );
 }
 
-// Rows that import with part of their contact left out or filled in. They never block the row.
+// Rows that import with a bad email or website moved to the notes, or a contact's name filled in.
+// They never block the row.
 export function RowWarnings({ warnings }: { warnings: ImportPreview["warnings"] }) {
   if (warnings.length === 0) return null;
   return (
-    <Disclosure variant="inline" className="lg-impnote" summary={`Contact notes on ${warnings.length.toLocaleString("en-US")} ${warnings.length === 1 ? "row" : "rows"}`}>
+    <Disclosure variant="inline" className="lg-impnote" summary={`${warnings.length.toLocaleString("en-US")} ${warnings.length === 1 ? "row" : "rows"} worth a look: contacts and websites`}>
       <p className="lg-hint">These rows still import.</p>
       <ShowMore initial={20} label="rows" as="ul" listClassName="lg-rowlist">
         {warnings.map((w) => (
@@ -219,9 +220,9 @@ export function MalformedRows({
   return (
     <section className="lg-malformed" aria-labelledby="imp-malformed-h">
       <h3 id="imp-malformed-h" className="lg-h3">
-        <WarningIcon size={16} /> {rows.length === 1 ? "1 row looks malformed" : `${rows.length.toLocaleString("en-US")} rows look malformed`}
+        <WarningIcon size={16} /> {rows.length === 1 ? "1 row may not be a company" : `${rows.length.toLocaleString("en-US")} rows may not be companies`}
       </h3>
-      <p className="lg-hint">Skipped unless you choose to import. Fixing the line in your sheet and choosing the file again works too.</p>
+      <p className="lg-hint">Skipped unless you choose to import {rows.length === 1 ? "it" : "them"}.</p>
       <ShowMore initial={10} label="rows" as="ul" listClassName="lg-malformed-list">
         {rows.map((m) => (
           <li key={m.row} className="lg-malformed-row">

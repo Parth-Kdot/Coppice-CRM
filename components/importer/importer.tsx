@@ -7,6 +7,7 @@ import { DuplicateGroups, groupHeadingId } from "@/components/importer/duplicate
 import { ImportDone, type Done } from "@/components/importer/result";
 import { SampleRows } from "@/components/importer/sample";
 import { CLOSED_CONFIRM_ID, closedCheckLabel, ExtraColumns, followUpDays } from "@/components/importer/extra-columns";
+import { HEADER_ROW_ID, HeaderRow } from "@/components/importer/header-row";
 import { PasteBox } from "@/components/importer/paste-box";
 import { ColumnsGrid, ColumnsLine, Entry, MalformedRows, RowProblems, RowWarnings, swapColumn, UnusedColumns } from "@/components/importer/steps";
 import { ImportSummary } from "@/components/importer/summary";
@@ -70,6 +71,8 @@ export function CsvImporter({ workspaceId, preview, run, smart, demo = false, st
   const [gridOpen, setGridOpen] = useState(false);
   // A file whose rows are all in Coppice already shows a short "nothing new" answer; this opens the full review anyway.
   const [reviewAnyway, setReviewAnyway] = useState(false);
+  // The person went to look at the rows Smart import holds back.
+  const [heldSeen, setHeldSeen] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [pending, startTransition] = useTransition();
   const id = useId();
@@ -127,14 +130,15 @@ export function CsvImporter({ workspaceId, preview, run, smart, demo = false, st
 
   // Asks the server for a preview, with the guessed columns (mapping null) or the chosen ones. With
   // `carry`, groups that didn't change keep their choices and their Confirm.
-  const review = (chosen: File, mapping: ImportMapping | null, carry: boolean) => {
+  // `headerRow`: the row the person said holds the column names, with the columns guessed again from it.
+  const review = (chosen: File, mapping: ImportMapping | null, carry: boolean, headerRow?: number) => {
     const at = gens.current();
     startTransition(async () => {
       setPreviewError(null);
       setImportError(null);
       let res: ActionResult<ImportPreview>;
       try {
-        res = await preview(null, send(chosen, mapping ? { mapping: JSON.stringify(mapping) } : {}));
+        res = await preview(null, send(chosen, mapping ? { mapping: JSON.stringify(mapping) } : headerRow ? { headerRow: String(headerRow) } : {}));
       } catch {
         if (at === gens.current()) setPreviewError({ text: UNREACHABLE, retry: true });
         return;
@@ -163,6 +167,7 @@ export function CsvImporter({ workspaceId, preview, run, smart, demo = false, st
 
   const smartState = useSmartImport({
     actions: guardedSmart,
+    settled: new Set(view?.settled ?? []),
     // Nothing for a file that is no longer chosen, which also stops a reading in progress.
     send: (fields) => (file && file === fileNow.current ? send(file, fields) : null),
     applyMapping: (mapping) => {
@@ -219,6 +224,7 @@ export function CsvImporter({ workspaceId, preview, run, smart, demo = false, st
     setCurrent(null);
     setGridOpen(false);
     setReviewAnyway(false);
+    setHeldSeen(false);
     review(chosen, null, false);
   };
 
@@ -260,23 +266,49 @@ export function CsvImporter({ workspaceId, preview, run, smart, demo = false, st
     }
   };
 
+  // The "Which row has your column names?" list, when the import waits for it.
+  const showHeaderRow = () => {
+    const box = document.getElementById(HEADER_ROW_ID);
+    box?.scrollIntoView({ block: "center", behavior: prefersReducedMotion() ? "auto" : "smooth" });
+    box?.querySelector<HTMLElement>("button")?.focus({ preventScroll: true });
+  };
+  const showHeld = (row: number) => {
+    setHeldSeen(true);
+    const group = groups.find((g) => g.rows.some((r) => r.row === row));
+    if (group) return jumpTo(group.key);
+    const card = document.getElementById(`smart-row-${row}`);
+    card?.scrollIntoView({ block: "center", behavior: prefersReducedMotion() ? "auto" : "smooth" });
+    card?.parentElement?.parentElement?.querySelector<HTMLElement>("input:checked")?.focus({ preventScroll: true });
+  };
+
   const jumpTo = (key: string) => {
     if (confirmed.has(key)) setConfirmed((now) => new Set([...now].filter((k) => k !== key)));
     setCurrent(key);
     focusSoon(`#${CSS.escape(groupHeadingId(id, key))}`);
   };
 
+  // The rows skipped for the reasons the page shows, so the summary and the result say the same.
+  const inGroup = (row: number) => groups.some((g) => g.rows.some((r) => r.row === row));
+  const held = [...smartState.heldBack].filter((row) => smartReady && skips.has(row)).sort((a, b) => a - b);
+  const skipsAreDuplicates = skips.size > 0 && [...skips].every((row) => inGroup(row) && !held.includes(row));
+  const skipReason = (row: number): string | undefined => {
+    if (doNotContact.has(row)) return "the sheet says not to contact them";
+    if (held.includes(row)) return "the sheet says they declined";
+    const odd = view?.malformed.find((m) => m.row === row);
+    if (odd) return odd.reason;
+    return inGroup(row) ? "possible duplicate" : undefined;
+  };
+
   const importNow = (chosen: File, shown: ImportPreview) => {
     const at = gens.current();
     // Said the same way as the summary bar: "1 skipped as duplicates" there is "Skipped as duplicates 1" after.
-    const skipsAreDuplicates = skips.size > 0 && [...skips].every((row) => groups.some((g) => g.rows.some((r) => r.row === row)));
     startTransition(async () => {
       setImportError(null);
       const fields = { mapping: JSON.stringify({ ...shown.mapping, followUpDays: followUpDays(shown.mapping) }), skip: JSON.stringify([...skips]), seen: JSON.stringify(shown.seen) };
       const nameOf = new Map(shown.names.map((n) => [n.row, n.name]));
       const names = {
         imported: shown.names.filter((n) => !skips.has(n.row)),
-        skipped: [...skips].sort((a, b) => a - b).map((row) => ({ row, name: nameOf.get(row) ?? `Row ${row}` })),
+        skipped: [...skips].sort((a, b) => a - b).map((row) => ({ row, name: nameOf.get(row) ?? `Row ${row}`, reason: skipReason(row) })),
         failed: shown.errors.map((e) => ({ row: e.row, name: e.name, reason: e.messages.join(" ") })),
       };
       let res: ActionResult<ImportResult>;
@@ -303,6 +335,8 @@ export function CsvImporter({ workspaceId, preview, run, smart, demo = false, st
         stages: res.data.stages,
         followUpDays: followUpDays(shown.mapping),
         skippedAsDuplicates: skipsAreDuplicates,
+        headerRow: shown.headerRow,
+        notes: shown.warnings.filter((w) => !skips.has(w.row)).map((w) => ({ row: w.row, name: w.name, reason: w.messages.join(" ") })),
         sample: chosen === sampleFile,
       });
       gens.next();
@@ -477,12 +511,15 @@ export function CsvImporter({ workspaceId, preview, run, smart, demo = false, st
       <ImportSummary
         importing={importing}
         skipping={skips.size}
-        skippingDuplicates={skips.size > 0 && [...skips].every((row) => groups.some((g) => g.rows.some((r) => r.row === row)))}
+        skippingDuplicates={skipsAreDuplicates}
         toReview={open.length}
         undecidedSkips={undecidedSkips}
         errored={view.errors.length}
         zeroReason={zeroReason}
         checks={[
+          ...(view.headerUnsure
+            ? [{ key: "header", label: "Choose the row that has your column names.", done: false, required: true, go: showHeaderRow, goLabel: "Choose" }]
+            : []),
           ...((view.stageCounts.COMMITTED ?? 0) + (view.stageCounts.DECLINED ?? 0) > 0
             ? [
                 {
@@ -491,7 +528,19 @@ export function CsvImporter({ workspaceId, preview, run, smart, demo = false, st
                   done: Boolean(view.mapping.closedConfirmed),
                   required: true,
                   go: showConfirm,
-                  goLabel: "Confirm",
+                  goLabel: "Go to the tick box",
+                },
+              ]
+            : []),
+          ...(held.length > 0
+            ? [
+                {
+                  key: "held",
+                  label: `${formatCount(held.length)} ${held.length === 1 ? "row is" : "rows are"} held back because the sheet says they declined or not to contact them.`,
+                  done: heldSeen,
+                  required: false,
+                  go: () => showHeld(held[0]),
+                  goLabel: "Review",
                 },
               ]
             : []),
@@ -511,7 +560,7 @@ export function CsvImporter({ workspaceId, preview, run, smart, demo = false, st
               ]
             : []),
         ]}
-        onHold={showConfirm}
+        onHold={view.headerUnsure ? showHeaderRow : showConfirm}
         onJump={open.length > 0 ? () => jumpTo(open.find((g) => g.key === current)?.key ?? open[0].key) : null}
         onImport={() => importNow(file, view)}
         disabled={busy || importing <= 0}
@@ -552,7 +601,8 @@ export function CsvImporter({ workspaceId, preview, run, smart, demo = false, st
           <ErrorLine>{pickError}</ErrorLine>
         </Entry>
 
-        <Entry n={2} done={!gridOpen && !previewError} title="Columns">
+        <Entry n={2} done={!gridOpen && !previewError && !view.headerUnsure} title="Columns">
+          <HeaderRow view={view} disabled={busy} onPick={(row) => !busy && review(file, null, false, row)} />
           <p className="lg-colsrow">
             <ColumnsLine view={view} />{" "}
             <button

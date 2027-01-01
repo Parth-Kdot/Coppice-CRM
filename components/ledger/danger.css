@@ -1,0 +1,36 @@
+/* Forms that delete something for good: a workspace, or your account. */
+
+@layer components {
+  .lg-deletewhy {
+    max-width: 560px;
+  }
+  .lg-deleteform {
+    display: grid;
+    gap: 10px;
+    max-width: 560px;
+  }
+  .lg-deleteform > .lg-btn {
+    justify-self: start;
+  }
+  .lg-deleteform > .lg-hint:empty {
+    display: none;
+  }
+  .lg-set-danger > .lg-disc-summary,
+  .lg-set-danger > .lg-disc-summary .lg-disc-chev {
+    color: var(--rust);
+  }
+  /* Destructive: rust words and a rust edge, never a fill. */
+  .lg-btn-danger {
+    border-color: var(--rust);
+    background: transparent;
+    color: var(--rust);
+  }
+  .lg-btn-danger:hover:not(:disabled, [aria-disabled="true"]) {
+    background: var(--rust-wash);
+  }
+  .lg-btn-danger[aria-disabled="true"] {
+    border-color: var(--edge);
+    color: var(--ink-2);
+    cursor: not-allowed;
+  }
+}

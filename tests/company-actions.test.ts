@@ -147,6 +147,15 @@ describe("every company action refuses outsiders", () => {
 describe("createCompany", () => {
   const create = (fields: Record<string, string>) => createCompany(null, form({ workspaceId: "a", ...fields }));
 
+  it("names every wrong box at once", async () => {
+    const both = await asUser("officerA", () => create({ name: "", website: "not a website", contactEmail: "nope" }));
+    if (both.ok) throw new Error("saved");
+    expect(both.errors).toHaveLength(3);
+    expect(both.error).toBe(both.errors![0]);
+    const one = await asUser("officerA", () => create({ name: "New Co", contactEmail: "nope" }));
+    expect(one).toEqual({ ok: false, error: "Enter a valid email address." });
+  });
+
   it("saves the company and opens its page", async () => {
     await expect(asUser("officerA", () => create({ name: "  Acme  ", website: "acme.com", industry: "", notes: "" }))).rejects.toEqual(toNewCompany);
     expect(await withTenant(A, (tx) => tx.company.findFirst({ select: { name: true, website: true, industry: true, notes: true } }))).toEqual({
@@ -613,5 +622,16 @@ describe("restorePreviousVersion", () => {
     const { id, versionId } = await setup();
     expect(await asUser("ownerA", () => restorePreviousVersion(null, restoreForm(id, versionId, "not a digest")))).toEqual({ ok: false, error: "Reload the page and try again." });
     expect((await row(id))?.notes).toBe("second");
+  });
+});
+
+describe("logging outreach after the claim went to someone else", () => {
+  it("is refused, and the pages that showed the old claim are redrawn", async () => {
+    const id = await make(A, "Acme");
+    await claims.claimCompany({ userId: "officerA", workspaceId: "a" }, id);
+    revalidatePath.mockClear();
+    const entry = form({ workspaceId: "a", companyId: id, channel: "EMAIL", note: "Called", followUpOn: addDays(await claims.dbToday(), 7) });
+    expect(await asUser("ownerA", () => logOutreach(null, entry))).toMatchObject({ ok: false, error: expect.stringContaining("has claimed this company") });
+    expect(revalidatePath.mock.calls.map(([path]) => path)).toEqual(expect.arrayContaining([companyPage(id), "/a", "/a/board"]));
   });
 });

@@ -112,14 +112,17 @@ export function CompanyForm(props: Props) {
 
   const set = (field: keyof CompanyValues) => (value: string) => {
     setValues((v) => ({ ...v, [field]: value }));
-    if (shownError?.field === field) setHidden(state);
+    clear(field);
   };
-  // The server's refusal, shown under its box until that box is changed (hidden then, until the
+  // The server's refusals, each under its own box until that box is changed (hidden then, until the
   // next save brings a new answer).
-  const [hidden, setHidden] = useState<typeof state>(null);
-  const refusal = state && !state.ok && hidden !== state ? state.error : null;
-  const shownError = refusal ? { field: fieldOf(refusal), text: refusal } : null;
-  const errorFor = (field: ErrorField) => (shownError?.field === field ? shownError.text : null);
+  const [hidden, setHidden] = useState<{ state: typeof state; fields: string[] }>({ state: null, fields: [] });
+  const clear = (field: string) => setHidden((h) => ({ state, fields: [...(h.state === state ? h.fields : []), field] }));
+  const refusals = (state && !state.ok ? (state.errors ?? [state.error]) : [])
+    .map((text) => ({ field: fieldOf(text), text }))
+    .filter((e) => hidden.state !== state || e.field === null || !hidden.fields.includes(e.field));
+  const elsewhere = refusals.filter((e) => e.field === null);
+  const errorFor = (field: ErrorField) => refusals.find((e) => e.field === field)?.text ?? null;
   const invalid = (field: ErrorField) =>
     errorFor(field) ? { "aria-invalid": true as const, "aria-describedby": `${id}-${field}-err` } : {};
   const asking = result?.status === "possible-duplicates" && checked === matchKey(values);
@@ -204,7 +207,7 @@ export function CompanyForm(props: Props) {
               value={contact.email}
               onChange={(e) => {
                 setContact((c) => ({ ...c, email: e.target.value }));
-                if (shownError?.field === "contactEmail") setHidden(state);
+                clear("contactEmail");
               }}
               {...invalid("contactEmail")}
             />
@@ -313,7 +316,7 @@ export function CompanyForm(props: Props) {
           </span>
         )}
       </div>
-      {shownError && !shownError.field && <ErrorLine>{shownError.text}</ErrorLine>}
+      {elsewhere.length > 0 && <ErrorLine>{elsewhere.map((e) => e.text).join(" ")}</ErrorLine>}
     </form>
   );
 }

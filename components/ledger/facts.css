@@ -47,9 +47,6 @@
     margin-top: 10px;
     color: var(--ink-2);
   }
-  .lg-uploadwait {
-    margin-top: 10px;
-  }
 
   /* ---------- Fact sheet: every fact with its quote at a glance, grouped by page ----------
      A dashed ring marks a fact waiting for a check; verifying stamps a check into it (the row's

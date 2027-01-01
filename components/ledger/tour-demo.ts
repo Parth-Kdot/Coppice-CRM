@@ -399,7 +399,7 @@ export async function runDemo({ step, anchor, from, signal, reduced, live }: Dem
         undo.push(() => hot(row, false));
         const level = mark.getAttribute("data-level");
         const words = (mark.getAttribute("title") ?? mark.textContent ?? "").replace(/\s+/g, " ").trim();
-        hand.say(level === "today" ? "Due today" : level === "upcoming" ? words : words ? `${words}: first in line` : null);
+        hand.say(level === "today" ? "Due today" : level === "upcoming" ? words : words ? (row === rows[0] ? `${words}: first in line` : words) : null);
         await wait(1000, signal);
         hot(row, false);
       }
@@ -465,7 +465,7 @@ export async function runDemo({ step, anchor, from, signal, reduced, live }: Dem
           hot(hit, true);
           undo.push(() => hot(hit, false));
           await hand.glide(hit, signal);
-          hand.say("Enter opens it");
+          hand.say(phone ? "Tap it to open it" : "Enter opens it");
         }
         await wait(2000, signal);
       }
@@ -840,8 +840,9 @@ export async function runDemo({ step, anchor, from, signal, reduced, live }: Dem
     await wait(1100, signal);
     hand.say(null);
     await hand.tap(signal);
-    card?.setAttribute("data-away", "");
-    undo.push(() => card?.removeAttribute("data-away"));
+    // On the form's page the card folds to its Stop button, out of the form's way.
+    card?.setAttribute("data-stoponly", "");
+    undo.push(() => card?.removeAttribute("data-stoponly"));
     undo.push(() => {
       if (/\/companies\/new$/.test(window.location.pathname)) window.history.back();
     });

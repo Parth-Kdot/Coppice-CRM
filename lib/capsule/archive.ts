@@ -57,12 +57,15 @@ export type Candidate = { id: string; kind: "outreach" | "company"; companyId: s
 const matches = (c: Pick<Candidate, "text" | "companyName">, terms: readonly string[]) =>
   terms.filter((t) => holdsWord(c.text, t) || holdsWord(c.companyName, t)).length;
 
-// Most terms matched first, then newest, then id so ties are always the same.
+// Most terms matched first, then the note holding the rarest of them ("LinkedIn" says more than
+// "prefers" when a dozen notes say "prefers"), then newest, then id so ties are always the same.
 export function rankCandidates(candidates: readonly Candidate[], terms: readonly string[]): Candidate[] {
+  const holds = (c: Candidate, term: string) => matches(c, [term]) > 0;
+  const common = new Map(terms.map((t) => [t, candidates.filter((c) => holds(c, t)).length]));
   return candidates
-    .map((c) => ({ c, hits: matches(c, terms) }))
+    .map((c) => ({ c, hits: matches(c, terms), rarest: Math.min(...terms.filter((t) => holds(c, t)).map((t) => common.get(t) ?? 0)) }))
     .filter((x) => x.hits > 0)
-    .sort((a, b) => b.hits - a.hits || b.c.at.getTime() - a.c.at.getTime() || a.c.id.localeCompare(b.c.id))
+    .sort((a, b) => b.hits - a.hits || a.rarest - b.rarest || b.c.at.getTime() - a.c.at.getTime() || a.c.id.localeCompare(b.c.id))
     .map((x) => x.c);
 }
 

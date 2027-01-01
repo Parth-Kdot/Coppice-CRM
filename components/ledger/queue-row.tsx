@@ -1,8 +1,7 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { createContext, useActionState, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, useActionState, useCallback, useContext, useEffect, useMemo, useOptimistic, useRef, useState, type ReactNode } from "react";
 import { claimCompany, logOutreach } from "@/app/(app)/[workspaceId]/companies/actions";
 import { loadFreshLeads, type FreshRow } from "@/app/(app)/[workspaceId]/queue-actions";
 import type { ActionResult } from "@/lib/validation";
@@ -10,7 +9,9 @@ import { ClaimChip, type ClaimView } from "./claim-chip";
 import { Disclosure } from "./disclosure";
 import { DuplicateTag } from "./duplicate-tag";
 import { focusSoon } from "./focus";
+import { HoverLink } from "./hover-link";
 import { ChevronRightIcon, WarningIcon } from "./icons";
+import { readKeptNote } from "./kept-note";
 import { LogOutreachForm } from "./log-form";
 import { completeStamp, removeAway, restore, sendTo } from "./motion-kit";
 import { isLongOverdue, OverdueMark } from "./overdue";
@@ -146,7 +147,7 @@ export function QueueRow({
   variant: RowVariant;
   windowDays?: number;
   // A fresh lead's list takes the row away once it is claimed (it is under Yours then).
-  onClaimed?: (id: string, li: HTMLLIElement | null) => void;
+  onClaimed?: (id: string, li: HTMLLIElement | null, keyboard: boolean) => void;
 }) {
   const notify = useNotify();
   const router = useRouter();
@@ -157,14 +158,20 @@ export function QueueRow({
   // The claim runs through the real action. What happens next is decided when it returns (not in
   // an effect), because a successful claim moves the row from "Up for grabs" to "Yours" and this
   // component is gone by the time an effect would run.
+  // The row is drawn as yours at once (`claiming`); nothing can be logged on it until the server has
+  // said yes, and a no puts the row back with the reason under it.
+  const [claiming, showClaiming] = useOptimistic(false);
   const [state, formAction, pending] = useActionState(async (prev: ActionResult | null, data: FormData) => {
+    // Read before the pressed button leaves the page.
+    const keyboard = !!document.activeElement?.matches(":focus-visible");
+    showClaiming(true);
     const result = await claimCompany(prev, data);
     if (result.ok) {
       refusals.settle();
       refusals.set(row.id, null);
       notify(`Claimed ${row.name}.`);
       // A fresh lead leaves its list for Yours, and its list moves focus there.
-      if (onClaimed) onClaimed(row.id, rowEl.current);
+      if (onClaimed) onClaimed(row.id, rowEl.current, keyboard);
       // The "Log outreach" link in the same slot, in the Yours group once the page refreshes.
       // The row that draws it takes focus (effect below).
       else refusals.wantFocus(row.id);
@@ -178,7 +185,8 @@ export function QueueRow({
 
   const refused = refusals.get(row.id);
   const claimedHere = state?.ok === true;
-  const mine = variant === "yours" || claimedHere || row.claim.state === "mine";
+  const confirmed = variant === "yours" || claimedHere || row.claim.state === "mine";
+  const mine = confirmed || claiming;
   const until = row.claim.until;
   const logLink = useRef<HTMLButtonElement>(null);
   const rowEl = useRef<HTMLLIElement>(null);
@@ -212,7 +220,7 @@ export function QueueRow({
   const { takeFocus, wantFocus } = refusals;
   useEffect(() => {
     const link = logLink.current;
-    if (!mine || !link || !takeFocus(row.id)) return;
+    if (!confirmed || !link || !takeFocus(row.id)) return;
     // The claim is done: the new button is stamped wherever focus is.
     void completeStamp(link);
     const active = document.activeElement;
@@ -224,10 +232,21 @@ export function QueueRow({
     return () => {
       if (!link.isConnected && (!document.activeElement || document.activeElement === document.body)) wantFocus(row.id);
     };
-  }, [mine, row.id, takeFocus, wantFocus]);
+  }, [confirmed, row.id, takeFocus, wantFocus]);
+
+  // The Claim button the person pressed is gone: focus waits on the button that took its place.
+  useEffect(() => {
+    if (claiming && (!document.activeElement || document.activeElement === document.body)) logLink.current?.focus({ preventScroll: true });
+  }, [claiming]);
+
+  // Refused because someone else holds it now: the row is about to move to their group, and the
+  // reason goes with it. The note typed here waits on the company's page.
+  const lost = (error: string) => refusals.set(row.id, readKeptNote(row.id) ? `${error} Your note is kept on the company's page.` : error);
 
   let action: ReactNode;
-  if (mine && canLogHere) {
+  if (claiming && variant === "fresh") {
+    action = <ClaimChip claim={{ state: "mine", holderName: null, until: null }} companyName={row.name} />;
+  } else if (mine && canLogHere) {
     action = (
       <button
         ref={logLink}
@@ -237,8 +256,10 @@ export function QueueRow({
         data-tour="queue-log"
         aria-expanded={logging}
         aria-controls={panelId}
+        aria-disabled={!confirmed || undefined}
         title={until && !claimedHere ? `Yours until ${until}` : undefined}
         onClick={() => {
+          if (!confirmed) return;
           const open = !logging;
           setLogging(open);
           if (open) focusSoon(`#${panelId} input[name="channel"]:checked`);
@@ -255,14 +276,14 @@ export function QueueRow({
     );
   } else if (mine) {
     action = (
-      <Link href={`${href}#log-outreach`} className="lg-btn lg-btn-sm lg-qlog" data-log-for={row.id} title={until && !claimedHere ? `Yours until ${until}` : undefined}>
+      <HoverLink href={`${href}#log-outreach`} className="lg-btn lg-btn-sm lg-qlog" data-log-for={row.id} title={until && !claimedHere ? `Yours until ${until}` : undefined}>
         Log outreach
         <span className="lg-sr">
           {" "}
           for {row.name}
           {until && !claimedHere ? `, yours until ${until}` : ""}
         </span>
-      </Link>
+      </HoverLink>
     );
   } else if (row.claim.state === "theirs") {
     action = <ClaimChip claim={row.claim} companyName={row.name} />;
@@ -297,7 +318,7 @@ export function QueueRow({
           <span className="lg-qtime">{row.days !== null && row.dueOn !== null && <OverdueMark days={row.days} dueOn={row.dueOn} short />}</span>
         )}
         <span className="lg-qn">
-          <Link ref={companyLink} href={href} className="lg-qopen" title={row.name}>
+          <HoverLink ref={companyLink} href={href} className="lg-qopen" title={row.name}>
             {row.name}
             {/* Narrow screens: the latest note, one line under the name. The note column below
                 says it to screen readers, so this copy is hidden from them. */}
@@ -306,7 +327,7 @@ export function QueueRow({
                 &ldquo;{row.note}&rdquo;
               </span>
             )}
-          </Link>
+          </HoverLink>
           {row.duplicate && <DuplicateTag workspaceId={workspaceId} />}
           {variant === "fresh" && (row.industry || row.noteLine) && (
             <span className="lg-qind lg-trunc" title={[row.industry, row.noteLine].filter(Boolean).join(" · ")}>
@@ -322,7 +343,7 @@ export function QueueRow({
         <span className="lg-qact">{action}</span>
       </div>
 
-      {mine && logging && refusals.today && (
+      {confirmed && logging && refusals.today && (
         <div
           id={panelId}
           className="lg-qlogpanel"
@@ -337,17 +358,7 @@ export function QueueRow({
             focusSoon(() => logLink.current);
           }}
         >
-          <LogOutreachForm workspaceId={workspaceId} companyId={row.id} action={logOutreach} today={refusals.today} compact onLogged={leave} />
-          <button
-            type="button"
-            className="lg-btn lg-btn-quiet lg-btn-sm lg-qlog-close"
-            onClick={() => {
-              setLogging(false);
-              focusSoon(() => logLink.current);
-            }}
-          >
-            Close
-          </button>
+          <LogOutreachForm workspaceId={workspaceId} companyId={row.id} action={logOutreach} today={refusals.today} compact onLogged={leave} onLost={lost} />
         </div>
       )}
 
@@ -403,11 +414,10 @@ export function FreshLeads({ workspaceId, count, defaultOpen = false, windowDays
   // A lead claimed here is yours now: it flies up toward Yours (where the queue lists it, the
   // latest claim first) and leaves this list. Focus goes to its line under Yours once the fresh
   // queue draws it, else stays on this list's button.
-  const claimed = useCallback((id: string, li: HTMLLIElement | null) => {
+  const claimed = useCallback((id: string, li: HTMLLIElement | null, keyboard: boolean) => {
     setTaken((current) => ({ count: current.count, ids: new Set(current.ids).add(id) }));
     // A keyboard user follows the lead up to Yours; someone clicking down the list keeps their place
     // (focus still moves, but the page doesn't scroll away from the rows they were working through).
-    const keyboard = !!document.activeElement?.matches(":focus-visible");
     const target = document.querySelector('#yours') ?? document.querySelector('#main h1');
     void sendTo(li, target, { focus: button.current }).then(() => {
       setRows((current) => current?.filter((r) => r.id !== id) ?? current);
@@ -526,9 +536,9 @@ export function FreshLeads({ workspaceId, count, defaultOpen = false, windowDays
         {rows !== null && !more && rows.length >= 100 && shownCount > rows.length && (
           <p className="lg-morelink lg-muted">
             Showing {rows.length} of {shownCount.toLocaleString("en-US")}.{" "}
-            <Link href={`/${workspaceId}/board`} className="lg-link">
+            <HoverLink href={`/${workspaceId}/board`} className="lg-link">
               See them all on the board
-            </Link>
+            </HoverLink>
           </p>
         )}
       </div>

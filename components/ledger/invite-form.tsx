@@ -12,6 +12,7 @@ import { CopyLabel, useCopied } from "@/components/ledger/copy-field";
 import { roleLabel } from "@/lib/roles";
 import type { ActionResult } from "@/lib/validation";
 import "./company.css";
+import "./danger.css";
 import "./pages.css";
 import "./settings.css";
 
@@ -249,14 +250,14 @@ export function MemberList({
       if (isOwner) {
         items.push({
           key: "officer",
-          label: "Make me an Officer",
+          label: "Make me an officer",
           hint: onlyOwner ? undefined : "You keep your claims; another owner stays in charge.",
           disabled: onlyOwner,
           disabledReason: onlyOwnerMessage,
           action: actions.changeRole,
           fields: { ...fields, role: "member" },
-          confirmMessage: "Make yourself an Officer? You can't invite people or change settings afterwards.",
-          successMessage: "You are now an Officer.",
+          confirmMessage: "Make yourself an officer? You can't invite people or change settings afterwards.",
+          successMessage: "You are now an officer.",
         });
       }
       items.push({
@@ -279,15 +280,16 @@ export function MemberList({
             label: "Make an officer",
             action: actions.changeRole,
             fields: { ...fields, role: "member" },
-            successMessage: `${m.name} is now an Officer.`,
+            confirmMessage: `Make ${first} an officer? They keep their claims, but can no longer invite people or change settings.`,
+            successMessage: `${m.name} is now an officer.`,
           }
         : {
             key: "owner",
             label: "Make an owner",
             action: actions.changeRole,
             fields: { ...fields, role: "owner" },
-            confirmMessage: `Make ${first} an Owner? Owners can invite and remove people and change AI settings.`,
-            successMessage: `${m.name} is now an Owner.`,
+            confirmMessage: `Make ${first} an owner? Owners can invite and remove people and change AI settings.`,
+            successMessage: `${m.name} is now an owner.`,
           },
       {
         key: "remove",

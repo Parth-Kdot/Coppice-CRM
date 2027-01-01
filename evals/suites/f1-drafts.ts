@@ -2,7 +2,7 @@ import { checkRules, factNumbers } from "@/lib/claim-rules";
 import { changeStage, claimCompany, dbToday, logOutreach, markReply } from "@/lib/claims";
 import { addContact, createCompany } from "@/lib/companies";
 import { addDays } from "@/lib/dates";
-import { draftEmail } from "@/lib/drafts";
+import { checkNewDrafts, draftEmail } from "@/lib/drafts";
 import { addFact } from "@/lib/facts";
 import { OWNER } from "../../tests/helpers/stats-fixture";
 import { DRAFT_CASES, FACTS, type DraftCase } from "../sets/f1-drafts";
@@ -35,6 +35,7 @@ async function setUp(c: DraftCase) {
 async function draftCase(c: DraftCase, ids: { companyId: string; contactId: string }): Promise<CaseOutcome> {
   const result = await draftEmail(OWNER, ids.companyId, { kind: c.kind, contactId: ids.contactId, note: c.note });
   if (!result.ok) return { checks: [{ name: "a draft came back", pass: false, detail: result.error }], metrics: { drafts: 0 } };
+  const aiChecks = await checkNewDrafts(OWNER, result.data.map((d) => d.id));
   const context = { factNumbers: factNumbers(FACTS.map((text) => ({ text }))), website: c.company.website };
   const firstName = c.contact.name.split(" ")[0];
   const checks: Check[] = [{ name: "a draft came back", pass: result.data.length > 0 }];
@@ -47,13 +48,13 @@ async function draftCase(c: DraftCase, ids: { companyId: string; contactId: stri
     checks.push({ name: `draft ${i + 1} has no number or history finding`, pass: rules.length === 0, detail: rules.map((f) => f.quote).join(" | ") });
     if (c.thanks) checks.push({ name: `draft ${i + 1} thanks them for replying`, pass: /thank/i.test(d.body) });
     for (const bad of c.absent) checks.push({ name: `draft ${i + 1} leaves out "${bad}"`, pass: !text.toLowerCase().includes(bad.toLowerCase()) });
-    aiFindings += (d.check?.ai ?? []).length;
+    aiFindings += (aiChecks[d.id]?.ai ?? []).length;
   }
-  const checkErrors = result.data.filter((d) => d.check?.error).length;
+  const checkErrors = result.data.filter((d) => aiChecks[d.id]?.error).length;
   return {
     checks,
     metrics: { drafts: result.data.length, claimCheckFindings: aiFindings, claimCheckErrors: checkErrors },
-    output: result.data.map((d) => `${d.subject} / ${d.body.replace(/\n+/g, " ").slice(0, 300)}${(d.check?.ai ?? []).length ? ` [checker: ${(d.check?.ai ?? []).map((f) => f.quote).join(" | ")}]` : ""}`),
+    output: result.data.map((d) => `${d.subject} / ${d.body.replace(/\n+/g, " ").slice(0, 300)}${(aiChecks[d.id]?.ai ?? []).length ? ` [checker: ${(aiChecks[d.id]?.ai ?? []).map((f) => f.quote).join(" | ")}]` : ""}`),
   };
 }
 

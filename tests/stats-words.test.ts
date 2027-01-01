@@ -28,9 +28,9 @@ describe("plain words for the stats page", () => {
 
   it("only says clearly past 95% either way, and calls the middle too close", () => {
     expect([0.999, 0.9, 0.5, 0.1, 0.001].map(leanOf)).toEqual(["clearly-ahead", "likely-ahead", "too-close", "likely-behind", "clearly-behind"]);
-    expect(vsOthersWords(0.996)).toBe("Clearly gets more replies than your other templates");
+    expect(vsOthersWords(0.996)).toBe("Clearly gets more replies than your other templates combined");
     expect(vsOthersWords(0.5)).toBe("Too close to call against your other templates");
-    expect(vsOthersWords(0.01)).toBe("Clearly gets fewer replies than your other templates");
+    expect(vsOthersWords(0.01)).toBe("Clearly gets fewer replies than your other templates combined");
   });
 
   it("names the leader of a pair, whichever way the chance points", () => {

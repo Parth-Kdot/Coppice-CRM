@@ -75,7 +75,7 @@ describe("DraftLetters", () => {
     // The wait line sits in the slot above the cards, never inside a hidden card, so screen
     // readers still hear it.
     expect(html).toMatch(
-      /^<div class="lg-letters-slot"><div class="lg-quill-wait" role="status">.*Writing two drafts/,
+      /^<div class="lg-letters-slot"><div class="lg-aiwait"><div class="lg-quill-wait" role="status">.*Writing two drafts/,
     );
     expect(html).not.toMatch(
       /aria-hidden="true"[^>]*>[^<]*<div class="lg-quill-wait"/,
@@ -86,7 +86,7 @@ describe("DraftLetters", () => {
   it("keeps earlier letters readable and usable while new ones are written, the wait line in its slot", () => {
     const html = render(true, [draft(1), draft(2)]);
     expect(html).toMatch(
-      /^<div class="lg-letters-slot"><div class="lg-quill-wait" role="status">/,
+      /^<div class="lg-letters-slot"><div class="lg-aiwait"><div class="lg-quill-wait" role="status">/,
     );
     expect(count(html, /<article class="lg-letter"/g)).toBe(2);
     expect(html).toContain("Angle 1");

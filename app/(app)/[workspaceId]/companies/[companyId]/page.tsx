@@ -6,18 +6,21 @@ import { BriefPanel } from "@/components/brief-panel";
 import { ClaimPanel } from "@/components/claim-panel";
 import { CompanyForm } from "@/components/company-form";
 import { DraftPanel } from "@/components/draft-panel";
-import { MoveToButton, StageMover } from "@/components/stage-form";
+import { MoveToButton, ReopenButton, StageMover } from "@/components/stage-form";
 import { Block } from "@/components/ledger/company/block";
 import { ArchivedContacts, ContactsBlock } from "@/components/ledger/company/contacts";
 import { HistoryBlock, OutreachBlock } from "@/components/ledger/company/entries";
 import { DraftJump } from "@/components/ledger/company/draft-jump";
+import { FollowUpDate } from "@/components/ledger/company/follow-up";
+import { Freshness } from "@/components/ledger/freshness";
+import { renderedAt } from "@/lib/rendered-at";
 import { CompanyHeader } from "@/components/ledger/company/header";
 import { LogHashFocus } from "@/components/ledger/company/log-hash-focus";
 import { PreviousVersions } from "@/components/ledger/company/previous-versions";
 import { AiOffNotice } from "@/components/ledger/ai-off-notice";
-import { ChevronLeftIcon, HourglassIcon, ReleaseIcon } from "@/components/ledger/icons";
+import { ChevronLeftIcon, ReleaseIcon } from "@/components/ledger/icons";
+import { KeptNote } from "@/components/ledger/kept-note";
 import { LogOutreachForm } from "@/components/ledger/log-form";
-import { isLongOverdue, OverdueMark } from "@/components/ledger/overdue";
 import { RouteMap } from "@/components/ledger/route-map";
 import { BackToList } from "@/components/ledger/shell";
 import { isDemoWorkspace } from "@/lib/demo/create";
@@ -28,7 +31,7 @@ import { factNumbers, ruleSupport } from "@/lib/claim-rules";
 import { claimSupport } from "@/lib/claim-support";
 import { claimView, dbNow, dbToday } from "@/lib/claims";
 import { DETAIL_TAKE, getCompanyPage } from "@/lib/companies";
-import { daysBetween, day } from "@/lib/dates";
+import { day, dayMaybeYear, dayString } from "@/lib/dates";
 import { recentDrafts } from "@/lib/drafts";
 import { domainKey } from "@/lib/duplicates";
 import { previousItems } from "@/lib/previous-versions";
@@ -57,6 +60,7 @@ import {
 } from "../actions";
 import { checkDraft, draftEmail } from "../draft-actions";
 import { acceptBriefItem, requestBrief } from "../brief-actions";
+import { signedInMember } from "../../load-workspace";
 import { pageTitle } from "../../page-title";
 import "@/components/ledger/company.css";
 
@@ -146,6 +150,8 @@ export default async function CompanyPage({ params, searchParams }: PageProps<"/
   // free or closed company), the owner. Everyone else just reads the badge.
   const canUndoReply = !archived && (claim === "mine" || claim === "expired-mine" || (isOwner && claim !== "theirs"));
   const canLog = !archived && !closed && (claim === "mine" || claim === "expired-mine");
+  // What a picked template is filled in with. Read only where the log form is drawn.
+  const fillIns = canLog ? { contacts: company.contacts, senderName: (await signedInMember(workspaceId)).user.name, orgName: (await workspaceRow(workspaceId)).name } : undefined;
   // The AI tools: never on an archived or closed company, nor for an officer on someone else's claim.
   // Drafting claims the company, so it's offered only when that could work.
   const showAi = !archived && !closed && !heldByOther;
@@ -171,30 +177,23 @@ export default async function CompanyPage({ params, searchParams }: PageProps<"/
   const companyDomain = domainKey(company.website);
 
   const href = websiteHref(company.website);
-  const followDays = company.nextFollowUpAt ? daysBetween(company.nextFollowUpAt, now) : null;
   const outcome = closed ? company.stageChanges.find((s) => s.toStage === company.stage) : undefined;
   const meta = archived ? null : closed ? (
     <span>
       {STAGE_LABELS[company.stage]}
       {outcome ? ` ${day(outcome.changedAt)}` : ""}
     </span>
-  ) : company.nextFollowUpAt && followDays !== null && followDays < 0 ? (
-    // Not due yet: one plain line, "Follow up Dec 16 (in 4 days)".
-    <span className="lg-cofollow" data-level="upcoming">
-      <HourglassIcon sand="empty" size={15} />
-      <span>
-        Follow up {day(company.nextFollowUpAt)} ({followDays === -1 ? "tomorrow" : `in ${-followDays} days`})
-      </span>
-    </span>
-  ) : company.nextFollowUpAt && followDays !== null ? (
-    <span className="lg-cofollow">
-      <span>Follow up {day(company.nextFollowUpAt)}</span>
-      {/* No dueOn: the date is already printed beside it, so a far-off follow-up reads
-          "Follow up Dec 10, Due in 9 days" and never names the same day twice. */}
-      <OverdueMark days={followDays} size={15} />
-      {isLongOverdue(followDays) && <span className="sr-only">Long overdue.</span>}
-    </span>
-  ) : null;
+  ) : (
+    <FollowUpDate
+      workspaceId={workspaceId}
+      companyId={company.id}
+      companyName={company.name}
+      on={company.nextFollowUpAt ? dayString(company.nextFollowUpAt) : null}
+      today={today}
+      // The holder, or anyone while nobody holds it: owners are not exempt (lib/claims.ts setFollowUp).
+      canEdit={claim !== "theirs"}
+    />
+  );
 
   const query = (o: boolean, h: boolean) => {
     const parts = [o ? "outreach=all" : "", h ? "history=all" : ""].filter(Boolean);
@@ -331,11 +330,11 @@ export default async function CompanyPage({ params, searchParams }: PageProps<"/
   const outreachHint =
     archived || closed ? null : canLog ? (
       <>
-        It&apos;s yours.{" "}
+        {claim === "expired-mine" ? "Your claim ran out." : "It's yours."}{" "}
         <a href="#log-outreach" className="lg-link">
-          Log your first email or call
+          {claim === "expired-mine" ? "Log outreach" : "Log your first email or call"}
         </a>{" "}
-        after you send it.
+        {claim === "expired-mine" ? "to take it again." : "after you send it."}
       </>
     ) : claim === "theirs" ? (
       `Claimed by ${company.claimedBy?.name ?? "someone else"}${company.claimExpiresAt ? ` until ${day(company.claimExpiresAt)}` : ""}. They log the outreach here.`
@@ -451,10 +450,21 @@ export default async function CompanyPage({ params, searchParams }: PageProps<"/
               {canLog && (
                 // The queue's "Log outreach" links jump here (and LogHashFocus readies the form).
                 <Block id="log-outreach" title="Log outreach" data-tour="log-outreach" className="lg-logcard">
-                  <LogOutreachForm workspaceId={workspaceId} companyId={company.id} action={logOutreach} today={today} templates={templates} settleInto="#outreach .lg-entries" />
+                  <LogOutreachForm workspaceId={workspaceId} companyId={company.id} action={logOutreach} today={today} templates={templates} fillIns={fillIns} settleInto="#outreach .lg-entries" />
                   <LogHashFocus />
                 </Block>
               )}
+              {closed && (
+                // A closed company has no claim and no log form: its outcome stands there instead.
+                <Block title={STAGE_LABELS[company.stage]} className="lg-logcard lg-closedcard">
+                  <p>
+                    {outcome ? `${outcome.changedBy.name} moved it here on ${dayMaybeYear(outcome.changedAt, now)}.` : "It was added here already closed."} It is off the queue and nobody
+                    holds it.
+                  </p>
+                  {canControl && <ReopenButton />}
+                </Block>
+              )}
+              {!canLog && <KeptNote companyId={company.id} />}
               {!canLog && !closed && claim !== "theirs" && (
                 // Nobody holds it: the log form's place shows what claiming opens, greyed, so the
                 // right page is never an empty column.
@@ -483,6 +493,7 @@ export default async function CompanyPage({ params, searchParams }: PageProps<"/
   if (archived) return body;
   return (
     <StageMover workspaceId={workspaceId} companyId={company.id} companyName={company.name} stage={company.stage} action={moveStage}>
+      <Freshness at={renderedAt()} />
       {body}
     </StageMover>
   );

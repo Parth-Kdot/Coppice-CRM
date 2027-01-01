@@ -534,7 +534,7 @@ describe("the limits", () => {
     await prisma.workspace.update({ where: { id: "a" }, data: { aiMonthlyLimit: 0 } });
     fakeGemini();
     const result = await ask();
-    expect(result).toMatchObject({ ok: false, error: expect.stringContaining("This workspace has used its 0 AI credits") });
+    expect(result).toMatchObject({ ok: false, error: expect.stringContaining("AI credits are used up for now (0 of 0 in the last 30 days)") });
     expect(calls).toHaveLength(0);
   });
 

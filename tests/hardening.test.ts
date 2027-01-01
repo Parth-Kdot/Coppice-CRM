@@ -124,9 +124,18 @@ describe("proxy.ts", () => {
 describe("headers on every response (next.config.ts)", () => {
   it("applies all security headers to every path and hides X-Powered-By", async () => {
     const rules = await nextConfig.headers!();
+    // Short, because these files keep their address when their contents change.
+    const publicFiles = [{ key: "Cache-Control", value: "public, max-age=3600, stale-while-revalidate=86400" }];
     expect(rules).toEqual([
       { source: "/:path*", headers: securityHeaders },
+      // The landing page's pictures and video may be kept by browsers for a day.
+      ...["/landing/:path*", "/video/:path*", "/icons/:path*"].map((source) => ({
+        source,
+        headers: [{ key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=604800" }],
+      })),
       { source: "/api/:path*", headers: [{ key: "Content-Security-Policy", value: apiContentSecurityPolicy }] },
+      { source: "/video/:path*", headers: publicFiles },
+      { source: "/icons/:path*", headers: publicFiles },
     ]);
     expect(nextConfig.poweredByHeader).toBe(false);
   });
@@ -162,7 +171,7 @@ describe("canonical host redirect (next.config.ts redirects)", () => {
     expect(canonicalHostRedirects(undefined)).toEqual([]);
     expect(canonicalHostRedirects("  ")).toEqual([]);
     expect(canonicalHostRedirects("boilerpitch.vercel.app")).toEqual([]);
-    if (!process.env.CANONICAL_HOST) expect(await nextConfig.redirects!()).toEqual([]);
+    if (!process.env.CANONICAL_HOST) expect((await nextConfig.redirects!()).map((r) => r.source)).toEqual(["/skills"]);
   });
 
   it("sends every path on the old Vercel host to the same path on the real domain, keeping the method", () => {

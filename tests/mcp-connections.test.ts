@@ -323,7 +323,7 @@ describe("a consent removed some other way than Disconnect", () => {
     const response = await mcpPost(listTools, accessToken, LEGACY);
     expect(response.status).toBe(401);
     const challenge = response.headers.get("www-authenticate") ?? "";
-    expect(challenge).toMatch(/^Bearer error="invalid_token", error_description="This connection to Coppice was revoked\. Connect your assistant again\.", /);
+    expect(challenge).toMatch(/^Bearer error="invalid_token", error_description="This connection to Coppice was revoked\. Connect your agent again\.", /);
     expect(challenge).toContain('resource_metadata="');
     expect(challenge).toContain('scope="coppice:read coppice:write"');
   });
@@ -405,12 +405,12 @@ describe("disconnectAssistant (the Settings action)", () => {
     const clientId = await newClient();
     await connect(clientId, "ownerA");
     const before = await rows("ownerA", clientId);
-    expect(await action("ownerA", { workspaceId: "a" })).toEqual({ ok: false, error: "Assistant not found." });
+    expect(await action("ownerA", { workspaceId: "a" })).toEqual({ ok: false, error: "Agent not found." });
     // A client id may be a URL of up to 512 characters (Client ID Metadata Documents), so 65 is
     // valid input that matches nothing, and 513 is refused as input.
-    expect(await action("ownerA", { workspaceId: "a", clientId: "x".repeat(513) })).toEqual({ ok: false, error: "Assistant not found." });
+    expect(await action("ownerA", { workspaceId: "a", clientId: "x".repeat(513) })).toEqual({ ok: false, error: "Agent not found." });
     expect(await action("ownerA", { workspaceId: "a", clientId: "x".repeat(65) })).toEqual({ ok: false, error: NOT_CONNECTED });
-    expect(await action("ownerA", { clientId })).toEqual({ ok: false, error: "Assistant not found." });
+    expect(await action("ownerA", { clientId })).toEqual({ ok: false, error: "Agent not found." });
     expect(await rows("ownerA", clientId)).toEqual(before);
   });
 

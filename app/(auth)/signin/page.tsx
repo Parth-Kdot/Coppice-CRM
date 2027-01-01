@@ -22,6 +22,8 @@ export default async function SignInPage({ searchParams }: PageProps<"/signin">)
   const next = safeNextPath(search.next) ?? "/workspaces";
   const session = await auth.api.getSession({ headers: await headers() });
   if (session && !isDemoEmail(session.user.email)) redirect(next);
+  // /try sends a visitor who still has a copy back to it.
+  const inDemo = Boolean(session);
 
   return (
     <div className="lg-auth">
@@ -36,15 +38,16 @@ export default async function SignInPage({ searchParams }: PageProps<"/signin">)
         <h1 className="lg-auth-title">Coppice</h1>
         <p className="lg-auth-sub">Sponsorship outreach tracking for student clubs. Sign in with Google to open your club&apos;s workspace or start one.</p>
         <ErrorLine>{search.error ? "Sign-in didn't finish. Please try again." : null}</ErrorLine>
+        {search.deleted && !session && <p className="lg-auth-who" role="status">Your account is deleted and you are signed out.</p>}
         <GoogleSignInButton next={next} className="lg-auth-google" />
         <p className="lg-auth-who">
           Coppice gets your name, email and profile picture from Google. Joining a club? Use the address your owner invited.
         </p>
         {/* A private copy of a made-up workspace, no sign-up (app/try/route.ts). */}
         <form action="/try" method="post" className="lg-auth-who">
-          Not ready?{" "}
+          {inDemo ? "Not done looking around?" : "Not ready?"}{" "}
           <button type="submit" className="lg-link lg-auth-tap lg-auth-try">
-            Try the demo workspace first
+            {inDemo ? "Back to the demo" : "Try the demo workspace first"}
           </button>
         </form>
         <p className="lg-auth-legal">

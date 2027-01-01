@@ -67,7 +67,7 @@ function focusPageStart(hash = "") {
   target.focus({ preventScroll: true });
 }
 
-export function PaletteProvider({ workspaceId, askOn = false, scoutOn = false, children }: { workspaceId: string; askOn?: boolean; scoutOn?: boolean; children: ReactNode }) {
+export function PaletteProvider({ workspaceId, askOn = false, scoutOn = false, demo = false, children }: { workspaceId: string; askOn?: boolean; scoutOn?: boolean; demo?: boolean; children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const opener = useRef<HTMLElement | null>(null);
   const router = useRouter();
@@ -117,7 +117,7 @@ export function PaletteProvider({ workspaceId, askOn = false, scoutOn = false, c
   return (
     <PaletteContext.Provider value={api}>
       {children}
-      {open && <CommandPalette workspaceId={workspaceId} askOn={askOn} scoutOn={scoutOn} onClose={close} onNavigate={navigate} />}
+      {open && <CommandPalette workspaceId={workspaceId} askOn={askOn} scoutOn={scoutOn} demo={demo} onClose={close} onNavigate={navigate} />}
     </PaletteContext.Provider>
   );
 }
@@ -148,7 +148,7 @@ type Group = { id: "ask" | "companies" | "pages" | "filter"; title: string; item
 // With nothing typed, only these three; the rest are found by typing.
 const SUGGESTED = ["yours", "board", "new"];
 
-function pageItems(workspaceId: string, query: string, askOn: boolean, scoutOn: boolean): PageItem[] {
+function pageItems(workspaceId: string, query: string, askOn: boolean, scoutOn: boolean, demo: boolean): PageItem[] {
   const base = `/${workspaceId}`;
   const pages: PageItem[] = [
     { kind: "page", key: "yours", label: "My follow-ups", hint: "Due companies you claimed", href: `${base}#yours`, words: "my mine yours follow-ups due claimed queue", icon: <QueueIcon size={18} /> },
@@ -167,7 +167,8 @@ function pageItems(workspaceId: string, query: string, askOn: boolean, scoutOn: 
       : []),
     { kind: "page", key: "capsule", label: "Time Capsule", hint: "Your year, and the handoff", href: `${base}/capsule`, words: "time capsule year recap wrapped handoff turnover archive playbook", icon: <CapsuleIcon size={18} /> },
     { kind: "page", key: "settings", label: "Settings", hint: "Members and claim window", href: `${base}/settings`, words: "settings members invite claim window ai owner", icon: <SettingsIcon size={18} /> },
-    { kind: "page", key: "workspaces", label: "Switch workspace", hint: "Your workspaces", href: "/workspaces?list=1", words: "switch workspace workspaces club team", icon: <UserIcon size={18} /> },
+    // A demo visitor has the one workspace.
+    ...(demo ? [] : [{ kind: "page" as const, key: "workspaces", label: "Switch workspace", hint: "Your workspaces", href: "/workspaces?list=1", words: "switch workspace workspaces club team", icon: <UserIcon size={18} /> }]),
   ];
   const tokens = query.toLowerCase().split(/\s+/).filter(Boolean);
   const found =
@@ -230,7 +231,7 @@ function countOpen(): number {
   }
 }
 
-function CommandPalette({ workspaceId, askOn, scoutOn, onClose, onNavigate }: { workspaceId: string; askOn: boolean; scoutOn: boolean; onClose: () => void; onNavigate: (href: string) => void }) {
+function CommandPalette({ workspaceId, askOn, scoutOn, demo, onClose, onNavigate }: { workspaceId: string; askOn: boolean; scoutOn: boolean; demo: boolean; onClose: () => void; onNavigate: (href: string) => void }) {
   const shortcut = useShortcutLabel();
   const coarse = useCoarsePointer();
   // Read once when the palette opens (it only ever renders in the browser).
@@ -277,19 +278,21 @@ function CommandPalette({ workspaceId, askOn, scoutOn, onClose, onNavigate }: { 
       text && found?.query === text
         ? found.companies.map((company) => ({ kind: "company", key: `c-${company.id}`, company, href: `/${workspaceId}/companies/${company.id}` }))
         : [];
-    const pages = pageItems(workspaceId, query, askOn, scoutOn);
+    const pages = pageItems(workspaceId, query, askOn, scoutOn, demo);
     // "Filter the board for ..." is its own group. On the board it is the first thing offered for
-    // typed text; elsewhere it comes after the pages.
+    // typed text, except when no company matches and a page does ("sett" means Settings, not an
+    // empty board); elsewhere it comes after the pages.
     const filter = pages.filter((p) => p.key === "board-filter");
     const goTo = pages.filter((p) => p.key !== "board-filter");
     const out: Group[] = [];
     if (askOn && asksQuestion(query)) out.push({ id: "ask", title: "Ask", items: [askItem(workspaceId, query)] });
-    if (onBoard && filter.length > 0) out.push({ id: "filter", title: "On the board", items: filter });
+    const filterFirst = onBoard && !(goTo.length > 0 && found?.query === text && found.companies.length === 0);
+    if (filterFirst && filter.length > 0) out.push({ id: "filter", title: "On the board", items: filter });
     if (companies.length > 0) out.push({ id: "companies", title: "Companies", items: companies });
     if (goTo.length > 0) out.push({ id: "pages", title: "Go to", items: goTo });
-    if (!onBoard && filter.length > 0) out.push({ id: "filter", title: "On the board", items: filter });
+    if (!filterFirst && filter.length > 0) out.push({ id: "filter", title: "On the board", items: filter });
     return out;
-  }, [found, text, query, workspaceId, onBoard, askOn, scoutOn]);
+  }, [found, text, query, workspaceId, onBoard, askOn, scoutOn, demo]);
 
   const flat = useMemo(() => groups.flatMap((g) => g.items), [groups]);
   const optionId = (index: number) => `${id}-opt-${index}`;
@@ -441,7 +444,7 @@ function CommandPalette({ workspaceId, askOn, scoutOn, onClose, onNavigate }: { 
                           <span className="lg-pal-title">{item.company.name}</span>
                           <span className="lg-pal-sub">
                             {STAGE_LABELS[item.company.stage]}
-                            {item.company.matchedOn === "name" ? "" : `, matched on ${item.company.matchedOn}`}
+                            {item.company.matchedOn === "name" ? "" : `, matched on ${item.company.matchedOn === "contact" ? "a contact" : item.company.matchedOn}`}
                           </span>
                         </>
                       ) : (
@@ -463,7 +466,7 @@ function CommandPalette({ workspaceId, askOn, scoutOn, onClose, onNavigate }: { 
           )}
           {failed && <p className="lg-pal-none">Company search did not answer. The pages above still work.</p>}
           {!searching && !failed && text !== "" && found?.query === text && found.companies.length === 0 && (
-            <p className="lg-pal-none">No company matches &ldquo;{text}&rdquo;. Try part of a name, a website or an industry.</p>
+            <p className="lg-pal-none">No company matches &ldquo;{text}&rdquo;. Try part of a name, a website, an industry or a contact.</p>
           )}
         </div>
 

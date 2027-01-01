@@ -4,7 +4,7 @@ import { Ribbon } from "@/components/ledger/marks";
 import type { Stage, Via } from "@/generated/prisma/enums";
 import type { Role } from "@/lib/authz";
 import type { ClaimView } from "@/lib/claims";
-import { day, daysBetween } from "@/lib/dates";
+import { day, daysBetween, timeOfDay } from "@/lib/dates";
 import { TERMINAL_STAGES } from "@/lib/stages";
 import type { ActionResult } from "@/lib/validation";
 import "@/components/ledger/company.css";
@@ -48,7 +48,7 @@ export function ClaimPanel(props: Props) {
   const first = holder.split(/\s+/)[0] || holder;
   // Joined with no-break spaces, so "Dec 27" never splits across two lines.
   const date = expiresAt ? day(expiresAt).replace(/ /g, "\u00a0") : "";
-  const via = (state === "mine" || state === "theirs") && props.claimedVia === "ASSISTANT" ? <span className="lg-via">via assistant</span> : null;
+  const via = (state === "mine" || state === "theirs") && props.claimedVia === "ASSISTANT" ? <span className="lg-via">via agent</span> : null;
   const ids = { workspaceId: props.workspaceId, companyId: props.companyId };
 
   let stub: string;
@@ -62,11 +62,12 @@ export function ClaimPanel(props: Props) {
     text = (
       <>
         <span className="sr-only">Yours </span>
-        Until {date}
+        {/* On the last day the time it ends is what matters. */}
+        Until {left === 0 && expiresAt ? timeOfDay(expiresAt).replace(/\s/g, "\u00a0") : date}
         {left !== null ? (
           <span className="lg-ticket-left">
             <span className="sr-only">, </span>
-            {left === 0 ? "Last day today" : left === 1 ? "1 day left" : `${left} days left`}
+            {left === 0 ? "Ends today" : left === 1 ? "1 day left" : `${left} days left`}
           </span>
         ) : (
           "."
@@ -110,7 +111,7 @@ export function ClaimPanel(props: Props) {
   } else {
     stub = state === "expired-mine" ? "Lapsed" : "Open";
     text = state === "expired-mine" ? <>Your claim expired {date}.</> : state === "expired" ? <>{holder}&rsquo;s claim expired {date}.</> : <>Nobody has claimed this.</>;
-    if (state === "expired-mine") hint = <>Claim it again to keep working, or just log outreach.</>;
+    if (state === "expired-mine") hint = <>Claim it again, or log outreach and it is yours again.</>;
     action = <ClaimButton action={actions.claim} {...ids} companyName={props.companyName} label={state === "expired-mine" ? "Claim again" : "Claim it"} />;
   }
 

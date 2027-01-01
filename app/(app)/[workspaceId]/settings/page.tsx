@@ -3,8 +3,10 @@ import { WEEKLY_BRIEF_PRIVACY } from "@/lib/weekly-brief/privacy";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ActionForm } from "@/components/action-form";
+import { DemoAiNote } from "@/components/ledger/demo-note";
 import { AssistantActivityList } from "@/components/ledger/assistant-activity";
 import { ConnectAgents } from "@/components/ledger/connect-agents";
+import { DeleteAccountForm } from "@/components/ledger/delete-account";
 import { Disclosure } from "@/components/ledger/disclosure";
 import { LockIcon, WarningIcon } from "@/components/ledger/icons";
 import { CopyInviteButton, DeleteWorkspaceForm, InviteForm, MemberList, OpenFromHash, type MemberRow } from "@/components/ledger/invite-form";
@@ -17,6 +19,7 @@ import { Stepper } from "@/components/ledger/stepper";
 import { TemplatesSection } from "@/components/ledger/templates-section";
 import { isConfigured } from "@/lib/ai/client";
 import { demoDisplayEmail, isDemoEmail, isDemoWorkspace } from "@/lib/demo/create";
+import { soleOwnerMessage, soleOwnerOf } from "@/lib/account";
 import { factNumbers } from "@/lib/claim-rules";
 import { features } from "@/lib/features";
 import { AI_WINDOW_DAYS, aiUsageDetail } from "@/lib/ai/run";
@@ -102,6 +105,13 @@ function aiState(enabled: boolean): AiState {
   return enabled ? "on" : "off";
 }
 
+// The three files of Settings > Export your data (app/api/workspaces/[workspaceId]/export).
+const EXPORT_LINKS = [
+  { what: "companies", label: "Download companies" },
+  { what: "contacts", label: "Download contacts" },
+  { what: "outreach", label: "Download outreach" },
+];
+
 // Settings: Members open at the top (the one thing people come here for), then every other section
 // collapsed to one line, most used first. Officers see the members, the claim window, AI's state and
 // the read-only sections; everything an officer can't change is either a sentence or left out.
@@ -148,7 +158,8 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
   const [experiment, facts, progress, needMore] = await Promise.all([getExperimentView(me), verifiedFacts(me), getProgress(me), isOwner ? needMoreState(me) : null]);
   const state = aiState(ai.enabled);
   // A try-it copy says plainly that AI is off there, so it never reads as a broken product.
-  const inDemo = await isDemoWorkspace(workspaceId);
+  // The workspaces that keep this person from deleting their account, if any.
+  const [inDemo, soleOwned] = await Promise.all([isDemoWorkspace(workspaceId), soleOwnerOf(me.userId)]);
   const demo = state === "unavailable" && inDemo;
   const aiOn = state === "on";
   // The owner's feature switches (lib/features.ts). Research pages only feed the brief and Scout,
@@ -175,7 +186,7 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
   const ids = <input type="hidden" name="workspaceId" value={workspaceId} />;
   const atLimit = ai.used >= ai.limit;
   const claimLine = `Claims last ${workspace.claimWindowDays} ${workspace.claimWindowDays === 1 ? "day" : "days"}`;
-  const aiSummary = demo ? "Off in the demo" : state === "unavailable" ? AI_STATE_LABEL[state] : `${AI_STATE_LABEL[state]} · ${ai.used} of ${ai.limit} credits`;
+  const aiSummary = demo ? "Off in the demo" : state === "unavailable" ? AI_STATE_LABEL[state] : atLimit && state === "on" ? "On · credits used up for now" : `${AI_STATE_LABEL[state]} · ${ai.used} of ${ai.limit} credits`;
 
   return (
     <div className="lg-page-settings lg-settings">
@@ -271,6 +282,7 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
               onText="Agents are on. Members can connect theirs with the steps below."
               offText="Agents are off. Every connected one is blocked here until you turn them back on."
               dataTour="mcp-switch"
+              quiet
             />
           ) : null
         }
@@ -280,10 +292,10 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
             <Disclosure variant="inline" summary="What an agent can and cannot do">
               <p className="max-w-[66ch]">
                 Members can connect their own agent (any that supports remote MCP servers) to read this workspace and, if they allow it, make
-                changes as them: companies, contacts, claims, outreach, follow-ups, stages, imports and, for owners, facts, templates, research
-                pages, template experiments and the year-end handoff. It follows the same rules as the member. Permanent deletes need the
+                changes as them: companies, contacts, claims, outreach, follow-ups, stages, imports and, for owners, facts, templates,{" "}
+                {researchShown && "research pages, "}template experiments and the year-end handoff. It follows the same rules as the member. Permanent deletes need the
                 member&apos;s agreement, and an agent cannot change members, roles, invitations, the claim window, the AI settings or this
-                switch. Claims, outreach, stage moves and follow-up dates are marked &quot;via assistant&quot; in a company&apos;s history, and
+                switch. Claims, outreach, stage moves and follow-up dates are marked &quot;via agent&quot; in a company&apos;s history, and
                 every change is listed below. Lines about who is leaving show to owners only.
               </p>
             </Disclosure>
@@ -358,7 +370,7 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
             <AssistantActivityList items={activity} />
             {!isOwner && (
               <p className="mt-3">
-                Agents are {workspace.mcpEnabled ? "allowed" : "off"} in this workspace. Only owners can change this.
+                {workspace.mcpEnabled ? "Agents are on in this workspace. Only owners can change this." : "Only owners can turn agents on."}
               </p>
             )}
           </div>
@@ -372,6 +384,9 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
           <p className="lg-set-aikind">
             Coppice&apos;s own AI, built into the app. Separate from the agents you connect above, which never use these credits.
           </p>
+          <div className="mb-3">
+            <DemoAiNote>In the demo, AI output is a sample from a script and nothing is sent to an AI provider. The details below describe a real workspace.</DemoAiNote>
+          </div>
           {demo ? (
             <p className="mb-3">AI drafting is switched off in the demo.</p>
           ) : (
@@ -391,6 +406,17 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
               enabled={ai.enabled}
               fields={{ workspaceId, limit: String(ai.limit) }}
               action={updateAiSettings}
+              // In the demo nothing is sent, so there is nothing to agree to.
+              confirmOn={
+                inDemo
+                  ? undefined
+                  : {
+                      title: `Turn AI on for everyone in ${workspace.name}?`,
+                      message:
+                        "Notes, packets and questions your team gives to AI features go to Google or Groq, and Google may use them to improve its products. This page lists everything that is sent.",
+                      confirmLabel: "Turn AI on",
+                    }
+              }
               onText="Saved. AI is on for everyone in this workspace."
               offText="Saved. AI is off. Everything else keeps working."
               tourHref={state === "unavailable" || progress?.aiDoneAt ? null : `/${workspaceId}/settings?tour=ai`}
@@ -418,7 +444,7 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
                 {ai.used} of {ai.limit} AI {ai.limit === 1 ? "credit" : "credits"} used in the last {AI_WINDOW_DAYS} days.
               </p>
               <Meter value={ai.used} max={ai.limit} full={atLimit} />
-              {atLimit && ai.limit > 0 && <p className="lg-error">Limit reached. {isOwner ? "Raise it below." : "Ask an owner to raise it."}</p>}
+              {atLimit && <p className="lg-error">AI credits are used up for now. {isOwner ? "Raise the limit below." : "Ask an owner to raise the limit."}</p>}
               {ai.breakdown.parts.length > 0 && (
                 <Disclosure variant="inline" summary="See what used them">
                   <p className="lg-usage-detail">
@@ -489,9 +515,9 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
                 Smart import&apos;s free text, Ask Coppice, the Monday brief and the Time Capsule go to Groq.
               </li>
               <li>
-                When Google&apos;s free daily quota runs out, a draft, a fact check, Smart import&apos;s column and duplicate steps, the writing
-                step of a research brief, Explain these numbers and the Template Lab are sent to Groq instead, with the same text. Packets,
-                research pages and Scout pages never move to Groq.
+                When Google&apos;s free daily quota runs out, a draft, a fact check, Smart import&apos;s column and duplicate steps,{" "}
+                {flags.SHOW_RESEARCH_BRIEF && "the writing step of a research brief, "}Explain these numbers and the Template Lab are sent to Groq
+                instead, with the same text. {researchShown ? "Packets, research pages and Scout pages never move to Groq." : "Packets never move to Groq."}
               </li>
               <li>Email addresses and phone numbers are masked first. A name in a note, a packet or a template can still reach them, so keep names out.</li>
               <li>Nothing is sent while AI is off. Agents a member connects are separate and see more: read Agent access under Connect your agents.</li>
@@ -638,6 +664,24 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
         )}
 
         {isOwner && (
+          <Disclosure summary="Export your data" count="CSV files" id="export">
+            <p className="lg-set-note">
+              Each file has everything in this workspace, archived companies included, and opens in Excel or Google Sheets. Contacts and notes are
+              people&apos;s details, so keep the files somewhere safe.
+            </p>
+            <ul className="lg-set-exports">
+              {EXPORT_LINKS.map(({ what, label }) => (
+                <li key={what}>
+                  <a className="lg-btn" href={`/api/workspaces/${workspaceId}/export?what=${what}`}>
+                    {label}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </Disclosure>
+        )}
+
+        {isOwner && (
           <Disclosure summary="Workspace" count="Rename or delete" id="workspace">
             <ActionForm
               action={renameWorkspace}
@@ -667,6 +711,12 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
             <Disclosure variant="inline" summary="Danger zone" className="lg-set-danger">
               <DeleteWorkspaceForm workspaceId={workspaceId} workspaceName={workspace.name} action={deleteWorkspace} />
             </Disclosure>
+          </Disclosure>
+        )}
+
+        {!inDemo && (
+          <Disclosure summary="Your account" count="Delete it" id="account">
+            <DeleteAccountForm blocked={soleOwned.length > 0 ? soleOwnerMessage(soleOwned) : null} />
           </Disclosure>
         )}
       </div>

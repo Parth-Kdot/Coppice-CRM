@@ -44,11 +44,11 @@ export function leanOf(p: number): Lean {
 }
 
 const VS_OTHERS: Record<Lean, string> = {
-  "clearly-ahead": "Clearly gets more replies than your other templates",
-  "likely-ahead": "Likely gets more replies than your other templates",
+  "clearly-ahead": "Clearly gets more replies than your other templates combined",
+  "likely-ahead": "Likely gets more replies than your other templates combined",
   "too-close": "Too close to call against your other templates",
-  "likely-behind": "Likely gets fewer replies than your other templates",
-  "clearly-behind": "Clearly gets fewer replies than your other templates",
+  "likely-behind": "Likely gets fewer replies than your other templates combined",
+  "clearly-behind": "Clearly gets fewer replies than your other templates combined",
 };
 export const vsOthersWords = (p: number) => VS_OTHERS[leanOf(p)];
 

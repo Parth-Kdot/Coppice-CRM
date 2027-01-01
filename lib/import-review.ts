@@ -186,6 +186,21 @@ export function mappingChanges(before: ImportMapping, after: ImportMapping, head
   return IMPORT_FIELDS.filter((f) => before[f] !== after[f]).map((f) => `Smart import set ${FIELD_NAMES[f]} to “${column(after[f])}”`);
 }
 
+// Smart import's suggested fields over the mapping on the page. It only suggests the six fields, so
+// the rest (the status column and its meanings, the columns kept in the notes, the header row, the
+// follow-up date) stays as the person had it, less any column a field now takes.
+export function withSuggestion(current: ImportMapping, suggested: ImportMapping): ImportMapping {
+  const taken = new Set(IMPORT_FIELDS.map((f) => suggested[f]));
+  const next: ImportMapping = { ...current };
+  for (const f of IMPORT_FIELDS) Object.assign(next, { [f]: suggested[f] });
+  if (current.moreNotes) next.moreNotes = current.moreNotes.filter((c) => !taken.has(c));
+  if (typeof current.stage === "number" && taken.has(current.stage)) {
+    next.stage = null;
+    next.stageValues = undefined;
+  }
+  return next;
+}
+
 // Undoing what Smart import changed in the columns, without touching what the person changed by
 // hand since: a field goes back only if it still holds the column Smart import gave it, and only
 // if its old column isn't now used by another field (a column used twice is refused).
@@ -198,7 +213,16 @@ export function revertSmartMapping(current: ImportMapping, before: ImportMapping
     const taken = old !== null && IMPORT_FIELDS.some((g) => g !== f && next[g] === old);
     if (!taken) next[f] = old;
   }
-  return next as ImportMapping;
+  const back = next as ImportMapping;
+  // The notes columns and the status column a suggested field had taken come back too.
+  const used = new Set(IMPORT_FIELDS.map((f) => next[f]));
+  const lost = (before.moreNotes ?? []).filter((c) => !after.moreNotes?.includes(c) && !used.has(c) && c !== back.stage);
+  if (lost.length > 0) back.moreNotes = [...new Set([...(back.moreNotes ?? []), ...lost])].sort((a, b) => a - b);
+  if (typeof before.stage === "number" && after.stage === null && back.stage === null && !used.has(before.stage)) {
+    back.stage = before.stage;
+    back.stageValues = before.stageValues;
+  }
+  return back;
 }
 
 // ----- Keeping the review across a new preview -----

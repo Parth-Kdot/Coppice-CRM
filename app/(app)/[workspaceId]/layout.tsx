@@ -7,19 +7,20 @@ import { TourGate } from "@/components/ledger/tour-gate";
 import { TourMenuItems } from "@/components/ledger/user-menu";
 import { isConfigured } from "@/lib/ai/client";
 import { roleLabel } from "@/lib/authz";
+import { DemoProvider } from "@/components/ledger/demo-note";
 import { DEMO_TTL_MS, isDemoWorkspace } from "@/lib/demo/create";
 import { features } from "@/lib/features";
+import { onlySamples } from "@/lib/import-sample-server";
 import { basicsDoneElsewhere, complete, getProgress } from "@/lib/onboarding";
 import { basicsPending } from "@/lib/onboarding-steps";
-import { loadWorkspace } from "./load-workspace";
+import { loadWorkspace, signedInMember } from "./load-workspace";
 
 // The frame around every page of a workspace: spine, header with the workspace switcher and the
 // search, and the page. loadWorkspace reads who is signed in and checks they belong here (a
 // stranger gets the same 404 as a workspace that does not exist); it is cached for the request,
 // so the queue page reuses the same clock and counts instead of reading them again.
 //
-// The onboarding tours: the person's progress is read here, after the membership check and one
-// query after another (never Promise.all inside withTenant). TourGate goes in the shell's overlay
+// The onboarding tours: the person's progress is read here, after the membership check. TourGate goes in the shell's overlay
 // slot and loads the tour only when the basics are due or a tour is asked for; the account menu
 // gets "Replay the intro tour" and "AI tour". Someone who finished the basics in another of their
 // workspaces is treated as having finished them here too, and that is saved here on the first
@@ -32,8 +33,8 @@ export async function generateMetadata({ params }: LayoutProps<"/[workspaceId]">
 
 export default async function WorkspaceLayout({ children, params }: LayoutProps<"/[workspaceId]">) {
   const { workspaceId } = await params;
-  const { user, membership, workspace, workspaces, counts, now } = await loadWorkspace(workspaceId);
-  const progress = await getProgress(membership);
+  const { membership } = await signedInMember(workspaceId);
+  const [{ user, workspace, workspaces, counts, now }, progress] = await Promise.all([loadWorkspace(workspaceId), getProgress(membership)]);
   const elsewhere =
     progress?.basicsDoneAt || !basicsPending(progress, membership.role)
       ? null
@@ -51,6 +52,10 @@ export default async function WorkspaceLayout({ children, params }: LayoutProps<
   const demo = await isDemoWorkspace(workspaceId);
   const demoMinutes = Math.round(DEMO_TTL_MS / 60_000);
   const demoLifetime = demoMinutes % 60 === 0 ? `${demoMinutes / 60} hours` : `${demoMinutes} minutes`;
+  // Only asked while the intro tour is due: its last card then points an owner at their own list.
+  const tourDue = basicsPending(basicsDone ? { basicsDoneAt: true, basicsRole } : progress, membership.role);
+  const samplesOnly = tourDue && !demo && membership.role === "owner" && counts.companies > 0 && (await onlySamples(membership));
+
   return (
     <WorkspaceShell
       workspaceId={workspaceId}
@@ -70,7 +75,8 @@ export default async function WorkspaceLayout({ children, params }: LayoutProps<
         <Suspense fallback={null}>
           <NavProgress />
           <TourGate
-            pending={basicsPending(basicsDone ? { basicsDoneAt: true, basicsRole } : progress, membership.role)}
+            pending={tourDue}
+            samplesOnly={samplesOnly}
             workspaceId={workspaceId}
             workspaceName={workspace.name}
             demoLifetime={demo ? demoLifetime : undefined}
@@ -94,7 +100,7 @@ export default async function WorkspaceLayout({ children, params }: LayoutProps<
         </Suspense>
       }
     >
-      {children}
+      <DemoProvider demo={demo}>{children}</DemoProvider>
     </WorkspaceShell>
   );
 }

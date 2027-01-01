@@ -1,11 +1,11 @@
 "use client";
 
-import { useActionState, useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { explainStats } from "@/app/(app)/[workspaceId]/stats/actions";
+import { AiRefusal } from "@/components/ledger/ai-refusal";
+import { AiWait, useStoppable, type WaitStep } from "@/components/ledger/ai-wait";
+import { DemoAiNote } from "@/components/ledger/demo-note";
 import { focusSoon } from "@/components/ledger/focus";
-import { QuillWait } from "@/components/ledger/marks";
-import { ErrorLine } from "@/components/ledger/shared";
-import type { ActionResult } from "@/lib/validation";
 import "../pages.css";
 import "../stats.css";
 import "./lab.css";
@@ -23,7 +23,7 @@ type Props = {
   workspaceId: string;
   // The stored explanation, or null if none has been written.
   paragraphs: ExplainSegment[][] | null;
-  // "Written by Dana on Nov 13".
+  // "Written by AI on Nov 13, asked for by Dana".
   written: string | null;
   // Today's numbers differ from the ones it was written about.
   changed: boolean;
@@ -35,9 +35,15 @@ type Props = {
   limitLine: string | null;
 };
 
+// The SCORECARD_EXPLAIN route in lib/ai/client.ts: 15 seconds for the first model, 40 in all.
+const WAIT: readonly WaitStep[] = [
+  { from: 0, say: "Reading the numbers. This usually takes a few seconds." },
+  { from: 16, say: "Still reading. The first AI model was slow, so Coppice is trying another." },
+];
+
 export function ExplainPanel({ workspaceId, paragraphs, written, changed, dropped = 0, canAsk, limitLine }: Props) {
   const id = useId();
-  const [state, action, pending] = useActionState((prev: ActionResult | null, form: FormData) => explainStats(prev, form), null);
+  const { state, pending, stopped, start, stop } = useStoppable(explainStats);
   const button = useRef<HTMLButtonElement>(null);
   const text = useRef<HTMLDivElement>(null);
   // The chip the person last pressed, spelled out under the text (a title alone is no help on a phone).
@@ -107,7 +113,13 @@ export function ExplainPanel({ workspaceId, paragraphs, written, changed, droppe
         )}
 
         {canAsk && (
-          <form action={action} className="lg-explain-ask">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void start(new FormData(e.currentTarget));
+            }}
+            className="lg-explain-ask"
+          >
             <input type="hidden" name="workspaceId" value={workspaceId} />
             <button
               ref={button}
@@ -119,11 +131,13 @@ export function ExplainPanel({ workspaceId, paragraphs, written, changed, droppe
               {pending ? "Explaining..." : label}
             </button>
             <p className="lg-hint">Uses one AI credit. Sends Google the template names and the numbers on this page, nothing else.</p>
-            {limitLine && <ErrorLine>{limitLine}</ErrorLine>}
-            {state && !state.ok && !limitLine && <ErrorLine>{state.error}</ErrorLine>}
+            {limitLine && <AiRefusal workspaceId={workspaceId}>{limitLine}</AiRefusal>}
+            {state && !state.ok && !pending && !limitLine && <AiRefusal workspaceId={workspaceId}>{state.error}</AiRefusal>}
+            {stopped && !pending && <p className="lg-hint" role="status">You can carry on. If the text still gets written, it appears here.</p>}
           </form>
         )}
-        {pending && <QuillWait label="Reading the numbers. This usually takes a few seconds." />}
+        {pending && <AiWait steps={WAIT} onStop={stop} />}
+        <DemoAiNote />
       </div>
     </section>
   );

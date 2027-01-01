@@ -8,6 +8,7 @@ import { aiCheck, readCheck, saveChecks, type DraftCheck } from "@/lib/claim-che
 import { claimCompany, dbNow } from "@/lib/claims";
 import { day } from "@/lib/dates";
 import { withTenant, type Tenant } from "@/lib/db";
+import { layOut, nameCompany } from "@/lib/draft-layout";
 import { scriptedDrafts } from "@/lib/demo/scripts/draft";
 import { verifiedFacts } from "@/lib/facts";
 import { notFound } from "@/lib/messages";
@@ -34,7 +35,7 @@ const EARLIER_OUTREACH_SHOWN = 5;
 // first two variants are kept (lib/ai/schema.ts).
 export const ANGLE_MAX = 80;
 const Variant = z.object({
-  angle: clamped(ANGLE_MAX).describe(`A few words on what this variant leads with, for the officer, at most ${ANGLE_MAX} characters`),
+  angle: clamped(ANGLE_MAX).describe(`What this variant leads with, for the officer, starting with "Leads with", at most ${ANGLE_MAX} characters`),
   subject: z.string().min(1).max(120).describe("The subject line, at most 120 characters"),
   body: z.string().min(1).max(3000).describe("The email body as plain text, no markdown, at most 3000 characters"),
 });
@@ -48,6 +49,8 @@ Rules:
 - Say nothing about the organization except what the numbered facts state. Never invent or round numbers, dates, prices, tiers, sponsors, awards, events, or any past relationship with the company.
 - Say nothing about the company beyond its name, industry and website. Don't claim to know its products, plans or people.
 - Greet with "Hi {{firstName}}," and sign off with "{{senderName}}" and "{{orgName}}" on their own lines. Use no other {{...}} placeholders, and no email addresses or phone numbers.
+- Lay it out as an email: a blank line after the greeting, between paragraphs and before the sign-off. Keep paragraphs to one or two sentences.
+- Name the company once, in the first paragraph.
 - A first-touch email: under 150 words, one clear ask (a short call, or the sponsorship packet).
 - A follow-up: under 90 words, refers to the earlier email without repeating it, and adds one fact or a simpler ask. If the company's stage or the earlier outreach says they replied, thank them for replying and move the conversation on; never write as if they hadn't answered. If the earlier outreach says they replied and declined last time, that reply was a no: acknowledge it briefly and politely, never thank them as if they had said yes, and give one new reason to look again.
 - Write two variants that lead with different facts or asks. Plain text only.
@@ -85,8 +88,8 @@ export type DraftRequest = { kind: DraftKind; contactId: string | null; note: st
 const signedProperly = (body: string) => PLACEHOLDERS.every((p) => new RegExp(`\\{\\{\\s*${p}\\s*\\}\\}`).test(body));
 export const usableVariants = (data: z.output<typeof Variants>) => data.variants.filter((v) => usable(v.subject) && usable(v.body) && signedProperly(v.body));
 
-// When the drafts are saved, the claim check gets one quick try on its main model: the officer is
-// still waiting, and "Check with AI" on each draft is there if it doesn't answer in time.
+// The claim check that follows new drafts gets one quick try on its main model: "Check with AI" on
+// each draft is there if it doesn't answer in time.
 export const DRAFT_CHECK_DEADLINE_MS = 20_000;
 
 type EarlierDraft = {
@@ -222,7 +225,8 @@ export async function draftEmail(tenant: Tenant, companyId: string, request: Dra
     },
   );
   if (!result.ok) return result;
-  const variants = usableVariants(result.data);
+  // Laid out as an email and naming the company, whatever the model sent (lib/draft-layout.ts).
+  const variants = usableVariants(result.data).map((v) => ({ ...v, ...nameCompany({ subject: v.subject, body: layOut(v.body) }, company.name, request.kind) }));
 
   const values = {
     // greetingName drops a first name that is only the mailbox ("mail" from mail@acme.com).
@@ -255,11 +259,41 @@ export async function draftEmail(tenant: Tenant, companyId: string, request: Dra
     return rows;
   });
 
-  // The Claim Checker reads both drafts in one call, after they're saved, so a failed check never
-  // loses a draft. It also reads this company's accepted research and history (lib/claim-check.ts).
-  const checks = await aiCheck(tenant, companyId, saved, { ...values, firstName: greetingName(contact) }, { deadlineMs: DRAFT_CHECK_DEADLINE_MS, fallback: false });
-  await saveChecks(tenant, saved.map((d) => d.id), checks);
-  return { ok: true, data: saved.map((d, i) => ({ ...d, check: checks[i] })) };
+  // The officer reads these now. The panel then asks for their fact check (checkNewDrafts).
+  return { ok: true, data: saved.map((d) => ({ ...d, check: null })) };
+}
+
+// The Claim Checker on one click's new drafts, both in one AI call. It runs after they are on screen,
+// so nobody waits for it and a failed check never loses a draft. It also reads this company's
+// accepted research and history (lib/claim-check.ts). Only your own drafts, and a draft that already
+// has a check keeps it, so asking twice costs nothing.
+export async function checkNewDrafts(tenant: Tenant, draftIds: string[]): Promise<Record<string, DraftCheck>> {
+  const rows = await withTenant(tenant, (tx) =>
+    tx.aiDraft.findMany({
+      where: { id: { in: draftIds }, workspaceId: tenant.workspaceId, createdById: tenant.userId },
+      select: {
+        id: true,
+        companyId: true,
+        createdAt: true,
+        subject: true,
+        body: true,
+        check: true,
+        contact: { select: { name: true, email: true } },
+        createdBy: { select: { name: true } },
+        workspace: { select: { name: true } },
+      },
+      orderBy: { id: "asc" },
+    }),
+  );
+  const first = rows[0];
+  if (!first) return {};
+  // One click's drafts share a company, a contact and a createdAt; anything else in the list is left out.
+  const click = rows.filter((r) => r.companyId === first.companyId && r.createdAt.getTime() === first.createdAt.getTime());
+  const unchecked = click.filter((r) => readCheck(r.check) === null);
+  const names = { firstName: greetingName(first.contact), senderName: first.createdBy.name, orgName: first.workspace.name };
+  const fresh = unchecked.length > 0 ? await aiCheck(tenant, first.companyId, unchecked, names, { deadlineMs: DRAFT_CHECK_DEADLINE_MS, fallback: false }) : [];
+  await saveChecks(tenant, unchecked.map((r) => r.id), fresh);
+  return Object.fromEntries([...click.flatMap((r) => (readCheck(r.check) ? [[r.id, readCheck(r.check)!] as const] : [])), ...unchecked.map((r, i) => [r.id, fresh[i]] as const)]);
 }
 
 // Your latest Draft click for a company, so its drafts survive a reload. One click's drafts share

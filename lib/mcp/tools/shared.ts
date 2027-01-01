@@ -106,8 +106,8 @@ export async function guarded(run: () => Promise<ToolResult>): Promise<ToolResul
 }
 
 export const NOT_A_MEMBER = "Workspace not found, or you are not a member of it. Use list_workspaces to see the ones you can reach.";
-export const MCP_OFF = "Assistants are turned off for this workspace. An owner can turn them on in Coppice, under Settings.";
-export const READ_ONLY = "This connection can only read. To make changes as you, reconnect your assistant and allow changes.";
+export const MCP_OFF = "Agents are turned off for this workspace. An owner can turn them on in Coppice, under Settings.";
+export const READ_ONLY = "This connection can only read. To make changes as you, reconnect your agent and allow changes.";
 
 export async function limited(principal: McpPrincipal, kind: McpCallKind): Promise<ToolResult | null> {
   const result = await takeMcpCall(principal.userId, kind);
@@ -263,4 +263,4 @@ export function claimInfo(claim: Claim, now: Date, userId: string) {
 
 // What assistants can read but never change (a standing decision: owner settings stay in the app).
 export const SETTINGS_NOTE =
-  "Inviting or removing members, roles, the claim window, and turning AI or assistants on or off are done by an owner in Coppice under Settings. Assistants can read them but not change them.";
+  "Inviting or removing members, roles, the claim window, and turning AI or agents on or off are done by an owner in Coppice under Settings. Agents can read them but not change them.";

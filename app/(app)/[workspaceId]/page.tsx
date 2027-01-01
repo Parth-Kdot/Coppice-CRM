@@ -1,10 +1,17 @@
 import type { Metadata } from "next";
 import { cookies, headers } from "next/headers";
-import Link from "next/link";
+import { Suspense } from "react";
+import { Disclosure } from "@/components/ledger/disclosure";
+import { Freshness } from "@/components/ledger/freshness";
+import { HoverLink } from "@/components/ledger/hover-link";
 import { FirstRun } from "@/components/ledger/first-run";
+import { SetupStrip } from "@/components/ledger/setup-strip";
 import { RemoveSamples } from "@/components/importer/remove-samples";
 import { isConfigured } from "@/lib/ai/client";
 import { liveSampleCompanies } from "@/lib/import-sample-server";
+import { getProgress } from "@/lib/onboarding";
+import { hasInvited, setupLeft } from "@/lib/setup";
+import { SETUP_COOKIE, setupHidden } from "@/lib/setup-steps";
 import { removeSampleCompanies } from "./import/actions";
 import { PlusIcon, StageGlyph } from "@/components/ledger/icons";
 import { Ribbon } from "@/components/ledger/marks";
@@ -15,15 +22,16 @@ import { MoreLink, ShowMore } from "@/components/ledger/show-more";
 import { WeeklyBrief } from "@/components/ledger/weekly-brief";
 import { claimState, dbToday } from "@/lib/claims";
 import { isFeatureOn } from "@/lib/features";
-import { daysBetween, day } from "@/lib/dates";
-import { prisma, withTenant } from "@/lib/db";
+import { renderedAt } from "@/lib/rendered-at";
+import { daysBetween, day, dayMaybeYear, formatYmd } from "@/lib/dates";
+import { withTenant } from "@/lib/db";
 import { companiesInOpenPairs } from "@/lib/company-pairs";
 import { clampUpto, getQueueHome, QUEUE_STEP, type QueueGroup, type QueueRow as QueueRecord } from "@/lib/queue";
 import { queueFiltersSchema, queueQuery } from "@/lib/validation";
 import { STAGE_LABELS } from "@/lib/stages";
 import { readWeeklyBrief } from "@/lib/weekly-brief";
-import { BRIEF_COOKIE, briefOpen, briefWanted } from "@/lib/weekly-brief/week";
-import { loadWorkspace } from "./load-workspace";
+import { BRIEF_COOKIE, briefOpen, briefWanted, isOpenByDefault, weekStartOf } from "@/lib/weekly-brief/week";
+import { loadWorkspace, signedInMember } from "./load-workspace";
 import { pageTitle } from "./page-title";
 
 export async function generateMetadata({ params }: PageProps<"/[workspaceId]">): Promise<Metadata> {
@@ -35,6 +43,24 @@ export async function generateMetadata({ params }: PageProps<"/[workspaceId]">):
 // whole, so nobody presses "Show all 11" to see one more row.
 const FIRST = 10;
 const FIRST_SLACK = 2;
+
+// The Monday brief, read while the queue is already on screen.
+async function Brief({ workspaceId, clock, defaultOpen }: { workspaceId: string; clock: { now: Date; today: string }; defaultOpen: boolean }) {
+  const { membership } = await signedInMember(workspaceId);
+  const brief = await readWeeklyBrief(membership, clock);
+  return brief && <WeeklyBrief workspaceId={workspaceId} initial={brief} defaultOpen={defaultOpen} />;
+}
+
+// Holds the brief's place, open or closed as it will be, so the list below doesn't jump when it arrives.
+function BriefPlaceholder({ today, open }: { today: string; open: boolean }) {
+  return (
+    <Disclosure summary="Monday brief" count={`Week of ${formatYmd(weekStartOf(today))}`} defaultOpen={open} className="lg-wbrief">
+      <p className="lg-wbrief-wait lg-muted" role="status">
+        Counting the week...
+      </p>
+    </Disclosure>
+  );
+}
 
 // Workspace home: the follow-up queue. Due companies in groups, so a newcomer sees at once what is
 // theirs to do: Yours (due, held by you), Up for grabs (due, nobody holds them), then two collapsed
@@ -48,14 +74,13 @@ export default async function QueuePage({ params, searchParams }: PageProps<"/[w
 
   if (counts.companies === 0) {
     const owner = membership.role === "owner";
-    // Step 3 ticks once someone else is in, or an invitation is waiting. Only asked for an owner.
-    const invited = owner
-      ? (await prisma.membership.count({ where: { workspaceId } })) > 1 ||
-        (await prisma.invitation.count({ where: { workspaceId, status: "pending", expiresAt: { gt: now } } })) > 0
-      : false;
+    // The invite step ticks once someone else is in, or an invitation is waiting. Only asked for an owner.
+    const invited = owner && (await hasInvited(workspaceId, now));
+    // The tour is offered until it has been taken.
+    const toured = Boolean((await getProgress(membership))?.basicsDoneAt);
     return (
       <div className="lg-queue">
-        <FirstRun workspaceId={workspaceId} owner={owner} invited={invited} ai={!isConfigured() ? "unavailable" : workspace.aiEnabled ? "on" : "off"} />
+        <FirstRun workspaceId={workspaceId} owner={owner} invited={invited} toured={toured} ai={!isConfigured() ? "unavailable" : workspace.aiEnabled ? "on" : "off"} />
       </div>
     );
   }
@@ -67,34 +92,43 @@ export default async function QueuePage({ params, searchParams }: PageProps<"/[w
   const upto = clampUpto(filters.upto);
 
   // `today` is for the rows' own log form ("Log outreach" opens it under the row); fetched alongside.
-  const [home, today, duplicates] = await Promise.all([getQueueHome(membership, { upto, now }), dbToday(), companiesInOpenPairs(membership)]);
+  // Each has its own transaction, so they run side by side.
+  const [home, today, duplicates, sampleRows, logged] = await Promise.all([
+    getQueueHome(membership, { upto, now }),
+    dbToday(),
+    companiesInOpenPairs(membership),
+    liveSampleCompanies(membership),
+    withTenant(membership, (tx) => tx.outreach.findFirst({ where: { workspaceId }, select: { id: true } })),
+  ]);
   // The Monday brief: with AI off, only the week counted by code. Reads what is stored and makes no
   // AI call; the card's browser side asks for a write after the page is on screen.
   // A brand-new workspace (under a week old, nothing logged yet) has no week to sum up, so no card.
-  const wanted = briefWanted({
-    createdAt: (await prisma.workspace.findUniqueOrThrow({ where: { id: workspaceId }, select: { createdAt: true } })).createdAt,
-    now,
-    hasOutreach: (await withTenant(membership, (tx) => tx.outreach.findFirst({ where: { workspaceId }, select: { id: true } }))) !== null,
-  });
-  const brief = wanted ? await readWeeklyBrief(membership, { now, today }) : null;
+  // Its numbers take a dozen counts, so the card streams in after the list: the queue never waits for it.
+  const wanted = briefWanted({ createdAt: workspace.createdAt, now, hasOutreach: logged !== null });
   // Decided here, before the page is drawn, so the card never opens or shuts after load.
-  const briefStartsOpen = brief
+  const briefStartsOpen = wanted
     ? briefOpen({
         choice: (await cookies()).get(BRIEF_COOKIE)?.value,
         owner: membership.role === "owner",
         phone: /Mobi|Android|iPhone|iPad/i.test((await headers()).get("user-agent") ?? ""),
-        openByDefault: brief.openByDefault,
+        openByDefault: isOpenByDefault(today),
       })
     : false;
-  const total = home.yours.count + home.grabs.count + home.heldByOthers.count;
-  const samples = (await liveSampleCompanies(membership)).length;
+  // The heading counts what this person can act on. A company someone else holds is theirs to follow
+  // up, so it only gets a mention when nothing else is due.
+  const mineOrFree = home.yours.count + home.grabs.count;
+  const total = mineOrFree + home.heldByOthers.count;
+  const sampleIds = sampleRows.map((c) => c.id);
+  const samples = sampleIds.length;
+  // An owner's setup steps stay above the queue until they are done or hidden.
+  const setup = membership.role === "owner" && !setupHidden((await cookies()).get(SETUP_COOKIE)?.value, workspaceId) ? await setupLeft(membership, sampleIds, now) : null;
   const windowDays = workspace.claimWindowDays;
 
   const toRow = (row: QueueRecord): QueueRowData => ({
     id: row.id,
     name: row.name,
     days: row.nextFollowUpAt ? daysBetween(row.nextFollowUpAt, now) : null,
-    dueOn: row.nextFollowUpAt ? day(row.nextFollowUpAt) : null,
+    dueOn: row.nextFollowUpAt ? dayMaybeYear(row.nextFollowUpAt, now) : null,
     note: row.lastNote,
     duplicate: duplicates.has(row.id),
     claim: {
@@ -136,33 +170,34 @@ export default async function QueuePage({ params, searchParams }: PageProps<"/[w
         <ul className="lg-qlater-list" aria-labelledby="yours-later">
           {home.yoursNotDueRows.map((row) => (
             <li key={row.id}>
-              <Link href={`${base}/companies/${row.id}`} className="lg-qlater-row" data-later-id={row.id}>
+              <HoverLink href={`${base}/companies/${row.id}${row.nextFollowUpAt ? "" : "#follow-up"}`} className="lg-qlater-row" data-later-id={row.id}>
                 <span className="lg-qlater-name">{row.name}</span>
                 <span className="lg-qlater-stage">
                   <StageGlyph stage={row.stage} size={14} aria-hidden="true" />
                   {STAGE_LABELS[row.stage]}
                 </span>
-                <span className="lg-qlater-due" data-none={row.nextFollowUpAt ? undefined : ""}>{row.nextFollowUpAt ? `Due ${day(row.nextFollowUpAt)}` : "Set a follow-up"}</span>
-              </Link>
+                <span className="lg-qlater-due" data-none={row.nextFollowUpAt ? undefined : ""}>{row.nextFollowUpAt ? `Due ${dayMaybeYear(row.nextFollowUpAt, now)}` : "Set a follow-up"}</span>
+              </HoverLink>
             </li>
           ))}
         </ul>
         <p className="lg-muted lg-qhint">
-          <Link href={`${base}/board`} className="lg-link">
+          <HoverLink href={`${base}/board`} className="lg-link">
             {home.yoursNotDue > home.yoursNotDueRows.length ? `See all ${home.yoursNotDue.toLocaleString("en-US")} on the board` : home.yoursNotDue === 1 ? "See it on the board" : "See them on the board"}
-          </Link>
+          </HoverLink>
         </p>
       </div>
     ) : null;
 
   return (
     <QueueProvider today={today}>
+      <Freshness at={renderedAt()} />
       <div className="lg-queue">
         <PageHead
           title="Queue"
-          count={total > 0 ? total : undefined}
+          count={mineOrFree > 0 ? mineOrFree : undefined}
           countLabel="due"
-          countTitle={`${total.toLocaleString("en-US")} ${total === 1 ? "follow-up is" : "follow-ups are"} due today or overdue: yours, up for grabs and claimed by others`}
+          countTitle={`${mineOrFree.toLocaleString("en-US")} ${mineOrFree === 1 ? "follow-up is" : "follow-ups are"} due today or overdue, yours or up for grabs`}
         >
           {/* The same choices as the phone tab bar's Add sheet (components/ledger/shell.tsx), so at phone
               widths, where that bar shows (760 px and under), this button is hidden. */}
@@ -183,7 +218,13 @@ export default async function QueuePage({ params, searchParams }: PageProps<"/[w
           </div>
         </PageHead>
 
-        {brief && <WeeklyBrief workspaceId={workspaceId} initial={brief} defaultOpen={briefStartsOpen} />}
+        {wanted && (
+          <Suspense fallback={<BriefPlaceholder today={today} open={briefStartsOpen} />}>
+            <Brief workspaceId={workspaceId} clock={{ now, today }} defaultOpen={briefStartsOpen} />
+          </Suspense>
+        )}
+
+        {setup && <SetupStrip workspaceId={workspaceId} steps={setup} />}
 
         {/* Still trying it with the sample sheet (first-run.tsx): one line saying so, and the way out. */}
         {samples > 0 && (
@@ -204,10 +245,10 @@ export default async function QueuePage({ params, searchParams }: PageProps<"/[w
             {home.upcoming.count > 0 && home.upcoming.first && (
               <p>
                 {home.upcoming.count === 1 ? "1 follow-up comes" : `${home.upcoming.count.toLocaleString("en-US")} follow-ups come`} back starting{" "}
-                {day(home.upcoming.first)}.{" "}
-                <Link href={`${base}/board`} className="lg-link">
+                {dayMaybeYear(home.upcoming.first, now)}.{" "}
+                <HoverLink href={`${base}/board`} className="lg-link">
                   See them on the board
-                </Link>
+                </HoverLink>
               </p>
             )}
             {home.freshCount > 0 ? (
@@ -222,6 +263,13 @@ export default async function QueuePage({ params, searchParams }: PageProps<"/[w
               <p>Log outreach with a follow-up date and it comes back here when it&apos;s due.</p>
             ) : null}
           </Empty>
+        )}
+
+        {total > 0 && mineOrFree === 0 && (
+          <p className="lg-muted lg-qothers">
+            Nothing is due for you today. {home.heldByOthers.count === 1 ? "1 follow-up is" : `${home.heldByOthers.count.toLocaleString("en-US")} follow-ups are`} due on companies
+            claimed by others, listed below.
+          </p>
         )}
 
         <div className="lg-qtable" data-tour="queue-list">
@@ -253,22 +301,22 @@ export default async function QueuePage({ params, searchParams }: PageProps<"/[w
               <ul className="lg-qlater-list" aria-labelledby="needs-owner-title">
                 {home.needsOwnerRows.map((row) => (
                   <li key={row.id}>
-                    <Link href={`${base}/companies/${row.id}`} className="lg-qlater-row" data-needs-owner-id={row.id}>
+                    <HoverLink href={`${base}/companies/${row.id}${row.nextFollowUpAt ? "" : "#follow-up"}`} className="lg-qlater-row" data-needs-owner-id={row.id}>
                       <span className="lg-qlater-name">{row.name}</span>
                       <span className="lg-qlater-stage">
                         <StageGlyph stage={row.stage} size={14} aria-hidden="true" />
                         {STAGE_LABELS[row.stage]}
                       </span>
-                      <span className="lg-qlater-due" data-none={row.nextFollowUpAt ? undefined : ""}>{row.nextFollowUpAt ? `Due ${day(row.nextFollowUpAt)}` : "Set a follow-up"}</span>
-                    </Link>
+                      <span className="lg-qlater-due" data-none={row.nextFollowUpAt ? undefined : ""}>{row.nextFollowUpAt ? `Due ${dayMaybeYear(row.nextFollowUpAt, now)}` : "Set a follow-up"}</span>
+                    </HoverLink>
                   </li>
                 ))}
               </ul>
               {home.needsOwner > home.needsOwnerRows.length && (
                 <p className="lg-muted lg-qhint">
-                  <Link href={`${base}/board`} className="lg-link">
+                  <HoverLink href={`${base}/board`} className="lg-link">
                     See all {home.needsOwner.toLocaleString("en-US")} on the board
-                  </Link>
+                  </HoverLink>
                 </p>
               )}
             </section>
@@ -285,9 +333,9 @@ export default async function QueuePage({ params, searchParams }: PageProps<"/[w
             {home.heldByOthers.count > home.heldByOthers.rows.length && (
               <p className="lg-morelink lg-muted">
                 Showing {home.heldByOthers.rows.length} of {home.heldByOthers.count.toLocaleString("en-US")}.{" "}
-                <Link href={`${base}/board`} className="lg-link">
+                <HoverLink href={`${base}/board`} className="lg-link">
                   See the board
-                </Link>
+                </HoverLink>
               </p>
             )}
           </HeldByOthers>

@@ -6,7 +6,9 @@ import { askArchive } from "@/app/(app)/[workspaceId]/capsule/actions";
 import { ARCHIVE_QUESTION_MAX } from "@/lib/capsule/limits";
 import type { ArchiveAnswer } from "@/lib/capsule";
 import { formatYmd } from "@/lib/dates";
-import { ErrorLine } from "../shared";
+import { AiRefusal } from "../ai-refusal";
+import { AiWait, type WaitStep } from "../ai-wait";
+import { DemoAiNote } from "../demo-note";
 import { useRun } from "./use-run";
 
 // Ask the Archive: a question box over what past boards wrote down. Retrieval is by code, one model
@@ -16,9 +18,15 @@ import { useRun } from "./use-run";
 // doesn't already say it word for word, the kind of note, the date and a link to the company.
 // Nothing is stored. Enter asks; Shift+Enter starts a new line. "No match" and "unclear" are plain lines.
 
+// One model with 45 seconds (ARCHIVE_ASK in lib/ai/client.ts).
+const WAIT: readonly WaitStep[] = [
+  { from: 0, say: "Reading the best matching notes. This usually takes a few seconds." },
+  { from: 12, say: "Still reading. The AI is slow right now, and Coppice gives up at 45 seconds." },
+];
+
 export function ArchiveAsk({ workspaceId, perDay }: { workspaceId: string; perDay: number }) {
   const id = useId();
-  const { run, pending, error } = useRun<ArchiveAnswer>(askArchive);
+  const { run, stop, pending, error } = useRun<ArchiveAnswer>(askArchive);
   const [answer, setAnswer] = useState<{ question: string; data: ArchiveAnswer } | null>(null);
   const field = useRef<HTMLTextAreaElement>(null);
   const [text, setText] = useState("");
@@ -68,10 +76,9 @@ export function ArchiveAsk({ workspaceId, perDay }: { workspaceId: string; perDa
           </p>
         </div>
       </form>
-      <div role="status" aria-live="polite" className="lg-cap-answer-slot">
-        {pending && <p className="lg-hint">Reading the best matching notes...</p>}
-      </div>
-      <ErrorLine>{error}</ErrorLine>
+      <div className="lg-cap-answer-slot">{pending && <AiWait steps={WAIT} onStop={stop} />}</div>
+      {error && <AiRefusal workspaceId={workspaceId}>{error}</AiRefusal>}
+      {answer && <DemoAiNote />}
       {answer && <Answer workspaceId={workspaceId} question={answer.question} data={answer.data} />}
     </div>
   );

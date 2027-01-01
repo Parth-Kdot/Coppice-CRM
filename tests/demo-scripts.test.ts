@@ -11,9 +11,11 @@ import { DEMO_FACTS } from "@/lib/demo/sponsors";
 import { PLANTED_CLAIM } from "@/lib/demo/scripts/draft";
 import { listActivity } from "@/lib/mcp/activity-list";
 import { DEMO_AI_MESSAGE, SCRIPTED_MODEL } from "@/lib/demo/scripted-ai";
+import { scriptedCards } from "@/lib/demo/scripts/capsule";
+import type { SentNote } from "@/lib/capsule/notes";
 import { CANT_ANSWER_MONEY, CANT_ANSWER_OTHER, scriptedCopilot } from "@/lib/demo/scripts/copilot";
 import { scriptedScorecard, scriptedWeeklyBrief } from "@/lib/demo/scripts/narrative";
-import { draftEmail } from "@/lib/drafts";
+import { checkNewDrafts, draftEmail } from "@/lib/drafts";
 import { requestBrief } from "@/lib/research/brief";
 import { startScout } from "@/lib/research/scout";
 import { explainScorecard, filterNarrative } from "@/lib/scorecard/explain";
@@ -274,9 +276,26 @@ describe("scripted AI in the demo workspace", () => {
     expect(first.data.every((d) => facts.some((f) => d.body.toLowerCase().includes(f.replace(/\.$/, "").toLowerCase())))).toBe(true);
     expect(first.data[0].body).not.toContain(PLANTED_CLAIM);
     expect(first.data[1].body).toContain(PLANTED_CLAIM);
-    expect(first.data[0].check?.ai ?? []).toHaveLength(0);
-    expect(first.data[1].check?.ai.some((f) => f.quote.includes("regional race"))).toBe(true);
+    const checks = await checkNewDrafts(owner, first.data.map((d) => d.id));
+    expect(checks[first.data[0].id].ai).toHaveLength(0);
+    expect(checks[first.data[1].id].ai.some((f) => f.quote.includes("regional race"))).toBe(true);
     expect(calls).toHaveLength(0);
+  });
+
+  it("shortens a note that lists what a company gave, and keeps the note as the quote", () => {
+    const note = { id: "n1", kind: "company", companyId: "c", companyName: "Tessellate Data", text: "Committed $2,000 in cloud credits for the telemetry dashboards. Answers fastest on LinkedIn." } as SentNote;
+    const read = scriptedCards([{ key: "c1", companyId: "c", name: "Tessellate Data", notes: [note] }], new Map([[note.id, note]]));
+    expect(read.companies[0]!.bullets!.map((b) => [b?.text, b?.quote])).toEqual([
+      ["They committed $2,000 in cloud credits.", "Committed $2,000 in cloud credits for the telemetry dashboards."],
+      ["Answers fastest on LinkedIn.", "Answers fastest on LinkedIn."],
+    ]);
+  });
+
+  it("finds the notes by what was asked about, not by the verb", async () => {
+    const result = await askArchive(owner, "Who prefers LinkedIn?");
+    if (!result.ok || result.data.status !== "answered") throw new Error("no answer");
+    expect(result.data.footnotes.some((f) => f.quote?.includes("Answers fastest on LinkedIn"))).toBe(true);
+    for (const f of result.data.footnotes) expect(f.quote ?? "LinkedIn").toMatch(/LinkedIn/);
   });
 
   it("answers who the contact was at one company from that company's notes only", async () => {

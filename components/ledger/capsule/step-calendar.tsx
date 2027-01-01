@@ -121,9 +121,16 @@ function CalendarRows({ workspaceId, reportId, rows, today, locked, report }: { 
   const isQuiet = (row: CalendarRow) => !row.closed && !row.proposed && !row.date;
   const quietRows = rows.filter(isQuiet);
   const quiet = quietRows.length >= QUIET_FOLD ? quietRows : [];
-  const shown = quiet.length > 0 ? rows.filter((row) => !isQuiet(row)) : rows;
+  // What needs a decision first, closed deals last; the handoff's own order within each.
+  const rank = (row: CalendarRow) => (row.closed ? 2 : row.proposed || row.date ? 0 : 1);
+  const shown = (quiet.length > 0 ? rows.filter((row) => !isQuiet(row)) : [...rows]).sort((a, b) => rank(a) - rank(b));
   const drawRow = (row: CalendarRow) => {
     const value = dates[row.companyId] ?? "";
+    const held = !value && row.proposed && row.followUp && row.followUp < row.proposed ? row.proposed : null;
+    const setDate = (date: string) => {
+      setApplied(null);
+      setDates((d) => ({ ...d, [row.companyId]: date }));
+    };
     return (
       <li key={row.cardId} className="lg-cap-calrow" data-closed={row.closed ?? undefined} data-card={row.cardId}>
         <div className="lg-cap-calname">
@@ -166,16 +173,22 @@ function CalendarRows({ workspaceId, reportId, rows, today, locked, report }: { 
                   min={today}
                   max={max}
                   value={value}
-                  onChange={(e) => {
-                    setApplied(null);
-                    setDates((d) => ({ ...d, [row.companyId]: e.target.value }));
-                  }}
+                  onChange={(e) => setDate(e.target.value)}
                 />
               )}
               <p className="lg-hint lg-cap-calhint">
                 {row.proposed ? `Proposed ${day(row.proposed)}.` : row.followUp ? "" : "Nothing proposed."}
                 {row.proposed && row.date && row.proposed !== row.date ? ` Saved ${day(row.date)}.` : ""}
                 {row.followUp ? `${row.proposed ? " " : ""}On the company now: ${day(row.followUp)}.` : ""}
+                {held && " The proposal is later than the date already set, so it is left out."}
+                {held && !locked && (
+                  <>
+                    {" "}
+                    <button type="button" className="lg-btn lg-btn-sm lg-btn-quiet lg-cap-useit" aria-label={`Use the proposed date for ${row.name}`} onClick={() => setDate(held)}>
+                      Use it
+                    </button>
+                  </>
+                )}
               </p>
             </>
           )}
@@ -188,7 +201,7 @@ function CalendarRows({ workspaceId, reportId, rows, today, locked, report }: { 
     <div>
       <h3 className="lg-cap-steph">Re-contact calendar</h3>
       <p className="lg-muted lg-cap-stepsub">
-        A card with a next step that names a month proposes the first day of that month. Change any date, or leave it blank. Apply puts each date on its company as its next follow-up. Nothing else about the company changes.
+        A card with a next step that names a month proposes the first day of that month, and the proposal is filled in unless the company already has an earlier follow-up coming up. Change any date, or leave it blank. Apply puts each date on its company as its next follow-up. Nothing else about the company changes.
       </p>
 
       {!locked && (
@@ -208,7 +221,7 @@ function CalendarRows({ workspaceId, reportId, rows, today, locked, report }: { 
             <button type="button" className={`lg-btn ${toApply > 0 ? "lg-btn-primary" : ""}`} disabled={busy || toApply === 0} onClick={onApply}>
               {apply.pending ? "Applying..." : toApply > 0 ? `Apply ${plural(toApply, "date", "dates")} to companies` : "Apply to companies"}
             </button>
-            <p className="lg-hint">{toApply > 0 ? "Each date is set one company at a time, and anything refused is listed." : "Every saved date is already on its company."}</p>
+            <p className="lg-hint">{toApply > 0 ? "Each date is set one company at a time, and anything refused is listed." : rows.some((r) => !r.closed && r.date) ? "Every saved date is already on its company." : "No date is filled in yet."}</p>
           </div>
         </div>
       )}

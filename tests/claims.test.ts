@@ -10,6 +10,7 @@ import type { Membership } from "@/lib/authz";
 import { CHANNEL_LABELS, CHANNELS } from "@/lib/channels";
 import {
   changeStage,
+  claimCompanies,
   claimCompany,
   claimState,
   claimView,
@@ -250,6 +251,17 @@ describe("logOutreach", () => {
     expect(after.claimedById).toBe("officerA");
     expect(after.claimExpiresAt!.getTime()).toBeGreaterThan(Date.now() + 13 * DAY_MS);
     expect(await outreachCount()).toBe(1);
+  });
+
+  it("never shortens a claim: an entry logged or a renewal under a shorter claim window keeps the later end", async () => {
+    const id = await company();
+    await claimCompany(OFFICER, id);
+    const before = (await row(id)).claimExpiresAt!.getTime();
+    await prisma.workspace.update({ where: { id: "a" }, data: { claimWindowDays: 3 } });
+    expect((await logOutreach(OFFICER, id, await outreach())).ok).toBe(true);
+    expect((await row(id)).claimExpiresAt!.getTime()).toBe(before);
+    expect((await claimCompany(OFFICER, id)).ok).toBe(true);
+    expect((await row(id)).claimExpiresAt!.getTime()).toBe(before);
   });
 
   it("refuses without a claim, on a closed company, and on one that doesn't exist", async () => {
@@ -511,5 +523,22 @@ describe("people leaving release their claims", () => {
     await claimCompany(OFFICER, id);
     await expect(asUser("officerA", () => leaveWorkspace(null, form({ workspaceId: "a" })))).rejects.toEqual(redirectTo("/workspaces"));
     expect((await row(id)).claimedById).toBeNull();
+  });
+});
+
+describe("claimCompanies (a demo copy being made)", () => {
+  it("claims every company it may have in one go, and leaves the rest as they are", async () => {
+    const [free, theirs, closed, archived] = [await company("Free"), await company("Theirs"), await company("Closed"), await company("Archived")];
+    await claimCompany(OWNER, theirs);
+    await changeStage(OWNER, closed, "DECLINED");
+    await archiveCompany(OWNER, archived);
+    expect(await claimCompanies(OFFICER, [free, theirs, closed, archived])).toBe(1);
+    const claimed = await row(free);
+    expect(claimed.claimedById).toBe("officerA");
+    expect(claimed.claimExpiresAt?.getTime()).toBeGreaterThan(Date.now() + 13 * DAY_MS);
+    expect((await row(theirs)).claimedById).toBe("ownerA");
+    expect((await row(closed)).claimedById).toBeNull();
+    // Another workspace's company is out of reach.
+    expect(await claimCompanies(OTHER_ORG, [free])).toBe(0);
   });
 });

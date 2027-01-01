@@ -8,6 +8,7 @@ import type { Change } from "@/lib/template-lab/change";
 import { endExperiment as endLabExperiment, startExperiment as startLabExperiment, type StartedExperiment } from "@/lib/template-lab/lab";
 import { proposeVariants as proposeLabVariants, type Proposal } from "@/lib/template-lab/propose";
 import { endExperimentSchema, explainStatsSchema, proposeVariantsSchema, startExperimentSchema, type ActionResult } from "@/lib/validation";
+import { limitWrites } from "@/lib/write-limits";
 
 // The stats page's AI features: "Explain these numbers" (any member) and the Template Lab (owners
 // only). Each checks who is asking (requireMembership, requireOwner), then runs the work in
@@ -75,6 +76,7 @@ export async function startExperiment(_prev: ActionResult<StartedExperiment> | n
   let result: ActionResult<StartedExperiment>;
   try {
     const owner = await requireOwner(workspaceId);
+    await limitWrites(owner.userId);
     result = await startLabExperiment(owner, templateId, variants);
   } catch (e) {
     return failure(e);

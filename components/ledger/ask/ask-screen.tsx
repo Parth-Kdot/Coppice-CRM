@@ -1,8 +1,9 @@
 "use client";
 
-import { usePathname, useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { askQuestion, chooseStarter, removeChip, showAgain, startConversation } from "@/app/(app)/[workspaceId]/ask/actions";
+import { DemoAiNote } from "@/components/ledger/demo-note";
 import { focusSoon } from "@/components/ledger/focus";
 import { preloadMotion } from "@/components/ledger/motion-kit";
 import { OverflowMenu } from "@/components/ledger/overflow-menu";
@@ -23,6 +24,7 @@ import type { ActionCard, CopilotAnswer, Entry, FilterChip, Starter, TurnView } 
 const QUESTION_MAX = 500;
 // Short enough to show whole in the box at phone width.
 const PLACEHOLDER = "Ask about your pipeline";
+const STOPPED = "You stopped waiting for this one. Ask it again whenever you like.";
 const UNREACHABLE = "Coppice couldn't reach the server just now. Nothing was changed. Try again.";
 
 let counter = 0;
@@ -94,24 +96,43 @@ export function AskScreen({
     });
   }, []);
 
-  const guarded = useCallback(async (job: () => Promise<void>) => {
+  // One job at a time. A job stopped while it waited (stop, below) finds `current()` false when its
+  // answer comes, and leaves the thread alone.
+  const jobs = useRef(0);
+  const guarded = useCallback(async (job: (current: () => boolean) => Promise<void>) => {
     if (busy.current) return;
+    const mine = ++jobs.current;
+    const current = () => jobs.current === mine;
     busy.current = true;
     setWorking(true);
     try {
-      await job();
+      await job(current);
     } finally {
-      busy.current = false;
-      setWorking(false);
+      if (current()) {
+        busy.current = false;
+        setWorking(false);
+      }
     }
   }, []);
 
   const hear = useCallback((answer: CopilotAnswer) => setHeard((h) => ({ n: h.n + 1, text: announcement(answer) })), []);
 
+  // Lets go of a question the AI is slow to answer. Opening this page again puts the page ahead of
+  // the waiting call, so the next question or click isn't held up behind it (ai-wait.tsx).
+  const router = useRouter();
+  const stop = useCallback(() => {
+    jobs.current++;
+    busy.current = false;
+    setWorking(false);
+    setEntries((list) => list.map((e) => (e.status === "pending" ? failedEntry(e, { error: STOPPED, turnId: null, retryable: true, rateLimited: false }) : e)));
+    router.replace(window.location.pathname, { scroll: false });
+    focusSoon(() => input.current);
+  }, [router]);
+
   // One typed question: the only call to the AI. `retryOf` is a failed turn this asks again.
   const ask = useCallback(
     (question: string, retry: Entry | null = null) =>
-      guarded(async () => {
+      guarded(async (current) => {
         const key = newKey();
         setProblem(null);
         setEntries((list) => [...collapse(retry ? list.filter((e) => e.key !== retry.key) : list), pendingEntry(key, question)]);
@@ -119,6 +140,7 @@ export function AskScreen({
         let failed: Parameters<typeof failedEntry>[1];
         try {
           const result = await askQuestion({ workspaceId, threadId: threadRef.current, question, retryOf: retry?.turnId ?? null });
+          if (!current()) return;
           if (result.ok) {
             setThreadId(result.data.threadId);
             scrollTo.current = key;
@@ -130,6 +152,7 @@ export function AskScreen({
           if (result.threadId) setThreadId(result.threadId);
           failed = result;
         } catch {
+          if (!current()) return;
           failed = { error: UNREACHABLE, turnId: null, retryable: false, rateLimited: false };
         }
         const done = failed;
@@ -287,6 +310,7 @@ export function AskScreen({
               busy={working}
               onShowAgain={(e) => void again(e)}
               onRemoveChip={(e, key) => void dropChip(e, key)}
+              onStop={stop}
               onRetry={(e) => void ask(e.question, e)}
               onCardLeft={cardLeft}
               onChanged={(e) => void refresh(e)}
@@ -295,6 +319,8 @@ export function AskScreen({
           ))}
         </ol>
       )}
+
+      <DemoAiNote>Sample answers from a script. Nothing is sent to an AI provider in the demo.</DemoAiNote>
 
       {problem && <ErrorLine>{problem}</ErrorLine>}
 
