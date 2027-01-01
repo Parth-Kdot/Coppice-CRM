@@ -188,6 +188,9 @@ async function CapsuleRest({ member, current, requested, recapEmpty }: { member:
       })
     : years.map((y) => ({ year: y.boardYearStart, label: y.label, hint: undefined }));
 
+  // An officer's heading: this board's own handoff isn't something a past board left.
+  const onlyThisYear = years.length > 0 && years.every((y) => y.boardYearStart === current);
+
   const handoff = (
     <Handoff
       key={year}
@@ -239,7 +242,7 @@ async function CapsuleRest({ member, current, requested, recapEmpty }: { member:
         <section id="published" className="lg-panel lg-cap-section" aria-labelledby="published-h">
           <div className="lg-panel-head">
             <h2 id="published-h" className="lg-panel-title">
-              {owner ? `What officers see, board of ${label}` : "Handed off by past boards"}
+              {owner ? `What officers see, board of ${label}` : onlyThisYear ? `From the board of ${label}` : "Handoffs"}
             </h2>
             {!owner && yearOptions.length > 1 && <YearMenu workspaceId={workspaceId} value={year} options={yearOptions} />}
           </div>
