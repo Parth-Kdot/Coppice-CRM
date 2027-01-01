@@ -3,10 +3,12 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ActionForm } from "@/components/action-form";
 import { SignOutButton } from "@/components/auth-buttons";
+import { DeleteAccountForm } from "@/components/ledger/delete-account";
 import { Disclosure } from "@/components/ledger/disclosure";
 import { LogoMark } from "@/components/brand/logo";
+import { soleOwnerMessage, soleOwnerOf } from "@/lib/account";
 import { requireUser, roleLabel, type Role } from "@/lib/authz";
-import { shownEmail } from "@/lib/demo/display";
+import { isDemoEmail, shownEmail } from "@/lib/demo/display";
 import { prisma } from "@/lib/db";
 import { WORKSPACE_NAME_MAX, WORKSPACES_SHOWN } from "@/lib/limits";
 import { toRole } from "@/lib/roles";
@@ -57,6 +59,7 @@ export default async function WorkspacesPage({ searchParams }: { searchParams: P
   // Anyone may create a workspace until they own as many as one person may (lib/workspace-rules.ts).
   const createBlocked = await createRefusal(user);
   const canCreate = createBlocked === null;
+  const soleOwned = await soleOwnerOf(user.id);
   const nothingHere = memberships.length === 0 && invitations.length === 0;
 
   const createForm = (
@@ -206,6 +209,14 @@ export default async function WorkspacesPage({ searchParams }: { searchParams: P
               ) : (
                 <p className="lg-sub">{createBlocked}</p>
               )}
+            </Disclosure>
+          </div>
+        )}
+
+        {!isDemoEmail(user.email) && (
+          <div className="lg-wssect" data-part="account">
+            <Disclosure variant="inline" summary="Delete my account">
+              <DeleteAccountForm blocked={soleOwned.length > 0 ? soleOwnerMessage(soleOwned) : null} />
             </Disclosure>
           </div>
         )}

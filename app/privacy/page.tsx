@@ -121,13 +121,28 @@ export default function PrivacyPage() {
         </p>
       </LegalSection>
 
+      <LegalSection title="Taking your data with you">
+        <p>
+          A workspace owner can download its companies, contacts and outreach log as CSV files at any time, in Settings under Export your
+          data.
+        </p>
+      </LegalSection>
+
       <LegalSection title="Deleting your data and questions">
         <p>
-          To have your account deleted, or a whole workspace you own, email{" "}
-          <a href={deletionRequestHref()}>{CONTACT_EMAIL}</a> from the Google email you sign in with. Your data is removed from
-          the live database; backups age out on their own schedule. A workspace owner can also remove a member at any time in Settings.
+          You can delete your account yourself, in Settings under Your account or at the bottom of your workspace list. Your name, email
+          address, picture, sign-ins, agent connections and Ask Coppice conversations are deleted, and you leave every workspace. What you
+          logged for a club, such as outreach entries and notes, stays with that club under the name &ldquo;Former member&rdquo;. If you
+          are the only owner of a workspace, make someone else Owner or delete the workspace first.
         </p>
-        <p>Questions about this page go to the same address.</p>
+        <p>
+          An owner can delete a whole workspace in Settings under Workspace, and can remove a member at any time. Deleted data is removed
+          from the live database; backups age out on their own schedule.
+        </p>
+        <p>
+          If you can&apos;t sign in, or your name or address is in a club&apos;s contacts and you want it removed, email{" "}
+          <a href={deletionRequestHref()}>{CONTACT_EMAIL}</a>. Questions about this page go to the same address.
+        </p>
       </LegalSection>
 
       <LegalSection title="Every detail, by feature">

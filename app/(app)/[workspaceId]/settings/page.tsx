@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ActionForm } from "@/components/action-form";
 import { AssistantActivityList } from "@/components/ledger/assistant-activity";
 import { ConnectAgents } from "@/components/ledger/connect-agents";
+import { DeleteAccountForm } from "@/components/ledger/delete-account";
 import { Disclosure } from "@/components/ledger/disclosure";
 import { LockIcon, WarningIcon } from "@/components/ledger/icons";
 import { CopyInviteButton, DeleteWorkspaceForm, InviteForm, MemberList, OpenFromHash, type MemberRow } from "@/components/ledger/invite-form";
@@ -17,6 +18,7 @@ import { Stepper } from "@/components/ledger/stepper";
 import { TemplatesSection } from "@/components/ledger/templates-section";
 import { isConfigured } from "@/lib/ai/client";
 import { demoDisplayEmail, isDemoEmail, isDemoWorkspace } from "@/lib/demo/create";
+import { soleOwnerMessage, soleOwnerOf } from "@/lib/account";
 import { factNumbers } from "@/lib/claim-rules";
 import { features } from "@/lib/features";
 import { AI_WINDOW_DAYS, aiUsageDetail } from "@/lib/ai/run";
@@ -102,6 +104,13 @@ function aiState(enabled: boolean): AiState {
   return enabled ? "on" : "off";
 }
 
+// The three files of Settings > Export your data (app/api/workspaces/[workspaceId]/export).
+const EXPORT_LINKS = [
+  { what: "companies", label: "Download companies" },
+  { what: "contacts", label: "Download contacts" },
+  { what: "outreach", label: "Download outreach" },
+];
+
 // Settings: Members open at the top (the one thing people come here for), then every other section
 // collapsed to one line, most used first. Officers see the members, the claim window, AI's state and
 // the read-only sections; everything an officer can't change is either a sentence or left out.
@@ -148,7 +157,8 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
   const [experiment, facts, progress, needMore] = await Promise.all([getExperimentView(me), verifiedFacts(me), getProgress(me), isOwner ? needMoreState(me) : null]);
   const state = aiState(ai.enabled);
   // A try-it copy says plainly that AI is off there, so it never reads as a broken product.
-  const inDemo = await isDemoWorkspace(workspaceId);
+  // The workspaces that keep this person from deleting their account, if any.
+  const [inDemo, soleOwned] = await Promise.all([isDemoWorkspace(workspaceId), soleOwnerOf(me.userId)]);
   const demo = state === "unavailable" && inDemo;
   const aiOn = state === "on";
   // The owner's feature switches (lib/features.ts). Research pages only feed the brief and Scout,
@@ -638,6 +648,24 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
         )}
 
         {isOwner && (
+          <Disclosure summary="Export your data" count="CSV files" id="export">
+            <p className="lg-set-note">
+              Each file has everything in this workspace, archived companies included, and opens in Excel or Google Sheets. Contacts and notes are
+              people&apos;s details, so keep the files somewhere safe.
+            </p>
+            <ul className="lg-set-exports">
+              {EXPORT_LINKS.map(({ what, label }) => (
+                <li key={what}>
+                  <a className="lg-btn" href={`/api/workspaces/${workspaceId}/export?what=${what}`}>
+                    {label}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </Disclosure>
+        )}
+
+        {isOwner && (
           <Disclosure summary="Workspace" count="Rename or delete" id="workspace">
             <ActionForm
               action={renameWorkspace}
@@ -667,6 +695,12 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
             <Disclosure variant="inline" summary="Danger zone" className="lg-set-danger">
               <DeleteWorkspaceForm workspaceId={workspaceId} workspaceName={workspace.name} action={deleteWorkspace} />
             </Disclosure>
+          </Disclosure>
+        )}
+
+        {!inDemo && (
+          <Disclosure summary="Your account" count="Delete it" id="account">
+            <DeleteAccountForm blocked={soleOwned.length > 0 ? soleOwnerMessage(soleOwned) : null} />
           </Disclosure>
         )}
       </div>

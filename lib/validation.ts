@@ -111,6 +111,18 @@ export const deleteWorkspaceSchema = z.object({
   confirmName: z.string().trim().max(200, "Type the workspace's name exactly.").min(1, "Type the workspace's name to delete it."),
 });
 
+// Settings > Export your data: which of the three files.
+export const exportSchema = z.object({ workspaceId: id, what: z.enum(["companies", "contacts", "outreach"]) });
+
+// "Delete my account": the words typed to confirm, whatever the case.
+export const deleteAccountSchema = z.object({
+  confirm: z
+    .string("Type “delete my account” to confirm.")
+    .trim()
+    .toLowerCase()
+    .refine((typed) => typed === "delete my account", "Type “delete my account” to confirm."),
+});
+
 // Where to go after signing in (?next=), from a link someone opened while signed out. Only a path
 // on this site: it must start with one "/" (not "//", which is another site), have no backslash
 // (browsers read "/\\evil.com" as "//evil.com"), no control characters, and not loop back to sign-in.

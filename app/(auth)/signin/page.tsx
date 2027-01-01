@@ -36,6 +36,7 @@ export default async function SignInPage({ searchParams }: PageProps<"/signin">)
         <h1 className="lg-auth-title">Coppice</h1>
         <p className="lg-auth-sub">Sponsorship outreach tracking for student clubs. Sign in with Google to open your club&apos;s workspace or start one.</p>
         <ErrorLine>{search.error ? "Sign-in didn't finish. Please try again." : null}</ErrorLine>
+        {search.deleted && !session && <p className="lg-auth-who" role="status">Your account is deleted and you are signed out.</p>}
         <GoogleSignInButton next={next} className="lg-auth-google" />
         <p className="lg-auth-who">
           Coppice gets your name, email and profile picture from Google. Joining a club? Use the address your owner invited.

@@ -12,6 +12,7 @@ import { CopyLabel, useCopied } from "@/components/ledger/copy-field";
 import { roleLabel } from "@/lib/roles";
 import type { ActionResult } from "@/lib/validation";
 import "./company.css";
+import "./danger.css";
 import "./pages.css";
 import "./settings.css";
 

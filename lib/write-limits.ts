@@ -11,7 +11,7 @@ import { formatCount } from "@/lib/format";
 
 // Per person per minute, whatever the workspace. An import preview runs again each time a column is
 // changed. Reading a PDF takes a thread and can take 20 seconds (lib/ai/pdf.ts).
-export const WRITE_LIMITS = { save: 120, import: 30, pdf: 3 } as const;
+export const WRITE_LIMITS = { save: 120, import: 30, pdf: 3, export: 10 } as const;
 
 export async function limitWrites(userId: string, kind: keyof typeof WRITE_LIMITS = "save"): Promise<void> {
   const { count, secondsLeft } = await countCall(userId, kind);

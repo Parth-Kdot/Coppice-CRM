@@ -63,7 +63,7 @@ The queue at phone width (375 px).
 - **Templates and stats.** The stats page ranks email templates by reply rate with a likely range, and only names a best or worst when the ranges allow it. Beside each rated template in use it shows the chance its true reply rate is higher than the other rated ones, worked out exactly in code, which never decides best or worst. It can split by industry or by touch.
 - **Time Capsule.** A recap of the board year, counted by code from the outreach log. Owners build a handoff for the next board in six steps (who is leaving, relationship cards, review, playbook, re-contact calendar, publish). Officers read it once it is published, and a year switcher keeps older handoffs readable.
 - **Getting started.** The first time someone opens a workspace, a short tour points at the real controls. It can be replayed from the account menu.
-- **Settings.** Members and invitations, templates, the claim window, the AI switch, approved research pages, the assistants switch with the list of what assistants changed, and renaming or deleting the workspace.
+- **Settings.** Members and invitations, templates, the claim window, the AI switch, approved research pages, the assistants switch with the list of what assistants changed, an Owner's CSV export of companies, contacts and outreach, renaming or deleting the workspace, and deleting your own account (history you logged stays with the club under the name Former member).
 
 ### The optional AI features
 
