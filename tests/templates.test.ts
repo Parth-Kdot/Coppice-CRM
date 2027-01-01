@@ -132,7 +132,7 @@ describe("template actions", () => {
   it("an officer can read templates but not manage them", async () => {
     const id = await template(OWNER, "Alumni angle");
     expect(await templates.activeTemplates(OFFICER)).toEqual([{ id, name: "Alumni angle", body: BODY }]);
-    const refused = { ok: false, error: "Only owners can do that." };
+    const refused = { ok: false, error: "Only owners can change this, and your role here is Officer now." };
     expect(await as("officerA", () => createTemplate(null, fields({ name: "Mine" })))).toEqual(refused);
     expect(await as("officerA", () => updateTemplate(null, fields({ templateId: id, name: "Hacked" })))).toEqual(refused);
     expect(await as("officerA", () => archiveTemplate(null, form({ workspaceId: "a", templateId: id })))).toEqual(refused);

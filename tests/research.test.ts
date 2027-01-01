@@ -668,7 +668,7 @@ describe("the server actions", () => {
 
   it("Settings: an owner adds, renames and archives; an officer, another workspace and a visitor can't", async () => {
     expect(await asUser("ownerA", () => addResearchSource(null, sourceForm()))).toEqual({ ok: true, data: undefined });
-    expect(await asUser("officerA", () => addResearchSource(null, sourceForm({ url: "https://acme.org/2" })))).toEqual({ ok: false, error: "Only owners can do that." });
+    expect(await asUser("officerA", () => addResearchSource(null, sourceForm({ url: "https://acme.org/2" })))).toEqual({ ok: false, error: "Only owners can change this, and your role here is Officer now." });
     expect(await asUser("ownerB", () => addResearchSource(null, sourceForm({ url: "https://acme.org/3" })))).toEqual({ ok: false, error: "You are not a member of this workspace." });
     await expect(signedOut(() => addResearchSource(null, sourceForm()))).rejects.toEqual(redirectTo("/signin"));
     expect(await asUser("officerA", () => renameResearchSource(null, form({ workspaceId: "a", sourceId: careersId, label: "x" })))).toMatchObject({ ok: false });

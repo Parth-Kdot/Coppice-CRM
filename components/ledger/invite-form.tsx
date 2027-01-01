@@ -9,6 +9,8 @@ import { useNotify } from "@/components/ledger/providers";
 import { ErrorLine } from "@/components/ledger/shared";
 import { ShowMore } from "@/components/ledger/show-more";
 import { CopyLabel, useCopied } from "@/components/ledger/copy-field";
+import { typedTheWords } from "@/lib/format";
+import { NOW_OFFICER } from "@/lib/messages";
 import { roleLabel } from "@/lib/roles";
 import type { ActionResult } from "@/lib/validation";
 import "./company.css";
@@ -92,7 +94,8 @@ export function InviteForm({ workspaceId, action, demo = false }: { workspaceId:
     const result = await action(prev, data);
     // A refusal is about the address (taken, already a member, not a Google account): said under the
     // box, which keeps what was typed because the form is sent from onSubmit, not as its action.
-    if (!result.ok) {
+    if (!result.ok && result.error === NOW_OFFICER) notify(result.error, "error");
+    else if (!result.ok) {
       // The sign-in library's own wording, said in the app's words.
       const typed = String(data.get("email") ?? "").trim();
       setProblem(/already a member/i.test(result.error) ? `${typed || "That person"} is already in this workspace.` : result.error);
@@ -280,8 +283,8 @@ export function MemberList({
         ? {
             key: "officer",
             label: "Make an officer",
+            // Why not stands once, at the top of the menu.
             disabled: !!m.locked,
-            disabledReason: m.locked,
             action: actions.changeRole,
             fields: { ...fields, role: "member" },
             confirmMessage: `Make ${first} an officer? They keep their claims, but can no longer invite people or change settings.`,
@@ -300,7 +303,6 @@ export function MemberList({
         label: "Remove",
         danger: true,
         disabled: !!m.locked,
-        disabledReason: m.locked,
         action: actions.remove,
         fields,
         confirmMessage: `Remove ${m.name} from ${workspaceName}? Their claims are released.`,
@@ -333,7 +335,7 @@ export function MemberList({
           )}
         </p>
         <div className="lg-mrow-act">
-          {items.length > 0 && <OverflowMenu label={m.isMe ? "More actions for you" : `More actions for ${m.name}`} items={items} />}
+          {items.length > 0 && <OverflowMenu label={m.isMe ? "More actions for you" : `More actions for ${m.name}`} note={m.isMe ? undefined : m.locked} items={items} />}
         </div>
       </li>
     );
@@ -382,8 +384,13 @@ export function MemberList({
 export function DeleteWorkspaceForm({ workspaceId, workspaceName, action }: { workspaceId: string; workspaceName: string; action: Action }) {
   const id = useId();
   const [typed, setTyped] = useState("");
-  const [state, formAction, pending] = useActionState(async (prev: ActionResult | null, data: FormData) => (await action(prev, data)) ?? null, null);
-  const matches = typed.trim() === workspaceName.trim();
+  const notify = useNotify();
+  const [state, formAction, pending] = useActionState(async (prev: ActionResult | null, data: FormData) => {
+    const result = (await action(prev, data)) ?? null;
+    if (result && !result.ok && result.error === NOW_OFFICER) notify(result.error, "error");
+    return result;
+  }, null);
+  const matches = typedTheWords(typed, workspaceName);
   return (
     <form
       action={formAction}

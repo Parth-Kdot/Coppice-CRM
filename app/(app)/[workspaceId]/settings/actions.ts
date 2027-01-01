@@ -40,6 +40,7 @@ import {
 } from "@/lib/validation";
 import { datesOf } from "@/lib/workspace-row";
 import { limitWrites } from "@/lib/write-limits";
+import { refused } from "./refused";
 
 // Every action checks our own rule first (requireOwner / requireMembership), then calls
 // Better Auth, which checks again (roles, last owner, right workspace) before writing.
@@ -77,7 +78,7 @@ export async function inviteMember(_prev: ActionResult<InviteResult> | null, for
     });
     result = { email, renewed: existing !== null, until: inviteExpiryLabel(new Date(invitation.expiresAt), await datesOf(workspaceId)) };
   } catch (e) {
-    return failure(e, "inviteMember");
+    return refused(e, "inviteMember", workspaceId);
   }
   revalidatePath(settingsPath(workspaceId));
   return { ok: true, data: result };
@@ -96,7 +97,7 @@ export async function cancelInvitation(_prev: ActionResult | null, form: FormDat
     await refuseInDemo(workspaceId);
     await auth.api.cancelInvitation({ body: { invitationId }, headers: await headers() });
   } catch (e) {
-    return failure(e, "cancelInvitation");
+    return refused(e, "cancelInvitation", workspaceId);
   }
   revalidatePath(settingsPath(workspaceId));
   return { ok: true, data: undefined };
@@ -122,7 +123,7 @@ export async function changeMemberRole(_prev: ActionResult | null, form: FormDat
       headers: await headers(),
     });
   } catch (e) {
-    return failure(e, "changeMemberRole");
+    return refused(e, "changeMemberRole", workspaceId);
   }
   revalidatePath(settingsPath(workspaceId));
   return { ok: true, data: undefined };
@@ -147,7 +148,7 @@ export async function removeMember(_prev: ActionResult | null, form: FormData): 
     });
     await releaseClaimsOf(owner, memberUser);
   } catch (e) {
-    return failure(e, "removeMember");
+    return refused(e, "removeMember", workspaceId);
   }
   revalidatePath(settingsPath(workspaceId));
   return { ok: true, data: undefined };
@@ -185,7 +186,7 @@ export async function updateClaimWindow(_prev: ActionResult | null, form: FormDa
     const { userId } = await requireOwner(workspaceId);
     await setClaimWindow(userId, workspaceId, days);
   } catch (e) {
-    return failure(e, "updateClaimWindow");
+    return refused(e, "updateClaimWindow", workspaceId);
   }
   revalidatePath(settingsPath(workspaceId));
   return { ok: true, data: undefined };
@@ -202,7 +203,7 @@ export async function updateTimeZone(_prev: ActionResult | null, form: FormData)
     await limitWrites(owner.userId);
     if (!(await changeTimeZone(owner, timeZone))) return { ok: false, error: "Coppice doesn't know that time zone. Pick another one nearby." };
   } catch (e) {
-    return failure(e, "updateTimeZone");
+    return refused(e, "updateTimeZone", workspaceId);
   }
   revalidatePath(`/${workspaceId}`, "layout");
   return { ok: true, data: undefined };
@@ -222,7 +223,7 @@ export async function updateAiSettings(_prev: ActionResult | null, form: FormDat
     await refuseInDemo(workspaceId);
     await setAiSettings(userId, workspaceId, { enabled, limit });
   } catch (e) {
-    return failure(e, "updateAiSettings");
+    return refused(e, "updateAiSettings", workspaceId);
   }
   revalidatePath(settingsPath(workspaceId));
   return { ok: true, data: undefined };
@@ -240,7 +241,7 @@ export async function answerNeedMore(_prev: ActionResult | null, form: FormData)
     await refuseInDemo(workspaceId);
     await recordNeedMore({ userId: owner.userId, workspaceId }, answer);
   } catch (e) {
-    return failure(e, "answerNeedMore");
+    return refused(e, "answerNeedMore", workspaceId);
   }
   revalidatePath(settingsPath(workspaceId));
   return { ok: true, data: undefined };
@@ -256,7 +257,7 @@ export async function updateMcpSettings(_prev: ActionResult | null, form: FormDa
     await refuseInDemo(workspaceId);
     await setMcpEnabled(userId, workspaceId, enabled);
   } catch (e) {
-    return failure(e, "updateMcpSettings");
+    return refused(e, "updateMcpSettings", workspaceId);
   }
   revalidatePath(settingsPath(workspaceId));
   return { ok: true, data: undefined };
@@ -273,7 +274,7 @@ export async function renameWorkspace(_prev: ActionResult | null, form: FormData
     await refuseInDemo(workspaceId);
     await renameWorkspaceRow(userId, workspaceId, name);
   } catch (e) {
-    return failure(e, "renameWorkspace");
+    return refused(e, "renameWorkspace", workspaceId);
   }
   // The name is in the shell's header on every page of the workspace.
   revalidatePath(`/${workspaceId}`, "layout");
@@ -293,7 +294,7 @@ export async function deleteWorkspace(_prev: ActionResult | null, form: FormData
     const deleted = await deleteWorkspaceRow(userId, workspaceId, confirmName);
     if (!deleted) return { ok: false, error: DELETE_NAME_MISMATCH };
   } catch (e) {
-    return failure(e, "deleteWorkspace");
+    return refused(e, "deleteWorkspace", workspaceId);
   }
   revalidatePath("/workspaces");
   redirect("/workspaces?list=1");

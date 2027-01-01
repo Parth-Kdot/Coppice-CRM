@@ -78,6 +78,7 @@ export function OverflowMenu({
   buttonText,
   icon,
   caret = false,
+  note: menuNote,
   "data-tour": dataTour,
 }: {
   label: string;
@@ -86,6 +87,8 @@ export function OverflowMenu({
   buttonText?: string;
   icon?: ReactNode;
   caret?: boolean;
+  // Said once above the items, for a reason several of them share.
+  note?: string;
   "data-tour"?: string;
 }) {
   const id = useId();
@@ -214,6 +217,11 @@ export function OverflowMenu({
       {open &&
         popoverPortal(
           <div ref={card} id={menuId} className="lg-omenu" role="menu" aria-label={label} onKeyDown={onMenuKey} onBlur={onMenuBlur}>
+            {menuNote && (
+              <p id={`${id}-note`} role="none" className="lg-omenu-note">
+                {menuNote}
+              </p>
+            )}
             {groups(items).map((chunk) => {
               const rows = chunk.rows.map(({ item, i }) => {
                 const note = item.disabled ? item.disabledReason : item.hint;
@@ -228,7 +236,7 @@ export function OverflowMenu({
                   tabIndex: -1,
                   className: `lg-omenu-item${item.danger ? " lg-omenu-danger" : ""}${choice ? " lg-omenu-choice" : ""}`,
                   "aria-disabled": item.disabled || undefined,
-                  "aria-describedby": noteId,
+                  "aria-describedby": noteId ?? (item.disabled && menuNote ? `${id}-note` : undefined),
                 } as const;
                 const body = (
                   <>

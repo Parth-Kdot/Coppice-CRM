@@ -491,7 +491,7 @@ describe("Settings: the AI switch and limit", () => {
   });
 
   it("refuses an officer, another workspace, and a signed-out visitor", async () => {
-    expect(await save("officerA", { enabled: "on" })).toEqual({ ok: false, error: "Only owners can do that." });
+    expect(await save("officerA", { enabled: "on" })).toEqual({ ok: false, error: "Only owners can change this, and your role here is Officer now." });
     expect(await save("ownerB", { enabled: "on" })).toEqual({ ok: false, error: expect.any(String) });
     await expect(signedOut(() => updateAiSettings(null, form({ workspaceId: "a", enabled: "on", limit: "1" })))).rejects.toEqual(
       redirectTo("/signin"),

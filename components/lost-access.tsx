@@ -19,23 +19,29 @@ export function LostAccess({ children }: { children: React.ReactNode }) {
     () => Boolean(workspaceId) && openedWorkspace() === workspaceId,
     () => false,
   );
-  const note = useSyncExternalStore(
-    subscribe,
-    () => (section === "companies" && companyId ? readKeptNote(companyId) : ""),
-    () => "",
-  );
   if (!was) return <>{children}</>;
   return (
     <>
       <p className="max-w-[46ch] text-[1.0625rem] text-ink-2" role="alert">
         You no longer have access to this workspace. An owner may have removed you, or the workspace was deleted.
       </p>
-      {note && (
-        <label className="block w-full max-w-[46ch] text-ink-2">
-          Your note wasn&apos;t logged. Copy it from here:
-          <textarea readOnly rows={4} value={note} className="mt-1 block w-full border border-rule bg-sheet p-2.5 text-ink" />
-        </label>
-      )}
+      {section === "companies" && companyId && <UnloggedNote companyId={companyId} />}
     </>
+  );
+}
+
+// A note typed on a company page that can't be opened any more, to copy out. Nothing when there is none.
+export function UnloggedNote({ companyId }: { companyId: string }) {
+  const note = useSyncExternalStore(
+    subscribe,
+    () => readKeptNote(companyId),
+    () => "",
+  );
+  if (!note) return null;
+  return (
+    <label className="block w-full max-w-[46ch] text-ink-2">
+      Your note wasn&apos;t logged. Copy it from here:
+      <textarea readOnly rows={4} value={note} className="mt-1 block w-full border border-rule bg-sheet p-2.5 text-ink" />
+    </label>
   );
 }

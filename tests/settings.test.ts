@@ -412,7 +412,7 @@ describe("deleteWorkspace", () => {
   });
 
   it("refuses a name that doesn't match and deletes nothing", async () => {
-    expect(await asUser("ownerA", () => remove("org a"))).toEqual({ ok: false, error: DELETE_NAME_MISMATCH });
+    expect(await asUser("ownerA", () => remove("org ab"))).toEqual({ ok: false, error: DELETE_NAME_MISMATCH });
     expect(await closed("a")).toBe(false);
   });
 

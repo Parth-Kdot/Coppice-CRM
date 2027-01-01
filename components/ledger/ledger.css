@@ -1167,6 +1167,15 @@
   .lg-omenu-label {
     overflow-wrap: anywhere;
   }
+  .lg-omenu-note {
+    max-width: 280px;
+    margin-bottom: 4px;
+    padding: 8px 14px 10px;
+    border-bottom: 1px solid var(--rule);
+    color: var(--ink-2);
+    font-size: var(--fs-1);
+    overflow-wrap: anywhere;
+  }
   .lg-omenu-hint {
     color: var(--ink-2);
     font-size: var(--fs-1);

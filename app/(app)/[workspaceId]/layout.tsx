@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { boardYear } from "@/components/ledger/board-year";
 import { NavProgress } from "@/components/ledger/nav-progress";
 import { WorkspaceShell } from "@/components/ledger/shell";
+import { RestoredNote } from "@/components/ledger/restored-note";
 import { TourGate } from "@/components/ledger/tour-gate";
 import { TimeZoneProvider } from "@/components/ledger/time-zone";
 import { TourMenuItems } from "@/components/ledger/user-menu";
@@ -102,6 +103,7 @@ export default async function WorkspaceLayout({ children, params }: LayoutProps<
         </Suspense>
       }
     >
+      <RestoredNote name={workspace.name} />
       <DemoProvider demo={demo}>{children}</DemoProvider>
     </WorkspaceShell>
     </TimeZoneProvider>

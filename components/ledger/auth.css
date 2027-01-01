@@ -288,6 +288,17 @@
   .lg-wssect + .lg-wssect[data-part="account"] {
     margin-top: 12px;
   }
+  /* What happened to the workspace whose old link led here. */
+  .lg-wsgone {
+    display: grid;
+    gap: 8px;
+    justify-items: start;
+    margin: 18px 0 22px;
+    padding: 16px 18px 18px;
+    border: 1px solid var(--edge);
+    border-left: 3px solid var(--moss);
+    background: var(--sheet);
+  }
   .lg-invites {
     list-style: none;
     margin-top: 12px;

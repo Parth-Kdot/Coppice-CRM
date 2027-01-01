@@ -77,11 +77,30 @@ export const workspaceExists = async (workspaceId: string) => (await findWorkspa
 // For pages: not a member shows the same 404 as a workspace that doesn't exist,
 // so workspace ids can't be probed.
 export async function requireMembershipOr404(workspaceId: string): Promise<Membership> {
-  if (!(await workspaceExists(workspaceId))) notFound();
+  return (await requireMemberPage(workspaceId)).membership;
+}
+
+// The same with the user, for the layout. Someone who was a member when an owner deleted the workspace
+// knows it existed: their old link goes to the workspace list, which says what happened and, to an
+// owner, offers to restore it.
+export async function requireMemberPage(workspaceId: string) {
+  if (!(await workspaceExists(workspaceId))) {
+    const session = await currentSession();
+    if (session) await sendToDeletedNotice(session.user.id, workspaceId);
+    notFound();
+  }
+  const user = await requireUser();
   try {
-    return await requireMembership(workspaceId);
+    return { user, membership: await checkMembership(user.id, workspaceId) };
   } catch (e) {
     if (e instanceof AuthzError) notFound();
     throw e;
   }
+}
+async function sendToDeletedNotice(userId: string, workspaceId: string): Promise<void> {
+  const was = await prisma.membership.findFirst({ where: { userId, workspaceId, workspace: { deletedAt: { not: null } } }, select: { id: true } });
+  if (!was) return;
+  // From a company page, its id goes along: a note typed there and never logged is handed back.
+  const company = (await headers()).get(REQUEST_PATH_HEADER)?.match(/\/companies\/([\w-]+)/)?.[1];
+  redirect(`/workspaces?deleted=${encodeURIComponent(workspaceId)}${company && company !== "new" ? `&company=${company}` : ""}`);
 }
