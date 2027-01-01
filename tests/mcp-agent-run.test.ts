@@ -11,6 +11,10 @@ import { clearActivity, OWNER_A, setMcp, tokenCache } from "./helpers/mcp-tools"
 import { deleteOAuthClients, mcpClient, resultJson, resultText, restoreFetch, routeAppFetches } from "./helpers/oauth";
 import { resetAndSeed } from "./helpers/seed";
 
+// The research tools are registered only while the app shows those features (lib/features.ts).
+process.env.COPPICE_SHOW_SCOUT = "1";
+process.env.COPPICE_SHOW_RESEARCH_BRIEF = "1";
+
 // What two agents found driving a whole club season through the MCP server (Dec 13): a replayed
 // log echoing the retry's date, a reused clientKey called "not found", replies with no way forward,
 // follow-up days given only as UTC timestamps, no "Needs an owner" list, contact details in facts,
@@ -91,13 +95,14 @@ describe("log_outreach replays", () => {
 });
 
 describe("refusals carry a next step in Coppice's own words", () => {
-  it("adds nextStep to a claim conflict, outside the untrusted wrapper", async () => {
+  it("adds nextStep to a claim conflict, with only the holder's name wrapped as untrusted", async () => {
     const id = await company("Mouser");
     must(await claimCompany(OFFICER, id));
     const result = await callAs("ownerA", "claim_company", { companyId: id });
     expect(result.isError).toBe(true);
     const body = JSON.parse(resultText(result));
-    expect(body.error.untrusted_text).toMatch(/officerA claimed this first/);
+    expect(body.error).toMatch(/^Someone else claimed this first/);
+    expect(body.holder).toEqual({ untrusted_text: "officerA" });
     expect(body.nextStep).toMatch(/release_claim with force: true/);
   });
 
@@ -105,7 +110,7 @@ describe("refusals carry a next step in Coppice's own words", () => {
     const id = await company("Gene Haas");
     must(await archiveCompany(OWNER_A, id));
     const body = JSON.parse(resultText(await callAs("ownerA", "claim_company", { companyId: id })));
-    expect(body.error.untrusted_text).toBe("This company is archived. Unarchive it first.");
+    expect(body.error).toBe("This company is archived. Unarchive it first.");
     expect(body.nextStep).toMatch(/set_company_archived with archived: false/);
   });
 

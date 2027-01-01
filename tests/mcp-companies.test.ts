@@ -7,10 +7,14 @@ import { addDays } from "@/lib/dates";
 import { domainKey, nameKey } from "@/lib/duplicates";
 import { prisma, withTenant } from "@/lib/db";
 import { clearActivity, activityRows, defineToolTables, OWNER_A, setMcp, tokenCache, type ToolRow } from "./helpers/mcp-tools";
-import { deleteOAuthClients, mcpClient, resultJson, resultText, restoreFetch, routeAppFetches } from "./helpers/oauth";
+import { deleteOAuthClients, mcpClient, resultJson, refusalText, resultText, restoreFetch, routeAppFetches } from "./helpers/oauth";
 import { ageVersion, allVersions, insertVersionAsOwner } from "./helpers/previous-versions";
 import { VERSION_GONE_ASSISTANT } from "@/lib/previous-versions-copy";
 import { resetAndSeed } from "./helpers/seed";
+
+// The research tools are registered only while the app shows those features (lib/features.ts).
+process.env.COPPICE_SHOW_SCOUT = "1";
+process.env.COPPICE_SHOW_RESEARCH_BRIEF = "1";
 
 // Groups C and P of the MCP server, against the real database and the official client: the tools
 // that existed first (list_companies, get_company, get_follow_up_queue, list_my_claims,
@@ -31,7 +35,7 @@ const ids = (rows: { id: string }[]) => rows.map((r) => r.id);
 const said = (result: { content?: unknown; isError?: boolean }) => {
   const text = resultText(result);
   try {
-    return (JSON.parse(text).error?.untrusted_text as string | undefined) ?? text;
+    return refusalText(JSON.parse(text)) ?? text;
   } catch {
     return text;
   }
@@ -380,8 +384,8 @@ describe("get_company", () => {
     await markReply(OWNER_A, id, outreachId);
 
     const data = await json("officerA", "get_company", { companyId: id });
-    expect(data.company).toMatchObject({ archived: false, archivedAt: null, claimedVia: "ASSISTANT", claim: { state: "held by someone else" } });
-    expect(data.outreach[0]).toMatchObject({ gotReply: true, template: { untrusted_text: "Warm intro" }, aiDrafted: false, via: "ASSISTANT" });
+    expect(data.company).toMatchObject({ archived: false, archivedAt: null, claimedVia: "AGENT", claim: { state: "held by someone else" } });
+    expect(data.outreach[0]).toMatchObject({ gotReply: true, template: { untrusted_text: "Warm intro" }, aiDrafted: false, via: "AGENT" });
     expect(data.totals).toEqual({ outreach: 1, stageChanges: 2, followUpChanges: 0 });
     expect(data.followUpChanges).toEqual([]);
     expect(data.openLookAlikes).toEqual([{ id: twin, name: { untrusted_text: "Acme Inc" } }]);
@@ -531,7 +535,7 @@ describe("get_company previousVersions", () => {
       field: "notes",
       value: { untrusted_text: "Old notes" },
       replacedBy: { untrusted_text: "ownerA" },
-      via: "ASSISTANT",
+      via: "AGENT",
     });
     expect(version.id).toEqual(expect.any(String));
     expect(Date.parse(version.restorableUntil) - Date.parse(version.replacedAt)).toBe(60 * 60 * 1000);
@@ -1173,8 +1177,8 @@ describe("set_follow_up", () => {
     await json("officerA", "set_follow_up", { companyId: id, followUpOn: second });
     const data = await json("ownerA", "get_company", { companyId: id });
     expect(data.followUpChanges).toEqual([
-      { changedAt: expect.any(String), from: first, to: second, by: { untrusted_text: "officerA" }, via: "ASSISTANT" },
-      { changedAt: expect.any(String), from: null, to: first, by: { untrusted_text: "officerA" }, via: "ASSISTANT" },
+      { changedAt: expect.any(String), from: first, to: second, by: { untrusted_text: "officerA" }, via: "AGENT" },
+      { changedAt: expect.any(String), from: null, to: first, by: { untrusted_text: "officerA" }, via: "AGENT" },
     ]);
     expect(data.totals).toMatchObject({ followUpChanges: 2 });
   });
@@ -1302,7 +1306,7 @@ describe("restore_previous_version", () => {
     expect(data.note).toMatch(/can be undone the same way/);
     expect(await notesOf(id)).toBe("Old notes");
     const shown = (await json("ownerA", "get_company", { companyId: id })).previousVersions;
-    expect(shown).toMatchObject([{ field: "notes", value: { untrusted_text: "New notes" }, replacedBy: { untrusted_text: "officerA" }, via: "ASSISTANT" }]);
+    expect(shown).toMatchObject([{ field: "notes", value: { untrusted_text: "New notes" }, replacedBy: { untrusted_text: "officerA" }, via: "AGENT" }]);
     expect(shown[0].id).not.toBe(slot.id);
     expect(await activityRows("a", "officerA")).toMatchObject([{ tool: "restore_previous_version", action: "updated", companyId: id, targetId: null }]);
   });

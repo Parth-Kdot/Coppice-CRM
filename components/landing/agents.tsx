@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRef } from "react";
 import { AGENT_ICON_PATHS } from "./agent-icons";
+import type { CodeModeCost } from "@/lib/agent/code-mode";
 import { AGENTS, PHILOSOPHY } from "./copy";
 import { useReveal } from "./reveal";
 
@@ -13,10 +14,11 @@ import { useReveal } from "./reveal";
 // under.
 // Nothing here is a live control; the example lines appear one after another once scrolled to,
 // and are simply there under reduced motion or without script.
-export function AgentsSection() {
+export function AgentsSection({ cost }: { cost: CodeModeCost }) {
   const root = useRef<HTMLElement>(null);
   useReveal(root);
   const { mock } = AGENTS;
+  const counted = (text: string) => text.replace(/\{(\w+)\}/g, (_, key: keyof CodeModeCost) => cost[key].toLocaleString("en-US"));
   return (
     <section ref={root} id="agents" className="ld-sec ld-agents" aria-labelledby="agents-title">
       <div className="ld-wrap ld-grid ld-agents-grid">
@@ -37,7 +39,7 @@ export function AgentsSection() {
               {AGENTS.more.items.map((item) => (
                 <div key={item.title}>
                   <dt>{item.title}</dt>
-                  <dd>{item.body}</dd>
+                  <dd>{counted(item.body)}</dd>
                 </div>
               ))}
             </dl>

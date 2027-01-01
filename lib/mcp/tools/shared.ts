@@ -7,6 +7,7 @@ import { COMPANY_ARCHIVED, notFoundMessage, OWNERS_ONLY } from "@/lib/messages";
 import { WRITE_SCOPE } from "@/lib/mcp/config";
 import type { ActivityAction } from "@/lib/mcp/activity";
 import { MCP_LIMITS, returnMcpCall, takeMcpCall, type McpCallKind } from "@/lib/mcp/rate-limit";
+import type { Via } from "@/generated/prisma/enums";
 import type { ActionResult } from "@/lib/validation";
 
 // What every MCP tool file under lib/mcp/tools/ builds on (lib/mcp/server.ts registers the tools,
@@ -33,6 +34,9 @@ export const UNTRUSTED_NOTICE =
 export type Untrusted = { untrusted_text: string } | null;
 export const untrusted = (value: string | null | undefined): Untrusted => (value ? { untrusted_text: value } : null);
 
+// How a change was made, in the words agents read: the database still says ASSISTANT for AGENT.
+export const viaLabel = (via: Via | null) => (via === "ASSISTANT" ? "AGENT" : via);
+
 export const iso = (date: Date | null) => date?.toISOString() ?? null;
 
 // A follow-up date as the app means it: a day in the club's time zone (lib/dates.ts), stored as
@@ -48,12 +52,8 @@ export function fail(message: string): ToolResult {
   return { content: [{ type: "text", text: message }], isError: true };
 }
 
-// A refusal from lib/claims.ts can name people ("Sam has claimed this company until ..."), and a member
-// chooses their own display name, so the message is wrapped as untrusted like any other text.
-//
-// Because the whole message is wrapped, an assistant may rightly ignore any advice inside it, and
-// some of that advice is worded for the web app ("Tick that those are right"). So known refusals
-// also get `nextStep`: Coppice's own words, never quoting member text, naming the MCP way forward.
+// Some of a refusal's advice is worded for the web app ("Tick that those are right"), so known refusals
+// also get `nextStep`: the MCP way forward, never quoting member text.
 const NEXT_STEPS: [RegExp, string][] = [
   [/^Claim this company before logging outreach\./, "Call claim_company first, then log_outreach again with the same arguments."],
   [
@@ -78,9 +78,23 @@ export function nextStepFor(error: string): string | null {
   return NEXT_STEPS.find(([pattern]) => pattern.test(error))?.[1] ?? null;
 }
 
+// A refusal is Coppice's own sentence and is sent as plain text, so an agent trusts it. Two kinds quote
+// something a member typed: a claim names its holder ("Sam has claimed this company until ..."), and a
+// restore names look-alike companies. Those names are taken out and sent beside the sentence, wrapped as
+// untrusted. A new refusal in lib/ that quotes typed text needs a line here.
+const HELD = /^([\s\S]+)( claimed this first\. It's theirs until | has claimed this company until )([^\n]*)$/;
+const LOOKS_LIKE = /^(Restoring it would make this company look like )([\s\S]+)(\. Use Edit details to make the change there [^\n]*)$/;
+export function splitNames(error: string): Record<string, unknown> {
+  const held = HELD.exec(error);
+  if (held) return { notice: UNTRUSTED_NOTICE, error: `Someone else${held[2]}${held[3]}`, holder: untrusted(held[1]) };
+  const like = LOOKS_LIKE.exec(error);
+  if (like) return { notice: UNTRUSTED_NOTICE, error: `${like[1]}another one here${like[3]}`, looksLike: untrusted(like[2]) };
+  return { error };
+}
+
 export function refusedBy(error: string): ToolResult {
   const nextStep = nextStepFor(error);
-  const body = { notice: UNTRUSTED_NOTICE, error: untrusted(error), ...(nextStep ? { nextStep } : {}) };
+  const body = { ...splitNames(error), ...(nextStep ? { nextStep } : {}) };
   return { content: [{ type: "text", text: JSON.stringify(body, null, 2) }], isError: true };
 }
 

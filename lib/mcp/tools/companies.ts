@@ -10,6 +10,7 @@ import { withTenant } from "@/lib/db";
 import { recentDrafts } from "@/lib/drafts";
 import { COMPANY_ARCHIVED, notFoundMessage } from "@/lib/messages";
 import { getNeedsOwner, getQueue, type QueueRow } from "@/lib/queue";
+import { isFeatureOn } from "@/lib/features";
 import { latestBrief } from "@/lib/research/brief";
 import { STAGE_LABELS, TERMINAL_STAGES } from "@/lib/stages";
 import { PREVIOUS_VERSION_MS } from "@/lib/previous-versions";
@@ -54,6 +55,7 @@ import {
   recordActivity,
   refusedBy,
   untrusted,
+  viaLabel,
   type McpPrincipal,
   type ToolResult,
 } from "./shared";
@@ -153,7 +155,7 @@ export async function getCompany(principal: McpPrincipal, args: z.infer<typeof m
   // The company page shows stored briefs and drafts only while AI is on for the workspace; so do we.
   // These are reads of what is already stored: nothing here asks a model for anything.
   const aiOn = (await workspaceRow(member.workspaceId)).aiEnabled;
-  const brief = aiOn ? await latestBrief(member, args.companyId) : null;
+  const brief = aiOn && isFeatureOn("SHOW_RESEARCH_BRIEF") ? await latestBrief(member, args.companyId) : null;
   const drafts = aiOn ? await recentDrafts(member, args.companyId) : [];
   const live = claimInfo(c, now, member.userId).state !== "free";
   return ok({
@@ -169,7 +171,7 @@ export async function getCompany(principal: McpPrincipal, args: z.infer<typeof m
       lastContactedAt: iso(c.lastContactedAt),
       ...followUpFields(c.nextFollowUpAt, dates),
       claim: claimInfo(c, now, member.userId),
-      claimedVia: live ? c.claimedVia : null,
+      claimedVia: live ? viaLabel(c.claimedVia) : null,
     },
     contacts: c.contacts.map((p) => ({ id: p.id, name: untrusted(p.name), email: untrusted(p.email), title: untrusted(p.title) })),
     outreach: c.outreach.map((o) => ({
@@ -177,13 +179,13 @@ export async function getCompany(principal: McpPrincipal, args: z.infer<typeof m
       sentAt: iso(o.sentAt),
       channel: o.channel,
       by: untrusted(o.sender.name),
-      via: o.via,
+      via: viaLabel(o.via),
       note: untrusted(o.note),
       gotReply: o.gotReply,
       template: untrusted(o.template?.name),
       aiDrafted: o.aiDraftId !== null,
     })),
-    stageChanges: c.stageChanges.map((s) => ({ changedAt: iso(s.changedAt), from: s.fromStage, to: s.toStage, by: untrusted(s.changedBy.name), via: s.via })),
+    stageChanges: c.stageChanges.map((s) => ({ changedAt: iso(s.changedAt), from: s.fromStage, to: s.toStage, by: untrusted(s.changedBy.name), via: viaLabel(s.via) })),
     // Moves of the next follow-up date, newest first. from and to are calendar days in the
     // workspace's time zone ("2026-12-04"), the same form set_follow_up takes; from is null for a first date.
     followUpChanges: c.followUpChanges.map((f) => ({
@@ -191,7 +193,7 @@ export async function getCompany(principal: McpPrincipal, args: z.infer<typeof m
       from: f.fromAt ? dates.followUpDay(f.fromAt) : null,
       to: dates.followUpDay(f.toAt),
       by: untrusted(f.changedBy.name),
-      via: f.via,
+      via: viaLabel(f.via),
     })),
     totals: { outreach: c.outreachTotal, stageChanges: c.stageChangeTotal, followUpChanges: c.followUpChangeTotal },
     openLookAlikes: lookAlikes.map((l) => ({ id: l.id, name: untrusted(l.name) })),
@@ -205,7 +207,7 @@ export async function getCompany(principal: McpPrincipal, args: z.infer<typeof m
       replacedAt: iso(v.replacedAt),
       restorableUntil: iso(new Date(v.replacedAt.getTime() + PREVIOUS_VERSION_MS)),
       replacedBy: untrusted(v.replacedByName),
-      via: v.via,
+      via: viaLabel(v.via),
     })),
     latestBrief: brief
       ? {

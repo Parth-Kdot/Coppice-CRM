@@ -1,5 +1,6 @@
 import "../ledger/ledger.css";
 import "./landing.css";
+import { codeModeCost } from "@/lib/agent/code-mode";
 import { AgentsSection } from "./agents";
 import { Final } from "./final";
 import { Hero } from "./hero";
@@ -33,7 +34,7 @@ export function Landing({ visitor, demoBusy = null }: { visitor: Visitor; demoBu
         <SheetCompare />
         <Seasons />
         <Screens />
-        <AgentsSection />
+        <AgentsSection cost={codeModeCost()} />
         <Trust />
         <GetStarted />
       </main>
