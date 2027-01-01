@@ -4,6 +4,7 @@ import { useCallback, useMemo, useState, type ReactNode } from "react";
 import { EditDetailsContext } from "@/components/company-form";
 import { useStageMove } from "@/components/stage-form";
 import type { LookAlike } from "@/lib/companies";
+import { DuplicateTag } from "../duplicate-tag";
 import { focusSoon } from "../focus";
 import { ExternalIcon } from "../icons";
 import { removeAway, restore } from "../motion-kit";
@@ -152,8 +153,9 @@ export function CompanyHeader({
         </h1>
         {items.length > 0 && <OverflowMenu label={`More actions for ${name}`} items={items} data-tour="company-more" />}
       </div>
-      {(industry || website || meta) && (
-        <p className="lg-coline">
+      {(industry || website || meta || (menu && menu.lookAlikes.length > 0)) && (
+        // Not a paragraph: the follow-up's calendar opens inside it.
+        <div className="lg-coline">
           {industry && (
             <span className="lg-trunc" title={industry}>
               {industry}
@@ -171,7 +173,8 @@ export function CompanyHeader({
               </span>
             ))}
           {meta}
-        </p>
+          {menu && menu.lookAlikes.length > 0 && <DuplicateTag workspaceId={menu.workspaceId} others={menu.lookAlikes.map((o) => o.name)} />}
+        </div>
       )}
       {notes && !editing && <Clamp text={notes} label="Notes" className="lg-conotes" />}
       {previous && !editing && previous}

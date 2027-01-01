@@ -1000,6 +1000,10 @@
       max-width: 48%;
       margin-left: auto;
     }
+    /* The quiet "Tour" is one short word: the workspace's name gives way to it, never the reverse. */
+    .lg-tour-slot-bar:has([data-quiet]) {
+      flex: none;
+    }
     .lg-tour-slot-bar .lg-tour-pill {
       flex: 0 1 auto;
       min-height: 36px;

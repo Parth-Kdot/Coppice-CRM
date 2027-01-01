@@ -6,6 +6,8 @@ import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } fro
 import { AiDraftIcon, BoardIcon, CapsuleIcon, ChevronDownIcon, ChevronRightIcon, CloseIcon, FactsIcon, ImportIcon, MoreIcon, PlusIcon, QueueIcon, SearchIcon, SettingsIcon, SproutIcon, StatsIcon } from "./icons";
 import { LogoMark } from "@/components/brand/logo";
 import { lastBoardUrl } from "./board-dom";
+import { HoverLink } from "./hover-link";
+import { rememberWorkspace } from "./opened-workspace";
 import { PaletteProvider, SearchBar, usePalette } from "./palette";
 import { useNoteLane } from "./providers";
 import { initialsOf, UserMenu, UserMenuPanel, type Me } from "./user-menu";
@@ -86,10 +88,10 @@ export function BackToList({ workspaceId, className, icon }: { workspaceId: stri
     () => `/${workspaceId}/board`,
   );
   return (
-    <Link href={tab === "board" ? boardHref : `/${workspaceId}`} className={className}>
+    <HoverLink href={tab === "board" ? boardHref : `/${workspaceId}`} className={className}>
       {icon}
       {tab === "board" ? "Board" : "Queue"}
-    </Link>
+    </HoverLink>
   );
 }
 
@@ -176,6 +178,9 @@ function SpineTabs({ workspaceId, groups, lit, onTab = true }: { workspaceId: st
   // clicked on: once the new page's address lands, the real tab takes over.
   const pathname = usePathname();
   const [going, setGoing] = useState<{ key: string; from: string } | null>(null);
+  // Dropped as soon as the address changes, so coming Back to the page it was clicked on doesn't
+  // light the other tab again.
+  if (going && going.from !== pathname) setGoing(null);
   const shown = going && going.from === pathname ? going.key : lit;
   return (
     <div className="lg-tabs">
@@ -191,7 +196,7 @@ function SpineTabs({ workspaceId, groups, lit, onTab = true }: { workspaceId: st
             <ul aria-labelledby={labelled ? `lg-nav-${group.key}` : undefined} aria-label={labelled ? undefined : group.label}>
               {group.items.map((item) => (
                 <li key={item.key}>
-                  <Link
+                  <HoverLink
                     href={`/${workspaceId}${item.path}`}
                     className="lg-tab"
                     aria-current={lit === item.key && onTab ? "page" : undefined}
@@ -207,7 +212,7 @@ function SpineTabs({ workspaceId, groups, lit, onTab = true }: { workspaceId: st
                     {item.icon}
                     <span className="lg-tab-label">{item.label}</span>
                     <TabPending />
-                  </Link>
+                  </HoverLink>
                 </li>
               ))}
             </ul>
@@ -251,6 +256,38 @@ function useFocusHeadingOnRouteChange(pathname: string) {
     raf = requestAnimationFrame(attempt);
     return () => cancelAnimationFrame(raf);
   }, [pathname]);
+}
+
+// ----- The short-lived copy of the session -----
+
+// lib/auth.ts keeps a signed copy of the session in a cookie for five minutes, which spares every page
+// two database reads. Only a request to the auth routes or a server action can write a cookie, never a
+// page, so for someone only reading it ran out and stayed out. While a workspace is open and in view,
+// ask for a new copy a little before that. The server checks the real session each time it makes one.
+const SESSION_COPY_MS = 4 * 60_000;
+const SESSION_KEY = "lg-session-copy";
+function useSessionCopy() {
+  useEffect(() => {
+    const renew = () => {
+      if (document.visibilityState !== "visible") return;
+      try {
+        if (Date.now() - Number(window.sessionStorage.getItem(SESSION_KEY) ?? 0) < SESSION_COPY_MS) return;
+        window.sessionStorage.setItem(SESSION_KEY, String(Date.now()));
+      } catch {
+        return; // Storage blocked: pages read the session from the database, as they can.
+      }
+      fetch("/api/auth/get-session?disableCookieCache=true", { credentials: "same-origin" })
+        .then((response) => response.arrayBuffer()) // read to the end, so the connection is free again
+        .catch(() => undefined);
+    };
+    renew();
+    const timer = window.setInterval(renew, 30_000);
+    document.addEventListener("visibilitychange", renew);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", renew);
+    };
+  }, []);
 }
 
 // ----- Phone: a bottom sheet (the + Add sheet and the More sheet) -----
@@ -299,7 +336,7 @@ function SheetRow({ link, href, current, onSame }: { link: SheetLink; href: stri
   const [opening, setOpening] = useState(false);
   return (
     <li>
-      <Link
+      <HoverLink
         href={href}
         className="lg-more-link"
         aria-current={current ? "page" : undefined}
@@ -318,7 +355,7 @@ function SheetRow({ link, href, current, onSame }: { link: SheetLink; href: stri
           <ChevronRightIcon size={18} />
         )}
         <TabPending />
-      </Link>
+      </HoverLink>
     </li>
   );
 }
@@ -382,7 +419,7 @@ function PhoneTabs({
 
   const tabLink = (tab: NavItem) => (
     <li>
-      <Link
+      <HoverLink
         href={href(tab.path)}
         className="lg-tabbar-item"
         // A company page is not the list it came from: that tab is only outlined
@@ -394,7 +431,7 @@ function PhoneTabs({
         {tab.icon}
         <span className="lg-tab-label">{tab.label}</span>
         <TabPending />
-      </Link>
+      </HoverLink>
     </li>
   );
   const sheetLinks = (links: SheetLink[], labelledBy?: string) => (
@@ -532,6 +569,8 @@ export function WorkspaceShell({ workspaceId, workspaceName, workspaces, volume,
   const groups = navGroups({ askOn, scoutOn });
   const queueHref = `/${workspaceId}`;
   useFocusHeadingOnRouteChange(pathname);
+  useEffect(() => rememberWorkspace(workspaceId), [workspaceId]);
+  useSessionCopy();
 
   return (
     <PaletteProvider workspaceId={workspaceId} askOn={askOn} scoutOn={scoutOn}>
@@ -542,9 +581,9 @@ export function WorkspaceShell({ workspaceId, workspaceName, workspaces, volume,
 
         <nav className="lg-spine" aria-label="Workspace">
           <div className="lg-spine-mark">
-            <Link href={queueHref} aria-label="Coppice, back to the queue">
+            <HoverLink href={queueHref} aria-label="Coppice, back to the queue">
               <LogoMark size={44} />
-            </Link>
+            </HoverLink>
           </div>
           <SpineTabs workspaceId={workspaceId} groups={groups} lit={lit} onTab={screen !== "company" && screen !== "newCompany"} />
           <UserMenu me={me} placement="spine" extraItems={accountItems} />
@@ -564,9 +603,9 @@ export function WorkspaceShell({ workspaceId, workspaceName, workspaces, volume,
           )}
           <header className="lg-head">
             <div className="lg-bar">
-              <Link href={queueHref} className="lg-bar-mark" aria-label="Coppice, back to the queue">
+              <HoverLink href={queueHref} className="lg-bar-mark" aria-label="Coppice, back to the queue">
                 <LogoMark size={34} />
-              </Link>
+              </HoverLink>
               <WorkspaceSwitcher current={workspaceId} name={workspaceName} workspaces={workspaces} variant="bar" />
               <span id="lg-tour-slot-bar" className="lg-tour-slot lg-tour-slot-bar" />
             </div>

@@ -4,14 +4,39 @@ export const TIME_ZONE = "America/Indiana/Indianapolis";
 // One day in milliseconds.
 export const DAY_MS = 24 * 60 * 60 * 1000;
 
+// Building a date formatter takes about fifty times as long as using one, and the Time Capsule formats
+// every outreach entry of the year, so each kind is built once and kept (toLocaleDateString builds
+// a new one on every call).
+const formatters = new Map<string, Intl.DateTimeFormat>();
+function formatter(locale: string, options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
+  const key = `${locale}|${JSON.stringify(options)}`;
+  let found = formatters.get(key);
+  if (!found) formatters.set(key, (found = new Intl.DateTimeFormat(locale, options)));
+  return found;
+}
+
 // "Oct 25, 2026, 1:15 AM"
-export const when = (date: Date) => date.toLocaleString("en-US", { timeZone: TIME_ZONE, dateStyle: "medium", timeStyle: "short" });
+export const when = (date: Date) => formatter("en-US", { timeZone: TIME_ZONE, dateStyle: "medium", timeStyle: "short" }).format(date);
 
 // "Oct 25"
-export const day = (date: Date) => date.toLocaleDateString("en-US", { timeZone: TIME_ZONE, month: "short", day: "numeric" });
+export const day = (date: Date) => formatter("en-US", { timeZone: TIME_ZONE, month: "short", day: "numeric" }).format(date);
+
+// "1:15 AM"
+export const timeOfDay = (date: Date) => formatter("en-US", { timeZone: TIME_ZONE, hour: "numeric", minute: "2-digit" }).format(date);
 
 // The calendar date in West Lafayette for a moment: "2026-10-25".
-const localDay = (date: Date) => date.toLocaleDateString("en-CA", { timeZone: TIME_ZONE });
+const localDay = (date: Date) => formatter("en-CA", { timeZone: TIME_ZONE }).format(date);
+
+// "Oct 25", or "Oct 25, 2027" when that is not the year of `now`, so a follow-up set for next
+// December never reads like the one that just passed.
+export const dayMaybeYear = (date: Date, now: Date) => ymdMaybeYear(localDay(date), localDay(now));
+
+// Half a year: past that, a date in this same year still says its year. On Jan 1, a bare "Dec 31" reads
+// as yesterday when it means the end of the year.
+const NO_YEAR_MS = 183 * DAY_MS;
+// The same for a calendar date, next to today's.
+export const ymdMaybeYear = (ymd: string, today: string) =>
+  ymd.slice(0, 4) === today.slice(0, 4) && Math.abs(Date.parse(ymd) - Date.parse(today)) <= NO_YEAR_MS ? formatYmd(ymd) : formatYmd(ymd, { month: "short", day: "numeric", year: "numeric" });
 
 // Whole calendar days in West Lafayette from `from` to `to`: a follow-up due Nov 1 is 0 days
 // overdue all of Nov 1 and 1 day on Nov 2, whatever the hour or a daylight-saving change.
@@ -21,7 +46,7 @@ export const daysBetween = (from: Date, to: Date) =>
 // A calendar date written as the day it names, never shifted by a time zone: "Nov 4" by default,
 // or "Mar 2, 2026" and "Aug 2025" with other Intl options.
 export const formatYmd = (ymd: string, options: Intl.DateTimeFormatOptions = { month: "short", day: "numeric" }) =>
-  new Date(`${ymd}T12:00:00Z`).toLocaleDateString("en-US", { timeZone: "UTC", ...options });
+  formatter("en-US", { timeZone: "UTC", ...options }).format(new Date(`${ymd}T12:00:00Z`));
 
 // A calendar date plus some days: addDays("2026-10-25", 7) is "2026-11-01". Pure date arithmetic
 // in UTC, so daylight-saving changes can't shift it.
@@ -33,7 +58,7 @@ export const addDays = (ymd: string, days: number) =>
 // for code that writes a date without raw SQL (Smart import). The zone's offset is read back
 // through Intl, then read again at the corrected moment in case a daylight-saving change is near.
 export function localMidnight(ymd: string): Date {
-  const format = new Intl.DateTimeFormat("en-US", {
+  const format = formatter("en-US", {
     timeZone: TIME_ZONE,
     hourCycle: "h23",
     year: "numeric",

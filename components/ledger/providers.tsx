@@ -98,6 +98,13 @@ export const useSheetNoteLane = () => useContext(SheetNoteLaneContext);
 type ConfirmOptions = { message: string; confirmLabel?: string; cancelLabel?: string; title?: string; danger?: boolean };
 type Confirm = (options: ConfirmOptions) => Promise<boolean>;
 
+// "Archive Acme? It leaves the board and queue." is a question and what follows from it: the question
+// is the heading, the rest reads as body text under it.
+function splitQuestion(message: string): [string, string | null] {
+  const at = message.lastIndexOf("? ");
+  return at < 0 ? [message, null] : [message.slice(0, at + 1), message.slice(at + 2)];
+}
+
 const ConfirmContext = createContext<Confirm>(() => Promise.resolve(false));
 export const useConfirm = (): Confirm => useContext(ConfirmContext);
 
@@ -162,6 +169,7 @@ export function LedgerProviders({ children }: { children: ReactNode }) {
     current?.resolve(ok);
   };
 
+  const [question, detail] = splitQuestion(pending?.options.message ?? "");
   const noteTarget = sheetLane ?? lane;
   const dismiss = (id: number) => setNotes((current) => current.filter((n) => n.id !== id));
   const noteList = notes.map((note) => (
@@ -237,6 +245,7 @@ export function LedgerProviders({ children }: { children: ReactNode }) {
               ref={dialogRef}
               className="lg-dialog"
               aria-labelledby="lg-confirm-message"
+              aria-describedby={detail ? "lg-confirm-detail" : undefined}
               onCancel={(event) => {
                 event.preventDefault();
                 finish(false);
@@ -249,9 +258,16 @@ export function LedgerProviders({ children }: { children: ReactNode }) {
                 <div className="p-5">
                   <div className="flex items-start gap-3">
                     <WarningIcon className="mt-0.5 flex-none text-ink-2" />
-                    <p id="lg-confirm-message" className="font-display text-[length:var(--fs-4)] font-normal leading-snug">
-                      {pending.options.message}
-                    </p>
+                    <div className="lg-wrap-any">
+                      <p id="lg-confirm-message" className="font-display text-[length:var(--fs-4)] font-normal leading-snug">
+                        {question}
+                      </p>
+                      {detail && (
+                        <p id="lg-confirm-detail" className="mt-1.5 text-ink-2">
+                          {detail}
+                        </p>
+                      )}
+                    </div>
                   </div>
                   <div className="mt-5 flex flex-wrap justify-end gap-2">
                     <button type="button" className="lg-btn whitespace-normal" onClick={() => finish(false)} autoFocus>

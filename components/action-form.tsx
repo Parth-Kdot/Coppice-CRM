@@ -4,6 +4,7 @@ import {
   createContext,
   startTransition,
   useActionState,
+  useCallback,
   useContext,
   useEffect,
   useLayoutEffect,
@@ -14,6 +15,7 @@ import {
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { ErrorLine } from "@/components/ledger/shared";
+import { useLazyDisclosure } from "@/components/ledger/lazy-disclosure";
 import { useConfirm, useNotify } from "@/components/ledger/providers";
 import { focusSoon, type FocusTarget } from "@/components/ledger/focus";
 import { Tick } from "@/components/ledger/marks";
@@ -39,8 +41,11 @@ import "@/components/ledger/forms.css";
 //                    as soon as the form is edited again.
 //   successUndo      offered as "Undo" in the success note, for a change that is easy to take
 //                    back (releasing your own claim), so it needs no "are you sure?" first.
-//   closeOnSuccess   the form sits in a <details> (Add a template, Edit): on success that closes,
+//   closeOnSuccess   the form sits in a disclosure (Add a template, Edit): on success that closes,
 //                    and focus goes to its summary, so the next one starts from a fresh form.
+//   onLost           a refusal nobody can read under the form, because the same answer took the form
+//                    off the page (the claim is someone else's now, the person is no longer an
+//                    owner). By default it is written as a margin note.
 //   errorFields      which box a server refusal is about, by words in the refusal: { body:
 //                    ["placeholder"] } writes "...placeholder..." under the box named "body".
 //   leaveRow         the form removes the list row it sits in (Disconnect, Cancel an invitation):
@@ -50,6 +55,9 @@ import "@/components/ledger/forms.css";
 //
 // ActionFormPending / useActionFormPending(): children read whether the action is in flight, so a
 // keyboard shortcut (log-form's Ctrl+Enter) can refuse to requestSubmit() while it is.
+
+// How soon after a refusal the form has to leave the page for the refusal to count as lost with it.
+const LOST_WITHIN_MS = 1500;
 
 const ActionFormPending = createContext<boolean>(false);
 export function useActionFormPending(): boolean {
@@ -85,12 +93,14 @@ type Props = {
   closeOnSuccess?: boolean;
   errorFields?: Record<string, string[]>;
   successUndo?: () => void;
+  onLost?: (error: string) => void;
   children?: ReactNode;
 };
 
 // The first box the browser would refuse (empty but required, not an email, too long), with the
 // reason in the app's own words. The form sets noValidate, so the browser's bubble never shows and
-// this says it under the form instead, with that box marked and focused.
+// this says it under the form instead, with that box marked and focused. A box can bring its own
+// words for being empty (data-empty).
 export function firstInvalid(
   form: HTMLFormElement,
 ): { el: HTMLElement; message: string } | null {
@@ -117,7 +127,7 @@ export function firstInvalid(
       : "This box";
     const v = el.validity;
     const message = v.valueMissing
-      ? `${Named} can't be empty.`
+      ? (el.dataset.empty ?? `${Named} can't be empty.`)
       : v.typeMismatch && el.type === "email"
         ? "That doesn't look like an email address. Check for a typo."
         : v.typeMismatch && el.type === "url"
@@ -162,15 +172,28 @@ export function ActionForm({
   closeOnSuccess = false,
   errorFields,
   successUndo,
+  onLost,
   children,
 }: Props) {
   const notify = useNotify();
   const router = useRouter();
   // Read when the action returns, so the latest props are used even if the form re-rendered meanwhile.
-  const latest = useRef({ focusAfter, refreshOnError, successUndo });
+  const lazy = useLazyDisclosure();
+  const latest = useRef({ focusAfter, refreshOnError, successUndo, onLost });
   useEffect(() => {
-    latest.current = { focusAfter, refreshOnError, successUndo };
+    latest.current = { focusAfter, refreshOnError, successUndo, onLost };
   });
+  // The last refusal and when it came, for the render that removes this form right after it (onLost).
+  const refused = useRef<{ error: string; at: number } | null>(null);
+  const gone = useRef(false);
+  const lost = useCallback((error: string) => (latest.current.onLost ? latest.current.onLost(error) : notify(error, "error")), [notify]);
+  useEffect(() => {
+    gone.current = false;
+    return () => {
+      gone.current = true;
+      if (refused.current && performance.now() - refused.current.at < LOST_WITHIN_MS) lost(refused.current.error);
+    };
+  }, [lost]);
   // focusAfter waits for the render that carries the result (and the server's fresh page), or for
   // this form's unmount when that render removes it.
   const focusNext = useRef<FocusTarget>(null);
@@ -181,6 +204,8 @@ export function ActionForm({
   const [state, formAction, pending] = useActionState(
     async (prev: ActionResult | null, data: FormData) => {
       const result = await action(prev, data);
+      refused.current = result.ok || quietError ? null : { error: result.error, at: performance.now() };
+      if (refused.current && gone.current) lost(refused.current.error);
       const undo = latest.current.successUndo;
       if (result.ok && successMessage && !savedNote)
         notify(
@@ -193,7 +218,8 @@ export function ActionForm({
       // own: a refused form keeps what was typed, and only a success empties it, as before.
       if (result.ok) form.current?.reset();
       if (result.ok) await onSuccess?.();
-      if (result.ok && closeOnSuccess) {
+      if (result.ok && closeOnSuccess && lazy) lazy.close();
+      else if (result.ok && closeOnSuccess) {
         const details = form.current?.closest("details");
         const summary =
           details?.querySelector<HTMLElement>(":scope > summary") ?? null;
@@ -394,7 +420,7 @@ function FieldError({
     return node;
   });
   useLayoutEffect(() => {
-    const anchor = field.closest(".lg-field, label, .lg-fieldrow") ?? field;
+    const anchor = field.closest(".lg-field, label, .lg-fieldrow, .lg-stepper") ?? field;
     const owner = field.closest("form");
     // A box sitting in the form's own row beside the button (Add fact, Create workspace): under the
     // whole row, so the box keeps its width. A box in a wrapper of its own: right under that wrapper.

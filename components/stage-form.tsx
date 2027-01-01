@@ -174,6 +174,30 @@ export function StageMover({ workspaceId, companyId, companyName, stage, action,
   );
 }
 
+// On a closed company's page, where the log form would be: opens the stage menu to pick where it goes back to.
+export function ReopenButton() {
+  const ctx = useStageMove();
+  if (!ctx) return null;
+  return (
+    <button
+      type="button"
+      className="lg-btn lg-btn-sm"
+      aria-haspopup="menu"
+      aria-expanded={ctx.isOpen}
+      aria-label={`Reopen ${ctx.companyName}`}
+      aria-disabled={ctx.pending || undefined}
+      onClick={(event) => {
+        if (ctx.pending) return;
+        if (ctx.isOpen) ctx.close();
+        else ctx.open(event.currentTarget, { align: "left" });
+      }}
+    >
+      {ctx.pending ? "Moving..." : "Reopen"}
+      <ChevronDownIcon size={15} />
+    </button>
+  );
+}
+
 // The split button beside the route map: "Move to Replied" makes that move (the next stage) at once,
 // with the same questions as the menu, and the chevron beside it opens the menu with every stage,
 // lined up with the group's left edge so it opens over the page. Only drawn where a move can work

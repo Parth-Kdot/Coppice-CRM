@@ -253,6 +253,17 @@ describe("logOutreach", () => {
     expect(await outreachCount()).toBe(1);
   });
 
+  it("never shortens a claim: an entry logged or a renewal under a shorter claim window keeps the later end", async () => {
+    const id = await company();
+    await claimCompany(OFFICER, id);
+    const before = (await row(id)).claimExpiresAt!.getTime();
+    await prisma.workspace.update({ where: { id: "a" }, data: { claimWindowDays: 3 } });
+    expect((await logOutreach(OFFICER, id, await outreach())).ok).toBe(true);
+    expect((await row(id)).claimExpiresAt!.getTime()).toBe(before);
+    expect((await claimCompany(OFFICER, id)).ok).toBe(true);
+    expect((await row(id)).claimExpiresAt!.getTime()).toBe(before);
+  });
+
   it("refuses without a claim, on a closed company, and on one that doesn't exist", async () => {
     const id = await company();
     expect(await logOutreach(OFFICER, id, await outreach())).toEqual({ ok: false, error: expect.stringContaining("Claim this company before") });

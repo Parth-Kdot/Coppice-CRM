@@ -615,3 +615,14 @@ describe("restorePreviousVersion", () => {
     expect((await row(id))?.notes).toBe("second");
   });
 });
+
+describe("logging outreach after the claim went to someone else", () => {
+  it("is refused, and the pages that showed the old claim are redrawn", async () => {
+    const id = await make(A, "Acme");
+    await claims.claimCompany({ userId: "officerA", workspaceId: "a" }, id);
+    revalidatePath.mockClear();
+    const entry = form({ workspaceId: "a", companyId: id, channel: "EMAIL", note: "Called", followUpOn: addDays(await claims.dbToday(), 7) });
+    expect(await asUser("ownerA", () => logOutreach(null, entry))).toMatchObject({ ok: false, error: expect.stringContaining("has claimed this company") });
+    expect(revalidatePath.mock.calls.map(([path]) => path)).toEqual(expect.arrayContaining([companyPage(id), "/a", "/a/board"]));
+  });
+});

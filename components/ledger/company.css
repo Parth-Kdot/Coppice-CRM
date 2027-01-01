@@ -405,6 +405,8 @@
     -webkit-line-clamp: 3;
     line-clamp: 3;
     overflow: hidden;
+    /* Room for the tail of a y or a g, which the clamp would cut. */
+    line-height: 1.18;
   }
   .lg-coname:focus {
     outline: none;
@@ -442,6 +444,56 @@
     background: var(--paper-2);
     color: var(--ink);
     font-size: var(--fs-2);
+  }
+  /* Where the viewer may change it, the same pill is a button that opens the calendar. */
+  .lg-coline > .lg-cofollow-wrap {
+    position: relative;
+    display: inline-flex;
+  }
+  .lg-coline > .lg-duptag {
+    margin-left: 0;
+  }
+  .lg-cofollow-btn {
+    border: 1px solid var(--rule);
+    cursor: pointer;
+  }
+  .lg-cofollow-btn:hover {
+    border-color: var(--ink-2);
+    color: var(--ink);
+  }
+  .lg-cofollow-btn[data-level="none"] {
+    gap: 6px;
+    color: var(--moss);
+  }
+  .lg-cofollow-btn[aria-disabled] {
+    opacity: 0.7;
+  }
+  @media (pointer: coarse) {
+    .lg-cofollow-btn {
+      min-height: 44px;
+    }
+  }
+  /* A note typed and never logged, kept for the person who typed it (kept-note.tsx). */
+  .lg-keptnote {
+    display: grid;
+    gap: 8px;
+    margin-top: 16px;
+    padding: 14px 16px;
+    border: 1px solid var(--rule);
+    border-left: 3px solid var(--moss);
+    background: var(--sheet);
+  }
+  .lg-keptnote-text {
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+  }
+  .lg-keptnote-acts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .lg-closedcard .lg-btn {
+    margin-top: 12px;
   }
   .lg-cofollow > .lg-od {
     gap: 6px;

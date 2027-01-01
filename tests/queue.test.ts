@@ -269,6 +269,15 @@ describe("home groups: yours, up for grabs, held by others, fresh leads", () => 
     expect(owner.freshCount).toBe(1);
   });
 
+  it("lists your companies that aren't due by date: no date yet first, then the soonest", async () => {
+    await seed(OWNER, [
+      { name: "In nine days", followUpDays: 9, holder: "officerA" },
+      { name: "No date", holder: "officerA" },
+      { name: "In two days", followUpDays: 2, holder: "officerA" },
+    ]);
+    expect(names((await home(OFFICER)).yoursNotDueRows)).toEqual(["No date", "In two days", "In nine days"]);
+  });
+
   it("with no claims at all, everything due is up for grabs and the other groups are empty", async () => {
     await seed(OWNER, [
       { name: "Late", followUpDays: -3 },

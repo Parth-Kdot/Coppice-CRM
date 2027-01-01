@@ -66,6 +66,8 @@ export function ClaimChip({ claim, companyName, pending = false, compact = false
   const before = useRef(claim.state);
   const kind = claim.state === "mine" ? "mine" : claim.state === "theirs" ? "theirs" : "free";
   const holder = claim.holderName ?? "someone";
+  // No date yet while a claim you just pressed is on its way.
+  const mineText = claim.until ? `Yours until ${claim.until}` : "Yours";
 
   // The ribbon drops from the top edge of the chip, 220 ms, only when the claim has just become yours.
   useEffect(() => {
@@ -101,15 +103,15 @@ export function ClaimChip({ claim, companyName, pending = false, compact = false
           <span className="lg-sr">{compact ? `Claim ${companyName}` : ` ${companyName}`}</span>
         </button>
       ) : kind === "mine" ? (
-        <span className="lg-chipbody lg-chip-mine" title={`Yours until ${claim.until}`}>
+        <span className="lg-chipbody lg-chip-mine" title={mineText}>
           <Ribbon size="sm" className="lg-chip-ribbon" />
           {compact ? (
             <>
               <span aria-hidden="true">You</span>
-              <span className="lg-sr">Yours until {claim.until}</span>
+              <span className="lg-sr">{mineText}</span>
             </>
           ) : (
-            <>Yours until {claim.until}</>
+            mineText
           )}
         </span>
       ) : (

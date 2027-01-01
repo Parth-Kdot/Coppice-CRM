@@ -1,6 +1,8 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { searchCompanies } from "@/app/(app)/[workspaceId]/search-actions";
-import { day } from "@/lib/dates";
+import { dayMaybeYear } from "@/lib/dates";
+import { addContact } from "@/lib/companies";
+import { dbNow } from "@/lib/claims";
 import { prisma, withTenant, type Tenant } from "@/lib/db";
 import { nameKey } from "@/lib/duplicates";
 import { asUser } from "./helpers/next-request";
@@ -76,6 +78,18 @@ describe("company search ranks in the database, before the limit", () => {
     ]);
   });
 
+  it("finds a company by a contact's name or email, after the matches on its own fields", async () => {
+    await seed(OWNER, [{ name: "Globex" }, { name: "Echo Park Supply" }, { name: "Acme" }]);
+    const id = async (name: string) => (await withTenant(OWNER, (tx) => tx.company.findFirstOrThrow({ where: { workspaceId: "a", name } }))).id;
+    await addContact(OWNER, await id("Globex"), { name: "Sam Delta", email: "sam@echo.example" });
+    expect((await search("ownerA", "a", "echo")).map((f) => [f.name, f.matchedOn])).toEqual([
+      ["Echo Park Supply", "name"],
+      ["Globex", "contact"],
+    ]);
+    expect((await search("ownerA", "a", "sam delta")).map((f) => f.name)).toEqual(["Globex"]);
+    expect(await search("ownerB", "b", "sam@echo")).toEqual([]);
+  });
+
   it("treats % and _ as text, not wildcards", async () => {
     await seed(OWNER, [{ name: "100% Juice" }, { name: "1000 Lakes" }]);
     expect((await search("ownerA", "a", "100%")).map((f) => f.name)).toEqual(["100% Juice"]);
@@ -104,9 +118,10 @@ describe("company search counts follow-up days on the database clock", () => {
       await tx.$executeRaw`UPDATE "Company" SET "nextFollowUpAt" = now() + interval '2 days' WHERE "workspaceId" = 'a' AND name = 'Stark Ahead'`;
     });
     const stored = await withTenant(OWNER, (tx) => tx.company.findMany({ where: { workspaceId: "a", name: { startsWith: "Stark" } }, select: { name: true, nextFollowUpAt: true } }));
+    const now = await dbNow();
     const dueOn = (name: string) => {
       const at = stored.find((c) => c.name === name)?.nextFollowUpAt;
-      return at ? day(at) : null;
+      return at ? dayMaybeYear(at, now) : null;
     };
 
     // Only Date is faked, so the database connection keeps working while Node thinks it is 2031.

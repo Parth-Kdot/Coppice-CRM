@@ -17,6 +17,7 @@ import { resetAndSeed } from "./helpers/seed";
 // edits, Show again, New conversation and next-move chips make no AI call (the fake queues no reply
 // for them, so an extra call throws).
 vi.mock("next/headers", () => import("./helpers/next-request"));
+vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 
 let p: Pipeline;
 beforeEach(async () => {

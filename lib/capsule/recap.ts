@@ -1,3 +1,4 @@
+import { cache } from "react";
 import type { Channel, Stage } from "@/generated/prisma/enums";
 import { dbNow, heldBy } from "@/lib/claims";
 import { withTenant, type Tenant } from "@/lib/db";
@@ -48,10 +49,14 @@ export const MOVES_READ: Stage[] = ["REPLIED", "COMMITTED"];
 // Conversations still going: the recap's last page counts them as what the next board picks up.
 export const OPEN_STAGES: Stage[] = ["REPLIED", "IN_CONVERSATION"];
 
-export async function loadYearData(tenant: Tenant, start: number): Promise<YearData> {
+// Read once per request (React cache, keyed by plain values): the recap and the playbook on the
+// Capsule page both work from it.
+export const loadYearData = (tenant: Tenant, start: number): Promise<YearData> => readYear(tenant.userId, tenant.workspaceId, start);
+
+const readYear = cache(async (userId: string, workspaceId: string, start: number): Promise<YearData> => {
+  const tenant: Tenant = { userId, workspaceId };
   const now = await dbNow();
   const window = yearWindow(start);
-  const { workspaceId } = tenant;
   const inYear = { gte: window.from, lt: window.to };
   const data = await withTenant(tenant, async (tx) => {
     const outreach = await tx.outreach.findMany({
@@ -97,7 +102,7 @@ export async function loadYearData(tenant: Tenant, start: number): Promise<YearD
     held: data.held,
     open: data.open,
   };
-}
+});
 
 export type Recap = {
   year: { start: number; label: string };

@@ -20,9 +20,8 @@ import { weekEndOf, type WeekRanges } from "@/lib/weekly-brief/week";
 // a move to Declined from Contacted (they were written to, and said no). A company crossed off
 // from Not contacted to Declined is a decline, not an answer. lib/stages.ts is left as it is.
 const ANSWERED: Stage[] = ["REPLIED", "IN_CONVERSATION", "COMMITTED"];
-const answerMove: Prisma.StageChangeWhereInput = {
-  OR: [{ toStage: { in: ANSWERED }, fromStage: { notIn: ANSWERED } }, { toStage: "DECLINED", fromStage: "CONTACTED" }],
-};
+const isAnswer = (from: Stage | null, to: Stage) =>
+  from !== null && ((ANSWERED.includes(to) && !ANSWERED.includes(from)) || (to === "DECLINED" && from === "CONTACTED"));
 
 // Open companies: not archived and not Committed or Declined (the queue's own rule).
 const open = (workspaceId: string): Prisma.CompanyWhereInput => ({ workspaceId, archivedAt: null, stage: { notIn: TERMINAL_STAGES } });
@@ -50,15 +49,21 @@ export async function readWeeklyCounts(tenant: Tenant, weekStart: string, ranges
     const sentLast: Prisma.OutreachWhereInput = { workspaceId, sentAt: lastWeek };
     const outreach = await tx.outreach.count({ where: sentLast });
     // Distinct companies and senders: a week holds a few dozen rows at most, so the ids are few.
-    const companies = (await tx.outreach.findMany({ where: sentLast, distinct: ["companyId"], select: { companyId: true } })).length;
-    const members = (await tx.outreach.findMany({ where: sentLast, distinct: ["senderId"], select: { senderId: true } })).length;
+    const sent = await tx.outreach.findMany({ where: sentLast, distinct: ["companyId", "senderId"], select: { companyId: true, senderId: true } });
+    const companies = new Set(sent.map((o) => o.companyId)).size;
+    const members = new Set(sent.map((o) => o.senderId)).size;
     const prevOutreach = await tx.outreach.count({ where: { workspaceId, sentAt: { gte: prevStart, lt: lastStart } } });
 
-    const movedLast = (where: Prisma.StageChangeWhereInput) =>
-      tx.stageChange.findMany({ where: { workspaceId, changedAt: lastWeek, ...where }, distinct: ["companyId"], select: { companyId: true } });
-    const answers = (await movedLast(answerMove)).length;
-    const committed = (await movedLast({ toStage: "COMMITTED" })).length;
-    const declined = (await movedLast({ toStage: "DECLINED" })).length;
+    // Companies are counted once however often they moved.
+    const moves = await tx.stageChange.findMany({
+      where: { workspaceId, changedAt: lastWeek, toStage: { in: [...ANSWERED, "DECLINED"] } },
+      distinct: ["companyId", "fromStage", "toStage"],
+      select: { companyId: true, fromStage: true, toStage: true },
+    });
+    const companiesIn = (rows: typeof moves) => new Set(rows.map((m) => m.companyId)).size;
+    const answers = companiesIn(moves.filter((m) => isAnswer(m.fromStage, m.toStage)));
+    const committed = companiesIn(moves.filter((m) => m.toStage === "COMMITTED"));
+    const declined = companiesIn(moves.filter((m) => m.toStage === "DECLINED"));
 
     const added = await tx.company.count({ where: { workspaceId, archivedAt: null, createdAt: lastWeek } });
 

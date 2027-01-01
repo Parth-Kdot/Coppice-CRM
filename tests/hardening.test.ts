@@ -126,6 +126,11 @@ describe("headers on every response (next.config.ts)", () => {
     const rules = await nextConfig.headers!();
     expect(rules).toEqual([
       { source: "/:path*", headers: securityHeaders },
+      // The landing page's pictures and video may be kept by browsers for a day.
+      ...["/landing/:path*", "/video/:path*", "/icons/:path*"].map((source) => ({
+        source,
+        headers: [{ key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=604800" }],
+      })),
       { source: "/api/:path*", headers: [{ key: "Content-Security-Policy", value: apiContentSecurityPolicy }] },
     ]);
     expect(nextConfig.poweredByHeader).toBe(false);

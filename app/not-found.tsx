@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import { headers } from "next/headers";
 import Link from "next/link";
 import { Logo } from "@/components/brand/logo";
-import { auth } from "@/lib/auth";
+import { LostAccess } from "@/components/lost-access";
+import { currentSession } from "@/lib/session";
 
 // The tab title for an unknown address. The <title> element below covers a layout calling notFound()
 // in the production build, where this export did not reach the head.
@@ -20,7 +20,7 @@ const primary = "inline-flex min-h-11 items-center rounded-[3px] bg-moss px-[18p
 const quiet = "inline-flex min-h-11 items-center text-moss underline underline-offset-4";
 
 export default async function NotFound() {
-  const signedIn = Boolean(await auth.api.getSession({ headers: await headers() }));
+  const signedIn = Boolean(await currentSession());
   return (
     <main className="mx-auto grid min-h-dvh max-w-[640px] content-center justify-items-start gap-3.5 px-5 py-12 sm:px-12">
       <title>Page not found | Coppice</title>
@@ -30,11 +30,13 @@ export default async function NotFound() {
       <h1 className="mt-7 font-display text-[1.875rem] leading-[1.1] tracking-[-0.015em] text-balance sm:text-[2.625rem]">
         Page not found
       </h1>
-      <p className="max-w-[46ch] text-[1.0625rem] text-ink-2">
-        {signedIn
-          ? "This page doesn't exist, or it is in a workspace this account can't open. The link may be old or mistyped."
-          : "This page doesn't exist. The link may be old or mistyped."}
-      </p>
+      <LostAccess>
+        <p className="max-w-[46ch] text-[1.0625rem] text-ink-2">
+          {signedIn
+            ? "This page doesn't exist, or it is in a workspace this account can't open. The link may be old or mistyped."
+            : "This page doesn't exist. The link may be old or mistyped."}
+        </p>
+      </LostAccess>
       <p className="mt-2.5 flex flex-wrap items-center gap-x-5 gap-y-3">
         {signedIn ? (
           <>
