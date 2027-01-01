@@ -130,7 +130,7 @@ describe("list_members", () => {
     const created = await createCompany(OWNER_A, { name: "Held Co" });
     if (created.status !== "saved") throw new Error("seed");
     await claimCompany({ userId: "officerA", workspaceId: "a" }, created.companyId);
-    // A claim that has run out is no longer held: it isn't counted.
+    // A claim that has run out still leaves the company in their name, but it is not a live claim.
     const expired = await createCompany(OWNER_A, { name: "Expired Co" });
     if (expired.status !== "saved") throw new Error("seed");
     await claimCompany({ userId: "officerA", workspaceId: "a" }, expired.companyId);
@@ -147,7 +147,8 @@ describe("list_members", () => {
         role: "Officer",
         email: { untrusted_text: "officera@example.com" },
         leaving: true,
-        claimsHeld: 1,
+        claimsHeld: 2,
+        liveClaims: 1,
       });
       expect(officer.leavingSince).toEqual(expect.any(String));
       expect(data.members.find((m: { userId: string }) => m.userId === "ownerA")).toMatchObject({ role: "Owner", leaving: false, claimsHeld: 0 });
