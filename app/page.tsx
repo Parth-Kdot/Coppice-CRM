@@ -4,6 +4,8 @@ import { HERO } from "@/components/landing/copy";
 import { Landing } from "@/components/landing/landing";
 import { auth } from "@/lib/auth";
 import { isDemoEmail } from "@/lib/demo/create";
+import { ReviewBanner } from "@/preview/banner";
+import { reviewMode } from "@/preview/mode";
 
 // "?demo=busy" and the like are the same page to a search engine.
 export const metadata: Metadata = { alternates: { canonical: "/" } };
@@ -17,7 +19,12 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ d
   const session = await auth.api.getSession({ headers: await headers() });
   const { demo, wait } = await searchParams;
   const visitor = !session ? "guest" : isDemoEmail(session.user.email) ? "demo" : "member";
-  return <Landing visitor={visitor} demoBusy={demoBusyNotice(demo, wait)} />;
+  return (
+    <>
+      {reviewMode() && <ReviewBanner />}
+      <Landing visitor={visitor} demoBusy={demoBusyNotice(demo, wait)} />
+    </>
+  );
 }
 
 function demoBusyNotice(demo: string | string[] | undefined, wait: string | string[] | undefined): string | null {

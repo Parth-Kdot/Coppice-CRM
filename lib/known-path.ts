@@ -7,7 +7,7 @@
 
 // The first segments that are pages, routes or folders of files. tests/known-path.test.ts compares
 // them with app/ and public/.
-const FIRST = new Set(["agent", "api", "oauth", "privacy", "signin", "skills", "terms", "try", "video", "workspaces", "icons", "landing"]);
+const FIRST = new Set(["agent", "api", "changes", "oauth", "preview-start", "privacy", "signin", "skills", "terms", "try", "video", "workspaces", "icons", "landing"]);
 
 // A workspace's id is a long random string; the seeded demo's starts with "demo-".
 const isWorkspaceId = (segment: string) => segment.length >= 16 || segment.startsWith("demo-");

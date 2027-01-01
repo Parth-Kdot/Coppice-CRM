@@ -1,0 +1,301 @@
+/* The review preview only (preview/mode.ts). Every class starts with rv- so nothing here can touch the app. */
+:root {
+  --rv-red: #d3121f;
+  --rv-wash: #fdecec;
+}
+
+/* ---------- The red on the page ---------- */
+.rv-layer {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  overflow: hidden;
+  pointer-events: none;
+}
+.rv-canvas {
+  position: absolute;
+  inset: 0;
+}
+.rv-box {
+  position: absolute;
+  box-sizing: border-box;
+  border: 2.5px solid var(--rv-red);
+  border-radius: 4px;
+}
+.rv-box[data-flash] {
+  background: rgb(211 18 31 / 18%);
+}
+.rv-tag {
+  position: absolute;
+  min-width: 20px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 4px;
+  background: var(--rv-red);
+  color: #fff;
+  font: 700 12px/18px var(--font-sans);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.rv-box[hidden],
+.rv-tag[hidden],
+.rv-tip[hidden] {
+  display: none;
+}
+.rv-tip {
+  position: absolute;
+  z-index: 1;
+  max-width: min(320px, calc(100vw - 16px));
+  padding: 10px 12px;
+  border-radius: 6px;
+  background: var(--rv-red);
+  color: #fff;
+  font: 400 14px/1.4 var(--font-sans);
+  box-shadow: 0 4px 16px rgb(0 0 0 / 25%);
+}
+.rv-tip-title {
+  margin-bottom: 2px;
+  font-weight: 700;
+}
+
+/* ---------- The panel ---------- */
+.rv-panel {
+  position: fixed;
+  right: 12px;
+  bottom: 12px;
+  z-index: 64;
+  width: max-content;
+  max-width: calc(100vw - 24px);
+  border-radius: 8px;
+  background: var(--rv-red);
+  color: #fff;
+  font: 500 14px/1.35 var(--font-sans);
+  box-shadow: 0 3px 14px rgb(0 0 0 / 25%);
+}
+.rv-panel[data-open] {
+  width: 320px;
+}
+.rv-panel button,
+.rv-panel a {
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.rv-panel :focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: -3px;
+}
+.rv-panel-bar {
+  display: flex;
+  justify-content: space-between;
+}
+.rv-panel-bar button {
+  min-height: 36px;
+  padding: 0 12px;
+}
+.rv-panel-bar button:first-child {
+  flex: 1;
+  text-align: left;
+}
+.rv-panel-bar button + button {
+  border-left: 1px solid rgb(255 255 255 / 45%);
+}
+.rv-panel-body {
+  max-height: min(50vh, 420px);
+  overflow-y: auto;
+  border-bottom: 1px solid rgb(255 255 255 / 45%);
+  border-radius: 8px 8px 0 0;
+  background: #fff;
+  color: #2b2320;
+}
+.rv-panel-body > p {
+  padding: 10px 12px;
+}
+.rv-panel-body :focus-visible {
+  outline-color: var(--rv-red);
+}
+.rv-panel-body li button {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+  min-height: 40px;
+  padding: 7px 12px;
+  align-items: flex-start;
+  text-align: left;
+}
+.rv-panel-body li button:hover:enabled {
+  background: var(--rv-wash);
+}
+.rv-panel-body li button:disabled {
+  cursor: default;
+}
+.rv-panel-body li:not([data-found]) .rv-num {
+  background: #8b7f7b;
+}
+.rv-panel-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  border-top: 1px solid #e5d8d4;
+}
+.rv-panel-links a,
+.rv-panel-links button {
+  color: var(--rv-red);
+  text-decoration: underline;
+}
+.rv-reach {
+  display: block;
+  color: #675b57;
+  font-size: 13px;
+  font-weight: 400;
+}
+.rv-num {
+  flex: none;
+  min-width: 26px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 4px;
+  background: var(--rv-red);
+  color: #fff;
+  font: 700 12px/20px var(--font-sans);
+  text-align: center;
+}
+/* Above the app's own bar at the bottom of a phone. */
+@media (max-width: 820px) {
+  .rv-panel {
+    right: 8px;
+    font-size: 13px;
+  }
+  body:has(.lg-tabbar) .rv-panel {
+    bottom: calc(76px + env(safe-area-inset-bottom));
+  }
+}
+
+/* Out of the way of the question box on Ask Coppice, and of the tour's card. */
+body:has(.lg-askform) .rv-panel {
+  bottom: 128px;
+}
+body:has(.lg-tour-card) .rv-panel {
+  right: auto;
+  left: 92px;
+}
+@media (max-width: 820px) {
+  body:has(.lg-askform) .rv-panel {
+    bottom: calc(220px + env(safe-area-inset-bottom));
+  }
+  body:has(.lg-tour-card) .rv-panel {
+    right: 8px;
+    left: auto;
+    top: 64px;
+    bottom: auto;
+  }
+}
+
+/* ---------- The landing page's strip ---------- */
+.rv-banner {
+  margin-top: 64px;
+  padding: 8px 16px;
+  background: var(--rv-red);
+  color: #fff;
+  font: 500 14px/1.5 var(--font-sans);
+  text-align: center;
+}
+.rv-banner a {
+  margin-left: 10px;
+  text-decoration: underline;
+}
+
+/* ---------- /changes and /preview-start ---------- */
+.rv-page {
+  width: 100%;
+  max-width: 680px;
+  margin: 0 auto;
+  padding: 32px 16px 140px;
+}
+.rv-page-wide {
+  max-width: 860px;
+}
+.rv-page p {
+  margin: 8px 0;
+}
+.rv-page a {
+  color: var(--rv-red);
+  text-decoration: underline;
+}
+.rv-page h2 {
+  font: 700 var(--fs-4) / 1.3 var(--font-display);
+}
+.rv-h1 {
+  font: 700 var(--fs-5) / 1.2 var(--font-display);
+}
+.rv-logo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-display);
+  font-size: var(--fs-4);
+}
+.rv-page .rv-warn {
+  padding: 10px 12px;
+  border-left: 3px solid var(--rv-red);
+  background: var(--rv-wash);
+}
+.rv-links a {
+  display: inline-block;
+  margin-right: 16px;
+  padding: 6px 0;
+}
+.rv-starts li {
+  padding: 16px 0;
+  border-top: 1px solid var(--rule);
+}
+.rv-areas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  margin: 12px 0;
+}
+.rv-areas a {
+  display: inline-block;
+  padding: 4px 0;
+}
+.rv-area {
+  margin-top: 28px;
+}
+.rv-list li {
+  display: flex;
+  gap: 12px;
+  padding: 12px 0;
+  border-top: 1px solid var(--rule);
+}
+.rv-list li > div {
+  min-width: 0;
+}
+.rv-list h3 {
+  font-weight: 600;
+}
+.rv-list p {
+  margin: 2px 0;
+}
+.rv-list .rv-reach {
+  display: inline;
+}
+.rv-kind {
+  margin-left: 6px;
+  color: var(--rv-red);
+  font-size: 13px;
+  font-weight: 500;
+}
+.rv-list li[data-kind="behind the scenes"] .rv-num {
+  background: #8b7f7b;
+}
+.rv-list li[data-kind="behind the scenes"] .rv-kind {
+  color: #675b57;
+}

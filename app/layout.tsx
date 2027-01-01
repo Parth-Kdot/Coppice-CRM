@@ -4,6 +4,8 @@ import { connection } from "next/server";
 import "./globals.css";
 import { SITE_DESCRIPTION, SITE_TITLE, shareMetadata } from "@/lib/page-metadata";
 import { siteUrl } from "@/lib/site-url";
+import { reviewMode } from "@/preview/mode";
+import { ReviewOverlay } from "@/preview/overlay";
 
 // Display: Libre Caslon Text, a printer's Caslon that suits a book of record. UI and data: Public
 // Sans, a plain grotesque with tabular figures. Both are self-hosted by next/font at build time.
@@ -41,7 +43,10 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
   await connection();
   return (
     <html lang="en" className={`${caslon.variable} ${publicSans.variable} h-full antialiased`}>
-      <body className="min-h-full flex flex-col">{children}</body>
+      <body className="min-h-full flex flex-col">
+        {children}
+        {reviewMode() && <ReviewOverlay />}
+      </body>
     </html>
   );
 }
