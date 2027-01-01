@@ -451,7 +451,7 @@ export const FAQ = [
   },
   {
     q: "Can we leave, and what happens to our data?",
-    a: "An owner can delete the workspace and everything in it from Settings at any time, and anyone can ask for their account to be deleted through the Privacy page. There is no export button yet.",
+    a: "An owner can download companies, contacts and outreach as CSV files from Settings at any time. An owner can also delete the workspace and everything in it, and anyone can delete their own account in Settings.",
   },
 ];
 
