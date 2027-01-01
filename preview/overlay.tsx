@@ -119,10 +119,10 @@ export function ReviewOverlay() {
     const arrive = async (change: Change) => {
       // Pages arrive in pieces, so it may not be there yet, or its button may not be listening yet.
       for (let tries = 0; tries < 48 && !gone; tries++) {
-        if (drawn.goTo(change.id)) return;
         // Pressed again after four seconds: the first press may have come before the page was listening.
-        if (tries % 16 === 0) await openSteps(change);
-        else await wait(250);
+        if (change.click && tries % 16 === 0) await openSteps(change);
+        if (drawn.goTo(change.id)) return;
+        await wait(250);
       }
     };
     if (wanted) void arrive(wanted);
