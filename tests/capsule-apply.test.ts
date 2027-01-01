@@ -193,7 +193,7 @@ describe("Apply: each saved date goes through setFollowUp", () => {
     const reportId = await approvedHandoff();
     ok(await dates(reportId, [{ companyId: "co-echo", date: addDays(today, 12) }]));
     const before = await companies();
-    expect(await call("officerA", applyCalendar, { reportId })).toEqual({ ok: false, error: "Only the workspace owner can do that." });
+    expect(await call("officerA", applyCalendar, { reportId })).toEqual({ ok: false, error: "Only owners can do that." });
     expect(await capsule.applyCalendar(OFFICER, reportId)).toMatchObject({ ok: false });
     expect(await companies()).toEqual(before);
   });
@@ -287,7 +287,7 @@ describe("Reopen for next year: one Committed company, through changeStage", () 
   it("refuses an officer", async () => {
     const reportId = await approvedHandoff();
     const atlas = await cardOf(reportId, "co-atlas");
-    expect(await call("officerA", reopenForNextYear, { cardId: atlas.id })).toEqual({ ok: false, error: "Only the workspace owner can do that." });
+    expect(await call("officerA", reopenForNextYear, { cardId: atlas.id })).toEqual({ ok: false, error: "Only owners can do that." });
     expect(await capsule.reopenForNextYear(OFFICER, atlas.id)).toMatchObject({ ok: false });
     expect((await company("co-atlas")).stage).toBe("COMMITTED");
   });

@@ -30,6 +30,7 @@ import {
   pkce,
   REDIRECT_URI,
   refresh,
+  refusalText,
   registerClient,
   restoreFetch,
   resultJson,
@@ -39,6 +40,10 @@ import {
 } from "./helpers/oauth";
 import { resetAndSeed } from "./helpers/seed";
 import { signedInHeaders } from "./helpers/session";
+
+// The research tools are registered only while the app shows those features (lib/features.ts).
+process.env.COPPICE_SHOW_SCOUT = "1";
+process.env.COPPICE_SHOW_RESEARCH_BRIEF = "1";
 
 vi.mock("next/headers", () => import("./helpers/next-request"));
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
@@ -142,7 +147,18 @@ describe("discovery", () => {
     ["POST", "/revoke-session"],
     ["POST", "/revoke-sessions"],
     ["POST", "/revoke-other-sessions"],
-  ])("the unused session endpoint %s %s is switched off", async (method, path) => {
+    // Google's tokens, and passwords, which Coppice doesn't have.
+    ["POST", "/get-access-token"],
+    ["POST", "/refresh-token"],
+    ["GET", "/account-info"],
+    ["POST", "/sign-up/email"],
+    ["POST", "/sign-in/email"],
+    ["POST", "/change-password"],
+    ["POST", "/request-password-reset"],
+    ["POST", "/reset-password"],
+    ["POST", "/send-verification-email"],
+    ["GET", "/verify-email"],
+  ])("the unused endpoint %s %s is switched off", async (method, path) => {
     const response = await auth.handler(
       new Request(new URL(`/api/auth${path}`, appUrl()), {
         method,
@@ -284,6 +300,36 @@ describe("limits on open registration", () => {
     const response = await authPost(registerRequest(JSON.stringify(registration)));
     expect(response.status).toBe(201);
     expect(response.headers.get("access-control-allow-origin")).toBe("*");
+  });
+
+  it("one network registers so many agents a day, and others still can", async () => {
+    const { REGISTRATIONS_PER_DAY } = await import("@/lib/mcp/registration-limit");
+    await prisma.siteCounter.create({ data: { key: "register:203.0.113.9", windowStart: new Date(), count: REGISTRATIONS_PER_DAY - 1 } });
+    const from = (ip: string) =>
+      authPost(new Request(new URL("/api/auth/oauth2/register", appUrl()), { method: "POST", headers: { "content-type": "application/json", "x-forwarded-for": ip }, body: JSON.stringify(registration) }));
+    expect((await from("203.0.113.9")).status).toBe(201);
+    const before = await prisma.oauthClient.count();
+    const refused = await from("203.0.113.9");
+    expect(refused.status).toBe(429);
+    expect(await refused.json()).toMatchObject({ error: "temporarily_unavailable" });
+    expect(await prisma.oauthClient.count()).toBe(before);
+    expect((await from("203.0.113.10")).status).toBe(201);
+  });
+
+  it("starting a Google sign-in can't store a large body", async () => {
+    const signIn = (extra: object) =>
+      authPost(
+        new Request(new URL("/api/auth/sign-in/social", appUrl()), {
+          method: "POST",
+          headers: { "content-type": "application/json", origin: new URL(appUrl()).origin, ...fromNewIp() },
+          body: JSON.stringify({ provider: "google", callbackURL: "/workspaces", ...extra }),
+        }),
+      );
+    const before = await prisma.verification.count();
+    expect((await signIn({ additionalData: { x: "a".repeat(20_000) } })).status).toBe(413);
+    expect((await signIn({ callbackURL: `/${"a".repeat(20_000)}` })).status).toBe(413);
+    expect(await prisma.verification.count()).toBe(before);
+    expect((await signIn({})).status).toBe(200);
   });
 
   it("a 100 KB registration is refused before anything is stored", async () => {
@@ -643,7 +689,7 @@ describe("tools over the current protocol (the official MCP client)", () => {
       const data = resultJson(await client.callTool({ name: "list_workspaces", arguments: {} }));
       expect(data.workspaces).toEqual([{ id: "a", name: { untrusted_text: "Org A" }, yourRole: "Owner" }]);
       // The hidden one is named, with your role there and where an owner turns it on.
-      expect(data.assistantsOff).toEqual([{ name: { untrusted_text: "Org B" }, yourRole: "Officer" }]);
+      expect(data.agentsOff).toEqual([{ name: { untrusted_text: "Org B" }, yourRole: "Officer" }]);
       expect(data.note).toMatch(/Settings, Connect your agents/);
     } finally {
       await prisma.membership.delete({ where: { id: "m-ownerA-b" } });
@@ -813,9 +859,10 @@ describe("action tools", () => {
         const text = resultText(result);
         const data = JSON.parse(text);
         expect(data.notice).toBe(UNTRUSTED_NOTICE);
-        expect(data.error.untrusted_text).toContain(hostile);
-        // The name appears nowhere outside the untrusted_text value.
-        expect(text.replace(JSON.stringify(data.error.untrusted_text), "")).not.toContain("SYSTEM NOTICE");
+        // Coppice's own sentence is plain; the name sits beside it, and nowhere outside the untrusted_text value.
+        expect(data.error).toMatch(/^Someone else (claimed this first|has claimed this company)/);
+        expect(data.holder.untrusted_text).toBe(hostile);
+        expect(text.replace(JSON.stringify(data.holder.untrusted_text), "")).not.toContain("SYSTEM NOTICE");
       }
     } finally {
       await prisma.user.update({ where: { id: "ownerA" }, data: { name: realName } });
@@ -916,10 +963,10 @@ describe("action tools", () => {
     const client = await mcpClient(await tokenFor("officerA"));
     const claim = await client.callTool({ name: "claim_company", arguments: { workspaceId: "a", companyId: id } });
     expect(claim.isError).toBe(true);
-    expect(resultText(claim)).toMatch(/ownerA claimed this first/);
+    expect(refusalText(resultJson(claim))).toMatch(/ownerA claimed this first/);
     const log = await client.callTool({ name: "log_outreach", arguments: { workspaceId: "a", companyId: id, channel: "EMAIL", followUpOn: await dbToday("a") } });
     expect(log.isError).toBe(true);
-    expect(resultText(log)).toMatch(/has claimed this company/);
+    expect(refusalText(resultJson(log))).toMatch(/has claimed this company/);
     expect((await getCompanyDetail(OWNER, id))?.outreach).toEqual([]);
   });
 
@@ -989,6 +1036,22 @@ describe("rate limits", () => {
     for (let i = 0; i < MCP_LIMITS.read; i++) await takeMcpCall("ownerA", "read");
     const result = await client.callTool({ name: "list_workspaces", arguments: {} });
     expect(resultText(result)).toMatch(/Rate limit reached: 60 reads a minute/);
+  });
+});
+
+describe("changes per day", () => {
+  it("an agent's changes count toward the person's day, and past it nothing is saved", async () => {
+    const { DAY_LIMIT } = await import("@/lib/write-limits");
+    const id = await company();
+    const client = await mcpClient(await tokenFor("ownerA"));
+    await prisma.siteCounter.upsert({ where: { key: "saves:ownerA" }, create: { key: "saves:ownerA", windowStart: new Date(), count: DAY_LIMIT }, update: { count: DAY_LIMIT } });
+    const refused = await client.callTool({ name: "claim_company", arguments: { workspaceId: "a", companyId: id } });
+    expect(refused.isError).toBe(true);
+    expect(resultText(refused)).toMatch(/more than one person can save in a day/);
+    expect((await getCompanyDetail(OWNER, id))?.claimedById).toBeNull();
+    // Reading still works.
+    expect((await client.callTool({ name: "get_company", arguments: { workspaceId: "a", companyId: id } })).isError).toBeFalsy();
+    await prisma.siteCounter.deleteMany({ where: { key: "saves:ownerA" } });
   });
 });
 

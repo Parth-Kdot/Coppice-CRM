@@ -4,7 +4,7 @@ import { useActionState, useId, useRef, useState } from "react";
 import { proposeVariants, startExperiment, type ProposalView, type ProposedVariant } from "@/app/(app)/[workspaceId]/stats/actions";
 import { AiRefusal } from "@/components/ledger/ai-refusal";
 import { AiWait, useStoppable, type WaitStep } from "@/components/ledger/ai-wait";
-import { DemoAiNote } from "@/components/ledger/demo-note";
+import { DemoAiNote, useInDemo } from "@/components/ledger/demo-note";
 import { Disclosure } from "@/components/ledger/disclosure";
 import { focusSoon } from "@/components/ledger/focus";
 import { completeStamp, removeAway } from "@/components/ledger/motion-kit";
@@ -34,6 +34,7 @@ const WAIT: readonly WaitStep[] = [
 type Props = { workspaceId: string; templateId: string; templateName: string; onClose: () => void };
 
 export function VariantDialog({ workspaceId, templateId, templateName, onClose }: Props) {
+  const inDemo = useInDemo();
   const id = useId();
   const notify = useNotify();
   const dialog = useRef<HTMLDialogElement | null>(null);
@@ -133,10 +134,10 @@ export function VariantDialog({ workspaceId, templateId, templateName, onClose }
             <input type="hidden" name="workspaceId" value={workspaceId} />
             <input type="hidden" name="templateId" value={templateId} />
             <p>
-              Coppice asks Google&apos;s AI for two or three versions of this template. Each changes one thing and nothing else, and code checks that before
+              Coppice asks {inDemo ? "AI" : "Google's AI"} for two or three versions of this template. Each changes one thing and nothing else, and code checks that before
               you see it. Nothing is saved until you start an experiment.
             </p>
-            <p className="lg-hint">Sends Google this template&apos;s text and your verified facts. Uses one AI credit.</p>
+            <p className="lg-hint">{inDemo ? "" : "Sends Google this template's text and your verified facts. "}Uses one AI credit.</p>
             {!asking && !again && proposal && !proposal.ok && <AiRefusal workspaceId={workspaceId}>{proposal.error}</AiRefusal>}
             <DemoAiNote />
             {asking && <AiWait steps={WAIT} onStop={stop} />}

@@ -5,9 +5,8 @@ import { useRef, useState } from "react";
 import { DEMO } from "./copy";
 
 /* The launch video, shown in the hero as a large poster: a close crop of the demo workspace's queue
-   (the Monday brief and the first rows), with a play mark in the corner so the text stays readable,
-   and the video's length under it. A phone gets a tighter crop of the same page, so the words are
-   still large enough to read at its width. Pressing it opens the video in a native modal dialog. The
+   (its heading and first rows) with a play mark in the middle, and the video's length under it. A phone
+   gets its own crop of the phone layout, so the words are still large enough to read at its width. Pressing it opens the video in a native modal dialog. The
    video and its own poster load only when opened, and it pauses when the dialog closes. */
 function Poster() {
   const common = { alt: "", priority: true, quality: 75 } as const;

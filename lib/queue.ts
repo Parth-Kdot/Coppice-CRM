@@ -1,8 +1,9 @@
 import type { Prisma } from "@/generated/prisma/client";
 import type { Stage } from "@/generated/prisma/enums";
-import { dbNow, heldBy, latestClaimFirst, notHeldByOthers } from "@/lib/claims";
+import { dbNow, heldBy, notHeldByOthers, queueLists, type QueueListRow } from "@/lib/claims";
 import { withTenant, type Tenant } from "@/lib/db";
 import { TERMINAL_STAGES } from "@/lib/stages";
+import { FRESH_PAGE } from "@/lib/limits";
 import type { QueueFilters } from "@/lib/validation";
 
 // The follow-up queue, the workspace's home screen. "Due" is every open company whose follow-up
@@ -22,8 +23,8 @@ export const QUEUE_STEP = 50;
 export const QUEUE_CAP = 200;
 // Held by others: read-only rows behind a disclosure, the first 50 only.
 export const HELD_SHOWN = 50;
-// Fresh leads load 20 at a time, up to 100, when the list is opened.
-export const FRESH_PAGE = 20;
+// Fresh leads load FRESH_PAGE at a time, up to 100, when the list is opened.
+export { FRESH_PAGE };
 export const FRESH_CAP = 100;
 // A note is one muted line on the queue; nobody reads 2 KB of it there.
 export const NOTE_CHARS = 200;
@@ -62,8 +63,6 @@ const open = (workspaceId: string) => ({ workspaceId, archivedAt: null, stage: {
 // are never empty, so "not held by anyone but ''" is "not held by anyone".
 const NOBODY = "";
 const unclaimed = (now: Date): Prisma.CompanyWhereInput => notHeldByOthers(NOBODY, now);
-// Someone else holds it with a live claim.
-const heldByOthers = (userId: string, now: Date): Prisma.CompanyWhereInput => ({ NOT: notHeldByOthers(userId, now) });
 const freshWhere = (tenant: Tenant, now: Date): Prisma.CompanyWhereInput => ({
   ...open(tenant.workspaceId),
   stage: "NOT_CONTACTED",
@@ -87,13 +86,15 @@ const yoursNotDueWhere = (tenant: Tenant, now: Date): Prisma.CompanyWhereInput =
   OR: [{ nextFollowUpAt: null }, { nextFollowUpAt: { gt: now } }],
 });
 
-// Replied or In conversation, nobody holds it, and its follow-up isn't due yet (or has no date).
-// A company in a live conversation whose claim was released or ran out would otherwise vanish from
-// the queue until its date came round, so the home screen lists it under "Needs an owner".
+// Nobody holds it, its follow-up isn't due yet (or has no date), and someone should: it is Replied or In
+// conversation, or it was written to only by people who have since left the workspace. Such a company
+// would otherwise vanish from the queue until its date came round, so the home screen lists it under
+// "Needs an owner".
 const NEEDS_OWNER_STAGES: Stage[] = ["REPLIED", "IN_CONVERSATION"];
 const needsOwnerWhere = (tenant: Tenant, now: Date): Prisma.CompanyWhereInput => ({
   AND: [
-    { ...open(tenant.workspaceId), stage: { in: NEEDS_OWNER_STAGES } },
+    open(tenant.workspaceId),
+    { OR: [{ stage: { in: NEEDS_OWNER_STAGES } }, { stage: "CONTACTED", outreach: { some: {}, none: { sender: { memberships: { some: { workspaceId: tenant.workspaceId } } } } } }] },
     unclaimed(now),
     { OR: [{ nextFollowUpAt: null }, { nextFollowUpAt: { gt: now } }] },
   ],
@@ -132,7 +133,7 @@ export type QueueHome = {
   yoursNotDue: number;
   // The first of them: no date yet (the latest claim first, so a new one is easy to find), then the soonest date.
   yoursNotDueRows: NotDueRow[];
-  // Replied or In conversation companies nobody holds, not due yet (needsOwnerWhere), and the first of them.
+  // Companies nobody holds and someone should, not due yet (needsOwnerWhere), and the first of them.
   needsOwner: number;
   needsOwnerRows: NotDueRow[];
   // Open companies with a follow-up still to come (anyone's), and the soonest date, so an empty
@@ -147,69 +148,34 @@ export const clampUpto = (upto: number | null | undefined): number =>
 export async function getQueueHome(tenant: Tenant, options: { upto?: number | null; now?: Date } = {}): Promise<QueueHome> {
   const now = options.now ?? (await dbNow());
   const take = clampUpto(options.upto);
-  return withTenant(tenant, async (tx) => {
-    const due: Prisma.CompanyWhereInput = { ...open(tenant.workspaceId), nextFollowUpAt: { lte: now } };
-
-    // A group's count is only asked for when its page came back full; otherwise the rows are all of it.
-    const yoursWhere = { ...due, ...heldBy(tenant.userId, now) };
-    const yoursRows = (await tx.company.findMany({ where: yoursWhere, select: ROW_WITH_NOTE, orderBy: DUE_ORDER, take })).map(withNote);
-    const yoursCount = yoursRows.length < take ? yoursRows.length : await tx.company.count({ where: yoursWhere });
-
-    const grabsWhere = { AND: [due, unclaimed(now)] };
-    const grabsRows = (await tx.company.findMany({ where: grabsWhere, select: ROW_WITH_NOTE, orderBy: DUE_ORDER, take })).map(withNote);
-    const grabsCount = grabsRows.length < take ? grabsRows.length : await tx.company.count({ where: grabsWhere });
-
-    // Read-only rows: no note needed.
-    const heldWhere = { AND: [due, heldByOthers(tenant.userId, now)] };
-    const heldRows = await tx.company.findMany({ where: heldWhere, select: ROW, orderBy: DUE_ORDER, take: HELD_SHOWN });
-    const heldCount = heldRows.length < HELD_SHOWN ? heldRows.length : await tx.company.count({ where: heldWhere });
-
-    const freshCount = await tx.company.count({ where: freeFreshWhere(tenant, now) });
-    const yoursNotDue = await tx.company.count({ where: yoursNotDueWhere(tenant, now) });
-    // No date yet first (a company just claimed, which needs one), then the soonest date.
-    const yoursNotDueRows =
-      yoursNotDue > 0
-        ? await tx.company.findMany({
-            where: yoursNotDueWhere(tenant, now),
-            select: { id: true, name: true, stage: true, nextFollowUpAt: true },
-            orderBy: [{ nextFollowUpAt: { sort: "asc", nulls: "first" } }, latestClaimFirst, { name: "asc" }, { id: "asc" }],
-            take: NOT_DUE_SHOWN,
-          })
-        : [];
-    const needsOwner = await tx.company.count({ where: needsOwnerWhere(tenant, now) });
-    const needsOwnerRows =
-      needsOwner > 0
-        ? await tx.company.findMany({
-            where: needsOwnerWhere(tenant, now),
-            select: { id: true, name: true, stage: true, nextFollowUpAt: true },
-            orderBy: [{ nextFollowUpAt: { sort: "asc", nulls: "last" } }, { name: "asc" }, { id: "asc" }],
-            take: NOT_DUE_SHOWN,
-          })
-        : [];
-
-    // Asked only when nothing is due (the only time the queue shows it), in one query.
-    const nothingDue = yoursCount + grabsCount + heldCount === 0;
-    const upcoming = nothingDue
-      ? await tx.company.aggregate({
-          where: { ...open(tenant.workspaceId), nextFollowUpAt: { gt: now } },
-          _count: { _all: true },
-          _min: { nextFollowUpAt: true },
-        })
-      : null;
-
-    return {
-      now,
-      upcoming: { count: upcoming?._count._all ?? 0, first: upcoming?._min.nextFollowUpAt ?? null },
-      yours: { rows: yoursRows, count: yoursCount },
-      grabs: { rows: grabsRows, count: grabsCount },
-      heldByOthers: { rows: heldRows.map((r) => ({ ...r, lastNote: null })), count: heldCount },
-      freshCount,
-      yoursNotDue,
-      yoursNotDueRows,
-      needsOwner,
-      needsOwnerRows,
-    };
+  // One query for every list and count (lib/claims.ts queueLists), so the home screen waits for the
+  // database once instead of once per list.
+  const all = await withTenant(tenant, (tx) => queueLists(tx, tenant, now, { due: take, held: HELD_SHOWN, short: NOT_DUE_SHOWN }));
+  const list = (grp: QueueListRow["grp"]) => all.filter((r) => r.grp === grp);
+  const count = (grp: QueueListRow["grp"]) => list(grp)[0]?.n ?? 0;
+  const group = (grp: QueueListRow["grp"]): QueueGroup => ({
+    count: count(grp),
+    rows: list(grp).map(({ holderName, note, ...row }) => ({
+      ...row,
+      claimedBy: holderName === null ? null : { name: holderName },
+      lastNote: trimNote(note),
+    })),
   });
+  const short = (grp: QueueListRow["grp"]): NotDueRow[] => list(grp).map(({ id, name, stage, nextFollowUpAt }) => ({ id, name, stage, nextFollowUpAt }));
+  const [yours, grabs, heldByOthers] = [group("yours"), group("grabs"), group("held")];
+  const nothingDue = yours.count + grabs.count + heldByOthers.count === 0;
+  return {
+    now,
+    upcoming: { count: nothingDue ? (all[0]?.comingCount ?? 0) : 0, first: nothingDue ? (all[0]?.comingFirst ?? null) : null },
+    yours,
+    grabs,
+    heldByOthers,
+    freshCount: count("fresh"),
+    yoursNotDue: count("later"),
+    yoursNotDueRows: short("later"),
+    needsOwner: count("needs"),
+    needsOwnerRows: short("needs"),
+  };
 }
 
 export type FreshLead = Prisma.CompanyGetPayload<{ select: typeof ROW & { industry: true; notes: true } }>;

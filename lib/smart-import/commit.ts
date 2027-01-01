@@ -21,7 +21,8 @@ type Staged = { proposals: Map<number, RowProposal>; codeDnc: Set<number> };
 
 // One row's decision, checked against what was staged for it, as the fields to set; or why not.
 function checkDecision(r: CheckedRow, decision: SmartDecision | undefined, proposal: RowProposal | undefined, dnc: boolean, today: string, { localMidnight }: Dates): RowExtras | string | null {
-  if (dnc && !decision?.dncAccepted) return `Row ${r.row} says not to contact this company. Choose Import anyway or Skip for it.`;
+  // A do-not-contact row going in as Declined is already safe; only one left open to claim asks again.
+  if (dnc && r.stage !== "DECLINED" && !decision?.dncAccepted) return `Row ${r.row} says not to contact this company. Choose Import anyway or Skip for it.`;
   if (!decision) return null;
   // A field can only be kept if the AI proposed it for this row.
   if ((decision.stage && !proposal?.stage) || (decision.lastContactedOn && !proposal?.lastContactedOn) || (decision.followUpOn && !proposal?.followUpOn)) return REVIEW_AGAIN;

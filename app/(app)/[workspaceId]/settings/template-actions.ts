@@ -1,13 +1,13 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { failure } from "@/lib/action-failure";
 import { requireOwner } from "@/lib/authz";
 import * as claimCheck from "@/lib/claim-check";
 import { notFound } from "@/lib/messages";
 import * as templates from "@/lib/templates";
 import { createTemplateSchema, templateRefSchema, updateTemplateSchema, type ActionResult } from "@/lib/validation";
 import { limitWrites } from "@/lib/write-limits";
+import { refused } from "./refused";
 
 // Templates in Settings. Owners only: checked here (requireOwner) and again in lib/templates.ts,
 // which runs inside withTenant. A template is archived, never deleted, so its stats survive.
@@ -30,7 +30,7 @@ export async function createTemplate(_prev: ActionResult | null, form: FormData)
     const result = await templates.createTemplate(owner, fields);
     if (!result.ok) return result;
   } catch (e) {
-    return failure(e);
+    return refused(e, "createTemplate", workspaceId);
   }
   refresh(workspaceId);
   return { ok: true, data: undefined };
@@ -52,7 +52,7 @@ export async function updateTemplate(_prev: ActionResult | null, form: FormData)
     const result = await templates.updateTemplate(owner, templateId, fields);
     if (!result.ok) return result;
   } catch (e) {
-    return failure(e);
+    return refused(e, "updateTemplate", workspaceId);
   }
   refresh(workspaceId);
   return { ok: true, data: undefined };
@@ -68,7 +68,7 @@ export async function archiveTemplate(_prev: ActionResult | null, form: FormData
     const result = await templates.archiveTemplate(owner, templateId);
     if (!result.ok) return result;
   } catch (e) {
-    return failure(e);
+    return refused(e, "archiveTemplate", workspaceId);
   }
   refresh(workspaceId);
   return { ok: true, data: undefined };
@@ -84,7 +84,7 @@ export async function unarchiveTemplate(_prev: ActionResult | null, form: FormDa
     const result = await templates.unarchiveTemplate(owner, templateId);
     if (!result.ok) return result;
   } catch (e) {
-    return failure(e);
+    return refused(e, "unarchiveTemplate", workspaceId);
   }
   refresh(workspaceId);
   return { ok: true, data: undefined };
@@ -101,6 +101,6 @@ export async function checkTemplate(_prev: ActionResult<claimCheck.TemplateCheck
     const owner = await requireOwner(workspaceId);
     return await claimCheck.checkTemplate(owner, templateId);
   } catch (e) {
-    return failure(e);
+    return refused(e, "checkTemplate", workspaceId);
   }
 }

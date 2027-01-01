@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { FEATURES, TRUST } from "@/components/landing/copy";
 import { GUIDE } from "@/lib/copilot/guide";
-import { READ_SCOPE, SCOPE_LABELS, scopeSummary, WRITE_SCOPE } from "@/lib/mcp/config";
+import { READ_SCOPE, scopeLabel, scopeSummary, WRITE_SCOPE } from "@/lib/mcp/config";
 import { MCP_LIMITS } from "@/lib/mcp/rate-limit";
 import { READ_ONLY } from "@/lib/mcp/tools";
 
@@ -40,8 +40,8 @@ const featureCard = FEATURES.items.find((i) => i.icon === "assistants")!;
 const trustLine = TRUST.items.find((i) => i.title.startsWith("Coppice's AI never edits your data"))!.body;
 
 const sentences: [string, string][] = [
-  ["read scope label", SCOPE_LABELS[READ_SCOPE]],
-  ["write scope label", SCOPE_LABELS[WRITE_SCOPE]],
+  ["read scope label", scopeLabel(READ_SCOPE)!],
+  ["write scope label", scopeLabel(WRITE_SCOPE)!],
   ["read-only message", READ_ONLY],
   ["guide topic", agentsGuide],
   ["README section", agentsReadme],
@@ -60,12 +60,12 @@ describe("what people are told about agents", () => {
   });
 
   it("the scope labels name everything the tools do, and say deletes are left to the person", () => {
-    const read = SCOPE_LABELS[READ_SCOPE];
-    for (const word of ["companies", "contacts", "notes", "outreach", "claims", "queue", "members' names", "facts", "templates", "stats", "research briefs", "handoff"]) {
+    const read = scopeLabel(READ_SCOPE)!;
+    for (const word of ["companies", "contacts", "notes", "outreach", "claims", "queue", "members' names", "facts", "templates", "stats", "handoff"]) {
       expect(read, word).toContain(word);
     }
-    const write = SCOPE_LABELS[WRITE_SCOPE];
-    for (const word of ["companies and contacts", "claim and release", "log outreach", "follow-up dates", "stages", "duplicates", "import", "facts", "templates", "research pages", "experiments", "handoff", "cannot delete contacts, facts or uploaded packets"]) {
+    const write = scopeLabel(WRITE_SCOPE)!;
+    for (const word of ["companies and contacts", "claim and release", "log outreach", "follow-up dates", "stages", "duplicates", "import", "facts", "templates", "experiments", "handoff", "cannot delete contacts, facts or uploaded packets"]) {
       expect(write, word).toContain(word);
     }
   });
@@ -87,7 +87,7 @@ describe("what people are told about agents", () => {
 
   it("says the leaving marks show to owners only, in each place that says every change is listed for everyone", () => {
     for (const [name, text] of [
-      ["write scope label", SCOPE_LABELS[WRITE_SCOPE]],
+      ["write scope label", scopeLabel(WRITE_SCOPE)!],
       ["consent page", consentSource],
       ["Settings section", settingsSource],
       ["README section", agentsReadme],
@@ -123,8 +123,8 @@ describe("what people are told about agents", () => {
   });
 
   it("says in each place that a value a change replaced can be read and put back for an hour", () => {
-    expect(SCOPE_LABELS[WRITE_SCOPE]).toContain("put back a value changed in the last hour");
-    expect(SCOPE_LABELS[READ_SCOPE]).toContain("the values a change replaced in the last hour");
+    expect(scopeLabel(WRITE_SCOPE)!).toContain("put back a value changed in the last hour");
+    expect(scopeLabel(READ_SCOPE)!).toContain("the values a change replaced in the last hour");
     expect(agentsReadme).toContain("the values a change replaced in the last hour");
     expect(consentSource).toContain("the values a change replaced in the last hour");
     expect(settingsSource).toContain("the values a change replaced in the last hour");
@@ -151,10 +151,15 @@ describe("the consent page", () => {
     expect(lines.join(" ")).toMatch(/contacts/);
     expect(lines.join(" ")).toMatch(/as you/);
     expect(source.indexOf("scopeSummary(scopes)")).toBeLessThan(source.indexOf("<ConsentButtons"));
-    expect(source.indexOf("<ConsentButtons")).toBeLessThan(source.indexOf("SCOPE_LABELS[scope]"));
+    expect(source.indexOf("<ConsentButtons")).toBeLessThan(source.indexOf("scopeLabel(scope)"));
   });
 
   it("still names a permission it has no short line for", () => {
     expect(scopeSummary(["something:new"]).join(" ")).toContain("something:new");
+  });
+
+  it("says a read-only connection can't change anything, and only then", () => {
+    expect(scopeSummary([READ_SCOPE])[0]).toMatch(/^Read your workspaces.*\. It can't change anything\.$/);
+    expect(scopeSummary([READ_SCOPE, WRITE_SCOPE]).join(" ")).not.toContain("can't change anything");
   });
 });

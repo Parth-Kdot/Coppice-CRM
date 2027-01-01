@@ -6,11 +6,11 @@ import { SAMPLE_COUNT, SAMPLE_CSV, SAMPLE_FILE_NAME } from "@/lib/import-sample"
 import { DuplicateGroups, groupHeadingId } from "@/components/importer/duplicates";
 import { ImportDone, type Done } from "@/components/importer/result";
 import { SampleRows } from "@/components/importer/sample";
-import { CLOSED_CONFIRM_ID, closedCheckLabel, ExtraColumns, followUpDays } from "@/components/importer/extra-columns";
+import { CLOSED_CONFIRM_ID, closedCheckLabel, ExtraColumns, followUpDays, STATUS_COLUMN_ID, UNREAD_STATUS } from "@/components/importer/extra-columns";
 import { HEADER_ROW_ID, HeaderRow } from "@/components/importer/header-row";
-import { PasteBox } from "@/components/importer/paste-box";
+import { PASTED_FILE_NAME, PasteBox } from "@/components/importer/paste-box";
 import { ColumnsGrid, ColumnsLine, Entry, MalformedRows, RowProblems, RowWarnings, swapColumn, UnusedColumns } from "@/components/importer/steps";
-import { ImportSummary } from "@/components/importer/summary";
+import { ImportSummary, type ImportCheck } from "@/components/importer/summary";
 import { formatCount } from "@/lib/format";
 import { SmartColumns } from "@/components/importer/smart/columns";
 import { SmartReview } from "@/components/importer/smart/review";
@@ -195,7 +195,9 @@ export function CsvImporter({ workspaceId, preview, run, smart, demo = false, st
       ? [...smartState.session!.doNotContact.map((d) => [d.row, d] as const), ...smartState.proposals.flatMap((p) => (p.doNotContact ? [[p.row, p.doNotContact] as const] : []))]
       : [],
   );
-  const suggested = new Set([...(view?.defaultSkips ?? []), ...doNotContact.keys()]);
+  const details = new Map((view?.details ?? []).map((d) => [d.row, d]));
+  const saysDoNotContact = new Set([...doNotContact.keys(), ...(view?.doNotContact ?? []).map((d) => d.row)]);
+  const suggested = new Set([...(view?.defaultSkips ?? []), ...[...doNotContact.keys()].filter((row) => smartState.heldBack.has(row))]);
   const open = groups.filter((g) => !confirmed.has(g.key));
   const importing = view ? view.rowCount - view.errors.length - skips.size : 0;
   // Rows in groups nobody has decided yet that will be skipped as things stand (the suggestion).
@@ -239,6 +241,7 @@ export function CsvImporter({ workspaceId, preview, run, smart, demo = false, st
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [startWithSample, sampleFile]);
   const usingSample = file === sampleFile;
+  const pasted = file?.name === PASTED_FILE_NAME;
   // The drop zone (and the input in it) gives way to the review, or the review to the drop zone:
   // focus that fell to <body> goes to the file input, so the keyboard carries on from there.
   // Not on the first load, though: the page opens with nothing focused, so "Choose a CSV file"
@@ -264,6 +267,13 @@ export function CsvImporter({ workspaceId, preview, run, smart, demo = false, st
       void label.offsetWidth;
       label.dataset.flash = "";
     }
+  };
+
+  // The first status nobody has said the meaning of, when the import waits for it.
+  const showStatus = () => {
+    const row = document.querySelector<HTMLElement>(UNREAD_STATUS) ?? document.getElementById(STATUS_COLUMN_ID);
+    row?.scrollIntoView({ block: "center", behavior: prefersReducedMotion() ? "auto" : "smooth" });
+    row?.querySelector<HTMLElement>("button")?.focus({ preventScroll: true });
   };
 
   // The "Which row has your column names?" list, when the import waits for it.
@@ -292,7 +302,7 @@ export function CsvImporter({ workspaceId, preview, run, smart, demo = false, st
   const held = [...smartState.heldBack].filter((row) => smartReady && skips.has(row)).sort((a, b) => a - b);
   const skipsAreDuplicates = skips.size > 0 && [...skips].every((row) => inGroup(row) && !held.includes(row));
   const skipReason = (row: number): string | undefined => {
-    if (doNotContact.has(row)) return "the sheet says not to contact them";
+    if (saysDoNotContact.has(row)) return inGroup(row) ? "possible duplicate that says not to contact them" : "the sheet says not to contact them";
     if (held.includes(row)) return "the sheet says they declined";
     const odd = view?.malformed.find((m) => m.row === row);
     if (odd) return odd.reason;
@@ -405,7 +415,7 @@ export function CsvImporter({ workspaceId, preview, run, smart, demo = false, st
           <ImportIcon size={28} className="lg-dropzone-icon" />
           <p className="lg-dropzone-text">
             {pending && file ? (
-              <span role="status">Reading {usingSample ? "the sample sheet" : file.name}...</span>
+              <span role="status">Reading {fileLabel(file, usingSample)}...</span>
             ) : demo ? (
               <span className="lg-dropwords-demo">Try the import with a sample sheet of {SAMPLE_COUNT} made-up companies.</span>
             ) : (
@@ -421,6 +431,7 @@ export function CsvImporter({ workspaceId, preview, run, smart, demo = false, st
               </>
             )}
           </p>
+          {!demo && !(pending && file) && <PasteBox disabled={busy} onUse={(text) => pick(new File([text], PASTED_FILE_NAME, { type: "text/csv" }))} />}
           {!(pending && file) && (
             <div className="lg-dropzone-sample" data-demo={demo || undefined}>
               <button type="button" className={`lg-btn${demo ? " lg-btn-primary" : ""}`} disabled={busy} onClick={() => pick(sampleFile)} data-tour="import-sample">
@@ -443,11 +454,10 @@ export function CsvImporter({ workspaceId, preview, run, smart, demo = false, st
             </button>
           )}
         </div>
-        {!demo && <PasteBox disabled={busy} onUse={(text) => pick(new File([text], "pasted-from-sheets.csv", { type: "text/csv" }))} />}
-        <Disclosure variant="inline" summary="How to export from Sheets or Excel" className="mt-3">
+        <Disclosure variant="inline" summary="How to get a .csv out of Sheets or Excel" className="mt-3">
           <ul className="lg-howto">
             <li>Google Sheets: File, Download, Comma-separated values (.csv).</li>
-            <li>Excel: File, Save As, CSV UTF-8 (Comma delimited).</li>
+            <li>Excel: File, Save a Copy (or Save As), CSV UTF-8 (Comma delimited).</li>
             <li>Keep the header row. Up to 2,000 rows and 3 MB.</li>
             <li>Each company gets at most one contact. A Status column can set each company&apos;s stage after you check what each value means.</li>
           </ul>
@@ -483,7 +493,7 @@ export function CsvImporter({ workspaceId, preview, run, smart, demo = false, st
             {validRows === 1 ? "This row is already in Coppice." : `All ${validRows.toLocaleString("en-US")} rows are already in Coppice.`}
           </h2>
           <p className="lg-hint lg-wrap-any">
-            Nothing new to add from <strong>{usingSample ? "the sample sheet" : file.name}</strong>. Each row matches a company you already have, so importing it again would only make duplicates.
+            Nothing new to add from <strong>{fileLabel(file, usingSample)}</strong>. Each row matches a company you already have, so importing it again would only make duplicates.
           </p>
           <div className="lg-impnothing-actions">
             <a href={`/${workspaceId}/board`} className="lg-btn lg-btn-primary">
@@ -506,6 +516,57 @@ export function CsvImporter({ workspaceId, preview, run, smart, demo = false, st
     );
   }
 
+  const unread = view.statuses.filter((v) => v.stage === null && v.rows.some((row) => !skips.has(row))).length;
+  // A status column with too many different values to read (or none at all) can't be imported as one.
+  const noStatuses = typeof view.mapping.stage === "number" && view.statuses.length === 0;
+  const closed = [view.stageCounts.COMMITTED ?? 0, view.stageCounts.DECLINED ?? 0] as const;
+  // A group where one row says not to contact the company is never decided by the suggestion alone.
+  const warnedGroup = open.find((g) => g.rows.some((entry) => saysDoNotContact.has(entry.row) && skips.has(entry.row)));
+  const nextGroup = warnedGroup ?? open.find((g) => g.key === current) ?? open[0];
+  const checks: ImportCheck[] = [
+    ...(view.headerUnsure ? [{ key: "header", label: "Choose the row that has your column names.", done: false, required: true, go: showHeaderRow, goLabel: "Choose" }] : []),
+    ...(noStatuses ? [{ key: "status-column", label: "Choose another status column, or none: this one can't be read as stages.", done: false, required: true, go: showStatus, goLabel: "Choose" }] : []),
+    ...(view.statuses.some((v) => !v.aside)
+      ? [
+          {
+            key: "statuses",
+            label: unread > 0 ? `Choose a stage for ${unread === 1 ? "1 status" : `${formatCount(unread)} statuses`} Coppice could not read.` : "Every status has a stage.",
+            done: unread === 0,
+            required: true,
+            go: showStatus,
+            goLabel: unread === 1 ? "Go to it" : "Go to the first one",
+          },
+        ]
+      : []),
+    ...(closed[0] + closed[1] > 0
+      ? [{ key: "closed", label: closedCheckLabel(...closed), done: Boolean(view.mapping.closedConfirmed), required: true, go: showConfirm, goLabel: "Go to the tick box" }]
+      : []),
+    ...(held.length > 0
+      ? [
+          {
+            key: "held",
+            label: `${formatCount(held.length)} ${held.length === 1 ? "row is" : "rows are"} held back because the sheet says they declined or not to contact them.`,
+            done: heldSeen,
+            required: false,
+            go: () => showHeld(held[0]),
+            goLabel: "Review",
+          },
+        ]
+      : []),
+    ...(groups.length > 0
+      ? [
+          {
+            key: "duplicates",
+            label: duplicatesLabel(groups.length, open.length, undecidedSkips, Boolean(warnedGroup)),
+            done: open.length === 0,
+            required: Boolean(warnedGroup),
+            go: () => jumpTo(nextGroup.key),
+            goLabel: "Review",
+          },
+        ]
+      : []),
+  ];
+
   return (
     <div className="lg-importer">
       <ImportSummary
@@ -516,52 +577,9 @@ export function CsvImporter({ workspaceId, preview, run, smart, demo = false, st
         undecidedSkips={undecidedSkips}
         errored={view.errors.length}
         zeroReason={zeroReason}
-        checks={[
-          ...(view.headerUnsure
-            ? [{ key: "header", label: "Choose the row that has your column names.", done: false, required: true, go: showHeaderRow, goLabel: "Choose" }]
-            : []),
-          ...((view.stageCounts.COMMITTED ?? 0) + (view.stageCounts.DECLINED ?? 0) > 0
-            ? [
-                {
-                  key: "closed",
-                  label: closedCheckLabel(view.stageCounts.COMMITTED ?? 0, view.stageCounts.DECLINED ?? 0),
-                  done: Boolean(view.mapping.closedConfirmed),
-                  required: true,
-                  go: showConfirm,
-                  goLabel: "Go to the tick box",
-                },
-              ]
-            : []),
-          ...(held.length > 0
-            ? [
-                {
-                  key: "held",
-                  label: `${formatCount(held.length)} ${held.length === 1 ? "row is" : "rows are"} held back because the sheet says they declined or not to contact them.`,
-                  done: heldSeen,
-                  required: false,
-                  go: () => showHeld(held[0]),
-                  goLabel: "Review",
-                },
-              ]
-            : []),
-          ...(groups.length > 0
-            ? [
-                {
-                  key: "duplicates",
-                  label:
-                    open.length === 0
-                      ? `Decide the possible duplicates (${formatCount(groups.length)}).`
-                      : `Decide ${formatCount(open.length)} possible ${open.length === 1 ? "duplicate" : "duplicates"}. ${undecidedSkips > 0 ? "Until you do, those rows are skipped." : "Until you do, they import as shown."}`,
-                  done: open.length === 0,
-                  required: false,
-                  go: () => jumpTo(open.find((g) => g.key === current)?.key ?? open[0].key),
-                  goLabel: "Review",
-                },
-              ]
-            : []),
-        ]}
-        onHold={view.headerUnsure ? showHeaderRow : showConfirm}
-        onJump={open.length > 0 ? () => jumpTo(open.find((g) => g.key === current)?.key ?? open[0].key) : null}
+        checks={checks}
+        onHold={checks.find((c) => c.required && !c.done)?.go}
+        onJump={open.length > 0 ? () => jumpTo(nextGroup.key) : null}
         onImport={() => importNow(file, view)}
         disabled={busy || importing <= 0}
         pending={pending}
@@ -580,7 +598,7 @@ export function CsvImporter({ workspaceId, preview, run, smart, demo = false, st
         <Entry n={1} done title="File">
           <div className="lg-filerow">
             <span className="lg-filename lg-wrap-any">
-              <strong>{file.name}</strong> · {view.rowCount.toLocaleString("en-US")} {view.rowCount === 1 ? "row" : "rows"}
+              <strong>{pasted ? "Pasted cells" : file.name}</strong> · {view.rowCount.toLocaleString("en-US")} {view.rowCount === 1 ? "row" : "rows"}
               {usingSample && <span className="lg-tag lg-sampletag">Sample</span>}
             </span>
             {!demo && (
@@ -641,7 +659,7 @@ export function CsvImporter({ workspaceId, preview, run, smart, demo = false, st
               }}
             />
           </div>
-          <ExtraColumns view={view} disabled={busy} apply={(mapping) => !busy && review(file, mapping, true)} />
+          <ExtraColumns view={view} skips={skips} disabled={busy} apply={(mapping) => !busy && review(file, mapping, true)} />
           {pending && (
             <p className="lg-hint mt-2" role="status">
               Working...
@@ -685,6 +703,7 @@ export function CsvImporter({ workspaceId, preview, run, smart, demo = false, st
             current={current}
             setCurrent={setCurrent}
             doNotContact={doNotContact}
+            details={details}
           />
           {smart && (
             <SmartReview
@@ -709,6 +728,15 @@ export function CsvImporter({ workspaceId, preview, run, smart, demo = false, st
     </div>
   );
 }
+
+function duplicatesLabel(all: number, open: number, skipped: number, warned: boolean): string {
+  if (open === 0) return `Decide the possible duplicates (${formatCount(all)}).`;
+  const what = `Decide ${formatCount(open)} possible ${open === 1 ? "duplicate" : "duplicates"}.`;
+  if (warned) return `${what} A row that says not to contact the company would be skipped.`;
+  return `${what} ${skipped > 0 ? "Until you do, those rows are skipped." : "Until you do, they import as shown."}`;
+}
+
+const fileLabel = (file: File, sample: boolean) => (sample ? "the sample sheet" : file.name === PASTED_FILE_NAME ? "the pasted cells" : file.name);
 
 const lookalikeSources = (lookalikes: { reason: string; why: string; existing: ReviewSource["existing"]; rows: ReviewSource["rows"] }[]): ReviewSource[] =>
   lookalikes.map((g) => ({ reason: g.reason === "contained" ? CONTAINED_WHY : g.why, existing: g.existing, rows: g.rows }));

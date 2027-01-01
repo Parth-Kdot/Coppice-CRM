@@ -29,7 +29,8 @@ function sectionOf(sentence: string): Section {
   // "Owen prefers afternoon calls", "Dana introduced us to ...": a person at the company.
   const person = /^[A-Z][a-z]+ (?:said|says|was|is|helped|introduced|offered|loved|liked|wants|asked|forwarded|prefers)\b/.test(sentence);
   if (/\b(?:don'?t|do not|avoid|never|too pushy|went wrong|annoyed|bounced)\b/.test(s)) return "avoid";
-  if (/\b(?:promis\w*|agreed to|will send|we owe|owe them)\b/.test(s)) return "promises";
+  // "In-kind: 10 seats of CFD software", "Raul needs final CAD by Nov 1": what one side gives, or is owed.
+  if (/^in-kind\b|\b(?:promis\w*|agreed to|will send|we owe|owe them)\b|\bneeds\b.*\bby\b/.test(s)) return "promises";
   if (/\b(?:follow up|follow-up|next step|check back|reach out again|circle back|ask again|send the|call back)\b/.test(s)) return "next";
   if (/\b(?:replied|said yes|committed|interested|loved|liked|worked|signed|approved)\b/.test(s)) return "worked";
   if (/\b(?:prefers?|afternoons?|mornings?|best time|weekdays?)\b/.test(s)) return "timing";
@@ -117,8 +118,9 @@ export function scriptedArchive(asked: readonly string[], notes: readonly SentNo
     if (checkSentence(lead, byId).ok) sentences.push(lead);
   }
   for (const { note, sentence } of picked) {
-    // Named after its company when the checks allow it, as the bare note sentence otherwise.
-    const item = [note.companyName ? `${note.companyName}: ${sentence}` : sentence, sentence]
+    // Named after its company when the answer covers several and the checks allow it, as the bare note
+    // sentence otherwise (the footnote names the company too).
+    const item = [note.companyName && companies.length > 1 ? `${note.companyName}: ${sentence}` : sentence, sentence]
       .map((text) => ({ text, noteIds: [note.id], quote: sentence }))
       .find((x) => checkSentence(x, byId).ok);
     if (item) sentences.push(item);

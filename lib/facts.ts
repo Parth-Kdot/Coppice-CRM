@@ -3,7 +3,7 @@ import type { Membership } from "@/lib/authz";
 import { readPdfPages } from "@/lib/ai/pdf";
 import { aiGate, runAi } from "@/lib/ai/run";
 import { clamped, droppedItems, keptItems } from "@/lib/ai/schema";
-import { promptSafe, quoteFound } from "@/lib/ai/text";
+import { maskContactDetails, promptSafe, quoteFound } from "@/lib/ai/text";
 import { DAY_MS } from "@/lib/dates";
 import { withTenant, type Tenant } from "@/lib/db";
 import { DEMO_REFUSAL, isDemoWorkspace } from "@/lib/demo/create";
@@ -19,8 +19,11 @@ import { FACT_MAX, type ActionResult } from "@/lib/validation";
 // holding one of those tokens would put the token itself into an email to a sponsor.
 const MASK_TOKEN = /\[(?:email|phone)\]/i;
 export const hasMaskToken = (text: string) => MASK_TOKEN.test(text);
-export const MASKED_FACT = "Facts can't hold [email] or [phone]: drafts would send those words as they are. Leave contact details out of the fact.";
-const MASKED_VERIFY = "This fact holds [email] or [phone], so drafts can't use it. Edit it first.";
+// Whether a fact holds contact details, real or masked. A real address is masked on its way to the AI
+// too, and a model that repeats the token breaks the whole draft, so drafts can use neither.
+export const holdsContact = (text: string) => hasMaskToken(text) || maskContactDetails(text) !== text;
+export const CONTACT_FACT = "Facts can't hold an email address or phone number, because they go into drafts. Leave the contact details out. Your signature is the place for them.";
+const CONTACT_VERIFY = "This fact holds an email address or phone number, so drafts can't use it. Edit it first.";
 const stripNul = (text: string) => text.replace(/\u0000/g, "");
 const FACT_NOT_FOUND = notFound("Fact");
 
@@ -79,7 +82,7 @@ export async function uploadFactSheet(owner: Membership, fileName: string, bytes
   const facts = extracted.data.facts
     .map((f) => ({ ...f, text: stripNul(f.text).trim(), quote: stripNul(f.quote).trim() }))
     // A fact made of masked contact details ("Contact us at [email]") is no use to a draft.
-    .filter((f) => f.text && !hasMaskToken(f.text))
+    .filter((f) => f.text && !holdsContact(f.text))
     .filter((f) => !seen.has(f.text.toLowerCase()) && seen.add(f.text.toLowerCase()))
     .map((f) => {
       const page = f.page >= 1 && f.page <= pages.length ? f.page : null;
@@ -112,6 +115,7 @@ export async function uploadFactSheet(owner: Membership, fileName: string, bytes
 }
 
 // Everything the fact sheet page shows: uploaded files, then every fact (unverified ones first).
+// A fact an agent added carries the name of the person whose agent it was (`agentOf`).
 export function getFactSheet(tenant: Tenant) {
   return withTenant(tenant, async (tx) => {
     const sheets = await tx.factSheet.findMany({
@@ -135,28 +139,29 @@ export function getFactSheet(tenant: Tenant) {
       },
       orderBy: [{ verifiedAt: { sort: "asc", nulls: "first" } }, { createdAt: "asc" }, { id: "asc" }],
     });
-    return { sheets, facts };
+    const byAgent = await tx.assistantActivity.findMany({
+      where: { workspaceId: tenant.workspaceId, tool: "save_fact", action: "added" },
+      select: { targetId: true, user: { select: { name: true } } },
+    });
+    const agentOf = new Map(byAgent.map((a) => [a.targetId, a.user.name]));
+    return { sheets, facts: facts.map((f) => ({ ...f, agentOf: agentOf.get(f.id) ?? null })) };
   });
 }
 
 export type FactSheetView = Awaited<ReturnType<typeof getFactSheet>>;
 
-// The facts the drafter may use: verified ones only. `limit` reads only that many (oldest first),
-// for a caller that shows a few.
-export function verifiedFacts(tenant: Tenant, limit?: number) {
-  return withTenant(tenant, (tx) =>
+// The facts the drafter may use: verified ones only, and never one holding contact details, even one
+// verified before that was refused. `limit` gives only that many (oldest first), for a caller that
+// shows a few.
+export async function verifiedFacts(tenant: Tenant, limit?: number) {
+  const facts = await withTenant(tenant, (tx) =>
     tx.factSheetItem.findMany({
-      where: {
-        workspaceId: tenant.workspaceId,
-        verifiedAt: { not: null },
-        // Never a fact holding a masked token, even one verified before that was refused.
-        NOT: [{ text: { contains: "[email]", mode: "insensitive" } }, { text: { contains: "[phone]", mode: "insensitive" } }],
-      },
+      where: { workspaceId: tenant.workspaceId, verifiedAt: { not: null } },
       select: { id: true, text: true, verifiedAt: true },
       orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-      ...(limit === undefined ? {} : { take: limit }),
     }),
   );
+  return facts.filter((f) => !holdsContact(f.text)).slice(0, limit);
 }
 
 // Facts last checked more than a year ago get a Stale badge; `now` comes from dbNow().
@@ -169,7 +174,7 @@ export function setFactVerified(owner: Membership, factId: string, verified: boo
     if (verified) {
       const fact = await tx.factSheetItem.findFirst({ where: { id: factId, workspaceId: owner.workspaceId }, select: { text: true } });
       if (!fact) return FACT_NOT_FOUND;
-      if (hasMaskToken(fact.text)) return { ok: false, error: MASKED_VERIFY };
+      if (holdsContact(fact.text)) return { ok: false, error: CONTACT_VERIFY };
     }
     const { count } = await tx.factSheetItem.updateMany({
       where: { id: factId, workspaceId: owner.workspaceId },
@@ -180,18 +185,14 @@ export function setFactVerified(owner: Membership, factId: string, verified: boo
 }
 
 // "Verify all n with quotes found": every fact waiting for a check whose quote was found on its
-// page, in one go. Facts whose quote wasn't found, and any holding a masked token, stay waiting.
+// page, in one go. Facts whose quote wasn't found, and any holding contact details, stay waiting.
 export function verifyQuotedFacts(owner: Membership): Promise<ActionResult<{ verified: number }>> {
   if (owner.role !== "owner") return Promise.resolve(OWNERS_ONLY);
   return withTenant(owner, async (tx) => {
+    const where = { workspaceId: owner.workspaceId, verifiedAt: null, source: "PDF" as const, quoteFound: true };
+    const waiting = await tx.factSheetItem.findMany({ where, select: { id: true, text: true } });
     const { count } = await tx.factSheetItem.updateMany({
-      where: {
-        workspaceId: owner.workspaceId,
-        verifiedAt: null,
-        source: "PDF",
-        quoteFound: true,
-        NOT: [{ text: { contains: "[email]", mode: "insensitive" } }, { text: { contains: "[phone]", mode: "insensitive" } }],
-      },
+      where: { ...where, id: { in: waiting.filter((f) => !holdsContact(f.text)).map((f) => f.id) } },
       data: { verifiedAt: new Date(), verifiedById: owner.userId },
     });
     return { ok: true, data: { verified: count } };
@@ -211,7 +212,7 @@ export function updateFact(
   options: { unverified?: boolean } = {},
 ): Promise<ActionResult<{ verified: boolean }>> {
   if (owner.role !== "owner") return Promise.resolve(OWNERS_ONLY);
-  if (hasMaskToken(text)) return Promise.resolve({ ok: false, error: MASKED_FACT });
+  if (holdsContact(text)) return Promise.resolve({ ok: false, error: CONTACT_FACT });
   return withTenant(owner, async (tx) => {
     const fact = await tx.factSheetItem.findFirst({
       where: { id: factId, workspaceId: owner.workspaceId },
@@ -239,7 +240,7 @@ export function updateFact(
 // add, never the app's) it is saved waiting for an owner to verify it.
 export function addFact(owner: Membership, text: string, options: { unverified?: boolean } = {}): Promise<ActionResult<{ factId: string }>> {
   if (owner.role !== "owner") return Promise.resolve(OWNERS_ONLY);
-  if (hasMaskToken(text)) return Promise.resolve({ ok: false, error: MASKED_FACT });
+  if (holdsContact(text)) return Promise.resolve({ ok: false, error: CONTACT_FACT });
   return withTenant(owner, async (tx) => {
     const fact = await tx.factSheetItem.create({
       data: {

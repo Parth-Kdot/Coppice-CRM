@@ -132,7 +132,7 @@ describe("template actions", () => {
   it("an officer can read templates but not manage them", async () => {
     const id = await template(OWNER, "Alumni angle");
     expect(await templates.activeTemplates(OFFICER)).toEqual([{ id, name: "Alumni angle", body: BODY }]);
-    const refused = { ok: false, error: "Only the workspace owner can do that." };
+    const refused = { ok: false, error: "Only owners can change this, and your role here is Officer now." };
     expect(await as("officerA", () => createTemplate(null, fields({ name: "Mine" })))).toEqual(refused);
     expect(await as("officerA", () => updateTemplate(null, fields({ templateId: id, name: "Hacked" })))).toEqual(refused);
     expect(await as("officerA", () => archiveTemplate(null, form({ workspaceId: "a", templateId: id })))).toEqual(refused);
@@ -143,7 +143,7 @@ describe("template actions", () => {
 
   it("lib/templates.ts refuses an officer too, if an action ever forgot to", async () => {
     const id = await template(OWNER, "Alumni angle");
-    const refused = { ok: false, error: "Only the workspace owner can manage templates." };
+    const refused = { ok: false, error: "Only owners can manage templates." };
     expect(await templates.createTemplate(OFFICER, { name: "Mine", body: BODY })).toEqual(refused);
     expect(await templates.updateTemplate(OFFICER, id, { name: "Hacked", body: BODY })).toEqual(refused);
     expect(await templates.archiveTemplate(OFFICER, id)).toEqual(refused);
@@ -587,7 +587,7 @@ describe("drafting from a template", () => {
   it("still drops a draft that leaves out a placeholder, template or not", async () => {
     const id = await template(OWNER, "Alumni angle");
     fakeGemini(answer(JSON.stringify({ variants: [{ ...variant(1), body: "Hi there,\n\nOur hackathon draws 600 students.\n\nSam\n{{orgName}}" }] })));
-    expect(await draft(id)).toEqual({ ok: false, error: "The AI's drafts broke the drafting rules. Try again." });
+    expect(await draft(id)).toEqual({ ok: false, error: expect.stringContaining("The AI's drafts broke the drafting rules") });
   });
 
   it("without a template, the prompt has none", async () => {

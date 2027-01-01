@@ -1,11 +1,10 @@
 import type { z } from "zod";
 import { aiUsage } from "@/lib/ai/run";
-import { maskContactDetails } from "@/lib/ai/text";
 import { checkRules, checkTemplateRules, factNumbers, HISTORY_REASON, ruleSupport } from "@/lib/claim-rules";
 import { claimSupport } from "@/lib/claim-support";
 import { claimState, dbNow, dbToday } from "@/lib/claims";
 import { prisma, withTenant, type Tenant } from "@/lib/db";
-import { addFact, getFactSheet, hasMaskToken, isStale, setFactVerified, updateFact, verifiedFacts } from "@/lib/facts";
+import { addFact, getFactSheet, holdsContact, isStale, setFactVerified, updateFact, verifiedFacts } from "@/lib/facts";
 import { notFoundMessage } from "@/lib/messages";
 import { fill, greetingName, placeholderProblem, type Names } from "@/lib/placeholders";
 import { acceptBriefItem } from "@/lib/research/accept";
@@ -97,7 +96,7 @@ export async function listFactsTool(principal: McpPrincipal, args: z.infer<typeo
       quoteFound: f.quoteFound,
       file: untrusted(f.factSheet?.fileName),
       stale: isStale(f, now),
-      holdsMaskedContact: hasMaskToken(f.text),
+      holdsMaskedContact: holdsContact(f.text),
     })),
     files: sheet.sheets.slice(0, MCP_LIST_LIMIT).map((s) => ({ id: s.id, fileName: untrusted(s.fileName), pageCount: s.pageCount, uploadedAt: iso(s.createdAt), uploadedBy: untrusted(s.uploadedBy.name) })),
     ...moreFields(sheet.facts.length > offset + MCP_LIST_LIMIT, offset, MCP_LIST_LIMIT, "Facts waiting for a check are listed first."),
@@ -105,14 +104,14 @@ export async function listFactsTool(principal: McpPrincipal, args: z.infer<typeo
 }
 
 export const FACT_HAS_CONTACT =
-  "Facts saved by an agent can't hold an email address or a phone number, because a verified fact can go into an email to a sponsor. Leave the contact detail out, or the owner can add it in Coppice. Nothing was saved.";
+  "A fact can't hold an email address or a phone number, because a verified fact can go into an email to a sponsor. Leave the contact detail out. Nothing was saved.";
 
 export async function saveFactTool(principal: McpPrincipal, args: z.infer<typeof mcpSaveFactSchema>): Promise<ToolResult> {
   const text = formCheck(factTextSchema, args.text);
   if (text.refused) return text.refused;
-  // A verified fact can reach a sponsor in a draft, so an assistant may not put an email address or
-  // a phone number in one (the input schema says so). The app's own form leaves that to the owner.
-  if (maskContactDetails(text.data) !== text.data) return fail(FACT_HAS_CONTACT);
+  // A verified fact can reach a sponsor in a draft, so it may not hold an email address or a phone
+  // number (the input schema says so). The app's own form refuses one too.
+  if (holdsContact(text.data)) return fail(FACT_HAS_CONTACT);
   const gate = await openWorkspace(principal, args.workspaceId, "action", { owner: true });
   if (gate.refused) return gate.refused;
   const { member } = gate;

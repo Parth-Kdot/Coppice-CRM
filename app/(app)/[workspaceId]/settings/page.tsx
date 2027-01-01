@@ -3,6 +3,7 @@ import { WEEKLY_BRIEF_PRIVACY } from "@/lib/weekly-brief/privacy";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ActionForm } from "@/components/action-form";
+import { RemoveSamples } from "@/components/importer/remove-samples";
 import { DemoAiNote } from "@/components/ledger/demo-note";
 import { AssistantActivityList } from "@/components/ledger/assistant-activity";
 import { ConnectAgents } from "@/components/ledger/connect-agents";
@@ -12,7 +13,7 @@ import { LockIcon, WarningIcon } from "@/components/ledger/icons";
 import { CopyInviteButton, DeleteWorkspaceForm, InviteForm, MemberList, OpenFromHash, type MemberRow } from "@/components/ledger/invite-form";
 import { ResearchSourcesSection } from "@/components/ledger/research-sources";
 import { SettingSwitch } from "@/components/ledger/setting-switch";
-import { TimeZoneSelect } from "@/components/ledger/time-zone-field";
+import { TimeZoneForm } from "@/components/ledger/time-zone-field";
 import { zoneLabel } from "@/lib/time-zones";
 import { Meter } from "@/components/ledger/meter";
 import { PageHead } from "@/components/ledger/shared";
@@ -30,6 +31,7 @@ import { describeAiFailures, describeAiUsage, NOT_COUNTED_NOTE } from "@/lib/ai/
 import { requireMembershipOr404, roleLabel } from "@/lib/authz";
 import { datesIn } from "@/lib/dates";
 import { prisma } from "@/lib/db";
+import { liveSampleCompanies } from "@/lib/import-sample-server";
 import { verifiedFacts } from "@/lib/facts";
 import { getProgress } from "@/lib/onboarding";
 import { AI_LIMIT_MAX, CLAIM_WINDOW_MAX_DAYS, CLAIM_WINDOW_MIN_DAYS, WORKSPACE_NAME_MAX } from "@/lib/limits";
@@ -60,6 +62,7 @@ import { addResearchSource, archiveResearchSource, renameResearchSource, setRese
 import "@/components/ledger/pages.css";
 import "@/components/ledger/settings.css";
 import { EmailText } from "@/components/ledger/email-text";
+import { removeSampleCompanies } from "../import/actions";
 import { pageTitle } from "../page-title";
 
 export async function generateMetadata({ params }: PageProps<"/[workspaceId]/settings">): Promise<Metadata> {
@@ -125,10 +128,13 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
   const me = await requireMembershipOr404(workspaceId);
   const isOwner = me.role === "owner";
 
-  // Separate queries (and separate withTenant transactions) side by side, in two rounds of at most
-  // four connections each, so one render never asks for more than the pool's default of five.
-  const [workspace, members, invitations, connections] = await Promise.all([
-    workspaceRow(workspaceId),
+  // Already read by the membership check (React cache).
+  const workspace = await workspaceRow(workspaceId);
+  const isAiOn = aiState(workspace.aiEnabled) === "on";
+  // None of these needs another's answer, so all are asked for at once. Each is a query or a withTenant
+  // transaction of its own; past the pool's five connections (lib/db.ts) the rest wait for a free
+  // one, which is still sooner than waiting for a whole round to finish.
+  const [members, invitations, connections, ai, templates, ownerSources, activity, experiment, facts, progress, needMore, inDemo, soleOwned, samples] = await Promise.all([
     prisma.membership.findMany({
       where: { workspaceId },
       // Emails are only loaded for owners, so they never reach an officer's browser at all.
@@ -143,26 +149,27 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
           orderBy: { createdAt: "desc" },
         })
       : [],
-    // Your own assistants only (lib/mcp/connections.ts): its three queries run one after the other.
+    // Your own assistants only (lib/mcp/connections.ts).
     listConnections(me.userId),
-  ]);
-  // aiUsageDetail makes one query of its own besides the workspace row both rounds share; the activity
-  // list is one withTenant call, so neither round asks for more than four connections.
-  const [ai, templates, ownerSources, activity] = await Promise.all([
     aiUsageDetail(me),
     listTemplates(me),
     isOwner ? listSources(me) : null,
-    listActivity(me, { aiOn: aiState(workspace.aiEnabled) === "on" }),
+    listActivity(me, { aiOn: isAiOn }),
+    // The running experiment's templates are locked in the list below (their text, and archiving them).
+    getExperimentView(me),
+    // The verified facts' numbers feed the template rule warnings.
+    verifiedFacts(me),
+    // The person's tour progress, for the AI tour offered once AI is on.
+    getProgress(me),
+    // Owners also get whether the workspace ran into an AI limit lately, for "Need more?".
+    isOwner ? needMoreState(me) : null,
+    // A try-it copy says plainly that AI is off there, so it never reads as a broken product.
+    isDemoWorkspace(workspaceId),
+    // The workspaces that keep this person from deleting their account, if any.
+    soleOwnerOf(me.userId),
+    isOwner ? liveSampleCompanies(me).then((found) => found.length) : 0,
   ]);
-  // The running experiment's templates are locked in the list below (their text, and archiving them).
-  // The verified facts' numbers feed the template rule warnings. Two connections at most.
-  // The person's tour progress (one more connection), for the AI tour offered once AI is on. Owners
-  // also get whether the workspace ran into an AI limit lately, for "Need more?" (four at most).
-  const [experiment, facts, progress, needMore] = await Promise.all([getExperimentView(me), verifiedFacts(me), getProgress(me), isOwner ? needMoreState(me) : null]);
   const state = aiState(ai.enabled);
-  // A try-it copy says plainly that AI is off there, so it never reads as a broken product.
-  // The workspaces that keep this person from deleting their account, if any.
-  const [inDemo, soleOwned] = await Promise.all([isDemoWorkspace(workspaceId), soleOwnerOf(me.userId)]);
   const demo = state === "unavailable" && inDemo;
   const aiOn = state === "on";
   // The owner's feature switches (lib/features.ts). Research pages only feed the brief and Scout,
@@ -220,6 +227,13 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
         />
         {isOwner && (
           <>
+            {/* Officers should meet the club's own companies, not the practice ones. */}
+            {samples > 0 && !inDemo && (
+              <div className="lg-set-samples" role="note">
+                <p>{samples === 1 ? "1 sample company is" : `${samples} sample companies are`} still on the board. Remove {samples === 1 ? "it" : "them"} before your officers arrive?</p>
+                <RemoveSamples workspaceId={workspaceId} remove={removeSampleCompanies} count={samples} label={`Remove ${samples === 1 ? "it" : "them"}`} />
+              </div>
+            )}
             <InviteForm workspaceId={workspaceId} workspaceName={workspace.name} action={inviteMember} demo={inDemo} />
             {invitations.length > 0 && (
               <div className="lg-set-invites">
@@ -286,6 +300,11 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
               enabled={workspace.mcpEnabled}
               fields={{ workspaceId }}
               action={updateMcpSettings}
+              confirmOn={{
+                title: `Let members connect agents to ${workspace.name}?`,
+                message: "What an agent reads, contact names and emails included, goes to the AI company behind it.",
+                confirmLabel: "Turn agents on",
+              }}
               onText="Agents are on. Members can connect theirs with the steps below."
               offText="Agents are off. Every connected one is blocked here until you turn them back on."
               dataTour="mcp-switch"
@@ -546,8 +565,11 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
                 your verified facts, the company&apos;s name, industry, website and stage, the contact&apos;s job title and any note you add. For a
                 follow-up it also carries the date and channel of each of the last five earlier outreach entries, whether they replied and whether that reply was followed by a decline, and the
                 subject of its AI draft with the names put back to placeholders.
-                {" "}The fact check on a draft also sends the research brief items someone accepted for that company (the brief&apos;s own text,
-                written from public pages an owner approved, never the notes field itself) and a summary of the company&apos;s history by board
+                {" "}The fact check on a draft also sends{" "}
+                {flags.SHOW_RESEARCH_BRIEF
+                  ? "the research brief items someone accepted for that company (the brief's own text, written from public pages an owner approved, never the notes field itself)"
+                  : "anything someone accepted earlier from that company's public pages"}{" "}
+                and a summary of the company&apos;s history by board
                 year: how many outreach entries and replies, and the month of any move to Committed or Declined. Never note text, names or who did what.
               </p>
               {(flags.SHOW_RESEARCH_BRIEF || flags.SHOW_PROSPECT_SCOUT) && (
@@ -625,7 +647,7 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
         />
 
         {isOwner ? (
-          <Disclosure summary="Claim window" count={claimLine} data-tour="settings-claim-window">
+          <Disclosure summary="Claim window" count={claimLine} data-tour="settings-claim-window" id="claim-window">
             <p className="lg-set-note">How long an officer holds a company after claiming it, before anyone else can take it.</p>
             <ActionForm
               action={updateClaimWindow}
@@ -645,7 +667,7 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
         ) : (
           // Laid out like the rows around it: a lock where their chevron is (it doesn't open), the
           // title, then its value and who can change it.
-          <p className="lg-set-line" data-tour="settings-claim-window">
+          <p className="lg-set-line" data-tour="settings-claim-window" id="claim-window">
             <LockIcon size={16} className="lg-set-line-icon" />
             <span className="lg-set-line-title">Claim window</span>
             <span className="lg-disc-count">{claimLine}. Only owners can change this.</span>
@@ -657,22 +679,11 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
             <p className="lg-set-note">
               Which day counts as today, when a follow-up is due and every time shown, for the whole workspace and its agents.
             </p>
-            <ActionForm
-              action={updateTimeZone}
-              submitLabel="Save"
-              submitAriaLabel="Save time zone"
-              successMessage="Saved."
-              savedNote
-              className="lg-setrow lg-zoneform"
-              focusAfter=".lg-zoneform button[type=submit]"
-            >
-              {ids}
-              <TimeZoneSelect key={workspace.timeZone} value={workspace.timeZone} />
-            </ActionForm>
+            <TimeZoneForm workspaceId={workspaceId} value={workspace.timeZone} action={updateTimeZone} />
             <p className="lg-hint mt-2">Follow-ups keep the day they were set for.</p>
           </Disclosure>
         ) : (
-          <p className="lg-set-line">
+          <p className="lg-set-line" id="time-zone">
             <LockIcon size={16} className="lg-set-line-icon" />
             <span className="lg-set-line-title">Time zone</span>
             <span className="lg-disc-count">{zoneLabel(workspace.timeZone)}. Only owners can change this.</span>
@@ -743,7 +754,7 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
                 />
               </div>
             </ActionForm>
-            <Disclosure variant="inline" summary="Danger zone" className="lg-set-danger">
+            <Disclosure variant="inline" summary="Danger zone" className="lg-set-danger" id="delete-workspace">
               <DeleteWorkspaceForm workspaceId={workspaceId} workspaceName={workspace.name} action={deleteWorkspace} />
             </Disclosure>
           </Disclosure>

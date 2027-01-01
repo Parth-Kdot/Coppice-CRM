@@ -11,7 +11,7 @@ import type { ActionResult } from "@/lib/validation";
 // at it, so archiving takes it out of the pickers and keeps its history in the stats.
 // The body may only use {{firstName}}, {{senderName}} and {{orgName}} (checked in lib/validation.ts).
 
-const ownersOnly = { ok: false, error: "Only the workspace owner can manage templates." } as const;
+const ownersOnly = { ok: false, error: "Only owners can manage templates." } as const;
 const NOT_FOUND = notFound("Template");
 
 export type TemplateFields = { name: string; body: string };

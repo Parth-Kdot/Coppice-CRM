@@ -90,6 +90,21 @@ describe("company search ranks in the database, before the limit", () => {
     expect(await search("ownerB", "b", "sam@echo")).toEqual([]);
   });
 
+  it("names the contact it found, by name, email or title, and takes words in any order or split over fields", async () => {
+    await seed(OWNER, [{ name: "Globex Freight", industry: "Logistics" }, { name: "Initech" }]);
+    const id = (await withTenant(OWNER, (tx) => tx.company.findFirstOrThrow({ where: { workspaceId: "a", name: "Globex Freight" } }))).id;
+    await addContact(OWNER, id, { name: "Ana Petrov", email: "ana@globex.example" });
+    await addContact(OWNER, id, { name: "Sam Delta", email: "sam@globex.example", title: "Campus recruiter" });
+    const found = async (text: string) => (await search("ownerA", "a", text)).map((f) => [f.name, f.matchedOn, f.contact]);
+    const sam = [["Globex Freight", "contact", "Sam Delta"]];
+    expect(await found("sam")).toEqual(sam);
+    expect(await found("recruiter")).toEqual(sam);
+    expect(await found("delta sam")).toEqual(sam);
+    expect(await found("sam globex")).toEqual(sam);
+    expect(await found("freight globex")).toEqual([["Globex Freight", "name", null]]);
+    expect(await found("sam initech")).toEqual([]);
+  });
+
   it("treats % and _ as text, not wildcards", async () => {
     await seed(OWNER, [{ name: "100% Juice" }, { name: "1000 Lakes" }]);
     expect((await search("ownerA", "a", "100%")).map((f) => f.name)).toEqual(["100% Juice"]);

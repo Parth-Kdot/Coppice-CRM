@@ -1,13 +1,10 @@
-import type { Prisma } from "@/generated/prisma/client";
-import type { Stage } from "@/generated/prisma/enums";
 import type { Membership } from "@/lib/authz";
-import { notHeldByOthers } from "@/lib/claims";
+import { weekCounts } from "@/lib/claims";
 import { formatYmd } from "@/lib/dates";
 import { withTenant, type Tenant } from "@/lib/db";
 import { formatCount, plural } from "@/lib/format";
 import { buildFactTable, type Fact, type FactTable } from "@/lib/scorecard/facts";
 import { workspaceStats } from "@/lib/stats";
-import { TERMINAL_STAGES } from "@/lib/stages";
 import { weekEndOf, type WeekRanges } from "@/lib/weekly-brief/week";
 
 // The Monday brief's numbers: last week's work and the coming week's, counted by code from the
@@ -16,20 +13,6 @@ import { weekEndOf, type WeekRanges } from "@/lib/weekly-brief/week";
 // a chip whose text code wrote here. Counts only: no company, person or note is ever read into a
 // fact, so none can reach the model.
 
-// An answer: a move into Replied, In conversation or Committed from a stage outside those three, or
-// a move to Declined from Contacted (they were written to, and said no). A company crossed off
-// from Not contacted to Declined is a decline, not an answer. lib/stages.ts is left as it is.
-const ANSWERED: Stage[] = ["REPLIED", "IN_CONVERSATION", "COMMITTED"];
-const isAnswer = (from: Stage | null, to: Stage) =>
-  from !== null && ((ANSWERED.includes(to) && !ANSWERED.includes(from)) || (to === "DECLINED" && from === "CONTACTED"));
-
-// Open companies: not archived and not Committed or Declined (the queue's own rule).
-const open = (workspaceId: string): Prisma.CompanyWhereInput => ({ workspaceId, archivedAt: null, stage: { notIn: TERMINAL_STAGES } });
-// Nobody holds it at this moment: never claimed, or the claim ran out. User ids are never empty.
-const unclaimed = (at: Date) => notHeldByOthers("", at);
-// Someone holds it with a claim that is live at this moment.
-const heldByAnyone = (at: Date): Prisma.CompanyWhereInput => ({ NOT: unclaimed(at) });
-
 export type WeeklyCounts = {
   weekStart: string;
   last: { outreach: number; companies: number; members: number; answers: number; committed: number; declined: number; added: number };
@@ -37,54 +20,18 @@ export type WeeklyCounts = {
   now: { overdue: number; dueThisWeek: number; claimsEnding: number; liveClaims: number; freshLeads: number; open: number };
 };
 
-// Every count, one query at a time inside one withTenant (never Promise.all on one transaction),
-// each with workspaceId in its where. `today` is the start of today in the workspace's time zone, `now` the
-// database clock: both are read by the caller from dbNow and dbToday.
+// Every count, in one query (lib/claims.ts weekCounts). `todayStart` is the start of today in the workspace's
+// time zone, `now` the database clock: both are read by the caller from dbNow and dbToday. Claims that
+// end this week are the ones live now and no longer live when next week starts.
 export async function readWeeklyCounts(tenant: Tenant, weekStart: string, ranges: WeekRanges, clock: { now: Date; todayStart: Date }): Promise<WeeklyCounts> {
-  const { workspaceId } = tenant;
   const { prevStart, lastStart, thisStart, nextStart } = ranges;
-  const { now, todayStart } = clock;
-  return withTenant(tenant, async (tx) => {
-    const lastWeek = { gte: lastStart, lt: thisStart };
-    const sentLast: Prisma.OutreachWhereInput = { workspaceId, sentAt: lastWeek };
-    const outreach = await tx.outreach.count({ where: sentLast });
-    // Distinct companies and senders: a week holds a few dozen rows at most, so the ids are few.
-    const sent = await tx.outreach.findMany({ where: sentLast, distinct: ["companyId", "senderId"], select: { companyId: true, senderId: true } });
-    const companies = new Set(sent.map((o) => o.companyId)).size;
-    const members = new Set(sent.map((o) => o.senderId)).size;
-    const prevOutreach = await tx.outreach.count({ where: { workspaceId, sentAt: { gte: prevStart, lt: lastStart } } });
-
-    // Companies are counted once however often they moved.
-    const moves = await tx.stageChange.findMany({
-      where: { workspaceId, changedAt: lastWeek, toStage: { in: [...ANSWERED, "DECLINED"] } },
-      distinct: ["companyId", "fromStage", "toStage"],
-      select: { companyId: true, fromStage: true, toStage: true },
-    });
-    const companiesIn = (rows: typeof moves) => new Set(rows.map((m) => m.companyId)).size;
-    const answers = companiesIn(moves.filter((m) => isAnswer(m.fromStage, m.toStage)));
-    const committed = companiesIn(moves.filter((m) => m.toStage === "COMMITTED"));
-    const declined = companiesIn(moves.filter((m) => m.toStage === "DECLINED"));
-
-    const added = await tx.company.count({ where: { workspaceId, archivedAt: null, createdAt: lastWeek } });
-
-    // The coming week. Committed and Declined are never overdue or due: they are not open.
-    const overdue = await tx.company.count({ where: { ...open(workspaceId), nextFollowUpAt: { lt: todayStart } } });
-    const dueThisWeek = await tx.company.count({ where: { ...open(workspaceId), nextFollowUpAt: { gte: todayStart, lt: nextStart } } });
-    // Claims through lib/claims.ts's own filters: live now, and still live when next week starts.
-    // The ones that end this week are the difference.
-    const liveClaims = await tx.company.count({ where: { AND: [open(workspaceId), heldByAnyone(now)] } });
-    const liveNextWeek = await tx.company.count({ where: { AND: [open(workspaceId), heldByAnyone(nextStart)] } });
-    const claimsEnding = liveClaims - liveNextWeek;
-    const freshLeads = await tx.company.count({ where: { AND: [open(workspaceId), { stage: "NOT_CONTACTED", nextFollowUpAt: null }, unclaimed(now)] } });
-    const openCount = await tx.company.count({ where: open(workspaceId) });
-
-    return {
-      weekStart,
-      last: { outreach, companies, members, answers, committed, declined, added },
-      prev: { outreach: prevOutreach },
-      now: { overdue, dueThisWeek, claimsEnding, liveClaims, freshLeads, open: openCount },
-    };
-  });
+  const c = await withTenant(tenant, (tx) => weekCounts(tx, tenant, { ...clock, prevStart, lastStart, thisStart, nextStart }));
+  return {
+    weekStart,
+    last: { outreach: c.outreach, companies: c.companies, members: c.members, answers: c.answers, committed: c.committed, declined: c.declined, added: c.added },
+    prev: { outreach: c.prevOutreach },
+    now: { overdue: c.overdue, dueThisWeek: c.dueThisWeek, claimsEnding: c.liveClaims - c.liveNextWeek, liveClaims: c.liveClaims, freshLeads: c.freshLeads, open: c.open },
+  };
 }
 
 // Last week's outreach against the week before, in words code wrote. The comparing words live

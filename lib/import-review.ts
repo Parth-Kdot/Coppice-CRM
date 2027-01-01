@@ -1,4 +1,4 @@
-import type { ExistingMatch } from "@/lib/csv";
+import type { ExistingMatch, RowDetail } from "@/lib/csv";
 import { formatCount } from "@/lib/format";
 import { IMPORT_FIELDS, type ImportField } from "@/lib/limits";
 import type { ImportMapping } from "@/lib/validation";
@@ -138,6 +138,22 @@ export function groupCaption(group: ReviewGroup, skips: ReadonlySet<number>): st
   if (skipped.length === 0) return group.rows.length === 2 ? "Both are imported as separate companies." : "All of them are imported as separate companies.";
   if (imported.length === 0) return group.rows.length === 2 ? "Neither is imported." : "None of them is imported.";
   return `${list(imported)} ${imported.length === 1 ? "is" : "are"} imported. ${list(skipped)} ${skipped.length === 1 ? "is" : "are"} skipped.`;
+}
+
+// What the rows set to skip say that won't be imported with them, one line each. A do-not-contact
+// line is the exception: it goes into the notes of the row kept in its place (lib/csv.ts
+// carryDoNotContact), unless Smart import alone found the look-alike.
+export function leftBehind(group: ReviewGroup, skips: ReadonlySet<number>, details: ReadonlyMap<number, RowDetail>): string[] {
+  const kept = group.rows.filter((r) => !skips.has(r.row));
+  const carried = group.reasons.every((reason) => reason.startsWith("Same ") || reason === CONTAINED_WHY);
+  return group.rows.flatMap((r) => {
+    const d = details.get(r.row);
+    if (!d || !skips.has(r.row)) return [];
+    if (d.doNotContact && kept.length > 0 && carried) return [`Row ${r.row} says not to contact them. The notes of ${nameIn(group, kept[0].row)} will say so.`];
+    if (d.doNotContact) return [`Row ${r.row} says not to contact them, and skipping it leaves that out of Coppice${group.existing.length > 0 ? `. Check the notes on ${group.existing[0].name}` : ""}.`];
+    const parts = [...(d.status ? ["status"] : []), ...(d.contact ? ["contact"] : []), ...(d.notes ? ["notes"] : [])];
+    return parts.length > 0 ? [`Row ${r.row}'s ${list(parts)} will not be imported.`] : [];
+  });
 }
 
 // The margin note after a group is confirmed, and its line in the Decided list.

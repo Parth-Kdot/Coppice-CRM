@@ -11,6 +11,10 @@ import { asUser } from "./helpers/next-request";
 import { allVersions } from "./helpers/previous-versions";
 import { resetAndSeed } from "./helpers/seed";
 
+// The research tools are registered only while the app shows those features (lib/features.ts).
+process.env.COPPICE_SHOW_SCOUT = "1";
+process.env.COPPICE_SHOW_RESEARCH_BRIEF = "1";
+
 vi.mock("next/headers", () => import("./helpers/next-request"));
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
 // The page's forms are client components that ask for the router while rendering on the server.

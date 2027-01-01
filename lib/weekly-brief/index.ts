@@ -180,18 +180,21 @@ export async function readWeeklyBrief(member: Membership, clock?: Clock): Promis
   // With AI off the card still shows the week counted by code (and this person's claims), never a
   // stored AI text, and the browser is never asked to write one.
   if (!workspace.aiEnabled) {
-    const mine = await myClaimsEnding(member, now, ranges.nextStart, dates);
-    const lines = weeklyLines(await countsNow(member, weekStart, { now, today }, dates), lastWeekLabel(weekStart));
+    // Each its own transaction, so they run side by side.
+    const [mine, counts] = await Promise.all([myClaimsEnding(member, now, ranges.nextStart, dates), countsNow(member, weekStart, { now, today }, dates)]);
+    const lines = weeklyLines(counts, lastWeekLabel(weekStart));
     return { weekStart, weekLabel: `Week of ${formatYmd(weekStart)}`, mine, openByDefault: isOpenByDefault(today), state: "code-only", paragraphs: [], dropped: 0, lines, writtenAt: null };
   }
 
-  const row = await withTenant(member, (tx) =>
-    tx.weeklyBrief.findUnique({
-      where: { workspaceId_weekStart: { workspaceId: member.workspaceId, weekStart } },
-      select: { status: true, error: true, attempts: true, startedAt: true, facts: true, paragraphs: true, droppedSentences: true, writtenAt: true },
-    }),
-  );
-  const mine = await myClaimsEnding(member, now, ranges.nextStart, dates);
+  const [row, mine] = await Promise.all([
+    withTenant(member, (tx) =>
+      tx.weeklyBrief.findUnique({
+        where: { workspaceId_weekStart: { workspaceId: member.workspaceId, weekStart } },
+        select: { status: true, error: true, attempts: true, startedAt: true, facts: true, paragraphs: true, droppedSentences: true, writtenAt: true },
+      }),
+    ),
+    myClaimsEnding(member, now, ranges.nextStart, dates),
+  ]);
   const base = { weekStart, weekLabel: `Week of ${formatYmd(weekStart)}`, mine, openByDefault: isOpenByDefault(today) };
 
   if (row?.status === "READY") {

@@ -44,7 +44,7 @@ describe("checkOwner", () => {
   });
 
   it("refuses an officer", async () => {
-    await expect(checkOwner("officerA", "a")).rejects.toThrow("Only the workspace owner");
+    await expect(checkOwner("officerA", "a")).rejects.toThrow("Only owners");
   });
 
   it("refuses the owner of a different workspace", async () => {

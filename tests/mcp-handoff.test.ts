@@ -7,7 +7,7 @@ import { approveCard, approveRest, buildCodeCards, releaseDepartingClaims, saveR
 import { currentBoardYear } from "@/lib/capsule/year";
 import { activityRows, clearActivity, defineToolTables, tokenCache, type ToolRow } from "./helpers/mcp-tools";
 import { lastYear, NOTES, OFFICER, OWNER, seedHandoff } from "./helpers/capsule";
-import { deleteOAuthClients, mcpClient, resultJson, resultText, restoreFetch, routeAppFetches } from "./helpers/oauth";
+import { deleteOAuthClients, mcpClient, resultJson, refusalText, resultText, restoreFetch, routeAppFetches } from "./helpers/oauth";
 import { resetAndSeed } from "./helpers/seed";
 import { testDatabaseUrls } from "./test-db";
 
@@ -28,7 +28,7 @@ const json = async (userId: string, name: string, args: Record<string, unknown> 
 const said = (result: { content?: unknown; isError?: boolean }) => {
   const text = resultText(result);
   try {
-    return (JSON.parse(text).error?.untrusted_text as string | undefined) ?? text;
+    return refusalText(JSON.parse(text)) ?? text;
   } catch {
     return text;
   }
@@ -916,7 +916,7 @@ describe("the steps keep their order, and stay inside the workspace", () => {
     for (const [name, args] of calls) {
       const result = await callAs("officerA", name, args);
       expect(result.isError, name).toBe(true);
-      expect(resultText(result), name).toBe("Only the workspace owner can do that.");
+      expect(resultText(result), name).toBe("Only owners can do that.");
     }
     expect((await cardOf(reportId, "co-cedar")).approvedAt).toBeNull();
     expect(await departingOf("officerA")).toBeNull();

@@ -238,8 +238,12 @@ export function getCompanyDetail(tenant: Tenant, companyId: string, options: Det
 }
 
 async function readCompanyDetail(tx: Tx, tenant: Tenant, companyId: string, options: DetailOptions) {
-  const scope = { companyId, workspaceId: tenant.workspaceId };
-  const take = (n: number | undefined, fallback: number) => Math.min(DETAIL_TAKE.max, Math.max(1, Math.floor(n ?? fallback)));
+  const core = await readCompanyCore(tx, tenant, companyId);
+  return core && { ...core, ...(await readCompanyTrail(tx, tenant, companyId, options)) };
+}
+
+// The company itself, its contacts and how long each of its lists is.
+async function readCompanyCore(tx: Tx, tenant: Tenant, companyId: string) {
   const company = await tx.company.findFirst({
     where: { id: companyId, workspaceId: tenant.workspaceId },
     select: {
@@ -263,10 +267,18 @@ async function readCompanyDetail(tx: Tx, tenant: Tenant, companyId: string, opti
   });
   if (!company) return null;
   const contacts = await tx.contact.findMany({
-    where: scope,
+    where: { companyId, workspaceId: tenant.workspaceId },
     select: { id: true, name: true, email: true, title: true },
     orderBy: { createdAt: "asc" },
   });
+  const { _count, ...rest } = company;
+  return { ...rest, contacts, outreachTotal: _count.outreach, stageChangeTotal: _count.stageChanges, followUpChangeTotal: _count.followUpChanges };
+}
+
+// What has happened with it: outreach, stage moves and follow-up date moves, latest first.
+async function readCompanyTrail(tx: Tx, tenant: Tenant, companyId: string, options: DetailOptions) {
+  const scope = { companyId, workspaceId: tenant.workspaceId };
+  const take = (n: number | undefined, fallback: number) => Math.min(DETAIL_TAKE.max, Math.max(1, Math.floor(n ?? fallback)));
   const outreach = await tx.outreach.findMany({
     where: scope,
     select: {
@@ -296,16 +308,11 @@ async function readCompanyDetail(tx: Tx, tenant: Tenant, companyId: string, opti
     orderBy: [{ changedAt: "desc" }, { id: "desc" }],
     take: take(options.history, DETAIL_TAKE.history),
   });
-  const { _count, ...rest } = company;
   return {
-    ...rest,
-    contacts,
     outreach,
     stageChanges,
-    followUpChanges,
-    outreachTotal: _count.outreach,
-    stageChangeTotal: _count.stageChanges,
-    followUpChangeTotal: _count.followUpChanges,
+    // A row that ends on the date it started from took the date off (lib/claims.ts setFollowUp).
+    followUpChanges: followUpChanges.map((f) => ({ ...f, toAt: f.fromAt?.getTime() === f.toAt.getTime() ? null : f.toAt })),
   };
 }
 
@@ -313,35 +320,37 @@ async function readCompanyDetail(tx: Tx, tenant: Tenant, companyId: string, opti
 // header's "Same as Acme: archive this one". A few at most.
 export type LookAlike = { id: string; name: string };
 
-// The whole company page in one transaction, one query after another: the company, the
-// workspace's industries (for Edit details), its templates (for the log form), up to three
-// active look-alikes and the values replaced in the last hour (previous versions). One pooled
-// connection per page view instead of one per list.
+// The whole company page: the company, the workspace's industries (for Edit details), its templates
+// (for the log form), up to three active look-alikes and the values replaced in the last hour
+// (previous versions). Three transactions side by side, each one query after another: a page view
+// holds three pooled connections for a short time instead of one for three times as long. The cleanup
+// of old previous versions runs beside them; the read leaves out what it would delete.
 export async function getCompanyPage(tenant: Tenant, companyId: string, options: DetailOptions = {}) {
   const now = await dbNow();
-  const page = await withTenant(tenant, async (tx) => {
-    const company = await readCompanyDetail(tx, tenant, companyId, options);
-    if (!company) return null;
-    const industries = await readIndustries(tx, tenant);
-    // The same list the pickers read everywhere (lib/templates.ts), with the running experiment's arms marked.
-    const templates = await activeTemplatesIn(tx, tenant.workspaceId);
-    let lookAlikes: LookAlike[] = [];
-    if (company.archivedAt === null) {
+  const [main, trail, { industries, templates }] = await Promise.all([
+    withTenant(tenant, async (tx) => {
+      const company = await readCompanyCore(tx, tenant, companyId);
+      if (!company) return null;
+      // None of these on an archived company: nothing about it can be edited until it is back.
+      if (company.archivedAt !== null) return { company, lookAlikes: [], previousVersions: [] };
       const where = await matchWhere(tx, tenant.workspaceId, keysFor(company), companyId);
-      lookAlikes = await tx.company.findMany({
+      const lookAlikes: LookAlike[] = await tx.company.findMany({
         where: { AND: [where, { archivedAt: null }] },
         select: { id: true, name: true },
         orderBy: [{ createdAt: "asc" }, { id: "asc" }],
         take: 3,
       });
-    }
-    // Values replaced in the last hour, for the page's Restore and get_company. None on an
-    // archived company: nothing about it can be edited until it is back.
-    const previousVersions = company.archivedAt === null ? await readPreviousVersions(tx, tenant.workspaceId, companyId, now) : [];
-    return { company, industries, templates, lookAlikes, previousVersions };
-  });
-  await purgeQuietly();
-  return page;
+      return { company, lookAlikes, previousVersions: await readPreviousVersions(tx, tenant.workspaceId, companyId, now) };
+    }),
+    withTenant(tenant, (tx) => readCompanyTrail(tx, tenant, companyId, options)),
+    withTenant(tenant, async (tx) => ({
+      industries: await readIndustries(tx, tenant),
+      // The same list the pickers read everywhere (lib/templates.ts), with the running experiment's arms marked.
+      templates: await activeTemplatesIn(tx, tenant.workspaceId),
+    })),
+    purgeQuietly(),
+  ]);
+  return main && { company: { ...main.company, ...trail }, industries, templates, lookAlikes: main.lookAlikes, previousVersions: main.previousVersions };
 }
 
 // The latest outreach on a company, for "Which outreach got the reply?" after a stage move.

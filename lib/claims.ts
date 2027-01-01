@@ -114,13 +114,134 @@ export const notHeldByOthers = (userId: string, now: Date): Prisma.CompanyWhereI
   OR: [{ claimedById: null }, { claimExpiresAt: { lte: now } }, { claimedById: userId }],
 });
 
+// ----- The home screen's lists and counts, each read in one query -----
+// They follow the same rules as the filters above: nobody holds a company when it was never claimed or
+// its claim ran out by `now`, and someone holds it while their claim ends after `now`.
+
+export type QueueListRow = {
+  grp: "yours" | "grabs" | "held" | "later" | "needs" | "fresh" | null;
+  // How many companies the whole list has, whatever number of them is read.
+  n: number;
+  id: string;
+  name: string;
+  stage: Stage;
+  nextFollowUpAt: Date | null;
+  claimedById: string | null;
+  claimExpiresAt: Date | null;
+  holderName: string | null;
+  note: string | null;
+  // Open companies of the workspace with a follow-up still to come, and the soonest. The same on every row.
+  comingCount: number;
+  comingFirst: Date | null;
+};
+
+// Every open company goes into at most one list (lib/queue.ts says what each is for), and the first
+// rows of each come back in order: due ones by date, "later" with the undated first and then the newest
+// claim. "fresh", and the companies in no list, give one row, for the counts.
+export function queueLists(tx: Tx, { userId, workspaceId }: Tenant, now: Date, take: { due: number; held: number; short: number }): Promise<QueueListRow[]> {
+  return tx.$queryRaw<QueueListRow[]>`
+    WITH company AS (
+      SELECT c.id, c.name, c.stage, c."nextFollowUpAt", c."claimedById", c."claimExpiresAt",
+             c."nextFollowUpAt" IS NOT NULL AND c."nextFollowUpAt" <= ${now}::timestamptz AS due,
+             c."claimedById" IS NULL OR c."claimExpiresAt" <= ${now}::timestamptz AS free,
+             c."claimedById" IS NOT NULL AND c."claimExpiresAt" > ${now}::timestamptz AS held
+      FROM "Company" c
+      WHERE c."workspaceId" = ${workspaceId} AND c."archivedAt" IS NULL AND c.stage NOT IN ('COMMITTED', 'DECLINED')
+    ), listed AS MATERIALIZED (
+      SELECT c.*, CASE
+        WHEN due AND held THEN CASE WHEN "claimedById" = ${userId} THEN 'yours' ELSE 'held' END
+        WHEN due AND free THEN 'grabs'
+        WHEN held AND "claimedById" = ${userId} THEN 'later'
+        WHEN free AND stage = 'NOT_CONTACTED' AND "nextFollowUpAt" IS NULL THEN 'fresh'
+        WHEN free AND stage IN ('REPLIED', 'IN_CONVERSATION') THEN 'needs'
+        WHEN free AND stage = 'CONTACTED'
+          -- Written to, and only by people who have since left.
+          AND (
+            SELECT count(*) > 0 AND count(m.id) = 0
+            FROM "Outreach" o LEFT JOIN public.membership m ON m."userId" = o."senderId" AND m."workspaceId" = ${workspaceId}
+            WHERE o."companyId" = c.id AND o."workspaceId" = ${workspaceId})
+          THEN 'needs'
+        END AS grp
+      FROM company c
+    ), ranked AS (
+      SELECT l.*, count(*) OVER (PARTITION BY grp)::int AS n,
+             row_number() OVER (
+               PARTITION BY grp
+               ORDER BY ("nextFollowUpAt" IS NULL AND grp = 'later') DESC, "nextFollowUpAt" ASC NULLS LAST,
+                        CASE WHEN grp = 'later' THEN "claimExpiresAt" END DESC NULLS LAST, name, id
+             ) AS place,
+             (count(*) FILTER (WHERE "nextFollowUpAt" > ${now}::timestamptz) OVER ())::int AS "comingCount",
+             min("nextFollowUpAt") FILTER (WHERE "nextFollowUpAt" > ${now}::timestamptz) OVER () AS "comingFirst"
+      FROM listed l
+    )
+    SELECT r.grp, r.n, r.id, r.name, r.stage, r."nextFollowUpAt", r."claimedById", r."claimExpiresAt", r."comingCount", r."comingFirst",
+           u.name AS "holderName",
+           CASE WHEN r.grp IN ('yours', 'grabs') THEN (
+             SELECT o.note FROM "Outreach" o
+             WHERE o."companyId" = r.id AND o."workspaceId" = ${workspaceId} AND o.note IS NOT NULL
+             ORDER BY o."sentAt" DESC, o.id LIMIT 1) END AS note
+    FROM ranked r LEFT JOIN public."user" u ON u.id = r."claimedById"
+    WHERE r.place <= CASE WHEN r.grp IN ('yours', 'grabs') THEN ${take.due}::int WHEN r.grp = 'held' THEN ${take.held}::int WHEN r.grp IN ('later', 'needs') THEN ${take.short}::int ELSE 1 END
+    ORDER BY r.grp, r.place`;
+}
+
+export type WeekCountsRow = {
+  outreach: number; companies: number; members: number; prevOutreach: number;
+  answers: number; committed: number; declined: number; added: number;
+  overdue: number; dueThisWeek: number; liveClaims: number; liveNextWeek: number; freshLeads: number; open: number;
+};
+
+// The Monday brief's counts (lib/weekly-brief/facts.ts says what each means). An answer is a move into
+// Replied, In conversation or Committed from a stage outside those three, or from Contacted to Declined.
+export async function weekCounts(
+  tx: Tx,
+  { workspaceId }: Tenant,
+  at: { now: Date; todayStart: Date; prevStart: Date; lastStart: Date; thisStart: Date; nextStart: Date },
+): Promise<WeekCountsRow> {
+  const [row] = await tx.$queryRaw<WeekCountsRow[]>`
+    SELECT sent.*, moved.*, board.*
+    FROM (
+      SELECT (count(*) FILTER (WHERE "sentAt" >= ${at.lastStart}::timestamptz))::int AS outreach,
+             (count(DISTINCT "companyId") FILTER (WHERE "sentAt" >= ${at.lastStart}::timestamptz))::int AS companies,
+             (count(DISTINCT "senderId") FILTER (WHERE "sentAt" >= ${at.lastStart}::timestamptz))::int AS members,
+             (count(*) FILTER (WHERE "sentAt" < ${at.lastStart}::timestamptz))::int AS "prevOutreach"
+      FROM "Outreach"
+      WHERE "workspaceId" = ${workspaceId} AND "sentAt" >= ${at.prevStart}::timestamptz AND "sentAt" < ${at.thisStart}::timestamptz
+    ) sent, (
+      SELECT (count(DISTINCT "companyId") FILTER (WHERE
+               ("toStage" IN ('REPLIED', 'IN_CONVERSATION', 'COMMITTED') AND "fromStage" NOT IN ('REPLIED', 'IN_CONVERSATION', 'COMMITTED'))
+               OR ("toStage" = 'DECLINED' AND "fromStage" = 'CONTACTED')))::int AS answers,
+             (count(DISTINCT "companyId") FILTER (WHERE "toStage" = 'COMMITTED'))::int AS committed,
+             (count(DISTINCT "companyId") FILTER (WHERE "toStage" = 'DECLINED'))::int AS declined
+      FROM "StageChange"
+      WHERE "workspaceId" = ${workspaceId} AND "changedAt" >= ${at.lastStart}::timestamptz AND "changedAt" < ${at.thisStart}::timestamptz
+    ) moved, (
+      SELECT (count(*) FILTER (WHERE "createdAt" >= ${at.lastStart}::timestamptz AND "createdAt" < ${at.thisStart}::timestamptz))::int AS added,
+             (count(*) FILTER (WHERE going AND "nextFollowUpAt" < ${at.todayStart}::timestamptz))::int AS overdue,
+             (count(*) FILTER (WHERE going AND "nextFollowUpAt" >= ${at.todayStart}::timestamptz AND "nextFollowUpAt" < ${at.nextStart}::timestamptz))::int AS "dueThisWeek",
+             (count(*) FILTER (WHERE going AND "claimedById" IS NOT NULL AND "claimExpiresAt" > ${at.now}::timestamptz))::int AS "liveClaims",
+             (count(*) FILTER (WHERE going AND "claimedById" IS NOT NULL AND "claimExpiresAt" > ${at.nextStart}::timestamptz))::int AS "liveNextWeek",
+             (count(*) FILTER (WHERE stage = 'NOT_CONTACTED' AND "nextFollowUpAt" IS NULL AND ("claimedById" IS NULL OR "claimExpiresAt" <= ${at.now}::timestamptz)))::int AS "freshLeads",
+             (count(*) FILTER (WHERE going))::int AS open
+      FROM (SELECT *, stage NOT IN ('COMMITTED', 'DECLINED') AS going FROM "Company" WHERE "workspaceId" = ${workspaceId} AND "archivedAt" IS NULL) c
+    ) board`;
+  return row;
+}
+
 // Today's date in the workspace's time zone ("2026-10-25"), from the database clock.
 export async function dbToday(workspaceId: string): Promise<string> {
   const { dayString } = await datesOf(workspaceId);
   return dayString(await dbNow());
 }
 
-// Claims several companies at once, for a demo copy being made (lib/demo/create.ts): the same rule as
+// Asked before a move to another time zone: the day it will be there, when that isn't the day it is now.
+export async function newTodayIn(workspaceId: string, timeZone: string): Promise<string | null> {
+  const now = await dbNow();
+  const there = datesIn(timeZone).dayString(now);
+  return there === (await datesOf(workspaceId)).dayString(now) ? null : there;
+}
+
+// Claims several companies at once, for a demo copy or the sample sheet just imported: the same rule as
 // claimCompany below, as one UPDATE. A company it can't have is left as it is. Returns how many were claimed.
 export function claimCompanies(actor: Tenant, companyIds: string[]): Promise<number> {
   return withTenant(
@@ -426,16 +547,19 @@ export function logOutreach(actor: Tenant, companyId: string, input: OutreachInp
 // refusal, writes no row. changedAt is Postgres's clock_timestamp() at the moment of the UPDATE, not
 // the transaction's now(): a move that waited for the lock gets a later time than the move it waited
 // for, so the history lists them in the order they happened. `changed` says whether a row was written.
-export function setFollowUp(actor: Tenant, companyId: string, followUpOn: string, via: Via = "APP"): Promise<ActionResult<{ nextFollowUpAt: Date; changed: boolean }>> {
+//
+// followUpOn null takes the date off ("we'll contact you"). toAt can't be empty, so a removal is the row
+// whose toAt is its own fromAt, which no move can write; lib/companies.ts reads it back as "to: null".
+export function setFollowUp(actor: Tenant, companyId: string, followUpOn: string | null, via: Via = "APP"): Promise<ActionResult<{ nextFollowUpAt: Date | null; changed: boolean }>> {
   return withTenant(actor, async (tx) => {
-    if (!isCalendarDate(followUpOn) || !(await followUpInRange(tx, actor.workspaceId, followUpOn))) return { ok: false, error: FOLLOW_UP_RANGE_MESSAGE };
+    if (followUpOn !== null && (!isCalendarDate(followUpOn) || !(await followUpInRange(tx, actor.workspaceId, followUpOn)))) return { ok: false, error: FOLLOW_UP_RANGE_MESSAGE };
     const [before] = await tx.$queryRaw<{ nextFollowUpAt: Date | null }[]>`
       SELECT "nextFollowUpAt" FROM "Company"
       WHERE id = ${companyId} AND "workspaceId" = ${actor.workspaceId}
       FOR UPDATE`;
-    const updated = await tx.$queryRaw<{ nextFollowUpAt: Date; at: Date }[]>`
+    const updated = await tx.$queryRaw<{ nextFollowUpAt: Date | null; at: Date }[]>`
       UPDATE "Company"
-      SET "nextFollowUpAt" = ${followUpAt(actor.workspaceId, followUpOn)},
+      SET "nextFollowUpAt" = ${followUpOn === null ? Prisma.sql`NULL` : followUpAt(actor.workspaceId, followUpOn)},
           "updatedAt" = now()
       WHERE id = ${companyId} AND "workspaceId" = ${actor.workspaceId}
         AND "archivedAt" IS NULL
@@ -444,10 +568,11 @@ export function setFollowUp(actor: Tenant, companyId: string, followUpOn: string
       RETURNING "nextFollowUpAt", clock_timestamp() AS at`;
     if (updated.length === 1) {
       const { nextFollowUpAt, at } = updated[0];
-      const changed = before.nextFollowUpAt?.getTime() !== nextFollowUpAt.getTime();
-      if (changed) {
+      const toAt = nextFollowUpAt ?? before.nextFollowUpAt;
+      const changed = before.nextFollowUpAt?.getTime() !== nextFollowUpAt?.getTime();
+      if (changed && toAt) {
         await tx.followUpChange.create({
-          data: { workspaceId: actor.workspaceId, companyId, changedById: actor.userId, fromAt: before.nextFollowUpAt, toAt: nextFollowUpAt, via, changedAt: at },
+          data: { workspaceId: actor.workspaceId, companyId, changedById: actor.userId, fromAt: before.nextFollowUpAt, toAt, via, changedAt: at },
         });
       }
       return { ok: true, data: { nextFollowUpAt, changed } };

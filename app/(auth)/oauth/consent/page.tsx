@@ -11,7 +11,7 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { isDemoEmail } from "@/lib/demo/create";
 import { WORKSPACES_SHOWN } from "@/lib/limits";
-import { SCOPE_LABELS, scopeSummary } from "@/lib/mcp/config";
+import { scopeLabel, scopeSummary } from "@/lib/mcp/config";
 import { identityHost } from "@/lib/mcp/connections";
 import { safeClientName } from "@/lib/mcp/oauth-limits";
 import "@/components/ledger/ledger.css";
@@ -182,7 +182,7 @@ export default async function ConsentPage({ searchParams }: PageProps<"/oauth/co
                 {scopes.map((scope) => (
                   <div key={scope}>
                     <dt>{scope}</dt>
-                    <dd>{SCOPE_LABELS[scope] ?? "Coppice has no description for this one."}</dd>
+                    <dd>{scopeLabel(scope) ?? "Coppice has no description for this one."}</dd>
                   </div>
                 ))}
               </dl>

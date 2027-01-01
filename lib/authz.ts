@@ -2,6 +2,7 @@ import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { cache } from "react";
 import { prisma } from "@/lib/db";
+import { OWNERS_ONLY } from "@/lib/messages";
 import { REQUEST_PATH_HEADER } from "@/lib/request-path";
 import { toRole, type Role } from "@/lib/roles";
 import { currentSession } from "@/lib/session";
@@ -52,7 +53,7 @@ export const checkMembership = cache(async (userId: string, workspaceId: string)
 
 export async function checkOwner(userId: string, workspaceId: string): Promise<Membership> {
   const membership = await checkMembership(userId, workspaceId);
-  if (membership.role !== "owner") throw new AuthzError("Only the workspace owner can do that.");
+  if (membership.role !== "owner") throw new AuthzError(OWNERS_ONLY.error);
   return membership;
 }
 
@@ -76,11 +77,34 @@ export const workspaceExists = async (workspaceId: string) => (await findWorkspa
 // For pages: not a member shows the same 404 as a workspace that doesn't exist,
 // so workspace ids can't be probed.
 export async function requireMembershipOr404(workspaceId: string): Promise<Membership> {
-  if (!(await workspaceExists(workspaceId))) notFound();
+  return (await requireMemberPage(workspaceId)).membership;
+}
+
+// The same with the user, for the layout. Someone who was a member when an owner deleted the workspace
+// knows it existed: their old link goes to the workspace list, which says what happened and, to an
+// owner, offers to restore it.
+export async function requireMemberPage(workspaceId: string) {
+  // Signed in, the membership is asked for alongside the workspace row, which saves every page a wait.
+  // Its answer is only used below, after the workspace is known to exist (checkMembership is cached).
+  const early = await currentSession();
+  if (early) checkMembership(early.user.id, workspaceId).catch(() => {});
+  if (!(await workspaceExists(workspaceId))) {
+    const session = await currentSession();
+    if (session) await sendToDeletedNotice(session.user.id, workspaceId);
+    notFound();
+  }
+  const user = await requireUser();
   try {
-    return await requireMembership(workspaceId);
+    return { user, membership: await checkMembership(user.id, workspaceId) };
   } catch (e) {
     if (e instanceof AuthzError) notFound();
     throw e;
   }
+}
+async function sendToDeletedNotice(userId: string, workspaceId: string): Promise<void> {
+  const was = await prisma.membership.findFirst({ where: { userId, workspaceId, workspace: { deletedAt: { not: null } } }, select: { id: true } });
+  if (!was) return;
+  // From a company page, its id goes along: a note typed there and never logged is handed back.
+  const company = (await headers()).get(REQUEST_PATH_HEADER)?.match(/\/companies\/([\w-]+)/)?.[1];
+  redirect(`/workspaces?deleted=${encodeURIComponent(workspaceId)}${company && company !== "new" ? `&company=${company}` : ""}`);
 }

@@ -28,7 +28,8 @@ import { PAST_YEARS } from "./shared";
 // time the same person starts another.
 
 export { cellShape, cleanSuggestion, sampleSheet, shownColumns, suggestColumns, type ColumnSuggestion } from "./columns";
-export { checkRowsRead, findDoNotContact, plantedInstruction, quoteInCell, type Quote, type RowProposal, type RowsReadOutput } from "./check";
+export { findDoNotContact } from "@/lib/import-stage";
+export { checkRowsRead, plantedInstruction, quoteInCell, type Quote, type RowProposal, type RowsReadOutput } from "./check";
 export { runSmartImport } from "./commit";
 export { boardYearOf, futureHint, parseDateText, resolveDate } from "./dates";
 export { readSmartChunk, type SmartChunk, type SmartChunkResult } from "./read";

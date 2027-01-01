@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { dbNow } from "@/lib/claims";
 import { withTenant, type Tenant } from "@/lib/db";
 import type { Stage } from "@/generated/prisma/enums";
@@ -19,29 +20,37 @@ import { scorecard, type OutreachRow, type Scorecard, type Split } from "@/lib/s
 
 export type StatsView = Scorecard & { now: Date };
 
+// Every outreach entry of the workspace, read once per request (React cache): the recap, the playbook and
+// the stats all count the same rows, and it is the largest read in the app.
+export const allOutreach = cache((userId: string, workspaceId: string) =>
+  withTenant({ userId, workspaceId }, (tx) =>
+    tx.outreach.findMany({
+      where: { workspaceId },
+      select: { id: true, companyId: true, senderId: true, templateId: true, channel: true, sentAt: true, gotReply: true, aiDraftId: true },
+    }),
+  ),
+);
+
 export async function workspaceStats(tenant: Tenant, split: Split = "none"): Promise<StatsView> {
   // The database's clock decides which sends are old enough to count (lib/stats-math.ts).
   const now = await dbNow();
   const { workspaceId } = tenant;
-  const data = await withTenant(tenant, async (tx) => {
+  // Two transactions, so they run side by side.
+  const [outreach, data] = await Promise.all([allOutreach(tenant.userId, workspaceId), withTenant(tenant, async (tx) => {
     const templates = await tx.template.findMany({
       where: { workspaceId },
       select: { id: true, name: true, archivedAt: true },
       orderBy: [{ name: "asc" }, { id: "asc" }],
     });
-    const outreach = await tx.outreach.findMany({
-      where: { workspaceId },
-      select: { id: true, companyId: true, templateId: true, channel: true, sentAt: true, gotReply: true, aiDraftId: true },
-    });
     const companies = await tx.company.findMany({
       where: { workspaceId, OR: [{ outreach: { some: {} } }, { stage: { in: ANSWERED_STAGES } }] },
       select: { id: true, industry: true, stage: true, archivedAt: true },
     });
-    return { templates, outreach, companies };
-  });
+    return { templates, companies };
+  })]);
 
   const industry = new Map(data.companies.map((c) => [c.id, c.industry]));
-  const rows: OutreachRow[] = data.outreach.map(({ aiDraftId, ...o }) => ({ ...o, aiDrafted: aiDraftId !== null, industry: industry.get(o.companyId) ?? null }));
+  const rows: OutreachRow[] = outreach.map(({ aiDraftId, ...o }) => ({ ...o, aiDrafted: aiDraftId !== null, industry: industry.get(o.companyId) ?? null }));
   const card = scorecard(
     {
       now,

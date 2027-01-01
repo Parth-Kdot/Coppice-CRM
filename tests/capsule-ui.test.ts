@@ -4,7 +4,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { Bullets } from "@/components/ledger/capsule/card-parts";
 import { recapPages } from "@/components/ledger/capsule/recap-pages";
-import { firstStep, STEPS, unappliedDates } from "@/components/ledger/capsule/steps";
+import { doneSteps, firstStep, stepFrom, STEPS, unappliedDates, type Seen } from "@/components/ledger/capsule/steps";
 import { swipeFor, turnFor } from "@/components/ledger/capsule/turn";
 import type { CalendarRow, OwnerView, Recap } from "@/lib/capsule";
 
@@ -253,6 +253,37 @@ describe("the stepper", () => {
         row({ stage: "DECLINED", closed: "DECLINED", date: "2027-03-01" }),
       ]),
     ).toBe(2);
+  });
+});
+
+describe("which handoff steps are done", () => {
+  const view = (status: "DRAFT" | "PUBLISHED" = "DRAFT") => ({ report: { status }, chunks: { next: null }, counts: { pending: 0, approved: 2 } }) as unknown as OwnerView;
+  const date = (over: Partial<CalendarRow>): CalendarRow => ({ cardId: "k", companyId: "c", name: "A", stage: "CONTACTED", proposed: null, date: null, followUp: null, closed: null, ...over });
+  const done = (over: Partial<Parameters<typeof doneSteps>[0]> = {}, seen: Seen[] = []) => doneSteps({ view: view(), members: [], calendar: [], seen: new Set(seen), ...over });
+
+  it("ticks Who is leaving and Playbook once the owner has been through them", () => {
+    expect(done()).toMatchObject({ leaving: false, playbook: false });
+    expect(done({}, ["leaving", "playbook"])).toMatchObject({ leaving: true, playbook: true });
+    // Someone leaving still holds companies: looking isn't enough.
+    expect(done({ members: [{ departingAt: "2027-05-01", claims: 2 }] as never }, ["leaving"]).leaving).toBe(false);
+  });
+
+  it("ticks Calendar only when dates are on companies, or the owner said there are none", () => {
+    expect(done({ calendar: [date({ followUp: "2027-03-01" })] }).calendar).toBe(false);
+    expect(done({ calendar: [date({ date: "2027-03-01" })] }).calendar).toBe(false);
+    expect(done({ calendar: [date({ date: "2027-03-01", followUp: "2027-03-01" })] }).calendar).toBe(true);
+    expect(done({}, ["no-dates"]).calendar).toBe(true);
+  });
+
+  it("has Playbook done and Calendar as it was once published", () => {
+    expect(done({ view: view("PUBLISHED") })).toMatchObject({ leaving: true, playbook: true, calendar: false, publish: true });
+  });
+
+  it("reads the step from the address, and ignores one that doesn't exist", () => {
+    expect(stepFrom("cards")).toBe(1);
+    expect(stepFrom("publish")).toBe(5);
+    expect(stepFrom("nope")).toBeNull();
+    expect(stepFrom(null)).toBeNull();
   });
 });
 

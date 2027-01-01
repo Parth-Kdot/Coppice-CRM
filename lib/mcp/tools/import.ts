@@ -3,7 +3,8 @@ import type { Stage } from "@/generated/prisma/client";
 import { previewImport, runImport, type CheckedRow, type ImportPreview } from "@/lib/csv";
 import { DEMO_REFUSAL, isDemoWorkspace } from "@/lib/demo/create";
 import { MCP_IMPORT_SEEN_MAX_BYTES, type mcpPreviewImportSchema, type mcpRunImportSchema } from "@/lib/validation";
-import { confirmNeeded, fromResult, ok, openWorkspace, recordActivity, refusedBy, untrusted, type McpPrincipal, type ToolResult } from "./shared";
+import { dayRefusal, importSaves } from "@/lib/write-limits";
+import { confirmNeeded, fail, fromResult, ok, openWorkspace, recordActivity, refusedBy, untrusted, type McpPrincipal, type ToolResult } from "./shared";
 
 // Group I, CSV import from text, in the app's two steps: preview_import shows what would happen
 // and finds look-alikes, run_import does it, in one transaction, with the choices the preview
@@ -51,10 +52,13 @@ export function previewAnswer(preview: ImportPreview): ToolResult {
   const contained = cap(preview.contained);
   const labels = cap(preview.labels);
   const toCheck = cap(preview.malformed);
+  const doNotContact = cap(preview.doNotContact);
+  const unread = preview.statuses.some((v) => !v.aside && v.stage === null);
   const cutLists = [
     ["rows with problems", errors.cut, preview.errors.length],
     ["rows with something left out", warnings.cut, preview.warnings.length],
     ["rows to check", toCheck.cut, preview.malformed.length],
+    ["do-not-contact rows", doNotContact.cut, preview.doNotContact.length],
     ["importable rows", names.cut, preview.names.length],
     ["groups of look-alikes", groups.cut, preview.groups.length],
     ["names inside other names", contained.cut, preview.contained.length],
@@ -73,8 +77,8 @@ export function previewAnswer(preview: ImportPreview): ToolResult {
     // Columns nothing reads: they are not imported. moreNotes in the mapping keeps columns in the notes.
     notImported: preview.notImported.map((h) => untrusted(h)),
     // The stage column's values (lower case, as stageValues takes them), with code's mapping.
-    // Show these to the person; null means the rows stay at NOT_CONTACTED.
-    statuses: preview.statuses.map((v) => ({ value: untrusted(v.key), rows: v.count, stage: v.stage })),
+    // Show these to the person; null means nobody has said what it means, and run_import refuses its rows.
+    statuses: preview.statuses.filter((v) => !v.aside).map((v) => ({ value: untrusted(v.key), rows: v.count, stage: v.stage })),
     // Every importable row, by the stage it would land in. Rows with no stage value (a blank
     // status cell, or no stage column) land in NOT_CONTACTED, so they are counted there too.
     rowsByStage: rowsByStage(preview),
@@ -84,6 +88,8 @@ export function previewAnswer(preview: ImportPreview): ToolResult {
     sample: preview.sample.map(rowOut),
     errors: errors.shown.map((e) => ({ row: e.row, name: untrusted(e.name), problems: e.messages.map((m) => untrusted(m)) })),
     warnings: warnings.shown.map((w) => ({ row: w.row, name: untrusted(w.name), leftOut: w.messages.map((m) => untrusted(m)) })),
+    // These rows say not to contact the company, so they import as DECLINED unless the mapping says keepDoNotContact.
+    doNotContact: doNotContact.shown.map((d) => ({ row: d.row, name: untrusted(d.name), says: untrusted(d.says) })),
     // Totals, repeated headers and broken lines: in defaultSkips, so tell the person about them.
     rowsToCheck: toCheck.shown.map((m) => ({ row: m.row, name: untrusted(m.name), why: untrusted(m.reason) })),
     lookAlikes: groups.shown.map((g) => ({ rows: g.rows, matchedOn: g.matchedOn, alreadyInCoppice: g.existing.map(existingOut) })),
@@ -103,6 +109,8 @@ export function previewAnswer(preview: ImportPreview): ToolResult {
     next:
       Buffer.byteLength(JSON.stringify(preview.seen)) > MCP_IMPORT_SEEN_MAX_BYTES
         ? "This file has more look-alikes of saved companies than one import call can carry. Split it into smaller parts and preview each part."
+        : unread
+          ? "Some statuses have no stage. Ask the person what each one means, put the answers in stageValues, and preview again with that mapping."
         : (preview.stageCounts.COMMITTED ?? 0) + (preview.stageCounts.DECLINED ?? 0) > 0
           ? "Show the person the problems, the look-alikes and the statuses with their stages. Some rows would import as COMMITTED or DECLINED: set closedConfirmed: true in the mapping only after the person says those are right. Then call run_import with the same csv, mapping, the rows to skip, seen, and confirm: true once they agree."
           : "Show the person the problems and look-alikes. After they decide which rows to skip, call run_import with the same csv, mapping, the rows to skip, seen, and confirm: true once they agree.",
@@ -131,6 +139,8 @@ export async function runImportTool(principal: McpPrincipal, args: z.infer<typeo
   if (gate.refused) return gate.refused;
   const { member } = gate;
   if (await isDemoWorkspace(member.workspaceId)) return refusedBy(DEMO_REFUSAL);
+  const refusal = await dayRefusal(member.userId, importSaves(args.csv));
+  if (refusal) return fail(refusal);
   const result = await runImport(member, args.csv, args.mapping, args.skip, args.seen);
   if (!result.ok) return refusedBy(result.error);
   // The activity list says that an import ran: no company or target is named, and an import that

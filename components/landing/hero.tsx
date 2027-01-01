@@ -6,6 +6,7 @@ import { SHOOTS_THREE, Stool } from "../brand/stool";
 import { HERO } from "./copy";
 import type { Visitor } from "./landing";
 import { DemoVideo } from "./demo-video";
+import { GoogleLink, SignInTerms } from "./google-link";
 import { MOTION_OK, setupGsap } from "./motion";
 
 // The hero: the headline and the main button are on the page from the first paint. The engraved
@@ -76,9 +77,7 @@ export function Hero({ visitor, demoBusy = null, children }: { visitor: Visitor;
                 </Link>
               ) : (
                 <>
-                  <Link href="/signin" className="lg-btn lg-btn-primary ld-btn-lg">
-                    Sign in with Google
-                  </Link>
+                  <GoogleLink className="lg-btn lg-btn-primary ld-btn-lg" />
                   {visitor === "demo" ? (
                     <Link href="/workspaces" className="lg-btn ld-btn-lg">
                       {HERO.backToDemo}
@@ -94,7 +93,11 @@ export function Hero({ visitor, demoBusy = null, children }: { visitor: Visitor;
                 </>
               )}
             </div>
-            {visitor !== "member" && <p className="ld-micro">{HERO.micro}</p>}
+            {visitor !== "member" && (
+              <p className="ld-micro">
+                {HERO.micro} <SignInTerms />
+              </p>
+            )}
             {demoBusy && visitor === "guest" && (
               <p className="ld-busy" role="status">
                 {demoBusy}

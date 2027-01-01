@@ -2,7 +2,7 @@ import { afterAll, beforeEach, describe, expect, it, test, vi } from "vitest";
 import { setFollowUp as setFollowUpAction } from "@/app/(app)/[workspaceId]/companies/actions";
 import type { Membership } from "@/lib/authz";
 import { claimCompany, dbToday, FOLLOW_UP_RANGE_MESSAGE, isCalendarDate, logOutreach, setFollowUp } from "@/lib/claims";
-import { archiveCompany, createCompany } from "@/lib/companies";
+import { archiveCompany, createCompany, getCompanyPage } from "@/lib/companies";
 import { addDays, datesIn, DEFAULT_TIME_ZONE } from "@/lib/dates";
 import { prisma, withTenant } from "@/lib/db";
 import { form } from "./helpers/form";
@@ -199,6 +199,29 @@ describe("follow-up history", () => {
     ]);
   });
 
+  it("takes the date off, and the company page's history says who did", async () => {
+    const id = await company();
+    const on = addDays(today, 9);
+    await setFollowUp(OFFICER, id, on);
+    expect(await setFollowUp(OWNER, id, null)).toEqual({ ok: true, data: { nextFollowUpAt: null, changed: true } });
+    expect((await row(id)).nextFollowUpAt).toBeNull();
+    // Nothing to take off: no second row.
+    expect(await setFollowUp(OWNER, id, null)).toEqual({ ok: true, data: { nextFollowUpAt: null, changed: false } });
+    const page = await getCompanyPage(OWNER, id);
+    expect(page?.company.followUpChanges).toMatchObject([
+      { fromAt: localMidnight(on), toAt: null, changedBy: { name: "ownerA" } },
+      { fromAt: null, toAt: localMidnight(on), changedBy: { name: "officerA" } },
+    ]);
+  });
+
+  it("keeps the date when taking it off is refused", async () => {
+    const id = await company();
+    await setFollowUp(OFFICER, id, addDays(today, 3));
+    await claimCompany(OFFICER, id);
+    expect((await setFollowUp(OWNER, id, null)).ok).toBe(false);
+    expect((await row(id)).nextFollowUpAt).toEqual(localMidnight(addDays(today, 3)));
+  });
+
   it("stamps the row with the database's clock, during the transaction that moved the date", async () => {
     const id = await company();
     await setFollowUp(OFFICER, id, addDays(today, 3));
@@ -294,6 +317,13 @@ describe("the setFollowUp server action", () => {
     expect((await row(id)).nextFollowUpAt).toEqual(localMidnight(on));
     expect(revalidatePath).toHaveBeenCalledWith(`/a/companies/${id}`);
     expect(revalidatePath).toHaveBeenCalledWith("/a");
+  });
+
+  it("takes the date off when the form sends none", async () => {
+    const id = await company();
+    await setFollowUp(OFFICER, id, addDays(today, 12));
+    expect(await send("officerA", { workspaceId: "a", companyId: id, followUpOn: "" })).toEqual({ ok: true, data: undefined });
+    expect((await row(id)).nextFollowUpAt).toBeNull();
   });
 
   it("checks the form with Zod before anything else", async () => {

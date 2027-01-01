@@ -8,7 +8,7 @@ import type { ImportResult } from "@/lib/csv";
 import { readFile } from "@/lib/csv-file";
 import * as smart from "@/lib/smart-import";
 import { smartChunkSchema, smartImportSchema, smartStartSchema, smartSuggestSchema, type ActionResult } from "@/lib/validation";
-import { limitWrites } from "@/lib/write-limits";
+import { importSaves, limitDay, limitWrites } from "@/lib/write-limits";
 
 // Smart import (lib/smart-import/): the same file is sent with every step and parsed again on
 // the server, like the normal import. Any member may use it while AI is on for the workspace; the
@@ -47,6 +47,8 @@ export async function startSmartRead(_prev: ActionResult<smart.SmartStart> | nul
     await refuseInDemo(workspaceId);
     const text = await readFile(form);
     if (!text.ok) return text;
+    // It stores a list of the rows to read, and what the sheet says about not contacting people.
+    await limitDay(userId, importSaves(text.data));
     return await smart.startSmartRead({ userId, workspaceId }, text.data, choices);
   } catch (e) {
     return failure(e);
@@ -87,6 +89,7 @@ export async function runSmartImport(_prev: ActionResult<ImportResult> | null, f
     await refuseInDemo(workspaceId);
     const text = await readFile(form);
     if (!text.ok) return text;
+    await limitDay(userId, importSaves(text.data));
     const result = await smart.runSmartImport({ userId, workspaceId }, text.data, choices);
     if (result.ok) {
       revalidatePath(`/${workspaceId}`);

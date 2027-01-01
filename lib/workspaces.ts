@@ -3,6 +3,7 @@ import { dbNow } from "@/lib/claims";
 import { CONTACT_EMAIL } from "@/lib/contact";
 import { datesIn, DAY_MS, type Dates } from "@/lib/dates";
 import { prisma } from "@/lib/db";
+import { typedTheWords } from "@/lib/format";
 import { WORKSPACES_SHOWN } from "@/lib/limits";
 import { toRole } from "@/lib/roles";
 import { aiElsewhere, createRefusal, enableAiWithinAllowance } from "@/lib/workspace-rules";
@@ -81,7 +82,7 @@ export async function renameWorkspace(userId: string, workspaceId: string, name:
   await prisma.workspace.update({ where: { id: workspaceId }, data: { name } });
 }
 
-export const DELETE_NAME_MISMATCH = "Type the workspace's name exactly to delete it.";
+export const DELETE_NAME_MISMATCH = "That isn't the workspace's name. Type it to delete the workspace.";
 
 // How long an owner can restore a workspace after deleting it. Then the daily cron removes it for good.
 export const RESTORE_DAYS = 7;
@@ -94,7 +95,7 @@ const restorableSince = (now: Date) => new Date(now.getTime() - RESTORE_DAYS * D
 export async function deleteWorkspace(userId: string, workspaceId: string, typedName: string): Promise<boolean> {
   await checkOwner(userId, workspaceId);
   const workspace = await prisma.workspace.findUnique({ where: { id: workspaceId }, select: { name: true } });
-  if (!workspace || workspace.name.trim() !== typedName.trim()) return false;
+  if (!workspace || !typedTheWords(typedName, workspace.name)) return false;
   await prisma.workspace.update({ where: { id: workspaceId }, data: { deletedAt: await dbNow() } });
   return true;
 }
@@ -107,11 +108,22 @@ export async function listRestorable(userId: string) {
     orderBy: { workspace: { deletedAt: "desc" } },
     take: WORKSPACES_SHOWN,
   });
-  return rows.map(({ workspace: { id, name, deletedAt, timeZone } }) => {
-    const { day } = datesIn(timeZone);
-    const until = new Date((deletedAt as Date).getTime() + RESTORE_DAYS * DAY_MS);
-    return { id, name, deletedOn: day(deletedAt as Date), until: day(until) };
+  return rows.map(({ workspace }) => restorable(workspace));
+}
+function restorable({ id, name, deletedAt, timeZone }: { id: string; name: string; deletedAt: Date | null; timeZone: string }) {
+  const { day } = datesIn(timeZone);
+  const at = deletedAt as Date;
+  return { id, name, deletedOn: day(at), until: day(new Date(at.getTime() + RESTORE_DAYS * DAY_MS)) };
+}
+
+// A deleted workspace this person was in, for the notice they get at its old address: its name, when it
+// was deleted, until when an owner can restore it, and whether they are one.
+export async function deletedWorkspace(userId: string, workspaceId: string) {
+  const row = await prisma.membership.findFirst({
+    where: { userId, workspaceId, workspace: { deletedAt: { gt: restorableSince(await dbNow()) } } },
+    select: { role: true, workspace: { select: { id: true, name: true, deletedAt: true, timeZone: true } } },
   });
+  return row && { ...restorable(row.workspace), isOwner: toRole(row.role) === "owner" };
 }
 
 export const RESTORE_GONE = "That workspace can't be restored any more.";
@@ -122,7 +134,7 @@ export const RESTORE_GONE = "That workspace can't be restored any more.";
 export async function restoreWorkspace(user: { id: string; email: string }, workspaceId: string): Promise<void> {
   const where = { userId: user.id, workspaceId, role: { contains: "owner" }, workspace: { deletedAt: { gt: restorableSince(await dbNow()) } } };
   if (!(await prisma.membership.findFirst({ where, select: { id: true } }))) throw new AuthzError(RESTORE_GONE);
-  const refusal = await createRefusal(user);
+  const refusal = await createRefusal(user, { restoring: true });
   if (refusal) throw new AuthzError(refusal);
   const aiTaken = (await aiElsewhere(prisma, workspaceId)) !== null;
   await prisma.workspace.update({ where: { id: workspaceId }, data: { deletedAt: null, ...(aiTaken ? { aiEnabled: false } : {}) } });
@@ -141,8 +153,10 @@ export function firstOwnerOf<T extends OwnerRow>(members: T[]): T | undefined {
   const since = (m: T) => m.ownerSince?.getTime() ?? Infinity;
   return members.filter((m) => toRole(m.role) === "owner").sort((a, b) => since(a) - since(b) || (a.id < b.id ? -1 : 1))[0];
 }
-export const firstOwnerMessage = (name: string) =>
-  `${name} has been Owner here longest, so only they can step down or leave. If they're no longer around, write to ${CONTACT_EMAIL}.`;
+export const firstOwnerMessage = (name: string) => {
+  const first = name.split(/\s+/)[0] || name;
+  return `${first} has been Owner longest, so only ${first} can step down or leave. If ${first} is no longer around, write to ${CONTACT_EMAIL}.`;
+};
 
 // For demoting or removing someone: throws when that someone is the first owner and not yourself.
 export async function protectFirstOwner(actorId: string, workspaceId: string, memberId: string): Promise<void> {

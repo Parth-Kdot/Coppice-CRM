@@ -6,7 +6,10 @@ export const notFoundMessage = (noun: string) => `${noun} not found.`;
 export const notFound = (noun: string) => ({ ok: false, error: notFoundMessage(noun) }) as const;
 
 // The answer to an officer who tries an owner-only change (the templates have their own wording).
-export const OWNERS_ONLY = { ok: false, error: "Only the workspace owner can do that." } as const;
+export const OWNERS_ONLY = { ok: false, error: "Only owners can do that." } as const;
+
+// The same in Settings, to someone whose page still shows an owner's controls.
+export const NOW_OFFICER = "Only owners can change this, and your role here is Officer now.";
 
 // The answer for a change to a company that is archived: nothing about it can be edited until it is back.
 export const COMPANY_ARCHIVED = "This company is archived. Unarchive it first.";

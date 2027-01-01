@@ -5,6 +5,7 @@ import { useEffect, useRef } from "react";
 import { SHOOTS_MANY, Stool } from "../brand/stool";
 import { FINAL, HERO, NAME } from "./copy";
 import { SiteFooter } from "./footer";
+import { GoogleLink, SignInTerms } from "./google-link";
 import type { Visitor } from "./landing";
 import { MOTION_OK, setupGsap } from "./motion";
 
@@ -62,9 +63,7 @@ export function Final({ visitor }: { visitor: Visitor }) {
               </Link>
             ) : (
               <>
-                <Link href="/signin" className="lg-btn lg-btn-primary ld-btn-lg">
-                  Sign in with Google
-                </Link>
+                <GoogleLink className="lg-btn lg-btn-primary ld-btn-lg" />
                 {visitor === "demo" ? (
                   <Link href="/workspaces" className="lg-btn ld-btn-lg">
                     {HERO.backToDemo}
@@ -79,6 +78,11 @@ export function Final({ visitor }: { visitor: Visitor }) {
               </>
             )}
           </div>
+          {visitor !== "member" && (
+            <p className="ld-micro ld-final-terms">
+              <SignInTerms />
+            </p>
+          )}
           <p className="ld-final-name">
             <b>Coppice</b> (said <span className="ld-final-say">{NAME.pronunciation}</span>). {NAME.paragraph}
           </p>

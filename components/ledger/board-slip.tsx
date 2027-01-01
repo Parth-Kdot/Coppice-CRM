@@ -8,6 +8,7 @@ import { STAGE_LABELS } from "@/lib/stages";
 import type { ActionResult } from "@/lib/validation";
 import { ClaimChip, type ClaimView } from "./claim-chip";
 import { DuplicateTag } from "./duplicate-tag";
+import { SampleTag } from "./sample-tag";
 import { HoverLink } from "./hover-link";
 import { HourglassIcon, MoreIcon, StageGlyph, WarningIcon } from "./icons";
 import { isLongOverdue, overdueLevel, overdueText, shortDue } from "./overdue";
@@ -42,6 +43,8 @@ export type BoardCardData = {
   justMoved?: boolean;
   // In an open look-alike pair: a small "Possible duplicate" tag on the second line.
   duplicate?: boolean;
+  // From the sample sheet.
+  sample?: boolean;
 };
 
 const CLAIMING: ClaimView = { state: "mine", holderName: null, until: null };
@@ -96,7 +99,10 @@ export const Slip = memo(function Slip({ workspaceId, card, flashing, menuOpen, 
       onDragStart={(event) => event.preventDefault()}
     >
       <HoverLink href={`/${workspaceId}/companies/${card.id}`} draggable={false} className="lg-slip-link" data-slip-link title={card.name}>
-        <span className="lg-slip-name">{card.name}</span>
+        <span className="lg-slip-top">
+          {card.sample && <SampleTag />}
+          <span className="lg-slip-name">{card.name}</span>
+        </span>
         <span className="lg-slip-due">
           {due && (
             <span className="lg-od" data-level={due.level} title={due.full}>

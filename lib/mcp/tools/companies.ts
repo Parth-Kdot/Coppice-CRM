@@ -10,6 +10,7 @@ import { withTenant } from "@/lib/db";
 import { recentDrafts } from "@/lib/drafts";
 import { COMPANY_ARCHIVED, notFoundMessage } from "@/lib/messages";
 import { getNeedsOwner, getQueue, type QueueRow } from "@/lib/queue";
+import { isFeatureOn } from "@/lib/features";
 import { latestBrief } from "@/lib/research/brief";
 import { STAGE_LABELS, TERMINAL_STAGES } from "@/lib/stages";
 import { PREVIOUS_VERSION_MS } from "@/lib/previous-versions";
@@ -54,6 +55,7 @@ import {
   recordActivity,
   refusedBy,
   untrusted,
+  viaLabel,
   type McpPrincipal,
   type ToolResult,
 } from "./shared";
@@ -153,7 +155,7 @@ export async function getCompany(principal: McpPrincipal, args: z.infer<typeof m
   // The company page shows stored briefs and drafts only while AI is on for the workspace; so do we.
   // These are reads of what is already stored: nothing here asks a model for anything.
   const aiOn = (await workspaceRow(member.workspaceId)).aiEnabled;
-  const brief = aiOn ? await latestBrief(member, args.companyId) : null;
+  const brief = aiOn && isFeatureOn("SHOW_RESEARCH_BRIEF") ? await latestBrief(member, args.companyId) : null;
   const drafts = aiOn ? await recentDrafts(member, args.companyId) : [];
   const live = claimInfo(c, now, member.userId).state !== "free";
   return ok({
@@ -169,7 +171,7 @@ export async function getCompany(principal: McpPrincipal, args: z.infer<typeof m
       lastContactedAt: iso(c.lastContactedAt),
       ...followUpFields(c.nextFollowUpAt, dates),
       claim: claimInfo(c, now, member.userId),
-      claimedVia: live ? c.claimedVia : null,
+      claimedVia: live ? viaLabel(c.claimedVia) : null,
     },
     contacts: c.contacts.map((p) => ({ id: p.id, name: untrusted(p.name), email: untrusted(p.email), title: untrusted(p.title) })),
     outreach: c.outreach.map((o) => ({
@@ -177,21 +179,21 @@ export async function getCompany(principal: McpPrincipal, args: z.infer<typeof m
       sentAt: iso(o.sentAt),
       channel: o.channel,
       by: untrusted(o.sender.name),
-      via: o.via,
+      via: viaLabel(o.via),
       note: untrusted(o.note),
       gotReply: o.gotReply,
       template: untrusted(o.template?.name),
       aiDrafted: o.aiDraftId !== null,
     })),
-    stageChanges: c.stageChanges.map((s) => ({ changedAt: iso(s.changedAt), from: s.fromStage, to: s.toStage, by: untrusted(s.changedBy.name), via: s.via })),
+    stageChanges: c.stageChanges.map((s) => ({ changedAt: iso(s.changedAt), from: s.fromStage, to: s.toStage, by: untrusted(s.changedBy.name), via: viaLabel(s.via) })),
     // Moves of the next follow-up date, newest first. from and to are calendar days in the
-    // workspace's time zone ("2026-12-04"), the same form set_follow_up takes; from is null for a first date.
+    // workspace's time zone ("2026-12-04"), the same form set_follow_up takes; from is null for a first date, to when the date was taken off.
     followUpChanges: c.followUpChanges.map((f) => ({
       changedAt: iso(f.changedAt),
       from: f.fromAt ? dates.followUpDay(f.fromAt) : null,
-      to: dates.followUpDay(f.toAt),
+      to: f.toAt ? dates.followUpDay(f.toAt) : null,
       by: untrusted(f.changedBy.name),
-      via: f.via,
+      via: viaLabel(f.via),
     })),
     totals: { outreach: c.outreachTotal, stageChanges: c.stageChangeTotal, followUpChanges: c.followUpChangeTotal },
     openLookAlikes: lookAlikes.map((l) => ({ id: l.id, name: untrusted(l.name) })),
@@ -205,7 +207,7 @@ export async function getCompany(principal: McpPrincipal, args: z.infer<typeof m
       replacedAt: iso(v.replacedAt),
       restorableUntil: iso(new Date(v.replacedAt.getTime() + PREVIOUS_VERSION_MS)),
       replacedBy: untrusted(v.replacedByName),
-      via: v.via,
+      via: viaLabel(v.via),
     })),
     latestBrief: brief
       ? {
@@ -253,7 +255,13 @@ export async function getFollowUpQueue(principal: McpPrincipal, args: z.infer<ty
   const gate = await openWorkspace(principal, args.workspaceId, "read");
   if (gate.refused) return gate.refused;
   const { member, dates } = gate;
-  const queue = await getQueue(member, { mine: args.onlyMine ?? false, never: args.includeNeverContacted ?? false, all: null }, undefined, offset);
+  const now = await dbNow();
+  const [queue, needsOwner] = await Promise.all([
+    getQueue(member, { mine: args.onlyMine ?? false, never: args.includeNeverContacted ?? false, all: null }, now, offset),
+    // Replied or In conversation companies that nobody holds and that aren't due yet: the home
+    // screen's "Needs an owner". Only on the first page; the first MCP_LIST_LIMIT of them.
+    offset === 0 && !args.onlyMine ? getNeedsOwner(member, now, MCP_LIST_LIMIT) : null,
+  ]);
   const row = (c: QueueRow) => ({
     id: c.id,
     name: untrusted(c.name),
@@ -263,9 +271,6 @@ export async function getFollowUpQueue(principal: McpPrincipal, args: z.infer<ty
     lastNote: untrusted(c.lastNote),
   });
   const more = offset + queue.due.length < queue.dueCount || (queue.never !== null && offset + queue.never.length < queue.neverCount);
-  // Replied or In conversation companies that nobody holds and that aren't due yet: the home
-  // screen's "Needs an owner". Only on the first page; the first MCP_LIST_LIMIT of them.
-  const needsOwner = offset === 0 && !args.onlyMine ? await getNeedsOwner(member, queue.now, MCP_LIST_LIMIT) : null;
   return ok({
     now: iso(queue.now),
     today: dates.dayString(queue.now),
@@ -278,7 +283,7 @@ export async function getFollowUpQueue(principal: McpPrincipal, args: z.infer<ty
       ? {
           needsAnOwner: needsOwner.rows.map((c) => ({ id: c.id, name: untrusted(c.name), stage: c.stage, ...followUpFields(c.nextFollowUpAt, dates) })),
           needsAnOwnerCount: needsOwner.count,
-          needsAnOwnerNote: "Replied or In conversation companies nobody holds and that aren't due yet. Someone should claim them so the conversation isn't dropped.",
+          needsAnOwnerNote: "Companies nobody holds and that aren't due yet: Replied or In conversation, or Contacted by someone who has left. Someone should claim them so the conversation isn't dropped.",
         }
       : {}),
     ...moreFields(more, offset, MCP_LIST_LIMIT, "Both lists move on together."),

@@ -11,12 +11,15 @@ import { isConfigured } from "@/lib/ai/client";
 import { liveSampleCompanies } from "@/lib/import-sample-server";
 import { getProgress } from "@/lib/onboarding";
 import { hasInvited, setupLeft } from "@/lib/setup";
-import { SETUP_COOKIE, setupHidden } from "@/lib/setup-steps";
+import { toRole } from "@/lib/roles";
+import { SampleTag } from "@/components/ledger/sample-tag";
+import { SETUP_COOKIE, setupHidden, SETUP_DONE_DAYS } from "@/lib/setup-steps";
 import { removeSampleCompanies } from "./import/actions";
 import { PlusIcon, StageGlyph } from "@/components/ledger/icons";
+import { TemplateNamesProvider } from "@/components/ledger/log-form";
 import { Ribbon } from "@/components/ledger/marks";
 import { OverflowMenu } from "@/components/ledger/overflow-menu";
-import { FreshLeads, HeldByOthers, QueueProvider, QueueRow, type QueueRowData, type RowVariant } from "@/components/ledger/queue-row";
+import { FreshLeads, HeldByOthers, NeedsOwner, QueueProvider, QueueRow, type QueueRowData, type RowVariant } from "@/components/ledger/queue-row";
 import { Empty, PageHead } from "@/components/ledger/shared";
 import { MoreLink, ShowMore } from "@/components/ledger/show-more";
 import { WeeklyBrief } from "@/components/ledger/weekly-brief";
@@ -26,9 +29,10 @@ import { renderedAt } from "@/lib/rendered-at";
 import { datesIn, formatYmd } from "@/lib/dates";
 import { withTenant } from "@/lib/db";
 import { companiesInOpenPairs } from "@/lib/company-pairs";
-import { clampUpto, getQueueHome, QUEUE_STEP, type QueueGroup, type QueueRow as QueueRecord } from "@/lib/queue";
+import { clampUpto, getQueueHome, QUEUE_STEP, type NotDueRow, type QueueGroup, type QueueRow as QueueRecord } from "@/lib/queue";
 import { queueFiltersSchema, queueQuery } from "@/lib/validation";
 import { STAGE_LABELS } from "@/lib/stages";
+import { activeTemplates } from "@/lib/templates";
 import { readWeeklyBrief } from "@/lib/weekly-brief";
 import { BRIEF_COOKIE, briefOpen, briefWanted, isOpenByDefault, weekStartOf } from "@/lib/weekly-brief/week";
 import { loadWorkspace, signedInMember } from "./load-workspace";
@@ -94,18 +98,27 @@ export default async function QueuePage({ params, searchParams }: PageProps<"/[w
 
   // `today` is for the rows' own log form ("Log outreach" opens it under the row); fetched alongside.
   // Each has its own transaction, so they run side by side.
-  const [home, today, duplicates, sampleRows, logged] = await Promise.all([
+  // An owner's setup steps stay above the queue until they are done or hidden; they need to know which
+  // companies are samples first.
+  const owner = membership.role === "owner";
+  const showSetup = owner && !setupHidden((await cookies()).get(SETUP_COOKIE)?.value, workspaceId);
+  const samplesRead = liveSampleCompanies(membership);
+  const [home, today, duplicates, sampleRows, logged, templates, setup] = await Promise.all([
     getQueueHome(membership, { upto, now }),
     dbToday(workspaceId),
     companiesInOpenPairs(membership),
-    liveSampleCompanies(membership),
-    withTenant(membership, (tx) => tx.outreach.findFirst({ where: { workspaceId }, select: { id: true } })),
+    samplesRead,
+    // Only a workspace under a week old needs to be asked whether anything is logged yet (briefWanted).
+    briefWanted({ createdAt: workspace.createdAt, now, hasOutreach: false }) || withTenant(membership, async (tx) => (await tx.outreach.findFirst({ where: { workspaceId }, select: { id: true } })) !== null),
+    // For the rows' log form: which template the email came from. The names only, not every text.
+    activeTemplates(membership).then((all) => all.map(({ id, name, arm }) => ({ id, name, arm }))),
+    showSetup ? samplesRead.then((rows) => setupLeft(membership, rows.map((c) => c.id), now)) : null,
   ]);
   // The Monday brief: with AI off, only the week counted by code. Reads what is stored and makes no
   // AI call; the card's browser side asks for a write after the page is on screen.
   // A brand-new workspace (under a week old, nothing logged yet) has no week to sum up, so no card.
   // Its numbers take a dozen counts, so the card streams in after the list: the queue never waits for it.
-  const wanted = briefWanted({ createdAt: workspace.createdAt, now, hasOutreach: logged !== null });
+  const wanted = briefWanted({ createdAt: workspace.createdAt, now, hasOutreach: logged });
   // Decided here, before the page is drawn, so the card never opens or shuts after load.
   const briefStartsOpen = wanted
     ? briefOpen({
@@ -120,10 +133,12 @@ export default async function QueuePage({ params, searchParams }: PageProps<"/[w
   const mineOrFree = home.yours.count + home.grabs.count;
   const total = mineOrFree + home.heldByOthers.count;
   const sampleIds = sampleRows.map((c) => c.id);
+  const sampleSet = new Set(sampleIds);
   const samples = sampleIds.length;
-  // An owner's setup steps stay above the queue until they are done or hidden.
-  const setup = membership.role === "owner" && !setupHidden((await cookies()).get(SETUP_COOKIE)?.value, workspaceId) ? await setupLeft(membership, sampleIds, now) : null;
+  const young = now.getTime() - workspace.createdAt.getTime() < SETUP_DONE_DAYS * 86_400_000;
+  const waiting = setup?.waiting ? { email: setup.waiting.email, role: toRole(setup.waiting.role ?? "member"), until: day(setup.waiting.expiresAt) } : null;
   const windowDays = workspace.claimWindowDays;
+  const drawnAt = renderedAt();
 
   const toRow = (row: QueueRecord): QueueRowData => ({
     id: row.id,
@@ -132,11 +147,26 @@ export default async function QueuePage({ params, searchParams }: PageProps<"/[w
     dueOn: row.nextFollowUpAt ? dayMaybeYear(row.nextFollowUpAt, now) : null,
     note: row.lastNote,
     duplicate: duplicates.has(row.id),
+    sample: sampleSet.has(row.id),
     claim: {
       state: claimState(row, now, membership.userId),
       holderName: row.claimedBy?.name ?? null,
       until: row.claimExpiresAt ? day(row.claimExpiresAt) : null,
     },
+  });
+
+  // A company nobody holds: its stage and when it comes due stand where a fresh lead has its industry.
+  const toNeedsOwner = (row: NotDueRow): QueueRowData => ({
+    id: row.id,
+    name: row.name,
+    days: null,
+    dueOn: null,
+    note: null,
+    industry: STAGE_LABELS[row.stage],
+    noteLine: row.nextFollowUpAt ? `Due ${dayMaybeYear(row.nextFollowUpAt, now)}` : "No follow-up date",
+    duplicate: duplicates.has(row.id),
+    sample: sampleSet.has(row.id),
+    claim: { state: "free", holderName: null, until: null },
   });
 
   const moreHref = `${base}${queueQuery({ mine: false, never: false, all: null, upto: Math.min(upto + QUEUE_STEP, 200) })}`;
@@ -172,7 +202,10 @@ export default async function QueuePage({ params, searchParams }: PageProps<"/[w
           {home.yoursNotDueRows.map((row) => (
             <li key={row.id}>
               <HoverLink href={`${base}/companies/${row.id}${row.nextFollowUpAt ? "" : "#follow-up"}`} className="lg-qlater-row" data-later-id={row.id}>
-                <span className="lg-qlater-name">{row.name}</span>
+                <span className="lg-qlater-name">
+                  {row.name}
+                  {sampleSet.has(row.id) && <SampleTag />}
+                </span>
                 <span className="lg-qlater-stage">
                   <StageGlyph stage={row.stage} size={14} aria-hidden="true" />
                   {STAGE_LABELS[row.stage]}
@@ -192,7 +225,8 @@ export default async function QueuePage({ params, searchParams }: PageProps<"/[w
 
   return (
     <QueueProvider today={today}>
-      <Freshness at={renderedAt()} />
+    <TemplateNamesProvider templates={templates}>
+      <Freshness at={drawnAt} />
       <div className="lg-queue">
         <PageHead
           title="Queue"
@@ -225,16 +259,28 @@ export default async function QueuePage({ params, searchParams }: PageProps<"/[w
           </Suspense>
         )}
 
-        {setup && <SetupStrip workspaceId={workspaceId} steps={setup} />}
+        {showSetup && (setup || young) && (
+          <SetupStrip workspaceId={workspaceId} workspaceName={workspace.name} steps={setup?.steps ?? null} samples={samples} waiting={waiting} removeSamples={removeSampleCompanies} />
+        )}
 
-        {/* Still trying it with the sample sheet (first-run.tsx): one line saying so, and the way out. */}
-        {samples > 0 && (
+        {/* Still trying it with the sample sheet (first-run.tsx): one line saying so, and the owner's way
+            out, unless the setup steps above already offer it. */}
+        {samples > 0 && !setup?.steps.some((s) => s.key === "samples") && (
           <div className="lg-qsamples" role="note">
-            <p>
-              {samples === 1 ? "1 sample company is" : `${samples.toLocaleString("en-US")} sample companies are`} on your board: made up, to try things on.
-              Remove them when your own list is in.
-            </p>
-            <RemoveSamples workspaceId={workspaceId} remove={removeSampleCompanies} />
+            {owner ? (
+              <>
+                <p>
+                  {samples === 1 ? "1 sample company is" : `${samples.toLocaleString("en-US")} sample companies are`} on your board: made up, to try things on.
+                  Remove {samples === 1 ? "it" : "them"} when your own list is in.
+                </p>
+                <RemoveSamples workspaceId={workspaceId} remove={removeSampleCompanies} count={samples} />
+              </>
+            ) : (
+              <p>
+                {samples === 1 ? "1 company here is" : `${samples.toLocaleString("en-US")} companies here are`} made up, left from setup and marked Sample. Skip{" "}
+                {samples === 1 ? "it" : "them"}: an owner can remove {samples === 1 ? "it" : "them"}.
+              </p>
+            )}
           </div>
         )}
 
@@ -298,21 +344,11 @@ export default async function QueuePage({ params, searchParams }: PageProps<"/[w
               <h2 id="needs-owner-title" className="lg-qgroup-title">
                 Needs an owner <span className="lg-qgroup-n">{home.needsOwner.toLocaleString("en-US")}</span>
               </h2>
-              <p className="lg-muted lg-qhint">They answered, and nobody holds them now. Open one and claim it to keep the conversation going.</p>
-              <ul className="lg-qlater-list" aria-labelledby="needs-owner-title">
-                {home.needsOwnerRows.map((row) => (
-                  <li key={row.id}>
-                    <HoverLink href={`${base}/companies/${row.id}${row.nextFollowUpAt ? "" : "#follow-up"}`} className="lg-qlater-row" data-needs-owner-id={row.id}>
-                      <span className="lg-qlater-name">{row.name}</span>
-                      <span className="lg-qlater-stage">
-                        <StageGlyph stage={row.stage} size={14} aria-hidden="true" />
-                        {STAGE_LABELS[row.stage]}
-                      </span>
-                      <span className="lg-qlater-due" data-none={row.nextFollowUpAt ? undefined : ""}>{row.nextFollowUpAt ? `Due ${dayMaybeYear(row.nextFollowUpAt, now)}` : "Set a follow-up"}</span>
-                    </HoverLink>
-                  </li>
-                ))}
-              </ul>
+              <p className="lg-muted lg-qhint">
+                Nobody holds {home.needsOwner === 1 ? "it" : "them"} now. {home.needsOwnerRows.some((r) => r.stage === "CONTACTED") ? "They answered, or whoever wrote to them has left the workspace." : "They answered."} Claim one to keep
+                the conversation going.
+              </p>
+              <NeedsOwner workspaceId={workspaceId} rows={home.needsOwnerRows.map(toNeedsOwner)} windowDays={windowDays} />
               {home.needsOwner > home.needsOwnerRows.length && (
                 <p className="lg-muted lg-qhint">
                   <HoverLink href={`${base}/board`} className="lg-link">
@@ -342,8 +378,9 @@ export default async function QueuePage({ params, searchParams }: PageProps<"/[w
           </HeldByOthers>
         )}
 
-        {home.freshCount > 0 && <FreshLeads workspaceId={workspaceId} count={home.freshCount} defaultOpen={filters.never || total === 0} windowDays={windowDays} />}
+        {home.freshCount > 0 && <FreshLeads workspaceId={workspaceId} count={home.freshCount} drawnAt={drawnAt} defaultOpen={filters.never || total === 0} windowDays={windowDays} />}
       </div>
+    </TemplateNamesProvider>
     </QueueProvider>
   );
 }

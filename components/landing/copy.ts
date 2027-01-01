@@ -2,8 +2,8 @@ import askImage from "@/public/landing/ask.webp";
 import boardImage from "@/public/landing/board.webp";
 import draftImage from "@/public/landing/draft.webp";
 import factCheckImage from "@/public/landing/fact-check.webp";
-import posterPhone from "@/public/landing/poster-brief-phone.webp";
-import posterWide from "@/public/landing/poster-brief.webp";
+import posterPhone from "@/public/landing/poster-queue-phone.webp";
+import posterWide from "@/public/landing/poster-queue.webp";
 import recapMonth from "@/public/landing/recap-busiest-month.webp";
 import recapReplies from "@/public/landing/recap-replies.webp";
 import recapSaidYes from "@/public/landing/recap-said-yes.webp";
@@ -183,7 +183,9 @@ export const SEASONS = {
 export const SCREENS = {
   eyebrow: "The app",
   headline: "What your officers open",
-  sub: "Screenshots from the demo workspace of a made-up race car club. Open your own copy, no sign-up.",
+  sub: "Screenshots from the demo workspace of a made-up race car club.",
+  tryIt: "Open your own copy",
+  tryNote: "No sign-up.",
   board: {
     title: "The board",
     body: "Every company in six stages, with who holds it and when it is due on the card.",
@@ -191,7 +193,7 @@ export const SCREENS = {
     ...picture(boardImage),
   },
   drafts: {
-    title: "Two drafts, then a fact check",
+    title: "A draft, then a fact check",
     body: "An owner verifies the facts in your sponsorship packet. The AI drafts from those facts only, and the check marks anything they don't back up before you send it from your own inbox.",
     optional: "AI is optional. An owner switches it on and sets a monthly limit.",
     shots: [
@@ -225,7 +227,7 @@ export const SCREENS = {
 };
 
 // Your agents: connecting Claude, ChatGPT, Cursor or another agent over MCP, then the design
-// philosophy from the launch talk. The tool count is the one /agent shows, and Code Mode's numbers match the Settings page, measured in lib/agent/code-mode.ts (about 14,000 tokens for every tool, about 350 for Code Mode's two).
+// philosophy from the launch talk. The numbers in braces are filled in by components/landing/agents.tsx from lib/agent/code-mode.ts, the same ones /agent and Settings show.
 export const AGENTS = {
   eyebrow: "Connect your agents",
   headline: "Let Claude, ChatGPT or Cursor do the logging",
@@ -235,7 +237,7 @@ export const AGENTS = {
     summary: "How it stays light on your agent",
     items: [
       { title: "Agent mode", body: "The whole site as a list of tools, at /agent, /agent.json and /llms.txt. An agent reads one page and knows how to connect and what each tool takes." },
-      { title: "Code Mode", body: "Two of the 54, search_tools and call_tool, reach all the others with the same checks. Loading every tool definition costs an agent about 14,000 tokens before it does anything. The two Code Mode tools cost about 350, roughly 97% less." },
+      { title: "Code Mode", body: "Two of the {tools}, search_tools and call_tool, reach all the others with the same checks. Loading every tool definition costs an agent about {allTokens} tokens before it does anything. The two Code Mode tools cost about {codeModeTokens}, roughly {percentSaved}% less." },
       { title: "Skills", body: "Four downloadable skills teach an agent the club's habits: claim first, log after sending, ask before marking a sponsor committed or declined." },
       { title: "Short answers", body: "Lists come back 50 at a time with a cursor for the rest, so one answer never floods the agent's context." },
     ],
@@ -261,7 +263,7 @@ export const PHILOSOPHY = {
 
 export const FEATURES = {
   headline: "Everything else in the app",
-  sub: "Smart import, research briefs, Prospect Scout, the Monday brief, template stats and the rest, each with how it works.",
+  sub: "Smart import, Ask Coppice, the Monday brief, template stats and the rest, each with how it works.",
   seeAll: "See all features",
   seeFewer: "Show fewer",
   // Each feature's long paragraph opens on request.
@@ -447,7 +449,7 @@ export const FAQ = [
   },
   {
     q: "What are the AI limits?",
-    a: "AI is off until an owner turns it on. It works as soon as it is on. Each person can own one workspace with AI on. A workspace then gets 300 AI credits in every 30 days unless the owner changes that number, and each person has a daily limit on drafts, research briefs and questions. Everything else in Coppice works with AI off.",
+    a: "AI is off until an owner turns it on. It works as soon as it is on. Each person can own one workspace with AI on. A workspace then gets 300 AI credits in every 30 days unless the owner changes that number, and each person has a daily limit on drafts and questions. Everything else in Coppice works with AI off.",
   },
   {
     q: "Can we leave, and what happens to our data?",
@@ -490,8 +492,8 @@ export const PROOF = {
 /* The launch video behind the hero's poster. To ship a new cut, replace the file at
    public/video/coppice-launch.mp4 and keep this path, and write its captions again beside it
    (coppice-launch.en.vtt: the spoken words, timed to the audio). The poster is a close crop of the demo
-   workspace's queue (public/landing/poster-brief.webp, and a tighter one for phones), taken at a zoom
-   where its text reads at hero size, so the first thing a visitor sees is made-up data. */
+   workspace's queue (public/landing/poster-queue.webp, and a tighter one for phones), taken at 3x
+   and about the size it is shown, so its text stays sharp, so the first thing a visitor sees is made-up data. */
 export const DEMO = {
   label: "Watch Coppice in action",
   length: "77 seconds",

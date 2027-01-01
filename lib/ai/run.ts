@@ -7,7 +7,7 @@ import { DAY_MS } from "@/lib/dates";
 import { advisoryXactLock, withTenant, type Tenant } from "@/lib/db";
 import { breakdownAiUsage, type AiBreakdown } from "@/lib/ai/usage";
 import { AI_OFF_MESSAGE, creditsUsedUp } from "@/lib/ai/messages";
-import { sharedRefusal, takeSharedCall } from "@/lib/ai/shared-quota";
+import { returnSharedCall, sharedRefusal, takeSharedCall } from "@/lib/ai/shared-quota";
 import { SCOUT_RUNS_PER_DAY } from "@/lib/limits";
 import type { ActionResult } from "@/lib/validation";
 import { CONTACT_EMAIL } from "@/lib/contact";
@@ -100,7 +100,8 @@ export const isRetryableAiError = (message: string) => RETRYABLE.some((code) => 
 // - SUCCEEDED counts (a fallback model answering included);
 // - FAILED with "broke_rules" (our own checks refused the reply), "invalid_output" (the reply wasn't
 //   the asked shape), "truncated" (the reply hit the token cap) or "blocked" (the model's safety
-//   filter declined) counts, because a model read the prompt and wrote or refused something;
+//   filter declined) counts, because a model read the prompt and wrote or refused something
+//   (except a Draft click with nothing usable in it, see notThrownAway);
 // - RUNNING counts, so a reservation in flight still holds its place and calls made at the same
 //   moment can't race past a limit (reserveAi). Once it ends, it is judged again by how it ended;
 // - FAILED with a code in NOT_REACHED doesn't count: the request never got a model's answer (no
@@ -113,8 +114,12 @@ export const NOT_REACHED: AiErrorCode[] = ["not_configured", "bad_key", "rate_li
 export const reachedModel: Prisma.AiRunWhereInput = { OR: [{ status: { not: "FAILED" } }, { error: null }, { error: { notIn: NOT_REACHED } }] };
 // Whether a finished call reached the model, from its code (null when it succeeded).
 export const didReachModel = (error: AiRunError | null): boolean => error === null || !(NOT_REACHED as AiRunError[]).includes(error);
+// A Draft click whose drafts all broke the rules gives the person nothing, so it costs no credit and
+// none of their daily drafts. The day's shared quota (lib/ai/shared-quota.ts) still counts it.
+const notThrownAway: Prisma.AiRunWhereInput = { OR: [{ feature: { not: "DRAFT" } }, { error: null }, { error: { not: "broke_rules" } }] };
+export const DAILY_THROWN_AWAY_DRAFTS = 10;
 // The workspace's calls that count toward its limit, since a time.
-export const countedSince = (workspaceId: string, since: Date): Prisma.AiRunWhereInput => ({ workspaceId, createdAt: { gte: since }, ...reachedModel });
+export const countedSince = (workspaceId: string, since: Date): Prisma.AiRunWhereInput => ({ workspaceId, createdAt: { gte: since }, AND: [reachedModel, notThrownAway] });
 
 export type AiUsage = { enabled: boolean; limit: number; used: number };
 
@@ -213,8 +218,12 @@ async function refusalIn(tx: Prisma.TransactionClient, tenant: Tenant, feature: 
   const since = new Date(now.getTime() - DAY_MS);
   const mine = { workspaceId: tenant.workspaceId, userId: tenant.userId, createdAt: { gte: since } };
   if (feature === "DRAFT") {
-    if ((await tx.aiRun.count({ where: { ...mine, feature: "DRAFT", ...reachedModel } })) >= DAILY_DRAFTS_PER_PERSON) {
+    if ((await tx.aiRun.count({ where: { ...mine, feature: "DRAFT", AND: [reachedModel, notThrownAway] } })) >= DAILY_DRAFTS_PER_PERSON) {
       return daily(`You've made ${DAILY_DRAFTS_PER_PERSON} drafts in the last 24 hours. Try again tomorrow.`);
+    }
+    // Thrown-away drafts are free, but each was a real call, and a note can be written to cause them.
+    if ((await tx.aiRun.count({ where: { ...mine, feature: "DRAFT", status: "FAILED", error: "broke_rules" } })) >= DAILY_THROWN_AWAY_DRAFTS) {
+      return daily(`${DAILY_THROWN_AWAY_DRAFTS} of your drafts broke the drafting rules in the last 24 hours. Try again tomorrow with a different note or template.`);
     }
   }
   // A brief starts with its RESEARCH_READ call, so those count briefs. requestBrief
@@ -306,16 +315,21 @@ export async function reserveAi(tenant: Tenant, feature: AiFeature, options: Gat
 }
 
 // A reserved call that won't be made after all (the drafter lost the claim): no model was asked,
-// so it doesn't count.
+// so it doesn't count, here or toward the site's day.
 export async function releaseAi(tenant: Tenant, reservation: AiReservation): Promise<void> {
-  await withTenant(tenant, (tx) => tx.aiRun.deleteMany({ where: { id: reservation.id, workspaceId: tenant.workspaceId, status: "RUNNING" } }));
+  const demo = await isDemoWorkspace(tenant.workspaceId);
+  const now = await dbNow();
+  await withTenant(tenant, async (tx) => {
+    const { count } = await tx.aiRun.deleteMany({ where: { id: reservation.id, workspaceId: tenant.workspaceId, status: "RUNNING" } });
+    if (count > 0 && !demo) await returnSharedCall(tx, reservation.feature, now);
+  });
 }
 
 // This person's drafts in the last 24 hours, as the daily limit counts them (for the Draft panel).
 export async function draftsToday(tenant: Tenant): Promise<number> {
   const since = new Date((await dbNow()).getTime() - DAY_MS);
   return withTenant(tenant, (tx) =>
-    tx.aiRun.count({ where: { workspaceId: tenant.workspaceId, userId: tenant.userId, feature: "DRAFT", createdAt: { gte: since }, ...reachedModel } }),
+    tx.aiRun.count({ where: { workspaceId: tenant.workspaceId, userId: tenant.userId, feature: "DRAFT", createdAt: { gte: since }, AND: [reachedModel, notThrownAway] } }),
   );
 }
 

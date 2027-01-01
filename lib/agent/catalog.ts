@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { MCP_SCOPES, READ_SCOPE, SCOPE_LABELS, WRITE_SCOPE, appUrl, mcpResourceUrl } from "@/lib/mcp/config";
+import { MCP_SCOPES, READ_SCOPE, scopeLabel, WRITE_SCOPE, appUrl, mcpResourceUrl } from "@/lib/mcp/config";
 import { MCP_LIMITS } from "@/lib/mcp/rate-limit";
 import { ALL_TOOL_GROUPS, MCP_INSTRUCTIONS, type ToolRegistry } from "@/lib/mcp/server";
 
@@ -81,7 +81,8 @@ function collectGroups(): AgentGroup[] {
     } as unknown as ToolRegistry;
     group.register(recorder, NOBODY);
     return { key: group.key, title: group.title, tools: found };
-  });
+    // A group whose features are hidden has no tools.
+  }).filter((group) => group.tools.length > 0);
 }
 
 // The agent skills in public/skills/. tests/agent-skills.test.ts checks this list against the
@@ -113,7 +114,7 @@ export function agentCatalog(): AgentCatalog {
         authorizationServerMetadata: new URL("/.well-known/oauth-authorization-server", site).toString(),
         scopes: MCP_SCOPES.filter((scope) => scope === READ_SCOPE || scope === WRITE_SCOPE).map((scope) => ({
           scope,
-          grants: SCOPE_LABELS[scope],
+          grants: scopeLabel(scope) ?? scope,
         })),
         setup:
           "A workspace owner turns on agents in Settings. The person then adds this endpoint to their MCP client and approves the consent page. Write tools without coppice:write get a 403 insufficient_scope step-up challenge.",

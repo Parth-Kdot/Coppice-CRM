@@ -5,7 +5,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { failure } from "@/lib/action-failure";
-import { requireUser } from "@/lib/authz";
+import { AuthzError, requireUser } from "@/lib/authz";
 import { prisma } from "@/lib/db";
 import { notFound } from "@/lib/messages";
 import { createWorkspaceSchema, invitationIdSchema, workspaceIdSchema, type ActionResult } from "@/lib/validation";
@@ -29,6 +29,11 @@ export async function createWorkspace(_prev: ActionResult | null, form: FormData
     const workspace = await auth.api.createOrganization({
       body: { name: parsed.data.name, slug: randomUUID() },
       headers: await headers(),
+    }).catch(async (e) => {
+      // Another create finished in between, so Better Auth's check refused this one: say why in our words.
+      const late = await createRefusal(user);
+      if (late) throw new AuthzError(late);
+      throw e;
     });
     workspaceId = workspace.id;
     // Two creates at the same moment can both pass the check above; the extra one is undone.
@@ -54,7 +59,7 @@ export async function restoreWorkspace(_prev: ActionResult | null, form: FormDat
   } catch (e) {
     return failure(e, "restoreWorkspace");
   }
-  redirect(`/${parsed.data}`);
+  redirect(`/${parsed.data}?restored=1`);
 }
 
 export async function acceptInvitation(_prev: ActionResult | null, form: FormData): Promise<ActionResult> {

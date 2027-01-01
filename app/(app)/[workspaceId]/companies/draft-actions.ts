@@ -8,6 +8,7 @@ import type { DraftCheck } from "@/lib/claim-check";
 import * as drafts from "@/lib/drafts";
 import type { DraftView } from "@/lib/drafts";
 import { checkDraftSchema, draftEmailSchema, type ActionResult } from "@/lib/validation";
+import { limitWrites } from "@/lib/write-limits";
 
 // The Pitch Drafter's button. Any member may draft; drafting claims the company for them, so the
 // page, board and queue are refreshed to show the new holder. Gemini answers in 5 to 45 seconds;
@@ -27,6 +28,7 @@ export async function draftEmail(_prev: ActionResult<DraftView[]> | null, form: 
   let result: ActionResult<DraftView[]>;
   try {
     const member = await requireMembership(workspaceId);
+    await limitWrites(member.userId);
     result = await drafts.draftEmail(member, companyId, request);
   } catch (e) {
     return failure(e);

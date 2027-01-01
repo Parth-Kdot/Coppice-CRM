@@ -13,6 +13,7 @@ import { listActivity } from "@/lib/mcp/activity-list";
 import { DEMO_AI_MESSAGE, SCRIPTED_MODEL } from "@/lib/demo/scripted-ai";
 import { scriptedCards } from "@/lib/demo/scripts/capsule";
 import type { SentNote } from "@/lib/capsule/notes";
+import { CANT_CHANGE } from "@/lib/copilot/intent";
 import { CANT_ANSWER_MONEY, CANT_ANSWER_OTHER, scriptedCopilot } from "@/lib/demo/scripts/copilot";
 import { scriptedScorecard, scriptedWeeklyBrief } from "@/lib/demo/scripts/narrative";
 import { checkNewDrafts, draftEmail } from "@/lib/drafts";
@@ -172,6 +173,11 @@ describe("scripted AI in the demo workspace", () => {
     expect(ask("What is the meaning of all this?").view).toBe("none");
     // What to do now is a plan.
     for (const question of ["Who should I email today?", "What should I do today?", "What should I work on first?"]) expect(ask(question).view, question).toBe("plan");
+    // Who is due this week is a list of who is due, and a request to change something is refused.
+    expect(ask("Who should I follow up with this week?")).toMatchObject({ view: "companies", filter: { due: "due_this_week" } });
+    for (const question of ["Delete all declined companies", "can you archive the old ones", "Mark Voltline Motors as committed"]) {
+      expect(ask(question), question).toMatchObject({ view: "none", reply: CANT_CHANGE, filter: null });
+    }
     // Replies, and the ones still waiting on one.
     expect(ask("Who has replied?").filter?.stages).toEqual(["REPLIED", "IN_CONVERSATION"]);
     expect(ask("Who is waiting on a reply?").filter?.stages).toEqual(["CONTACTED"]);
@@ -304,10 +310,25 @@ describe("scripted AI in the demo workspace", () => {
     if (result.data.status !== "answered") throw new Error(result.data.status);
     expect(result.data.footnotes.length).toBeGreaterThan(0);
     expect(result.data.footnotes.every((f) => f.companyName === "Voltline Motors")).toBe(true);
-    expect(result.data.sentences[0].text).toContain("Voltline Motors");
+    // Every quote is from the one company asked about, so none repeats its name in front.
+    expect(result.data.sentences.every((x) => !x.text.startsWith("Voltline Motors:"))).toBe(true);
     // Code leads with the contacts themselves, from the Contact table, and the last touch.
     expect(result.data.lead).toMatch(/^Your contacts at Voltline Motors are Dana Whitfield \(University Relations Lead\) and Jonah Feld \(Powertrain Engineer\)\. .+ last reached out on LinkedIn on [A-Z][a-z]{2} \d{1,2}, with no reply yet\.$/);
     expect(result.data.sentences.some((x) => x.text.includes("Dana answers email on Mondays"))).toBe(true);
+  });
+
+  it("never says no reply yet about a sponsor that answered", async () => {
+    const result = await askArchive(owner, "Who was our contact at Mapleforge Machining?");
+    if (!result.ok || result.data.status !== "answered") throw new Error("no answer");
+    expect(result.data.lead).toContain("last reached out");
+    expect(result.data.lead).not.toContain("no reply");
+  });
+
+  it("files what a company gives, and what it needs by a date, under Promises made", () => {
+    const text = "In-kind: 10 seats of CFD and FEA software for the season, renewed each August. Raul needs final CAD by Nov 1 to fit their schedule.";
+    const note = { id: "n1", kind: "company", companyId: "c", companyName: "Mapleforge", text } as SentNote;
+    const read = scriptedCards([{ key: "c1", companyId: "c", name: "Mapleforge", notes: [note] }], new Map([[note.id, note]]));
+    expect(read.companies[0]!.bullets!.map((b) => b?.section)).toEqual(["promises", "promises"]);
   });
 
   it("answers when companies answer with timing from the outreach dates, not a list of who was met", async () => {

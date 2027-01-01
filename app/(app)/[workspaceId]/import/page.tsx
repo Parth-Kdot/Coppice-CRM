@@ -42,7 +42,7 @@ export default async function ImportPage({ params, searchParams }: PageProps<"/[
         sub={
           demo
             ? "In your own workspace you bring in the spreadsheet you already keep. Here, try it with a sample sheet."
-            : "Bring in the spreadsheet you already keep. Save it as a .csv file first (up to 2,000 rows)."
+            : "Bring in the spreadsheet you already keep. Upload a .csv, or copy the cells in Sheets or Excel and paste them (up to 2,000 rows)."
         }
       />
       <CsvImporter workspaceId={workspaceId} preview={previewImport} run={runImport} smart={smart} demo={demo} startWithSample={startWithSample} removeSamples={removeSampleCompanies} />
