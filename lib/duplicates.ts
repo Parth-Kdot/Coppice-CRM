@@ -161,7 +161,8 @@ export function containedName(a: string, b: string): boolean {
 // The same check on two name keys already worked out (lookalikePairs compares many).
 function containedKey(a: string, b: string): boolean {
   const [short, long] = a.length <= b.length ? [a, b] : [b, a];
-  if (short === long || short.replace(/ /g, "").length < 4) return false;
+  // The plain check first: nearly every pair ends here, and a preview compares millions.
+  if (short === long || !long.includes(short) || short.replace(/ /g, "").length < 4) return false;
   return ` ${long} `.includes(` ${short} `);
 }
 
