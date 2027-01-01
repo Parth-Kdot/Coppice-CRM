@@ -8,7 +8,7 @@ import { rate, type Part, type TemplateLine } from "@/lib/stats-math";
 // rated template in use that has one, never on the No template row, a split row or a retired row.
 
 // The plain sentence leads; the exact chance follows, smaller ("&gt;99% chance").
-const PHRASE = "gets more replies than your other templates";
+const PHRASE = "gets more replies than your other templates combined";
 
 const line = (key: string, replies: number, counted: number, archived = false, parts: Part[] = []): TemplateLine => ({
   key,
@@ -46,7 +46,7 @@ describe("the chance line in the templates table", () => {
     expect(alumni).toContain("&gt;99% chance");
     // Once beside the standing (wide screens) and once in Details (phones).
     expect(alumni.split(`Clearly ${PHRASE}.`)).toHaveLength(3);
-    expect(rowOf(html, "Career")[0]).toContain("Clearly gets fewer replies than your other templates.");
+    expect(rowOf(html, "Career")[0]).toContain("Clearly gets fewer replies than your other templates combined.");
     expect(rowOf(html, "Career")[0]).toContain("&lt;1% chance");
     expect(rowOf(html, "Thin")[0]).not.toContain(PHRASE);
   });

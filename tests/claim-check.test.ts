@@ -9,7 +9,7 @@ import { DAY_MS } from "@/lib/dates";
 import { boardYearOf } from "@/lib/smart-import/dates";
 import { addContact, createCompany } from "@/lib/companies";
 import { prisma, withTenant } from "@/lib/db";
-import { draftEmail, recentDrafts } from "@/lib/drafts";
+import { checkNewDrafts, draftEmail, recentDrafts } from "@/lib/drafts";
 import { addFact } from "@/lib/facts";
 import { fill, unfill } from "@/lib/placeholders";
 import { form, redirectTo } from "./helpers/form";
@@ -373,11 +373,13 @@ describe("the AI check", () => {
       expect(body).toContain("A reply followed by a move to Declined is not a good relationship.");
     });
 
-    it("draftEmail's check carries the company's history", async () => {
+    it("the new drafts' check carries the company's history", async () => {
       await history();
       const variants = [{ angle: "A", subject: "Hello {{firstName}}", body: "Hi {{firstName}}, thanks for sponsoring us last year.\n\n{{senderName}}\n{{orgName}}" }];
       fakeGemini(answer(JSON.stringify({ variants })), issues());
-      expect(await draftEmail(OWNER, companyId, { kind: "FIRST_TOUCH", contactId: null, note: null })).toMatchObject({ ok: true });
+      const drafts = await draftEmail(OWNER, companyId, { kind: "FIRST_TOUCH", contactId: null, note: null });
+      if (!drafts.ok) throw new Error(drafts.error);
+      await checkNewDrafts(OWNER, drafts.data.map((d) => d.id));
       expect(JSON.stringify(calls[1].body)).toContain("1 outreach entry, 1 reply; moved to Committed in ");
       expect(JSON.stringify(calls[0].body)).not.toContain("<history>");
     });
@@ -403,12 +405,18 @@ describe("the AI check", () => {
     });
   });
 
-  it("runs after drafting, and the result survives a reload", async () => {
+  it("runs once the drafts are on screen, survives a reload, and is never run twice", async () => {
     const variants = [{ angle: "A", subject: "Hello {{firstName}}", body: "Hi {{firstName}}, we have 900 members.\n\n{{senderName}}\n{{orgName}}" }];
     fakeGemini(answer(JSON.stringify({ variants })), issues({ email: 1, quote: "we have 900 members", problem: "No member count." }));
     const result = await draftEmail(OWNER, companyId, { kind: "FIRST_TOUCH", contactId: null, note: null });
-    const expected = { subject: "Hello there", body: "Hi there, we have 900 members.\n\nownerA\nOrg A", ai: [expect.objectContaining({ quote: "we have 900 members" })], error: null };
-    expect(result).toMatchObject({ ok: true, data: [{ check: expected }] });
+    const expected = { subject: "Hello there", body: "Hi there,\n\nI'm writing to Globex on behalf of Org A.\n\nwe have 900 members.\n\nownerA\nOrg A", ai: [expect.objectContaining({ quote: "we have 900 members" })], error: null };
+    if (!result.ok) throw new Error(result.error);
+    expect(result.data).toMatchObject([{ check: null }]);
+    const { id } = result.data[0];
+    expect(await checkNewDrafts(OFFICER, [id])).toEqual({});
+    expect(await checkNewDrafts(OWNER, [id])).toMatchObject({ [id]: expected });
+    expect(await checkNewDrafts(OWNER, [id])).toMatchObject({ [id]: expected });
+    expect(calls).toHaveLength(2);
     expect(calls[1].url).toContain("gemini-3.5-flash-lite");
     expect(await recentDrafts(OWNER, companyId)).toMatchObject([{ check: expected }]);
   });

@@ -7,7 +7,7 @@ import { composeLinks, LINK_MAX } from "@/lib/compose-links";
 import { addContact, createCompany, removeContact, updateContact } from "@/lib/companies";
 import { addDays } from "@/lib/dates";
 import { prisma, withTenant } from "@/lib/db";
-import { draftEmail, recentDrafts } from "@/lib/drafts";
+import { checkNewDrafts, draftEmail, recentDrafts } from "@/lib/drafts";
 import { addFact } from "@/lib/facts";
 import { form, redirectTo } from "./helpers/form";
 import { answer, apiError, calls, fakeGemini, reply } from "./helpers/gemini";
@@ -27,8 +27,9 @@ const variant = (n: number, extra: Partial<{ angle: string; subject: string; bod
   body: `Hi {{firstName}},\n\nOur hackathon draws 600 students.\n\n{{senderName}}\n{{orgName}}`,
   ...extra,
 });
-// One Draft click makes two AI calls: the drafts, then the Claim Checker (here finding nothing).
-const drafted = (...variants: unknown[]) => [answer(JSON.stringify({ variants })), answer(JSON.stringify({ issues: [] }))];
+// A Draft click makes one AI call. The Claim Checker is a second one, asked for once the drafts show
+// (checkNewDrafts).
+const drafted = (...variants: unknown[]) => [answer(JSON.stringify({ variants }))];
 
 let companyId: string;
 let contactId: string;
@@ -100,10 +101,11 @@ describe("draftEmail", () => {
         kind: "FIRST_TOUCH",
         angle: `Angle ${n}`,
         subject: `Subject ${n} for Org A`,
-        body: "Hi Hank,\n\nOur hackathon draws 600 students.\n\nofficerA\nOrg A",
+        body: "Hi Hank,\n\nI'm writing to Globex on behalf of Org A.\n\nOur hackathon draws 600 students.\n\nofficerA\nOrg A",
         to: "hank@globex.com",
         createdAt: expect.any(Date),
-        check: { subject: `Subject ${n} for Org A`, body: "Hi Hank,\n\nOur hackathon draws 600 students.\n\nofficerA\nOrg A", ai: [], error: null },
+        // Their fact check comes after they are on screen.
+        check: null,
       })),
     });
     expect(await claimOf(companyId)).toEqual({ claimedById: "officerA" });
@@ -531,7 +533,6 @@ describe("draftEmail: what the log says", () => {
   });
 
   it("three officers drafting different companies at once with one call left: one drafts, the others keep no claim", async () => {
-    // Two calls per click (draft, then check), so a limit with room for one draft call only.
     await prisma.workspace.update({ where: { id: "a" }, data: { aiMonthlyLimit: 1 } });
     await prisma.membership.create({ data: { id: "m-ownerB-a", workspaceId: "a", userId: "ownerB", role: "member", createdAt: new Date() } });
     const people: Membership[] = [OWNER, OFFICER, { userId: "ownerB", workspaceId: "a", role: "member" }];
@@ -542,10 +543,11 @@ describe("draftEmail: what the log says", () => {
     expect(results.filter((r) => r.ok)).toHaveLength(1);
     expect((await runs()).filter((r) => r.feature === "DRAFT")).toHaveLength(1);
     for (const [i, id] of ids.entries()) expect(await claimOf(id)).toEqual({ claimedById: i === won ? people[i].userId : null });
-    // The winner's drafts are saved; its claim check found the limit reached and said so.
+    // The winner's drafts are saved; their claim check finds the limit reached and says so.
     const saved = results[won];
     if (!saved.ok) throw new Error(saved.error);
-    expect(saved.data[0].check?.error).toMatch(/has used its 1 AI credits/);
+    const checks = await checkNewDrafts(people[won], saved.data.map((d) => d.id));
+    expect(checks[saved.data[0].id]?.error).toMatch(/^AI credits are used up for now \(1 of 1/);
   });
 });
 
@@ -564,8 +566,10 @@ describe("draftEmail: the claim check right after drafting is quick", () => {
     const result = await draft();
     if (!result.ok) throw new Error(result.error);
     expect(result.data).toHaveLength(2);
-    for (const d of result.data) expect(d.check).toMatchObject({ ai: [], error: message });
-    // The draft call, then one claim-check call: no fallback model after a Draft click.
+    expect(result.data.map((d) => d.check)).toEqual([null, null]);
+    const checks = await checkNewDrafts(OWNER, result.data.map((d) => d.id));
+    for (const d of result.data) expect(checks[d.id]).toMatchObject({ ai: [], error: message });
+    // The draft call, then one claim-check call: no fallback model for it.
     expect(calls.map((c) => c.url.match(/models\/([^:]+)/)?.[1])).toEqual(["gemini-3.6-flash", "gemini-3.5-flash-lite"]);
     expect(await draftCount()).toBe(2);
   });

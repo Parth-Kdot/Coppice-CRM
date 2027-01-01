@@ -423,6 +423,11 @@ describe("ranking what the question's words found", () => {
     expect(ranked.map((r) => r.id)).toEqual(["b", "a", "d", "e"]);
   });
 
+  it("puts the note with the rarer word first when two hold as many", () => {
+    const ranked = rankCandidates([c("a", "Ivy prefers visits", 9), c("b", "Omar prefers email", 8), c("c", "Answers fastest on LinkedIn", 1)], ["prefers", "linkedin"]);
+    expect(ranked.map((r) => r.id)).toEqual(["c", "a", "b"]);
+  });
+
   it("breaks a full tie on the id, so the order never changes", () => {
     expect(rankCandidates([c("z", "fair", 1), c("m", "fair", 1)], ["fair"]).map((r) => r.id)).toEqual(["m", "z"]);
   });

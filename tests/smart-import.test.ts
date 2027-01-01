@@ -1358,7 +1358,7 @@ describe("the AI budget and a chunked reading", () => {
     expect((await chunk(started.sessionId, 0, "ownerA", "a", LONG)).ok).toBe(true);
     await fill(10);
     const refused = await chunk(started.sessionId, 1, "ownerA", "a", LONG);
-    expect(refused).toMatchObject({ ok: false, rateLimited: false, error: expect.stringContaining("has used its 10 AI credits") });
+    expect(refused).toMatchObject({ ok: false, rateLimited: false, error: expect.stringContaining("AI credits are used up for now (12 of 10 in the last 30 days)") });
     expect((refused as { retryable?: true }).retryable).toBeUndefined();
   });
 });

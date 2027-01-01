@@ -244,7 +244,7 @@ describe("proposeVariants", () => {
     expect(await proposeVariants(OWNER, base)).toEqual({ ok: false, error: "AI is turned off for this workspace. An owner can turn it on in Settings." });
     await prisma.workspace.update({ where: { id: "a" }, data: { aiEnabled: true, aiMonthlyLimit: 1 } });
     expect((await proposeVariants(OWNER, base)).ok).toBe(true);
-    expect(await proposeVariants(OWNER, base)).toMatchObject({ ok: false, error: expect.stringContaining("has used its 1 AI credits") });
+    expect(await proposeVariants(OWNER, base)).toMatchObject({ ok: false, error: expect.stringContaining("AI credits are used up for now (1 of 1 in the last 30 days)") });
     expect(calls).toHaveLength(1);
   });
 

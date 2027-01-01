@@ -61,10 +61,10 @@ describe("the list", () => {
     expect(draw([item()])).toContain("Previous version, replaced 12 min ago by Sam");
   });
 
-  it("reads just now, you, an assistant and your assistant", () => {
+  it("reads just now, you, an agent and your agent", () => {
     expect(draw([item({ ageMs: 20_000, mine: true })])).toContain("Previous version, replaced just now by you");
-    expect(draw([item({ byAssistant: true })])).toContain("replaced 12 min ago by Sam&#x27;s assistant");
-    expect(draw([item({ byAssistant: true, mine: true })])).toContain("replaced 12 min ago by your assistant");
+    expect(draw([item({ byAssistant: true })])).toContain("replaced 12 min ago by Sam&#x27;s agent");
+    expect(draw([item({ byAssistant: true, mine: true })])).toContain("replaced 12 min ago by your agent");
   });
 
   it("puts the exact time in the line's tooltip", () => {
