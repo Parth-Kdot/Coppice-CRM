@@ -1,4 +1,5 @@
 import { AuthzError, requireMembership } from "@/lib/authz";
+import { sameOrigin } from "@/lib/same-origin";
 import { workspaceIdSchema } from "@/lib/validation";
 import { ensureWeeklyBrief, readWeeklyBrief } from "@/lib/weekly-brief";
 
@@ -11,25 +12,6 @@ export const dynamic = "force-dynamic";
 const NO_STORE = { "Cache-Control": "no-store" };
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: NO_STORE });
 const refuse = (status: number) => new Response(null, { status, headers: NO_STORE });
-
-// A request from another site is refused before anything is read: the browser's Sec-Fetch-Site
-// (when it sends one) must say same-origin, and the Origin must be this site's own: the request's
-// own origin, or the host the request was sent to (behind Vercel's proxy the two can differ).
-function sameOrigin(request: Request): boolean {
-  const site = request.headers.get("sec-fetch-site");
-  if (site !== null && site !== "same-origin") return false;
-  const origin = request.headers.get("origin");
-  if (origin === null) return false;
-  if (origin === new URL(request.url).origin) return true;
-  let host: string;
-  try {
-    host = new URL(origin).host;
-  } catch {
-    return false;
-  }
-  const sentTo = request.headers.get("x-forwarded-host") ?? request.headers.get("host");
-  return sentTo !== null && host === sentTo;
-}
 
 export async function POST(request: Request, ctx: RouteContext<"/api/workspaces/[workspaceId]/weekly-brief">) {
   if (!sameOrigin(request)) return refuse(403);
