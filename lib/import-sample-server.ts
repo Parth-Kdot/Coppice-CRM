@@ -30,7 +30,7 @@ export async function onlySamples(tenant: Tenant): Promise<boolean> {
 }
 
 // Imports the sample sheet through the normal import, with three of its companies under way
-// (SAMPLE_UNDER_WAY): their stage and dates go in with the import, and each is then claimed for the
+// (SAMPLE_UNDER_WAY): their stage and dates go in with the import, and they are then claimed for the
 // importer the same way the Claim button does it.
 export async function importSamples(tenant: Tenant, mapping: ImportMapping, skip: number[], seen: string[]): Promise<ActionResult<ImportResult>> {
   const today = await dbToday(tenant.workspaceId);

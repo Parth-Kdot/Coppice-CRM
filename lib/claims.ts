@@ -241,7 +241,7 @@ export async function newTodayIn(workspaceId: string, timeZone: string): Promise
   return there === (await datesOf(workspaceId)).dayString(now) ? null : there;
 }
 
-// Claims several companies at once, for a demo copy being made (lib/demo/create.ts): the same rule as
+// Claims several companies at once, for a demo copy or the sample sheet just imported: the same rule as
 // claimCompany below, as one UPDATE. A company it can't have is left as it is. Returns how many were claimed.
 export function claimCompanies(actor: Tenant, companyIds: string[]): Promise<number> {
   return withTenant(
