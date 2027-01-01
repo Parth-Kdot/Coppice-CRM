@@ -23,6 +23,8 @@ import { DEMO_FACTS, DEMO_PEOPLE, DEMO_SPONSORS, DEMO_TEMPLATES, type DemoPerson
 // deleted the next time someone starts the demo, and once a day by the cron (lib/cleanup.ts).
 
 export const DEMO_SLUG_PREFIX = "try-demo-";
+// How a copy's people's ids start. Better Auth's own ids have no hyphen.
+export const DEMO_USER_PREFIX = "demo-";
 export const DEMO_TTL_MS = 45 * 60 * 1000;
 // The brakes on making copies live in ./limits.ts.
 export { DEMO_LIMITS };
@@ -338,10 +340,10 @@ export async function createDemoWorkspace(): Promise<{ userId: string; workspace
   if (live >= DEMO_LIMITS.sitewideLive || lastMinute >= DEMO_LIMITS.sitewidePerMinute) return null;
 
   const tag = id().toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 10);
-  const visitor = { id: `demo-${id()}`, name: "Taylor Brooks", email: `visitor-${tag}${DEMO_EMAIL_DOMAIN}` };
+  const visitor = { id: `${DEMO_USER_PREFIX}${id()}`, name: "Taylor Brooks", email: `visitor-${tag}${DEMO_EMAIL_DOMAIN}` };
   const teammates = [
-    { id: `demo-${id()}`, name: "Riley Chen", email: `riley-${tag}${DEMO_EMAIL_DOMAIN}` },
-    { id: `demo-${id()}`, name: "Jordan Alvarez", email: `jordan-${tag}${DEMO_EMAIL_DOMAIN}` },
+    { id: `${DEMO_USER_PREFIX}${id()}`, name: "Riley Chen", email: `riley-${tag}${DEMO_EMAIL_DOMAIN}` },
+    { id: `${DEMO_USER_PREFIX}${id()}`, name: "Jordan Alvarez", email: `jordan-${tag}${DEMO_EMAIL_DOMAIN}` },
   ];
   const workspaceId = `demo-${id()}`;
   // The calendar day in the copy's own time zone (the default one), not the UTC day,

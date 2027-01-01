@@ -9,6 +9,7 @@ import type { ActivityAction } from "@/lib/mcp/activity";
 import { MCP_LIMITS, returnMcpCall, takeMcpCall, type McpCallKind } from "@/lib/mcp/rate-limit";
 import type { Via } from "@/generated/prisma/enums";
 import type { ActionResult } from "@/lib/validation";
+import { dayRefusal } from "@/lib/write-limits";
 
 // What every MCP tool file under lib/mcp/tools/ builds on (lib/mcp/server.ts registers the tools,
 // one group at a time). Every tool that touches a workspace goes through openWorkspace first: the
@@ -126,7 +127,11 @@ export const READ_ONLY = "This connection can only read. To make changes as you,
 
 export async function limited(principal: McpPrincipal, kind: McpCallKind): Promise<ToolResult | null> {
   const result = await takeMcpCall(principal.userId, kind);
-  if (result.ok) return null;
+  if (result.ok) {
+    // Changes also count toward what one person may save in a day, in the app and through agents together.
+    const refusal = kind === "action" ? await dayRefusal(principal.userId) : null;
+    return refusal ? fail(refusal) : null;
+  }
   const what = kind === "read" ? "reads" : "changes";
   return fail(`Rate limit reached: ${MCP_LIMITS[kind]} ${what} a minute per person. Try again in ${result.retryAfterSeconds} seconds.`);
 }

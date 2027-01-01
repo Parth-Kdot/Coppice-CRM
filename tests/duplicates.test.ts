@@ -199,3 +199,15 @@ describe("lookalikePairs (Smart import's look-alikes)", () => {
     expect(performance.now() - started).toBeLessThan(1000);
   });
 });
+
+test("many long names that share their words are still compared quickly", () => {
+  // 20 groups of 200 names, every name with the same 30 words as its group and one of its own.
+  const items = Array.from({ length: 4000 }, (_, i) => {
+    const shared = Array.from({ length: 30 }, (_, w) => `g${i % 20}w${w}`).join(" ");
+    const name = `u${String(i).padStart(4, "0")} ${shared}`;
+    return { key: `r${i}`, name, isRow: true, nameKey: name, domainKey: null };
+  });
+  const started = performance.now();
+  expect(lookalikePairs(items, [], 20)).toEqual([]);
+  expect(performance.now() - started).toBeLessThan(1500);
+});

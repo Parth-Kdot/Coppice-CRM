@@ -9,7 +9,7 @@ import { readCsvFile, readFile } from "@/lib/csv-file";
 import { SAMPLE_CSV, sampleFlagSchema } from "@/lib/import-sample";
 import { archiveSamples, importSamples } from "@/lib/import-sample-server";
 import { previewImportSchema, runImportSchema, workspaceIdSchema, type ActionResult } from "@/lib/validation";
-import { limitWrites } from "@/lib/write-limits";
+import { importSaves, limitDay, limitWrites } from "@/lib/write-limits";
 
 // Both steps send the file itself; the server parses and checks it again every time (lib/csv.ts).
 // Any member may import.
@@ -53,6 +53,7 @@ export async function runImport(_prev: ActionResult<csv.ImportResult> | null, fo
     if (!sample) await refuseInDemo(workspaceId);
     const text = sample ? ({ ok: true, data: SAMPLE_CSV } as const) : await readFile(form);
     if (!text.ok) return text;
+    await limitDay(userId, importSaves(text.data));
     const result = sample ? await importSamples({ userId, workspaceId }, mapping, skip, seen) : await csv.runImport({ userId, workspaceId }, text.data, mapping, skip, seen);
     if (result.ok) {
       revalidatePath(`/${workspaceId}`);
