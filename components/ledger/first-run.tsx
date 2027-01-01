@@ -20,14 +20,15 @@ type StepAction = { href: string; label: string; tour: string; primary?: boolean
 type Step = { n: number; title: string; body: string; actions: StepAction[]; done: boolean };
 export type FirstRunAi = "on" | "off" | "unavailable";
 
-export function FirstRun({ workspaceId, owner, invited, toured = false, ai }: { workspaceId: string; owner: boolean; invited: boolean; toured?: boolean; ai: FirstRunAi }) {
+export function FirstRun({ workspaceId, owner, invited, toured = false, hadSamples = false, ai }: { workspaceId: string; owner: boolean; invited: boolean; toured?: boolean; hadSamples?: boolean; ai: FirstRunAi }) {
   const base = `/${workspaceId}`;
   const tour = toured ? null : (
     <p className="lg-firstrun-tour">
       New here? <Link href={`${base}?tour=basics`}>Take the 2-minute tour.</Link>
     </p>
   );
-  const sample = (
+  // Samples that were tried and removed are not offered again.
+  const sample = hadSamples ? null : (
     <p className="lg-firstrun-sample">
       No sheet to hand?{" "}
       <Link href={`${base}/import?sample=1`} className="lg-link" data-tour="firstrun-sample">

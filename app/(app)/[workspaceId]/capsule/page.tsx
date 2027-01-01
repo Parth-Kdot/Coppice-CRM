@@ -12,6 +12,7 @@ import { RECAP_MIN_ENTRIES, recapPages, recapReady, replyPct } from "@/component
 import { CapsuleStamp } from "@/components/ledger/capsule/stamp";
 import { YearMenu } from "@/components/ledger/capsule/year-menu";
 import { plural } from "@/components/ledger/capsule/format";
+import { Freshness } from "@/components/ledger/freshness";
 import { PageHead } from "@/components/ledger/shared";
 import { CapsuleEmptyState } from "@/components/ledger/empty-state";
 import { isConfigured } from "@/lib/ai/client";
@@ -22,6 +23,7 @@ import { currentBoardYear, listMembers, listYears, loadCalendar, loadPlaybook, l
 import { yearLabel } from "@/lib/smart-import/dates";
 import { yearAllowed } from "@/lib/capsule/year";
 import { dbNow, dbToday } from "@/lib/claims";
+import { renderedAt } from "@/lib/rendered-at";
 import { capsulePageSchema } from "@/lib/validation";
 import { workspaceRow } from "@/lib/workspace-row";
 import "@/components/ledger/pages.css";
@@ -68,6 +70,7 @@ export default async function CapsulePage({ params, searchParams }: PageProps<"/
 
   return (
     <div className="lg-page-capsule">
+      <Freshness at={renderedAt()} />
       <PageHead title="Time Capsule" sub="Look back on this year and prepare the handoff for next year's board." />
 
       {recap.empty ? (

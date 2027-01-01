@@ -187,7 +187,7 @@ describe("compactIntent", () => {
   });
 });
 
-// The worst case below measures 2,328 estimated tokens (system and prompt 1,794, schema 534), so the budget is 2,350.
+// The worst case below measures just under 2,350 estimated tokens, so the budget is 2,350.
 const REQUEST_TOKEN_BUDGET = 2350;
 
 describe("size: under about 2,350 tokens a request (system, prompt and schema) however long the conversation", () => {

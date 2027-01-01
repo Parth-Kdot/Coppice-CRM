@@ -1,5 +1,7 @@
 import type { Membership } from "@/lib/authz";
-import { workspaceStats } from "@/lib/stats";
+import type { Stage } from "@/generated/prisma/enums";
+import { STAGE_LABELS, STAGES } from "@/lib/stages";
+import { pipelineCounts, workspaceStats } from "@/lib/stats";
 import { formatCount, formatPct, MIN_SENDS, type Scorecard } from "@/lib/stats-math";
 
 // The "stats" view: a few plain sentences from the template stats the stats page shows, with no new
@@ -36,3 +38,15 @@ export function summarizeStats(card: Scorecard, workspaceId: string): StatsSumma
 export async function statsSummary(member: Membership): Promise<StatsSummary> {
   return summarizeStats(await workspaceStats(member), member.workspaceId);
 }
+
+// The "stages" view: how many companies are at each stage, from the counts at the top of the Stats page.
+export function summarizeStages(counts: Record<Stage, number>, workspaceId: string): StatsSummary & { headline: string } {
+  const total = STAGES.reduce((n, s) => n + counts[s], 0);
+  return {
+    headline: total === 0 ? "There are no companies on the board yet." : `${formatCount(total)} ${total === 1 ? "company is" : "companies are"} on the board, ${formatCount(counts.COMMITTED)} committed.`,
+    lines: STAGES.map((s) => `${STAGE_LABELS[s]}: ${formatCount(counts[s])}`),
+    href: `/${workspaceId}/stats`,
+  };
+}
+
+export const stagesSummary = async (member: Membership) => summarizeStages(await pipelineCounts(member), member.workspaceId);

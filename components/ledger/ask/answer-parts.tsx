@@ -86,7 +86,7 @@ export function SuggestedQuestions({ questions, onAsk, busy }: { questions: stri
   );
 }
 
-// Template stats, as a few sentences from the stats page's own numbers.
+// Template stats as a few sentences, or the companies at each stage, from the stats page's own numbers.
 export function StatsLines({ stats }: { stats: NonNullable<CopilotAnswer["stats"]> }) {
   return (
     <div className="lg-askstats">

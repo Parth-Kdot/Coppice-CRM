@@ -114,6 +114,18 @@ export const notHeldByOthers = (userId: string, now: Date): Prisma.CompanyWhereI
   OR: [{ claimedById: null }, { claimExpiresAt: { lte: now } }, { claimedById: userId }],
 });
 
+// A short text that changes when a company is added, edited, claimed, released, logged to or moved, for
+// an open board or queue to ask "anything changed?" without being drawn again
+// (components/ledger/freshness.tsx). Claims given back by a member who is leaving don't touch updatedAt,
+// so the claims are counted too. A page reads it no later than its rows: a change in between then shows
+// as a difference.
+const stampOf = (workspaceId: string) => Prisma.sql`(
+  SELECT concat_ws('.', count(*), count("claimedById"), extract(epoch FROM max("updatedAt"))) FROM "Company" WHERE "workspaceId" = ${workspaceId})`;
+export async function boardStamp(tx: Tx, workspaceId: string): Promise<string> {
+  const [row] = await tx.$queryRaw<{ stamp: string }[]>`SELECT ${stampOf(workspaceId)} AS stamp`;
+  return row.stamp;
+}
+
 // ----- The home screen's lists and counts, each read in one query -----
 // They follow the same rules as the filters above: nobody holds a company when it was never claimed or
 // its claim ran out by `now`, and someone holds it while their claim ends after `now`.
@@ -133,6 +145,8 @@ export type QueueListRow = {
   // Open companies of the workspace with a follow-up still to come, and the soonest. The same on every row.
   comingCount: number;
   comingFirst: Date | null;
+  // boardStamp above, from the same moment. The same on every row.
+  stamp: string;
 };
 
 // Every open company goes into at most one list (lib/queue.ts says what each is for), and the first
@@ -174,7 +188,7 @@ export function queueLists(tx: Tx, { userId, workspaceId }: Tenant, now: Date, t
              min("nextFollowUpAt") FILTER (WHERE "nextFollowUpAt" > ${now}::timestamptz) OVER () AS "comingFirst"
       FROM listed l
     )
-    SELECT r.grp, r.n, r.id, r.name, r.stage, r."nextFollowUpAt", r."claimedById", r."claimExpiresAt", r."comingCount", r."comingFirst",
+    SELECT r.grp, r.n, r.id, r.name, r.stage, r."nextFollowUpAt", r."claimedById", r."claimExpiresAt", r."comingCount", r."comingFirst", ${stampOf(workspaceId)} AS stamp,
            u.name AS "holderName",
            CASE WHEN r.grp IN ('yours', 'grabs') THEN (
              SELECT o.note FROM "Outreach" o

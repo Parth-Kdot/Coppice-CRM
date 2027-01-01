@@ -81,6 +81,8 @@ export type TourProps = {
   claimWindowDays: number;
   // Every company here came from the sample sheet.
   samplesOnly?: boolean;
+  // The samples were tried here and removed, so the welcome doesn't offer them again.
+  hadSamples?: boolean;
   progress: TourProgress;
   // The basics were due at the first full page load: open them (or the pill) by themselves.
   autoStart: boolean;
@@ -1120,11 +1122,11 @@ export function Tour(props: TourProps) {
         <p id={bodyId} className="lg-tour-body">
           {demoLifetime
             ? `${workspaceName} is a made-up club and you're signed in as its owner, Taylor. Click anything. This copy is deleted after ${demoLifetime}.`
-            : empty
+            : empty && !props.hadSamples
               ? `${step.body} Your workspace has no companies yet, so the tour can load ${SAMPLE_COUNT} made-up sample companies and show you on real rows. They're marked as samples and come off again in one step.`
               : step.body}
         </p>
-        {empty && !demoLifetime ? (
+        {empty && !demoLifetime && !props.hadSamples ? (
           <>
             <div className="lg-tour-actions lg-tour-welcome-samples">
               <button

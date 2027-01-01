@@ -1073,7 +1073,7 @@ export const setFollowUpSchema = companyRefSchema.extend({ followUpOn: z.literal
 export const COPILOT_QUESTION_MAX = 500;
 // The four starter chips (lib/copilot/starters.ts). Each is a fixed intent and makes no AI call.
 export const COPILOT_STARTERS = ["overdue", "plan", "claims", "replied", "fresh", "week", "templates", "how-claims-work"] as const;
-export const COPILOT_VIEWS = ["companies", "company", "plan", "stats", "guide", "none"] as const;
+export const COPILOT_VIEWS = ["companies", "company", "plan", "stats", "stages", "guide", "none"] as const;
 export const COPILOT_ACTION_TYPES = ["CLAIM", "RELEASE", "LOG", "MOVE_STAGE", "SET_FOLLOW_UP"] as const;
 export const COPILOT_DUE = ["overdue", "due_this_week", "no_date", "any"] as const;
 // "ending" is any live claim that ends within the next week, whoever holds it.

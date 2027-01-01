@@ -97,7 +97,7 @@ export default async function BoardPage({ params, searchParams }: PageProps<"/[w
 
   return (
     <>
-      <Freshness at={renderedAt()} />
+      <Freshness at={renderedAt()} watch={{ workspaceId, stamp: board.stamp }} />
       <BoardView
         workspaceId={workspaceId}
         isOwner={role === "owner"}

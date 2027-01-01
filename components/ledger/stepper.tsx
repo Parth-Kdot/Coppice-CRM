@@ -27,6 +27,12 @@ export function Stepper({
   onValue?: (value: string) => void;
 }) {
   const [value, setValue] = useState(String(defaultValue));
+  // A new value from the server (another owner saved one) shows here too, unless this one is half changed.
+  const [seen, setSeen] = useState(defaultValue);
+  if (defaultValue !== seen) {
+    setSeen(defaultValue);
+    if (value === String(seen)) setValue(String(defaultValue));
+  }
   const parsed = Number(value);
   const current = value.trim() !== "" && Number.isFinite(parsed) ? parsed : defaultValue;
   const change = (next: string) => {

@@ -1,4 +1,5 @@
-import type { ExistingMatch, RowDetail } from "@/lib/csv";
+import type { Stage } from "@/generated/prisma/enums";
+import type { ExistingMatch, ImportPreview, RowDetail } from "@/lib/csv";
 import { formatCount } from "@/lib/format";
 import { IMPORT_FIELDS, type ImportField } from "@/lib/limits";
 import type { ImportMapping } from "@/lib/validation";
@@ -330,4 +331,31 @@ export function generations() {
         }
       },
   };
+}
+
+// A do-not-contact row skipped as a duplicate declines the rows kept from its group, unless one is
+// Committed. The import (lib/csv.ts carryDoNotContact) and the count below share the rule.
+export const declinesTheKept = (skippedWarnings: { stage?: Stage }[]) => skippedWarnings.some((r) => r.stage === "DECLINED");
+export const carriedStage = (stage: Stage | undefined, declined: boolean) => (declined && stage !== "COMMITTED" ? "DECLINED" : stage);
+
+// The rows that come in with a stage once the skipped ones are left out, by stage: what the page asks
+// the person to confirm, and what the import then writes.
+export function stagesComingIn(
+  view: Pick<ImportPreview, "names" | "rowStages" | "doNotContact" | "groups" | "contained" | "labels">,
+  skips: ReadonlySet<number>,
+): Partial<Record<Stage, number[]>> {
+  const stageOf = new Map(view.rowStages.map((r) => [r.row, r.stage]));
+  const warned = new Set(view.doNotContact.map((d) => d.row));
+  const declined = new Set(
+    mergeGroups(previewSources(view)).flatMap((g) => {
+      const rows = g.rows.map((r) => r.row);
+      return declinesTheKept(rows.filter((row) => skips.has(row) && warned.has(row)).map((row) => ({ stage: stageOf.get(row) }))) ? rows : [];
+    }),
+  );
+  const byStage: Partial<Record<Stage, number[]>> = {};
+  for (const { row } of view.names) {
+    const stage = skips.has(row) ? undefined : carriedStage(stageOf.get(row), declined.has(row));
+    if (stage) (byStage[stage] ??= []).push(row);
+  }
+  return byStage;
 }

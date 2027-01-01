@@ -5,7 +5,7 @@ import type { ContactFields, CompanyFields } from "@/lib/companies";
 import { advisoryXactLock, withTenant, type Tenant } from "@/lib/db";
 import { blankRow, findHeaderRow } from "@/lib/csv-header";
 import { findContained, loadSavedNames, type NameLookalike } from "@/lib/csv-contained";
-import { mergeGroups, previewSources } from "@/lib/import-review";
+import { carriedStage, declinesTheKept, mergeGroups, previewSources } from "@/lib/import-review";
 import { sheetRows } from "@/lib/csv-rows";
 import { findDoNotContact, LOOSE_STATUS_HEADER, STATUS_HEADER, STATUS_VALUES_MAX, statusKey, statusValues, type StatusValue } from "@/lib/import-stage";
 import { COMPANY_LIMITS, type ImportField } from "@/lib/limits";
@@ -630,6 +630,9 @@ export type ImportPreview = {
   stageCounts: Partial<Record<Stage, number>>;
   // Rows whose own status cell says Committed or Declined: Smart import doesn't hold those back.
   settled: number[];
+  // The importable rows with a stage and what it is, to count the ones still coming in once some are
+  // skipped (lib/import-review.ts stagesComingIn). stageCounts counts all of them.
+  rowStages: { row: number; stage: Stage }[];
   // The columns nothing reads: not imported (also returned by the MCP preview).
   notImported: string[];
 };
@@ -703,6 +706,7 @@ export async function previewImport(
         return counts;
       }, {}),
       settled: valid.filter((r) => r.stage === "COMMITTED" || r.stage === "DECLINED").map((r) => r.row),
+      rowStages: valid.flatMap((r) => (r.stage ? [{ row: r.row, stage: r.stage }] : [])),
       notImported: unusedColumns(table.data.headers, chosen),
     },
   };
@@ -759,7 +763,7 @@ function carryDoNotContact(rows: CheckedRow[], groups: { rows: { row: number }[]
     const left = g.rows.flatMap(({ row }) => (skipped.has(row) && byRow.get(row)?.doNotContact ? [byRow.get(row) as CheckedRow] : []));
     if (left.length === 0) continue;
     const lines = left.map((r) => `Row ${r.row} of the sheet, skipped as a duplicate, says: ${r.doNotContact}`);
-    for (const { row } of g.rows) if (!skipped.has(row)) carried.set(row, { lines, decline: left.some((r) => r.stage === "DECLINED") });
+    for (const { row } of g.rows) if (!skipped.has(row)) carried.set(row, { lines, decline: declinesTheKept(left) });
   }
   return rows.flatMap((r) => {
     if (skipped.has(r.row)) return [];
@@ -767,7 +771,7 @@ function carryDoNotContact(rows: CheckedRow[], groups: { rows: { row: number }[]
     if (!extra) return [r];
     const added = extra.lines.join("\n");
     const notes = [(r.company.notes ?? "").slice(0, Math.max(0, COMPANY_LIMITS.notes - added.length - 1)), added].filter(Boolean).join("\n").slice(0, COMPANY_LIMITS.notes);
-    const stage = extra.decline && r.stage !== "COMMITTED" ? "DECLINED" : r.stage;
+    const stage = carriedStage(r.stage, extra.decline);
     return [{ ...r, company: { ...r.company, notes }, ...(stage && { stage }) }];
   });
 }

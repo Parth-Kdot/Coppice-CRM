@@ -6,7 +6,7 @@ import { companyHeadline, listHeadline, planHeadline } from "@/lib/copilot/headl
 import { CODE_REPLIES, DEFAULT_FILTER, type StoredIntent } from "@/lib/copilot/intent";
 import { buildPlan } from "@/lib/copilot/plan";
 import { lookupCompany, runFilter, type CopilotRow } from "@/lib/copilot/query";
-import { statsSummary, type StatsSummary } from "@/lib/copilot/stats-summary";
+import { stagesSummary, statsSummary, type StatsSummary } from "@/lib/copilot/stats-summary";
 import type { CopilotFilter } from "@/lib/validation";
 
 // Turning a checked intent into everything the person sees. All of it is read from the workspace by
@@ -52,9 +52,9 @@ export type BuiltView = {
 
 const MANY_REPLY = "Several companies match that name.";
 
-// What a "none" answer offers instead: three questions the outreach log does answer, worded the way
+// What a "none" answer offers instead: questions the outreach log does answer, worded the way
 // the demo's script and the model both read well.
-export const SUGGESTED_QUESTIONS = ["Who should I email today?", "Who is still waiting on a reply?", "Which template gets the most replies?"] as const;
+export const SUGGESTED_QUESTIONS = ["Who should I email today?", "Who is still waiting on a reply?", "Which template gets the most replies?", "How many companies are at each stage?"] as const;
 const NOT_FOUND_REPLY = "We couldn't find a company with that name here.";
 
 export async function buildView(member: Membership, input: StoredIntent, notes: string[], now: Date): Promise<BuiltView> {
@@ -86,6 +86,7 @@ export async function buildView(member: Membership, input: StoredIntent, notes: 
   let total = 0;
   let rows: CopilotRow[] = [];
   let stats: StatsSummary | null = null;
+  let stagesLine = "";
   let guide: ViewParts["guide"] = [];
 
   if (intent.view === "companies") {
@@ -101,6 +102,10 @@ export async function buildView(member: Membership, input: StoredIntent, notes: 
     summary = plan.summary;
   } else if (intent.view === "stats") {
     stats = await statsSummary(member);
+  } else if (intent.view === "stages") {
+    const { headline, ...summary } = await stagesSummary(member);
+    stats = summary;
+    stagesLine = headline;
   } else if (intent.view === "guide") {
     guide = guideSections(intent.guideTopics).map(({ id, title, body }) => ({ id, title, body }));
   }
@@ -117,6 +122,8 @@ export async function buildView(member: Membership, input: StoredIntent, notes: 
       reply = companyHeadline(company, now);
     } else if (intent.view === "plan") {
       reply = planHeadline(rows);
+    } else if (intent.view === "stages") {
+      reply = stagesLine;
     }
   }
 

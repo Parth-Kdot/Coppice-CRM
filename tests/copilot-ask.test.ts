@@ -1,4 +1,5 @@
 import { afterAll, afterEach, beforeEach, describe, expect, it, test, vi } from "vitest";
+import { pipelineCounts } from "@/lib/stats";
 import { dbNow } from "@/lib/claims";
 import { addDays } from "@/lib/dates";
 import { prisma, withTenant } from "@/lib/db";
@@ -264,6 +265,18 @@ describe("the model's answer is checked by code", () => {
     expect(ok(await askCopilot(OFFICER, { threadId: null, question: "who is overdue?" })).reply).toBe("7 companies match; 5 are free to claim.");
     expect(ok(await askCopilot(OFFICER, { threadId: null, question: "plan some time" })).reply).toBe(PLAN_LINE);
     expect(ok(await askCopilot(OFFICER, { threadId: null, question: "how are templates doing?" })).reply).toBe(CODE_REPLIES.stats);
+  });
+
+  it("counts companies by stage from the same numbers as Stats, even when the model says it can't", async () => {
+    fakeGemini(groqAnswer(intent({ view: "stages" })), groqAnswer(intent({ view: "none", reply: "I can't provide those counts." })));
+    const counts = await pipelineCounts(OFFICER);
+    const total = Object.values(counts).reduce((sum, n) => sum + n, 0);
+    for (const question of ["how is the pipeline spread out?", "How many companies are committed and how many declined?"]) {
+      const result = ok(await askCopilot(OFFICER, { threadId: null, question }));
+      expect(result).toMatchObject({ view: "stages", rows: [], stats: { href: "/a/stats" } });
+      expect(result.reply).toBe(`${total} companies are on the board, ${counts.COMMITTED} committed.`);
+      expect(result.stats?.lines).toEqual(expect.arrayContaining([`Committed: ${counts.COMMITTED}`, `Declined: ${counts.DECLINED}`]));
+    }
   });
 
   it("keeps the model's sentence for a guide or none answer when it passes, and turns away a hostile one", async () => {

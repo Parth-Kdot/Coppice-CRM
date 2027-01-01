@@ -1,3 +1,4 @@
+import type { Prisma } from "@/generated/prisma/client";
 import type { Membership } from "@/lib/authz";
 import { claimCompanies, dbToday } from "@/lib/claims";
 import { archiveCompany } from "@/lib/companies";
@@ -12,14 +13,20 @@ import { datesOf } from "@/lib/workspace-row";
 // and notes that still end with its sample marker (or, imported before that, start with the old
 // one), so a real company that happens to share a name, or a sample someone has since made their
 // own by rewriting its notes, is left alone.
+const isSample: Prisma.CompanyWhereInput = { name: { in: [...SAMPLE_NAMES] }, OR: [{ notes: { endsWith: SAMPLE_NOTE } }, { notes: { startsWith: LEGACY_SAMPLE_NOTE } }] };
 export function liveSampleCompanies(tenant: Tenant): Promise<{ id: string }[]> {
   return withTenant(tenant, (tx) =>
     tx.company.findMany({
-      where: { workspaceId: tenant.workspaceId, archivedAt: null, name: { in: [...SAMPLE_NAMES] }, OR: [{ notes: { endsWith: SAMPLE_NOTE } }, { notes: { startsWith: LEGACY_SAMPLE_NOTE } }] },
+      where: { workspaceId: tenant.workspaceId, archivedAt: null, ...isSample },
       select: { id: true },
       take: SAMPLE_NAMES.length * 4,
     }),
   );
+}
+
+// Whether samples were tried here and removed: an empty workspace then doesn't offer them again.
+export function samplesRemoved(tenant: Tenant): Promise<boolean> {
+  return withTenant(tenant, async (tx) => (await tx.company.findFirst({ where: { workspaceId: tenant.workspaceId, archivedAt: { not: null }, ...isSample }, select: { id: true } })) !== null);
 }
 
 // Whether every company on the board came from the sample sheet.

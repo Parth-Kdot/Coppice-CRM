@@ -196,6 +196,11 @@ describe("scripted AI in the demo workspace", () => {
     // Templates that work best are the numbers, not the guide.
     expect(ask("What templates work best?").view).toBe("stats");
     expect(ask("Which template gets the most replies?").view).toBe("stats");
+    // Totals by stage, while one stage is still a list with its count.
+    for (const question of ["How many companies are committed and how many declined?", "How many companies are at each stage?", "What's the breakdown of our pipeline?"]) {
+      expect(ask(question), question).toMatchObject({ view: "stages", filter: null });
+    }
+    expect(ask("How many companies have replied?").filter?.stages).toEqual(["REPLIED", "IN_CONVERSATION"]);
     // Claims that run out soon, and one teammate's companies.
     expect(ask("Whose claims are expiring?").filter?.claim).toBe("ending");
     expect(ask("Which claims run out this week?").filter).toMatchObject({ claim: "ending", due: "any" });
@@ -214,7 +219,7 @@ describe("scripted AI in the demo workspace", () => {
     const money = await asked("Which sponsors gave us the most money last year?");
     expect(money).toMatchObject({ view: "none", rows: [], total: 0 });
     expect(money.reply).toBe(CANT_ANSWER_MONEY);
-    expect(money.suggestions).toHaveLength(3);
+    expect(money.suggestions).toHaveLength(4);
     // An off-topic question keeps its own sentence: it passes the reply checks, so it isn't swapped
     // for the generic one about amounts.
     const weather = await asked("What is the weather tomorrow?");

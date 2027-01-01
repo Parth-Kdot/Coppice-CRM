@@ -1,5 +1,6 @@
 import type { Stage } from "@/generated/prisma/enums";
 import type { Prisma } from "@/generated/prisma/client";
+import { boardStamp } from "@/lib/claims";
 import { withTenant, type Tenant } from "@/lib/db";
 import { STAGES, TERMINAL_STAGES } from "@/lib/stages";
 import type { BoardFilters } from "@/lib/validation";
@@ -42,6 +43,8 @@ export type BoardCard = CardRow & { claimedBy: { name: string } | null };
 export type BoardColumn = { stage: Stage; count: number; open: boolean; cards: BoardCard[]; hasMore: boolean; shown: number; pinned: string | null };
 export type ArchivedCompany = { id: string; name: string; industry: string | null };
 export type Board = {
+  // What the workspace's companies looked like when this was read (lib/claims.ts boardStamp).
+  stamp: string;
   columns: BoardColumn[];
   // Active companies in the whole workspace, ignoring search and the industry filter.
   workspaceTotal: number;
@@ -116,8 +119,10 @@ export async function getBoard(tenant: Tenant, filters: BoardFilters, paging: Bo
   return { ...columns, ...archive };
 }
 
-function readColumns(tenant: Tenant, filters: BoardFilters, paging: BoardPaging, active: Prisma.CompanyWhereInput): Promise<Pick<Board, "columns" | "workspaceTotal">> {
+function readColumns(tenant: Tenant, filters: BoardFilters, paging: BoardPaging, active: Prisma.CompanyWhereInput): Promise<Pick<Board, "columns" | "workspaceTotal" | "stamp">> {
   return withTenant(tenant, async (tx) => {
+    // Before the rows (lib/claims.ts boardStamp).
+    const stamp = await boardStamp(tx, tenant.workspaceId);
     const grouped = await tx.company.groupBy({ by: ["stage"], where: active, _count: { _all: true } });
     const counts = new Map(grouped.map((g) => [g.stage, g._count._all]));
 
@@ -158,7 +163,7 @@ function readColumns(tenant: Tenant, filters: BoardFilters, paging: BoardPaging,
     const holders = holderIds.length > 0 ? await tx.user.findMany({ where: { id: { in: holderIds } }, select: { id: true, name: true } }) : [];
     const byId = new Map(holders.map(({ id, name }) => [id, { name }]));
     const withHolder = (card: CardRow): BoardCard => ({ ...card, claimedBy: (card.claimedById && byId.get(card.claimedById)) || null });
-    return { columns: columns.map((c) => ({ ...c, cards: c.cards.map(withHolder) })), workspaceTotal };
+    return { columns: columns.map((c) => ({ ...c, cards: c.cards.map(withHolder) })), workspaceTotal, stamp };
   });
 }
 
