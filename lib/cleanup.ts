@@ -41,6 +41,10 @@ async function deleteExpiredSignIns(now: Date): Promise<void> {
   await prisma.verification.deleteMany({ where: { expiresAt: { lt: before } } });
 }
 
+// Site-wide counts (new demo copies an hour, AI calls a day) from windows that closed long ago: one row per
+// network that ever tried the demo would otherwise stay.
+const deleteOldCounts = (now: Date) => prisma.siteCounter.deleteMany({ where: { windowStart: { lt: new Date(now.getTime() - 2 * DAY_MS) } } });
+
 // Runs every step even when one fails, then reports whether all of them worked.
 export async function dailyCleanup(): Promise<boolean> {
   const now = await dbNow();
@@ -49,6 +53,7 @@ export async function dailyCleanup(): Promise<boolean> {
     ["demo copies", () => sweepDemoWorkspaces(now)],
     ["deleted workspaces", () => deleteExpiredWorkspaces(now)],
     ["unused assistants", () => deleteUnusedClients(now)],
+    ["old counts", () => deleteOldCounts(now)],
     ["expired sign-ins", () => deleteExpiredSignIns(now)],
   ];
   let worked = true;

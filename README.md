@@ -281,6 +281,7 @@ Set these in Vercel (names only):
 - `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
 - `WORKSPACE_CREATOR_EMAILS`: comma-separated addresses that skip the limits of two owned workspaces and one workspace with AI on.
 - `GEMINI_API_KEY` and `GROQ_API_KEY` (both optional).
+- `AI_DAILY_CALLS_GEMINI` and `AI_DAILY_CALLS_GROQ` (optional, 500 and 1,000): how many calls a day all workspaces together may make on each key. Past half of it, a workspace that already made a tenth of it that day waits until tomorrow (`lib/ai/shared-quota.ts`). Set them to what each key really allows.
 - `CRON_SECRET`: any long random text. Vercel Cron sends it, and in production the daily cleanup described below refuses to run until it is set.
 
 Vercel runs one cron a day (`vercel.json`): `/api/cron/purge-previous-versions` deletes what has already expired (`lib/cleanup.ts`): previous versions older than an hour, demo copies past their time, sign-ins that ran out more than a day ago, workspaces an Owner deleted more than seven days ago, and assistants that registered more than seven days ago and that nobody allowed. If a run fails, ordinary use or the next run catches up. Database backups can keep a deleted value for their retention period.

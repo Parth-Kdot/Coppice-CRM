@@ -325,10 +325,6 @@ export const auth = betterAuth({
       "/oauth2/token": { window: 60, max: 300 },
       "/oauth2/consent": { window: 60, max: 10 },
       "/oauth2/continue": { window: 60, max: 10 },
-      // No endpoint has this path. Better Auth deletes every row of the rateLimit table older than the
-      // longest window it knows, which used to be a minute, and the demo's hourly counts
-      // (lib/demo/create.ts) live in that table. An hour here keeps them for their whole hour.
-      "/keep-rows-for-an-hour": { window: 60 * 60, max: 1 },
     },
   },
   // jwt() holds the signing keys (the jwks table, private keys encrypted with BETTER_AUTH_SECRET)

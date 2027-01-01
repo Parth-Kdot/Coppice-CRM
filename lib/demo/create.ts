@@ -6,7 +6,7 @@ import type { Stage } from "@/generated/prisma/enums";
 import { AuthzError } from "@/lib/authz";
 import { claimCompanies, dbNow } from "@/lib/claims";
 import { datesIn, DAY_MS, DEFAULT_TIME_ZONE } from "@/lib/dates";
-import { prisma, withTenant } from "@/lib/db";
+import { prisma, takeSiteSlot, withTenant } from "@/lib/db";
 import { domainKey, nameKey } from "@/lib/duplicates";
 import { DEMO_EMAIL_DOMAIN } from "./display";
 import { DEMO_LIMITS } from "./limits";
@@ -71,6 +71,8 @@ export async function refuseInDemo(workspaceId: string): Promise<void> {
 // sponsor list's history, more than a year ago, so the copy looks lived in.)
 const slugAt = (ms: number) => `${DEMO_SLUG_PREFIX}${ms}`;
 
+const hourAgo = (now: Date) => new Date(now.getTime() - WINDOW_MS);
+
 // How many copies are still within their time, and how many were started in the last minute.
 async function countCopies(now: Date): Promise<{ live: number; lastMinute: number }> {
   const since = (ms: number) => prisma.workspace.count({ where: { slug: { startsWith: DEMO_SLUG_PREFIX, gte: slugAt(now.getTime() - ms) } } });
@@ -88,6 +90,8 @@ export async function sweepDemoWorkspaces(now: Date): Promise<{ live: number; la
     const before = new Date(now.getTime() - 5 * 60_000);
     await prisma.user.deleteMany({ where: { email: { endsWith: DEMO_EMAIL_DOMAIN }, createdAt: { lt: before }, memberships: { none: {} } } });
   }
+  // Network addresses are kept for the hour they are counted in, no longer.
+  await prisma.siteCounter.deleteMany({ where: { key: { startsWith: "try:" }, windowStart: { lt: hourAgo(now) } } });
   return countCopies(now);
 }
 
@@ -115,55 +119,21 @@ export function networkOf(ip: string): string {
   return [...start, ...zeros, ...end].slice(0, 4).map((g) => g.replace(/^0+(?=.)/, "")).join(":") + "::/64";
 }
 
-// The rateLimit rows (the table Better Auth's limits use) that count new copies: one per network,
-// "try:<address>", and one for the whole site. The site-wide key has no colon after "try",
-// so no address can name it. In each row lastRequest is when its hour started.
+// The SiteCounter rows that count new copies: one per network, "try:<address>", and one for the whole
+// site. The site-wide key has no colon after "try", so no address can name it.
 const networkKey = (ip: string) => `try:${networkOf(ip)}`;
 export const DEMO_SITEWIDE_KEY = "try-sitewide";
 
-// Takes one of a row's `limit` slots for the hour, or says when the hour that is full started.
-// Each step is one conditional update, so two presses at the same moment can't both take the last
-// slot, and only one of them can start a new hour.
-async function takeSlot(key: string, limit: number, now: Date): Promise<{ ok: true } | { ok: false; startedAt: bigint | null }> {
-  const start = BigInt(now.getTime());
-  const windowOpen = BigInt(now.getTime() - WINDOW_MS);
-  for (let attempt = 0; attempt < 4; attempt++) {
-    const counted = await prisma.rateLimit.updateMany({
-      where: { key, lastRequest: { gt: windowOpen }, count: { lt: limit } },
-      data: { count: { increment: 1 } },
-    });
-    if (counted.count) return { ok: true };
-    const restarted = await prisma.rateLimit.updateMany({ where: { key, lastRequest: { lte: windowOpen } }, data: { count: 1, lastRequest: start } });
-    if (restarted.count) return { ok: true };
-    const row = await prisma.rateLimit.findUnique({ where: { key }, select: { count: true, lastRequest: true } });
-    // Full for this hour. A row that isn't means another press restarted the hour between the two
-    // updates above: go round again and count against the new hour.
-    if (row && row.count >= limit && row.lastRequest > windowOpen) return { ok: false, startedAt: row.lastRequest };
-    if (row) continue;
-    try {
-      await prisma.rateLimit.create({ data: { id: id(), key, count: 1, lastRequest: start } });
-      return { ok: true };
-    } catch {
-      // Someone else made the row first: count against it.
-    }
-  }
-  return { ok: false, startedAt: null };
-}
-
-// Gives back a slot taken in the current hour, for a press that ended up making no copy. Conditional
-// like takeSlot: it never takes a count below zero or touches an hour that has already ended.
+// Gives back a slot taken in the current hour, for a press that ended up making no copy. Conditional: it
+// never takes a count below zero or touches an hour that has already ended.
 async function giveBackSlot(key: string, now: Date): Promise<void> {
-  await prisma.rateLimit.updateMany({
-    where: { key, count: { gt: 0 }, lastRequest: { gt: BigInt(now.getTime() - WINDOW_MS) } },
-    data: { count: { decrement: 1 } },
-  });
+  await prisma.siteCounter.updateMany({ where: { key, count: { gt: 0 }, windowStart: { gte: hourAgo(now) } }, data: { count: { decrement: 1 } } });
 }
 
-// How long until an hour that started at `startedAt` (ms since the epoch) is up: at least a minute,
-// at most the hour.
-function hourLeft(startedAt: bigint | null, now: Date): number {
-  if (startedAt === null) return WINDOW_MS;
-  return Math.min(WINDOW_MS, Math.max(60_000, Number(startedAt) + WINDOW_MS - now.getTime()));
+// How long until an hour that opened at `openedAt` is up: at least a minute, at most the hour.
+function hourLeft(openedAt: Date | null, now: Date): number {
+  if (openedAt === null) return WINDOW_MS;
+  return Math.min(WINDOW_MS, Math.max(60_000, openedAt.getTime() + WINDOW_MS - now.getTime()));
 }
 
 // Takes one of this address's DEMO_LIMITS.perNetworkPerHour new copies, then one of the site's
@@ -171,12 +141,12 @@ function hourLeft(startedAt: bigint | null, now: Date): number {
 // up. When the site's hour is full, the network's slot is given back, so a refused press costs the
 // visitor nothing.
 export async function takeDemoSlot(ip: string, now: Date): Promise<{ ok: true } | ({ ok: false } & DemoRefusal)> {
-  const network = await takeSlot(networkKey(ip), DEMO_LIMITS.perNetworkPerHour, now);
-  if (!network.ok) return { ok: false, kind: "network", retryAfterMs: hourLeft(network.startedAt, now) };
-  const site = await takeSlot(DEMO_SITEWIDE_KEY, DEMO_LIMITS.sitewidePerHour, now);
+  const network = await takeSiteSlot(prisma, networkKey(ip), DEMO_LIMITS.perNetworkPerHour, now, hourAgo(now));
+  if (!network.ok) return { ok: false, kind: "network", retryAfterMs: hourLeft(network.openedAt, now) };
+  const site = await takeSiteSlot(prisma, DEMO_SITEWIDE_KEY, DEMO_LIMITS.sitewidePerHour, now, hourAgo(now));
   if (!site.ok) {
     await giveBackSlot(networkKey(ip), now);
-    return { ok: false, kind: "sitewideHour", retryAfterMs: hourLeft(site.startedAt, now) };
+    return { ok: false, kind: "sitewideHour", retryAfterMs: hourLeft(site.openedAt, now) };
   }
   return { ok: true };
 }

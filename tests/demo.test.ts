@@ -45,7 +45,7 @@ vi.mock("next/server", () => ({ after: (run: () => unknown) => void afterwards.p
 async function clearDemos() {
   await prisma.workspace.deleteMany({ where: { slug: { startsWith: DEMO_SLUG_PREFIX } } });
   await prisma.user.deleteMany({ where: { email: { endsWith: DEMO_EMAIL_DOMAIN } } });
-  await prisma.rateLimit.deleteMany({ where: { OR: [{ key: { startsWith: "try:" } }, { key: DEMO_SITEWIDE_KEY }] } });
+  await prisma.siteCounter.deleteMany({ where: { OR: [{ key: { startsWith: "try:" } }, { key: DEMO_SITEWIDE_KEY }] } });
 }
 
 beforeEach(async () => {
@@ -248,7 +248,7 @@ describe("POST /try", () => {
     expect(DEMO_MAX_PER_HOUR).toBe(200);
     const now = await dbNow();
     // The site's hour started 20 minutes ago and has one copy left.
-    await prisma.rateLimit.create({ data: { id: "t-sitewide", key: DEMO_SITEWIDE_KEY, count: DEMO_MAX_PER_HOUR - 1, lastRequest: BigInt(now.getTime() - 20 * 60_000) } });
+    await prisma.siteCounter.create({ data: { key: DEMO_SITEWIDE_KEY, count: DEMO_MAX_PER_HOUR - 1, windowStart: new Date(now.getTime() - 20 * 60_000) } });
     expect(where(await signedOut(() => press(ip()))).pathname).toMatch(/^\/demo-/);
 
     // The next address is refused with the site's hour and how long is left of it.
@@ -260,7 +260,7 @@ describe("POST /try", () => {
     expect(Number(refused.searchParams.get("wait"))).toBeLessThanOrEqual(40);
     expect(await copies()).toBe(1);
     // That refused press cost its network nothing.
-    expect((await prisma.rateLimit.findUnique({ where: { key: `try:${visitor}` } }))?.count).toBe(0);
+    expect((await prisma.siteCounter.findUnique({ where: { key: `try:${visitor}` } }))?.count).toBe(0);
     const slot = await takeDemoSlot(ip(), now);
     if (slot.ok || slot.kind !== "sitewideHour") throw new Error("expected the site-wide hourly refusal");
     expect(retryMinutes(slot.retryAfterMs)).toBe(40);
@@ -271,18 +271,18 @@ describe("POST /try", () => {
 
   it("never takes more than the site's hourly copies when presses race", async () => {
     const now = await dbNow();
-    await prisma.rateLimit.create({ data: { id: "t-sitewide", key: DEMO_SITEWIDE_KEY, count: DEMO_MAX_PER_HOUR - 3, lastRequest: BigInt(now.getTime() - 60_000) } });
+    await prisma.siteCounter.create({ data: { key: DEMO_SITEWIDE_KEY, count: DEMO_MAX_PER_HOUR - 3, windowStart: new Date(now.getTime() - 60_000) } });
     const slots = await Promise.all(Array.from({ length: 8 }, () => takeDemoSlot(ip(), now)));
     expect(slots.filter((s) => s.ok)).toHaveLength(3);
-    expect((await prisma.rateLimit.findUnique({ where: { key: DEMO_SITEWIDE_KEY } }))?.count).toBe(DEMO_MAX_PER_HOUR);
+    expect((await prisma.siteCounter.findUnique({ where: { key: DEMO_SITEWIDE_KEY } }))?.count).toBe(DEMO_MAX_PER_HOUR);
   });
 
   it("says how long is left of a network's hour, not the whole hour", async () => {
     const visitor = ip();
     const now = await dbNow();
     // The hour started 45 minutes ago and its copies are used up.
-    await prisma.rateLimit.create({
-      data: { id: `t-${visitor}`, key: `try:${visitor}`, count: DEMO_LIMITS.perNetworkPerHour, lastRequest: BigInt(now.getTime() - 45 * 60_000) },
+    await prisma.siteCounter.create({
+      data: { key: `try:${visitor}`, count: DEMO_LIMITS.perNetworkPerHour, windowStart: new Date(now.getTime() - 45 * 60_000) },
     });
     const slot = await takeDemoSlot(visitor, now);
     expect(slot.ok).toBe(false);
@@ -304,8 +304,8 @@ describe("POST /try", () => {
     expect(where(response).search).toBe("?demo=busy");
     expect(await copies()).toBe(DEMO_LIMITS.sitewidePerMinute);
     // The press made nothing, so the network's and the site's hourly slots it took are given back.
-    expect((await prisma.rateLimit.findUnique({ where: { key: `try:${visitor}` } }))?.count).toBe(0);
-    expect((await prisma.rateLimit.findUnique({ where: { key: DEMO_SITEWIDE_KEY } }))?.count).toBe(0);
+    expect((await prisma.siteCounter.findUnique({ where: { key: `try:${visitor}` } }))?.count).toBe(0);
+    expect((await prisma.siteCounter.findUnique({ where: { key: DEMO_SITEWIDE_KEY } }))?.count).toBe(0);
   });
 
   it("sends a visitor with a live copy back to it even when their network's hour is used up", async () => {

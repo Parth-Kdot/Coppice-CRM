@@ -84,7 +84,7 @@ const workspaceName = z
   .refine(hasNoNul, NUL_MESSAGE);
 
 // timeZone: what the creator's browser reports. Never a reason to refuse: one we can't use means the default.
-export const createWorkspaceSchema = z.object({ name: workspaceName, timeZone: z.unknown().transform(guessedZone) });
+export const createWorkspaceSchema = z.object({ name: workspaceName, timeZone: z.unknown().optional().transform(guessedZone) });
 
 // Our ids are 25 to 36 characters. The cap stops anyone sending megabytes into a lookup.
 const id = z.string().min(1).max(64).refine(hasStorableText, NUL_MESSAGE);
