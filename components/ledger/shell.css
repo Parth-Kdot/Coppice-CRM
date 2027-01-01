@@ -453,7 +453,8 @@
   .lg-main {
     flex: 1;
     min-width: 0;
-    padding: 14px 32px 56px 36px;
+    /* Room at the end of the page for a note, so the last line is never under one. */
+    padding: 14px 32px 84px 36px;
     outline: none;
   }
 
@@ -472,9 +473,6 @@
     gap: 8px;
     width: min(360px, calc(100vw - var(--spine-w) - 56px));
     pointer-events: none;
-  }
-  .lg-notes-lane > * {
-    pointer-events: auto;
   }
   /* Raised in the same column while a note at the foot would cover what the person is working on
      (providers.tsx placeLane: data-at="lifted", bottom set from that control's measured top). */
@@ -985,6 +983,10 @@
       width: min(400px, calc(100vw - 24px));
       align-items: center;
       transform: translateX(-50%);
+    }
+    /* One note at a time, the newest, so a pair never reaches up over the page. */
+    .lg-notes-lane > .lg-note:not(:last-child) {
+      display: none;
     }
     /* The palette fills the screen. */
     .lg-pal {

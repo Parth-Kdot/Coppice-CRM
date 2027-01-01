@@ -12,7 +12,7 @@
     flex-direction: column;
     max-width: 1120px;
     /* The foot of the page sits at the foot of the screen even when the thread is short. */
-    min-height: calc(100dvh - 176px);
+    min-height: calc(100dvh - 204px);
   }
   /* Before the first question nothing is pinned: the box sits under the heading, the starter
      questions under it, and the page is as tall as that. */

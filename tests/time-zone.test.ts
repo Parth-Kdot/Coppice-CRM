@@ -4,7 +4,7 @@ import { updateTimeZone } from "@/app/(app)/[workspaceId]/settings/actions";
 import type { Membership } from "@/lib/authz";
 import { changeTimeZone, claimCompany, dbNow, dbToday, logOutreach, setFollowUp } from "@/lib/claims";
 import { createCompany } from "@/lib/companies";
-import { addDays, datesIn, DEFAULT_TIME_ZONE, isTimeZone } from "@/lib/dates";
+import { addDays, datesIn, DEFAULT_TIME_ZONE, formatYmd, isTimeZone } from "@/lib/dates";
 import { prisma, withTenant } from "@/lib/db";
 import { getQueueHome } from "@/lib/queue";
 import { guessedZone, zoneLabel } from "@/lib/time-zones";

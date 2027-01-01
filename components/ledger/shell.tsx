@@ -557,10 +557,12 @@ export type ShellProps = {
   // The Scout switch (lib/features.ts, read on the server): with AI on too, the spine, the Add
   // sheet and the search link to Find prospects.
   scoutOn?: boolean;
+  // Owner-only parts of Settings are offered in the palette to owners alone.
+  isOwner?: boolean;
   children: ReactNode;
 };
 
-export function WorkspaceShell({ workspaceId, workspaceName, workspaces, volume, demo = false, me, overlay, accountItems, askOn = false, scoutOn = false, children }: ShellProps) {
+export function WorkspaceShell({ workspaceId, workspaceName, workspaces, volume, demo = false, me, overlay, accountItems, askOn = false, scoutOn = false, isOwner = false, children }: ShellProps) {
   const pathname = usePathname();
   const screen = screenOf(pathname, workspaceId);
   // Remembers the list last shown, for a company page's "Back to" link (BackToList), and lights
@@ -574,7 +576,7 @@ export function WorkspaceShell({ workspaceId, workspaceName, workspaces, volume,
   useSessionCopy();
 
   return (
-    <PaletteProvider workspaceId={workspaceId} askOn={askOn} scoutOn={scoutOn} demo={demo}>
+    <PaletteProvider workspaceId={workspaceId} isOwner={isOwner} askOn={askOn} scoutOn={scoutOn} demo={demo}>
       <div className="lg-shell">
         <a className="lg-skip" href="#main">
           Skip to content

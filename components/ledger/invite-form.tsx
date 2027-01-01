@@ -438,8 +438,8 @@ export function DeleteWorkspaceForm({ workspaceId, workspaceName, action }: { wo
 export function OpenFromHash() {
   const done = useRef("");
   useEffect(() => {
-    const open = () => {
-      const hash = decodeURIComponent(window.location.hash.slice(1));
+    const open = (named?: string) => {
+      const hash = named ?? decodeURIComponent(window.location.hash.slice(1));
       if (!hash || hash === done.current) return;
       const target = document.getElementById(hash);
       if (!target) return;
@@ -476,10 +476,18 @@ export function OpenFromHash() {
       done.current = "";
       open();
     };
+    // The command palette's jump to another part of this page: no hashchange fires for it, and the
+    // address may not have changed yet, so it names the part.
+    const onPalette = (event: Event) => {
+      done.current = "";
+      open((event as CustomEvent<string>).detail);
+    };
     window.addEventListener("hashchange", onHash);
+    window.addEventListener("lg-hash", onPalette);
     return () => {
       cancelAnimationFrame(raf);
       window.removeEventListener("hashchange", onHash);
+      window.removeEventListener("lg-hash", onPalette);
     };
   }, []);
   return null;

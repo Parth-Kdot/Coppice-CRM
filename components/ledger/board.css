@@ -1393,14 +1393,3 @@
     }
   }
 }
-
-/* Notes sit where they do on every page: at the foot, clear of the toolbar and the stage strip
-   (providers.tsx placeLane steps them aside from the slip that just moved). */
-@layer components {
-  @media (max-width: 760px) {
-    /* One note at a time here, the newest, so the pair never reaches up over the slips. */
-    .lg-pagecol:has(.lg-board) .lg-notes-lane > .lg-note:not(:last-child) {
-      display: none;
-    }
-  }
-}

@@ -625,7 +625,7 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
         />
 
         {isOwner ? (
-          <Disclosure summary="Claim window" count={claimLine} data-tour="settings-claim-window">
+          <Disclosure summary="Claim window" count={claimLine} data-tour="settings-claim-window" id="claim-window">
             <p className="lg-set-note">How long an officer holds a company after claiming it, before anyone else can take it.</p>
             <ActionForm
               action={updateClaimWindow}
@@ -645,7 +645,7 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
         ) : (
           // Laid out like the rows around it: a lock where their chevron is (it doesn't open), the
           // title, then its value and who can change it.
-          <p className="lg-set-line" data-tour="settings-claim-window">
+          <p className="lg-set-line" data-tour="settings-claim-window" id="claim-window">
             <LockIcon size={16} className="lg-set-line-icon" />
             <span className="lg-set-line-title">Claim window</span>
             <span className="lg-disc-count">{claimLine}. Only owners can change this.</span>
@@ -661,7 +661,7 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
             <p className="lg-hint mt-2">Follow-ups keep the day they were set for.</p>
           </Disclosure>
         ) : (
-          <p className="lg-set-line">
+          <p className="lg-set-line" id="time-zone">
             <LockIcon size={16} className="lg-set-line-icon" />
             <span className="lg-set-line-title">Time zone</span>
             <span className="lg-disc-count">{zoneLabel(workspace.timeZone)}. Only owners can change this.</span>
@@ -732,7 +732,7 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
                 />
               </div>
             </ActionForm>
-            <Disclosure variant="inline" summary="Danger zone" className="lg-set-danger">
+            <Disclosure variant="inline" summary="Danger zone" className="lg-set-danger" id="delete-workspace">
               <DeleteWorkspaceForm workspaceId={workspaceId} workspaceName={workspace.name} action={deleteWorkspace} />
             </Disclosure>
           </Disclosure>
