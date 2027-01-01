@@ -155,7 +155,7 @@ export async function countCall(userId: string, kind: string): Promise<{ count: 
   return row;
 }
 
-// Counts one more under `key` for the whole site (SiteCounter), up to `limit`, in a window that opened at
+// Counts one more (or `units` more) under `key` for the whole site (SiteCounter), up to `limit`, in a window that opened at
 // `openSince` or later; a count from before that starts again at one. One conditional statement, so of two
 // people at the last place only one gets it. Says when a full window opened.
 export async function takeSiteSlot(
@@ -164,13 +164,14 @@ export async function takeSiteSlot(
   limit: number,
   now: Date,
   openSince: Date,
+  units = 1,
 ): Promise<{ ok: true } | { ok: false; openedAt: Date | null }> {
   const taken = await tx.$queryRaw<{ count: number }[]>`
-    INSERT INTO "SiteCounter" AS s ("key", "windowStart", "count") VALUES (${key}, ${now}::timestamptz, 1)
+    INSERT INTO "SiteCounter" AS s ("key", "windowStart", "count") VALUES (${key}, ${now}::timestamptz, ${units})
     ON CONFLICT ("key") DO UPDATE SET
       "windowStart" = CASE WHEN s."windowStart" >= ${openSince}::timestamptz THEN s."windowStart" ELSE excluded."windowStart" END,
-      "count" = CASE WHEN s."windowStart" >= ${openSince}::timestamptz THEN s."count" + 1 ELSE 1 END
-    WHERE s."windowStart" < ${openSince}::timestamptz OR s."count" < ${limit}
+      "count" = CASE WHEN s."windowStart" >= ${openSince}::timestamptz THEN s."count" + ${units} ELSE ${units} END
+    WHERE s."windowStart" < ${openSince}::timestamptz OR s."count" + ${units} <= ${limit}
     RETURNING "count"`;
   if (taken.length) return { ok: true };
   const full = await tx.siteCounter.findUnique({ where: { key }, select: { windowStart: true } });

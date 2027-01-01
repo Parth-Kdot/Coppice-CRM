@@ -147,7 +147,18 @@ describe("discovery", () => {
     ["POST", "/revoke-session"],
     ["POST", "/revoke-sessions"],
     ["POST", "/revoke-other-sessions"],
-  ])("the unused session endpoint %s %s is switched off", async (method, path) => {
+    // Google's tokens, and passwords, which Coppice doesn't have.
+    ["POST", "/get-access-token"],
+    ["POST", "/refresh-token"],
+    ["GET", "/account-info"],
+    ["POST", "/sign-up/email"],
+    ["POST", "/sign-in/email"],
+    ["POST", "/change-password"],
+    ["POST", "/request-password-reset"],
+    ["POST", "/reset-password"],
+    ["POST", "/send-verification-email"],
+    ["GET", "/verify-email"],
+  ])("the unused endpoint %s %s is switched off", async (method, path) => {
     const response = await auth.handler(
       new Request(new URL(`/api/auth${path}`, appUrl()), {
         method,
@@ -289,6 +300,36 @@ describe("limits on open registration", () => {
     const response = await authPost(registerRequest(JSON.stringify(registration)));
     expect(response.status).toBe(201);
     expect(response.headers.get("access-control-allow-origin")).toBe("*");
+  });
+
+  it("one network registers so many agents a day, and others still can", async () => {
+    const { REGISTRATIONS_PER_DAY } = await import("@/lib/mcp/registration-limit");
+    await prisma.siteCounter.create({ data: { key: "register:203.0.113.9", windowStart: new Date(), count: REGISTRATIONS_PER_DAY - 1 } });
+    const from = (ip: string) =>
+      authPost(new Request(new URL("/api/auth/oauth2/register", appUrl()), { method: "POST", headers: { "content-type": "application/json", "x-forwarded-for": ip }, body: JSON.stringify(registration) }));
+    expect((await from("203.0.113.9")).status).toBe(201);
+    const before = await prisma.oauthClient.count();
+    const refused = await from("203.0.113.9");
+    expect(refused.status).toBe(429);
+    expect(await refused.json()).toMatchObject({ error: "temporarily_unavailable" });
+    expect(await prisma.oauthClient.count()).toBe(before);
+    expect((await from("203.0.113.10")).status).toBe(201);
+  });
+
+  it("starting a Google sign-in can't store a large body", async () => {
+    const signIn = (extra: object) =>
+      authPost(
+        new Request(new URL("/api/auth/sign-in/social", appUrl()), {
+          method: "POST",
+          headers: { "content-type": "application/json", origin: new URL(appUrl()).origin, ...fromNewIp() },
+          body: JSON.stringify({ provider: "google", callbackURL: "/workspaces", ...extra }),
+        }),
+      );
+    const before = await prisma.verification.count();
+    expect((await signIn({ additionalData: { x: "a".repeat(20_000) } })).status).toBe(413);
+    expect((await signIn({ callbackURL: `/${"a".repeat(20_000)}` })).status).toBe(413);
+    expect(await prisma.verification.count()).toBe(before);
+    expect((await signIn({})).status).toBe(200);
   });
 
   it("a 100 KB registration is refused before anything is stored", async () => {
@@ -995,6 +1036,22 @@ describe("rate limits", () => {
     for (let i = 0; i < MCP_LIMITS.read; i++) await takeMcpCall("ownerA", "read");
     const result = await client.callTool({ name: "list_workspaces", arguments: {} });
     expect(resultText(result)).toMatch(/Rate limit reached: 60 reads a minute/);
+  });
+});
+
+describe("changes per day", () => {
+  it("an agent's changes count toward the person's day, and past it nothing is saved", async () => {
+    const { DAY_LIMIT } = await import("@/lib/write-limits");
+    const id = await company();
+    const client = await mcpClient(await tokenFor("ownerA"));
+    await prisma.siteCounter.upsert({ where: { key: "saves:ownerA" }, create: { key: "saves:ownerA", windowStart: new Date(), count: DAY_LIMIT }, update: { count: DAY_LIMIT } });
+    const refused = await client.callTool({ name: "claim_company", arguments: { workspaceId: "a", companyId: id } });
+    expect(refused.isError).toBe(true);
+    expect(resultText(refused)).toMatch(/more than one person can save in a day/);
+    expect((await getCompanyDetail(OWNER, id))?.claimedById).toBeNull();
+    // Reading still works.
+    expect((await client.callTool({ name: "get_company", arguments: { workspaceId: "a", companyId: id } })).isError).toBeFalsy();
+    await prisma.siteCounter.deleteMany({ where: { key: "saves:ownerA" } });
   });
 });
 

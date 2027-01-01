@@ -3,7 +3,7 @@ import { addContact, createCompany } from "@/app/(app)/[workspaceId]/companies/a
 import { runImport } from "@/app/(app)/[workspaceId]/import/actions";
 import * as companies from "@/lib/companies";
 import { prisma, withTenant } from "@/lib/db";
-import { MAX_COMPANIES, MAX_COMPANIES_DEMO, WRITE_LIMITS, limitWrites } from "@/lib/write-limits";
+import { DAY_LIMIT, DAY_LIMIT_DEMO, MAX_COMPANIES, MAX_COMPANIES_DEMO, WRITE_LIMITS, importSaves, limitDay, limitWrites } from "@/lib/write-limits";
 import { form } from "./helpers/form";
 import { asUser } from "./helpers/next-request";
 import { resetAndSeed } from "./helpers/seed";
@@ -29,6 +29,7 @@ const importForm = (rows: number) => {
 beforeAll(resetAndSeed);
 beforeEach(async () => {
   await prisma.mcpRateLimit.deleteMany();
+  await prisma.siteCounter.deleteMany();
   await withTenant(OWNER, (tx) => tx.company.deleteMany({ where: { workspaceId: "a" } }));
   await prisma.workspace.update({ where: { id: "a" }, data: { slug: "a" } });
 });
@@ -55,6 +56,38 @@ describe("saves per minute", () => {
   it("imports have their own, lower limit", async () => {
     await spend("import", WRITE_LIMITS.import);
     expect(await asUser("ownerA", () => runImport(null, importForm(1)))).toEqual({ ok: false, error: expect.stringContaining("a lot of changes in one minute") });
+  });
+});
+
+describe("saves per day", () => {
+  const spent = (userId: string, count: number, hoursAgo = 1) =>
+    prisma.siteCounter.create({ data: { key: `saves:${userId}`, windowStart: new Date(Date.now() - hoursAgo * 60 * 60 * 1000), count } });
+
+  it("stops at the day's limit, says how long, and starts again a day later", async () => {
+    await spent("ownerA", DAY_LIMIT - 1);
+    await limitWrites("ownerA");
+    await expect(limitWrites("ownerA")).rejects.toThrow("so this wasn't saved. Try again in 23 hours.");
+    await limitWrites("officerA");
+    await spent("ownerB", DAY_LIMIT, 25);
+    await limitWrites("ownerB");
+  });
+
+  it("an import counts by its size, and a refused one adds nothing", async () => {
+    expect([importSaves("Name"), importSaves("a".repeat(10_001)), importSaves("a".repeat(3 * 1024 * 1024))]).toEqual([1, 2, 315]);
+    await asUser("ownerA", () => runImport(null, importForm(2)));
+    expect((await prisma.siteCounter.findUniqueOrThrow({ where: { key: "saves:ownerA" } })).count).toBe(1);
+    await prisma.siteCounter.update({ where: { key: "saves:ownerA" }, data: { count: DAY_LIMIT - 1 } });
+    await expect(limitDay("ownerA", 2)).rejects.toThrow("more than one person can save in a day");
+    await limitDay("ownerA");
+    expect(await asUser("ownerA", () => runImport(null, importForm(1)))).toEqual({ ok: false, error: expect.stringContaining("more than one person can save in a day") });
+    expect(await companyCount()).toBe(2);
+  });
+
+  it("previewing an import costs nothing, and a demo visitor has a lower limit", async () => {
+    await limitWrites("ownerA", "import");
+    expect(await prisma.siteCounter.count()).toBe(0);
+    await spent("demo-visitor", DAY_LIMIT_DEMO);
+    await expect(limitDay("demo-visitor")).rejects.toThrow("more than one person can save in a day");
   });
 });
 
