@@ -6,10 +6,11 @@ import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { failure } from "@/lib/action-failure";
 import { requireUser } from "@/lib/authz";
+import { prisma } from "@/lib/db";
 import { notFound } from "@/lib/messages";
-import { createWorkspaceSchema, invitationIdSchema, type ActionResult } from "@/lib/validation";
+import { createWorkspaceSchema, invitationIdSchema, workspaceIdSchema, type ActionResult } from "@/lib/validation";
 import { OWNED_LIMIT_MESSAGE, createRefusal, undoCreateOverLimit } from "@/lib/workspace-rules";
-import { setFirstTimeZone, workspaceAlreadyJoined } from "@/lib/workspaces";
+import { restoreWorkspace as restoreWorkspaceRow, setFirstTimeZone, workspaceAlreadyJoined } from "@/lib/workspaces";
 import { limitWrites } from "@/lib/write-limits";
 
 export async function createWorkspace(_prev: ActionResult | null, form: FormData): Promise<ActionResult> {
@@ -41,6 +42,21 @@ export async function createWorkspace(_prev: ActionResult | null, form: FormData
   redirect(`/${workspaceId}`);
 }
 
+// "Restore" beside a deleted workspace. The workspace is closed, so this checks the person (requireUser) and
+// then that they own it, inside restoreWorkspaceRow, where every other action calls requireOwner.
+export async function restoreWorkspace(_prev: ActionResult | null, form: FormData): Promise<ActionResult> {
+  const user = await requireUser();
+  const parsed = workspaceIdSchema.safeParse(form.get("workspaceId"));
+  if (!parsed.success) return notFound("Workspace");
+  try {
+    await limitWrites(user.id);
+    await restoreWorkspaceRow(user, parsed.data);
+  } catch (e) {
+    return failure(e, "restoreWorkspace");
+  }
+  redirect(`/${parsed.data}`);
+}
+
 export async function acceptInvitation(_prev: ActionResult | null, form: FormData): Promise<ActionResult> {
   const user = await requireUser();
   const parsed = invitationIdSchema.safeParse(form.get("invitationId"));
@@ -48,6 +64,9 @@ export async function acceptInvitation(_prev: ActionResult | null, form: FormDat
 
   let workspaceId: string;
   try {
+    // An invitation outlives its workspace by a few days when the workspace was deleted.
+    const open = await prisma.invitation.findFirst({ where: { id: parsed.data, workspace: { deletedAt: null } }, select: { id: true } });
+    if (!open) return notFound("Invitation");
     // Better Auth refuses unless the invitation's email matches the signed-in, verified email.
     const result = await auth.api.acceptInvitation({
       body: { invitationId: parsed.data },

@@ -540,7 +540,7 @@ export function Tour(props: TourProps) {
       window.removeEventListener("touchmove", mine);
       window.removeEventListener("keydown", mine);
     };
-  }, [view, run?.tour, step?.key, stepKey, claimWindowDays]);
+  }, [view, run?.tour, step?.key, stepKey, claimWindowDays, dates]);
 
   // The highlight: an attribute the stylesheet draws as the moss outline.
   useEffect(() => {

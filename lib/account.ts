@@ -13,17 +13,19 @@ import { toRole } from "@/lib/roles";
 export const FORMER_MEMBER = "Former member";
 export const DELETE_ACCOUNT_WORD = "delete my account";
 
-// The workspaces that would be left without an owner if this person went.
-export async function soleOwnerOf(userId: string): Promise<string[]> {
+// The workspaces this person is the only owner of: the ones in use, which keep the account from being
+// deleted, and the ones already deleted that only they could restore, which go for good with it.
+async function onlyOwnerOf(userId: string, deletedAt: null | { not: null }) {
   const mine = await prisma.membership.findMany({
-    where: { userId },
-    select: { role: true, workspace: { select: { name: true, memberships: { select: { userId: true, role: true } } } } },
+    where: { userId, workspace: { deletedAt } },
+    select: { role: true, workspace: { select: { id: true, name: true, memberships: { select: { userId: true, role: true } } } } },
     orderBy: { createdAt: "asc" },
   });
   return mine
     .filter((m) => toRole(m.role) === "owner" && !m.workspace.memberships.some((o) => o.userId !== userId && toRole(o.role) === "owner"))
-    .map((m) => m.workspace.name);
+    .map((m) => m.workspace);
 }
+export const soleOwnerOf = async (userId: string) => (await onlyOwnerOf(userId, null)).map((w) => w.name);
 
 export function soleOwnerMessage(names: string[]): string {
   const list = names.map((name) => `“${name}”`).join(names.length === 2 ? " and " : ", ");
@@ -51,7 +53,9 @@ export async function deleteAccount(user: { id: string; email: string }): Promis
   // The rest together. If they became an only owner in the meantime, the keep-an-owner trigger
   // refuses the membership deletes and all of it is undone.
   const where = { userId: user.id };
+  const waiting = (await onlyOwnerOf(user.id, { not: null })).map((w) => w.id);
   await prisma.$transaction([
+    prisma.workspace.deleteMany({ where: { id: { in: waiting }, deletedAt: { not: null } } }),
     prisma.membership.deleteMany({ where }),
     prisma.invitation.deleteMany({ where: { email: { equals: user.email, mode: "insensitive" } } }),
     prisma.oauthAccessToken.deleteMany({ where }),

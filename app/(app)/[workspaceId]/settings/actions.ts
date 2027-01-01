@@ -17,6 +17,7 @@ import {
   deleteWorkspace as deleteWorkspaceRow,
   inviteExpiryLabel,
   memberUserId,
+  protectFirstOwner,
   renameWorkspace as renameWorkspaceRow,
   setAiSettings,
   setClaimWindow,
@@ -113,8 +114,9 @@ export async function changeMemberRole(_prev: ActionResult | null, form: FormDat
   const { workspaceId, memberId, role } = parsed.data;
 
   try {
-    await requireOwner(workspaceId);
+    const owner = await requireOwner(workspaceId);
     await refuseInDemo(workspaceId);
+    if (role !== "owner") await protectFirstOwner(owner.userId, workspaceId, memberId);
     await auth.api.updateMemberRole({
       body: { memberId, role, organizationId: workspaceId },
       headers: await headers(),
@@ -138,6 +140,7 @@ export async function removeMember(_prev: ActionResult | null, form: FormData): 
     await refuseInDemo(workspaceId);
     const memberUser = await memberUserId(workspaceId, memberId);
     if (!memberUser) return notFound("Member");
+    await protectFirstOwner(owner.userId, workspaceId, memberId);
     await auth.api.removeMember({
       body: { memberIdOrEmail: memberId, organizationId: workspaceId },
       headers: await headers(),
@@ -277,8 +280,8 @@ export async function renameWorkspace(_prev: ActionResult | null, form: FormData
   return { ok: true, data: undefined };
 }
 
-// Settings > Workspace > Danger zone (owner): delete the workspace and everything in it, once the
-// owner has typed its name. Then off to the workspace list.
+// Settings > Workspace > Danger zone (owner): delete the workspace, once the owner has typed its
+// name. Then off to the workspace list, which offers to restore it (?list=1 keeps the list open).
 export async function deleteWorkspace(_prev: ActionResult | null, form: FormData): Promise<ActionResult> {
   const parsed = deleteWorkspaceSchema.safeParse({ workspaceId: form.get("workspaceId"), confirmName: form.get("confirmName") });
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message };
@@ -293,5 +296,5 @@ export async function deleteWorkspace(_prev: ActionResult | null, form: FormData
     return failure(e, "deleteWorkspace");
   }
   revalidatePath("/workspaces");
-  redirect("/workspaces");
+  redirect("/workspaces?list=1");
 }

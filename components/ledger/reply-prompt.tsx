@@ -63,7 +63,7 @@ export function useQuickReply() {
         },
       });
     },
-    [notify],
+    [notify, day],
   );
 }
 

@@ -39,11 +39,13 @@ export const requireUser = cache(async () => {
 // Cached per request by (userId, workspaceId), for the same reason as requireUser. Membership is
 // still read once in every request, so someone removed from a workspace loses it on their next click.
 export const checkMembership = cache(async (userId: string, workspaceId: string): Promise<Membership> => {
-  const row = await prisma.membership.findUnique({
-    where: { workspaceId_userId: { workspaceId, userId } },
+  // A workspace an owner deleted is closed to everyone from that moment, while it can still be restored
+  // (lib/workspaces.ts). Every page, action, route and agent tool passes through here.
+  const row = await prisma.membership.findFirst({
+    where: { workspaceId, userId, workspace: { deletedAt: null } },
     select: { role: true },
   });
-  // Same error whether the workspace doesn't exist or you aren't in it, so ids can't be probed.
+  // Same error whether the workspace doesn't exist, was deleted, or you aren't in it, so ids can't be probed.
   if (!row) throw new AuthzError("You are not a member of this workspace.");
   return { userId, workspaceId, role: toRole(row.role) };
 });
@@ -70,7 +72,7 @@ export async function requireOwner(workspaceId: string): Promise<Membership> {
 // too, instead of a sign-in page with no explanation. A real workspace still sends them to sign in,
 // so an invite link works. Ids are long and random, so this tells nobody where a workspace is.
 export const workspaceExists = cache(
-  async (workspaceId: string) => (await prisma.workspace.findUnique({ where: { id: workspaceId }, select: { id: true } })) !== null,
+  async (workspaceId: string) => (await prisma.workspace.findUnique({ where: { id: workspaceId, deletedAt: null }, select: { id: true } })) !== null,
 );
 
 // For pages: not a member shows the same 404 as a workspace that doesn't exist,

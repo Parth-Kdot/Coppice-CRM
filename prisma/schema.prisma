@@ -205,6 +205,9 @@ model Membership {
   // none. Never write a policy here that calls the private helper functions: they read membership
   // themselves, so it would recurse without end, and Better Auth reads this table with no workspace set.
   departingAt DateTime? @db.Timestamptz(3)
+  // When this person became an owner, or null. Written only by the membership_owner_since trigger. The
+  // owner who has been one longest can't be demoted or removed by the others (lib/workspaces.ts).
+  ownerSince  DateTime? @db.Timestamptz(3)
 
   // One membership per person per workspace, even if two joins race.
   @@unique([workspaceId, userId])

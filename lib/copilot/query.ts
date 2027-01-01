@@ -3,7 +3,7 @@ import type { Prisma } from "@/generated/prisma/client";
 import type { Membership } from "@/lib/authz";
 import { literal } from "@/lib/board";
 import { claimEndingBefore, claimEndingFirst, claimState, dbNow, dbToday, heldBy, heldByNamed, notHeldByOthers, type ClaimState } from "@/lib/claims";
-import { addDays, datesIn, overdueText, type Dates } from "@/lib/dates";
+import { addDays, overdueText, type Dates } from "@/lib/dates";
 import { datesOf } from "@/lib/workspace-row";
 import { companiesInOpenPairs } from "@/lib/company-pairs";
 import { withTenant } from "@/lib/db";

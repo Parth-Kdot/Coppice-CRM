@@ -2,6 +2,7 @@ import { dbNow } from "@/lib/claims";
 import { DAY_MS } from "@/lib/dates";
 import { PURGE_BATCH, prisma, purgeExpiredPreviousVersions } from "@/lib/db";
 import { DEMO_ASSISTANTS, sweepDemoWorkspaces } from "@/lib/demo/create";
+import { deleteExpiredWorkspaces } from "@/lib/workspaces";
 
 // What the daily cron deletes (app/api/cron/purge-previous-versions/route.ts). Each of these is also
 // cleaned up, or stops working, as people use the app; the cron is for quiet days.
@@ -46,6 +47,7 @@ export async function dailyCleanup(): Promise<boolean> {
   const steps: [string, () => Promise<unknown>][] = [
     ["previous versions", purgePreviousVersions],
     ["demo copies", () => sweepDemoWorkspaces(now)],
+    ["deleted workspaces", () => deleteExpiredWorkspaces(now)],
     ["unused assistants", () => deleteUnusedClients(now)],
     ["expired sign-ins", () => deleteExpiredSignIns(now)],
   ];

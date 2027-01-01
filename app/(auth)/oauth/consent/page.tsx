@@ -103,7 +103,7 @@ export default async function ConsentPage({ searchParams }: PageProps<"/oauth/co
   const backTo = returnsTo(params.get("redirect_uri"));
   const workspaces = client
     ? await prisma.membership.findMany({
-        where: { userId: session.user.id, workspace: { mcpEnabled: true } },
+        where: { userId: session.user.id, workspace: { mcpEnabled: true, deletedAt: null } },
         select: { workspace: { select: { id: true, name: true } } },
         orderBy: { createdAt: "asc" },
         take: WORKSPACES_SHOWN,

@@ -1,8 +1,11 @@
-import { checkOwner } from "@/lib/authz";
-import type { Dates } from "@/lib/dates";
+import { AuthzError, checkOwner } from "@/lib/authz";
+import { dbNow } from "@/lib/claims";
+import { CONTACT_EMAIL } from "@/lib/contact";
+import { datesIn, DAY_MS, type Dates } from "@/lib/dates";
 import { prisma } from "@/lib/db";
 import { WORKSPACES_SHOWN } from "@/lib/limits";
-import { enableAiWithinAllowance } from "@/lib/workspace-rules";
+import { toRole } from "@/lib/roles";
+import { aiElsewhere, createRefusal, enableAiWithinAllowance } from "@/lib/workspace-rules";
 
 export { workspaceRow } from "@/lib/workspace-row";
 
@@ -10,7 +13,7 @@ export { workspaceRow } from "@/lib/workspace-row";
 // header's switcher and for the assistants' list of workspaces.
 export const listMyWorkspaces = (userId: string) =>
   prisma.membership.findMany({
-    where: { userId },
+    where: { userId, workspace: { deletedAt: null } },
     select: { role: true, workspace: { select: { id: true, name: true, mcpEnabled: true } } },
     orderBy: { createdAt: "asc" },
     take: WORKSPACES_SHOWN,
@@ -28,8 +31,8 @@ export async function workspaceAlreadyJoined(userId: string, invitationId: strin
     select: { workspaceId: true },
   });
   if (!invitation) return null;
-  const membership = await prisma.membership.findUnique({
-    where: { workspaceId_userId: { workspaceId: invitation.workspaceId, userId } },
+  const membership = await prisma.membership.findFirst({
+    where: { workspaceId: invitation.workspaceId, userId, workspace: { deletedAt: null } },
     select: { workspaceId: true },
   });
   return membership?.workspaceId ?? null;
@@ -80,14 +83,73 @@ export async function renameWorkspace(userId: string, workspaceId: string, name:
 
 export const DELETE_NAME_MISMATCH = "Type the workspace's name exactly to delete it.";
 
-// Settings > Workspace > Danger zone: delete the workspace and everything in it (owner only), once the
-// owner has typed its name. Deleting the workspace row cascades to its memberships, invitations,
-// companies, outreach and templates; the keep-an-owner trigger lets memberships go when their
-// workspace goes. Returns false (nothing deleted) when the typed name doesn't match.
+// How long an owner can restore a workspace after deleting it. Then the daily cron removes it for good.
+export const RESTORE_DAYS = 7;
+const restorableSince = (now: Date) => new Date(now.getTime() - RESTORE_DAYS * DAY_MS);
+
+// Settings > Workspace > Danger zone: delete the workspace (owner only), once the owner has typed its
+// name. The row is only marked: from then on nobody can open it (checkMembership), and for RESTORE_DAYS
+// any of its owners can bring it back from the workspace list, so one owner alone can't destroy a club's
+// history. Returns false (nothing deleted) when the typed name doesn't match.
 export async function deleteWorkspace(userId: string, workspaceId: string, typedName: string): Promise<boolean> {
   await checkOwner(userId, workspaceId);
   const workspace = await prisma.workspace.findUnique({ where: { id: workspaceId }, select: { name: true } });
   if (!workspace || workspace.name.trim() !== typedName.trim()) return false;
-  await prisma.workspace.delete({ where: { id: workspaceId } });
+  await prisma.workspace.update({ where: { id: workspaceId }, data: { deletedAt: await dbNow() } });
   return true;
+}
+
+// The workspaces this person owns that were deleted and can still be restored, latest first.
+export async function listRestorable(userId: string) {
+  const rows = await prisma.membership.findMany({
+    where: { userId, role: { contains: "owner" }, workspace: { deletedAt: { gt: restorableSince(await dbNow()) } } },
+    select: { workspace: { select: { id: true, name: true, deletedAt: true, timeZone: true } } },
+    orderBy: { workspace: { deletedAt: "desc" } },
+    take: WORKSPACES_SHOWN,
+  });
+  return rows.map(({ workspace: { id, name, deletedAt, timeZone } }) => {
+    const { day } = datesIn(timeZone);
+    const until = new Date((deletedAt as Date).getTime() + RESTORE_DAYS * DAY_MS);
+    return { id, name, deletedOn: day(deletedAt as Date), until: day(until) };
+  });
+}
+
+export const RESTORE_GONE = "That workspace can't be restored any more.";
+
+// Brings a deleted workspace back with everything in it. It counts again toward the workspaces a person
+// may own, so an owner who has since started others is told to make room first; and its AI features come
+// back on only if none of its owners uses them in another workspace by now (lib/workspace-rules.ts).
+export async function restoreWorkspace(user: { id: string; email: string }, workspaceId: string): Promise<void> {
+  const where = { userId: user.id, workspaceId, role: { contains: "owner" }, workspace: { deletedAt: { gt: restorableSince(await dbNow()) } } };
+  if (!(await prisma.membership.findFirst({ where, select: { id: true } }))) throw new AuthzError(RESTORE_GONE);
+  const refusal = await createRefusal(user);
+  if (refusal) throw new AuthzError(refusal);
+  const aiTaken = (await aiElsewhere(prisma, workspaceId)) !== null;
+  await prisma.workspace.update({ where: { id: workspaceId }, data: { deletedAt: null, ...(aiTaken ? { aiEnabled: false } : {}) } });
+}
+
+// The daily cron's half: what nobody restored in time goes, and everything in it with it (the workspace's
+// cascades; the keep-an-owner trigger lets memberships go when their workspace goes).
+export const deleteExpiredWorkspaces = (now: Date) => prisma.workspace.deleteMany({ where: { deletedAt: { lte: restorableSince(now) } } });
+
+// The first owner: whoever has been an owner longest (membership.ownerSince, kept by a trigger). The other
+// owners can't demote or remove them, so someone made Owner last week can't take a club from the
+// person who runs it. To hand the club on, they make someone else Owner and then step down or leave,
+// and the one who has been Owner longest after them is next.
+type OwnerRow = { id: string; role: string; ownerSince: Date | null };
+export function firstOwnerOf<T extends OwnerRow>(members: T[]): T | undefined {
+  const since = (m: T) => m.ownerSince?.getTime() ?? Infinity;
+  return members.filter((m) => toRole(m.role) === "owner").sort((a, b) => since(a) - since(b) || (a.id < b.id ? -1 : 1))[0];
+}
+export const firstOwnerMessage = (name: string) =>
+  `${name} has been Owner here longest, so only they can step down or leave. If they're no longer around, write to ${CONTACT_EMAIL}.`;
+
+// For demoting or removing someone: throws when that someone is the first owner and not yourself.
+export async function protectFirstOwner(actorId: string, workspaceId: string, memberId: string): Promise<void> {
+  const members = await prisma.membership.findMany({
+    where: { workspaceId, role: { contains: "owner" } },
+    select: { id: true, role: true, ownerSince: true, userId: true, user: { select: { name: true } } },
+  });
+  const first = firstOwnerOf(members);
+  if (first && first.id === memberId && first.userId !== actorId) throw new AuthzError(firstOwnerMessage(first.user.name));
 }

@@ -14,8 +14,8 @@ import { prisma } from "@/lib/db";
 import { WORKSPACE_NAME_MAX, WORKSPACES_SHOWN } from "@/lib/limits";
 import { toRole } from "@/lib/roles";
 import { createRefusal } from "@/lib/workspace-rules";
-import { listMyWorkspaces } from "@/lib/workspaces";
-import { acceptInvitation, createWorkspace } from "./actions";
+import { listMyWorkspaces, listRestorable } from "@/lib/workspaces";
+import { acceptInvitation, createWorkspace, restoreWorkspace } from "./actions";
 import "@/components/ledger/ledger.css";
 import "@/components/ledger/auth.css";
 import "./welcome.css";
@@ -49,7 +49,7 @@ export default async function WorkspacesPage({ searchParams }: { searchParams: P
   // listed or searchable, and there is no form to look up other emails.
   const invitations = user.emailVerified
     ? await prisma.invitation.findMany({
-        where: { email: user.email.toLowerCase(), status: "pending", expiresAt: { gt: new Date() } },
+        where: { email: user.email.toLowerCase(), status: "pending", expiresAt: { gt: new Date() }, workspace: { deletedAt: null } },
         select: { id: true, role: true, workspace: { select: { name: true } }, user: { select: { name: true } } },
         orderBy: { createdAt: "desc" },
       })
@@ -61,7 +61,8 @@ export default async function WorkspacesPage({ searchParams }: { searchParams: P
   const createBlocked = await createRefusal(user);
   const canCreate = createBlocked === null;
   const soleOwned = await soleOwnerOf(user.id);
-  const nothingHere = memberships.length === 0 && invitations.length === 0;
+  const restorable = await listRestorable(user.id);
+  const nothingHere = memberships.length === 0 && invitations.length === 0 && restorable.length === 0;
 
   const createForm = (
     <div className="lg-createform">
@@ -120,6 +121,31 @@ export default async function WorkspacesPage({ searchParams }: { searchParams: P
             </ul>
             {memberships.length === WORKSPACES_SHOWN && <p className="lg-hint mt-3">Showing your first {WORKSPACES_SHOWN} workspaces.</p>}
           </>
+        )}
+
+        {restorable.length > 0 && (
+          <section className="lg-wssect" data-part="deleted" aria-labelledby="ws-deleted">
+            <h2 id="ws-deleted" className="lg-h2">
+              Deleted workspaces
+            </h2>
+            <ul className="lg-invites">
+              {restorable.map((w) => (
+                <li key={w.id}>
+                  <div className="lg-invites-text">
+                    <p className="lg-wrap-any">
+                      <strong>{w.name}</strong>
+                    </p>
+                    <p className="lg-hint">
+                      Deleted {w.deletedOn}. After {w.until} it is gone for good, with everything in it.
+                    </p>
+                  </div>
+                  <ActionForm action={restoreWorkspace} submitLabel="Restore" submitAriaLabel={`Restore ${w.name}`}>
+                    <input type="hidden" name="workspaceId" value={w.id} />
+                  </ActionForm>
+                </li>
+              ))}
+            </ul>
+          </section>
         )}
 
         {invitations.length > 0 && (
@@ -219,7 +245,7 @@ export default async function WorkspacesPage({ searchParams }: { searchParams: P
         {!isDemoEmail(user.email) && (
           <div className="lg-wssect" data-part="account">
             <Disclosure variant="inline" summary="Delete my account">
-              <DeleteAccountForm blocked={soleOwned.length > 0 ? soleOwnerMessage(soleOwned) : null} />
+              <DeleteAccountForm waiting={restorable.length > 0} blocked={soleOwned.length > 0 ? soleOwnerMessage(soleOwned) : null} />
             </Disclosure>
           </div>
         )}

@@ -10,7 +10,7 @@ import {
   updateAiSettings,
   updateClaimWindow,
 } from "@/app/(app)/[workspaceId]/settings/actions";
-import { checkMembership } from "@/lib/authz";
+import { checkMembership, workspaceExists } from "@/lib/authz";
 import { claimCompany } from "@/lib/claims";
 import { createCompany } from "@/lib/companies";
 import { prisma, withTenant } from "@/lib/db";
@@ -396,38 +396,38 @@ describe("renameWorkspace", () => {
 
 describe("deleteWorkspace", () => {
   const remove = (confirmName: string, workspaceId = "a") => deleteWorkspace(null, form({ workspaceId, confirmName }));
-  const exists = async (id: string) => (await prisma.workspace.count({ where: { id } })) === 1;
+  const closed = async (id: string) => (await prisma.workspace.findUniqueOrThrow({ where: { id } })).deletedAt !== null;
 
-  it("deletes the workspace and everything in it once the owner types its name, then opens the list", async () => {
+  it("closes the workspace to everyone once the owner types its name, keeps what is in it, then opens the list", async () => {
     const owner = { userId: "ownerA", workspaceId: "a", role: "owner" } as const;
     const created = await createCompany(owner, { name: "Acme" });
     if (created.status !== "saved") throw new Error("seed company flagged");
     await seedInvite({ id: "inv-a", email: "new@example.com" });
 
-    await expect(asUser("ownerA", () => remove(" Org A "))).rejects.toEqual(redirectTo("/workspaces"));
-    expect(await exists("a")).toBe(false);
-    expect(await prisma.membership.count({ where: { workspaceId: "a" } })).toBe(0);
-    expect(await prisma.invitation.count({ where: { workspaceId: "a" } })).toBe(0);
-    expect(await exists("b")).toBe(true);
+    await expect(asUser("ownerA", () => remove(" Org A "))).rejects.toEqual(redirectTo("/workspaces?list=1"));
+    expect([await closed("a"), await closed("b")]).toEqual([true, false]);
+    for (const who of ["ownerA", "officerA"]) await expect(checkMembership(who, "a")).rejects.toThrow("You are not a member of this workspace.");
+    expect(await workspaceExists("a")).toBe(false);
+    expect(await withTenant(owner, (tx) => tx.company.count())).toBe(1);
   });
 
   it("refuses a name that doesn't match and deletes nothing", async () => {
     expect(await asUser("ownerA", () => remove("org a"))).toEqual({ ok: false, error: DELETE_NAME_MISMATCH });
-    expect(await exists("a")).toBe(true);
+    expect(await closed("a")).toBe(false);
   });
 
   it("refuses an officer, even with the right name", async () => {
     expect(await asUser("officerA", () => remove("Org A"))).toEqual(NOT_OK);
-    expect(await exists("a")).toBe(true);
+    expect(await closed("a")).toBe(false);
   });
 
   it("refuses another workspace's owner, even with the right name", async () => {
     expect(await asUser("ownerB", () => remove("Org A"))).toEqual(NOT_OK);
-    expect(await exists("a")).toBe(true);
+    expect(await closed("a")).toBe(false);
   });
 
   it("refuses an empty confirmation", async () => {
     expect(await asUser("ownerA", () => remove(""))).toEqual(NOT_OK);
-    expect(await exists("a")).toBe(true);
+    expect(await closed("a")).toBe(false);
   });
 });

@@ -39,7 +39,7 @@ import { listSources } from "@/lib/research/sources";
 import { toRole } from "@/lib/roles";
 import { getExperimentView } from "@/lib/template-lab/lab";
 import { listTemplates } from "@/lib/templates";
-import { ONLY_OWNER_MESSAGE, workspaceRow } from "@/lib/workspaces";
+import { firstOwnerMessage, firstOwnerOf, ONLY_OWNER_MESSAGE, workspaceRow } from "@/lib/workspaces";
 import {
   cancelInvitation,
   changeMemberRole,
@@ -131,7 +131,7 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
     prisma.membership.findMany({
       where: { workspaceId },
       // Emails are only loaded for owners, so they never reach an officer's browser at all.
-      select: { id: true, userId: true, role: true, createdAt: true, user: { select: { name: true, email: isOwner } } },
+      select: { id: true, userId: true, role: true, createdAt: true, ownerSince: true, user: { select: { name: true, email: isOwner } } },
       // The id breaks ties (an import of members can share a timestamp), so rows never swap places.
       orderBy: [{ createdAt: "asc" }, { id: "asc" }],
     }),
@@ -171,7 +171,8 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
   // Research pages: owners always manage them; officers see them only while the feature is on.
   const sources = ownerSources ?? (aiOn ? await listSources(me) : []);
 
-  const { day, when } = datesIn(workspace.timeZone);
+  const { day } = datesIn(workspace.timeZone);
+  const firstOwner = firstOwnerOf(members);
   // My own row first, then everyone else in the order they joined.
   const rows: MemberRow[] = members
     .map((m) => ({
@@ -180,6 +181,8 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
       // A demo member's stored address only marks the copy for cleanup; show a plain club address.
       email: isDemoEmail(m.user.email) ? demoDisplayEmail(m.user.name) : (m.user.email ?? null),
       role: toRole(m.role),
+      // The first owner's row says why the others can't demote or remove them.
+      locked: m.id === firstOwner?.id ? firstOwnerMessage(m.user.name) : undefined,
       joined: day(m.createdAt),
       isMe: m.userId === me.userId,
     }))
