@@ -278,7 +278,7 @@ export async function getFollowUpQueue(principal: McpPrincipal, args: z.infer<ty
       ? {
           needsAnOwner: needsOwner.rows.map((c) => ({ id: c.id, name: untrusted(c.name), stage: c.stage, ...followUpFields(c.nextFollowUpAt, dates) })),
           needsAnOwnerCount: needsOwner.count,
-          needsAnOwnerNote: "Replied or In conversation companies nobody holds and that aren't due yet. Someone should claim them so the conversation isn't dropped.",
+          needsAnOwnerNote: "Companies nobody holds and that aren't due yet: Replied or In conversation, or Contacted by someone who has left. Someone should claim them so the conversation isn't dropped.",
         }
       : {}),
     ...moreFields(more, offset, MCP_LIST_LIMIT, "Both lists move on together."),

@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link, { useLinkStatus } from "next/link";
 import { useEffect, useRef, useState, type ComponentProps, type FocusEvent, type PointerEvent } from "react";
 
 // A link that loads the page it leads to, data included, once someone shows they are about to open it:
@@ -14,7 +14,13 @@ import { useEffect, useRef, useState, type ComponentProps, type FocusEvent, type
 // later doesn't load every link ever pointed at again.
 const REST_MS = 60;
 
-export function HoverLink({ onPointerEnter, onPointerDown, onPointerLeave, onPointerCancel, onFocus, onBlur, ...props }: Omit<ComponentProps<typeof Link>, "prefetch">) {
+// A tap whose page hasn't arrived marks its link, so the row can stay lit until it does (on a phone
+// nothing was loaded ahead, and a tap with no answer gets tapped again). In the page only meanwhile.
+function Going() {
+  return useLinkStatus().pending ? <i data-going hidden /> : null;
+}
+
+export function HoverLink({ children, onPointerEnter, onPointerDown, onPointerLeave, onPointerCancel, onFocus, onBlur, ...props }: Omit<ComponentProps<typeof Link>, "prefetch">) {
   const [warm, setWarm] = useState(false);
   const timer = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(timer.current), []);
@@ -54,6 +60,9 @@ export function HoverLink({ onPointerEnter, onPointerDown, onPointerLeave, onPoi
         onBlur?.(event);
         away();
       }}
-    />
+    >
+      {children}
+      <Going />
+    </Link>
   );
 }

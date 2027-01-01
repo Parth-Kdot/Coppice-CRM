@@ -101,3 +101,6 @@ export const LANE_LABELS: Record<ProspectLaneName, string> = {
   LOCAL_EMPLOYERS: "Local employers",
   SIMILAR_COMPANIES: "Similar companies",
 };
+
+// Fresh leads the queue loads at a time (lib/queue.ts, components/ledger/queue-row.tsx).
+export const FRESH_PAGE = 20;

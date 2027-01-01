@@ -12,7 +12,7 @@ import { LockIcon, WarningIcon } from "@/components/ledger/icons";
 import { CopyInviteButton, DeleteWorkspaceForm, InviteForm, MemberList, OpenFromHash, type MemberRow } from "@/components/ledger/invite-form";
 import { ResearchSourcesSection } from "@/components/ledger/research-sources";
 import { SettingSwitch } from "@/components/ledger/setting-switch";
-import { TimeZoneSelect } from "@/components/ledger/time-zone-field";
+import { TimeZoneForm } from "@/components/ledger/time-zone-field";
 import { zoneLabel } from "@/lib/time-zones";
 import { Meter } from "@/components/ledger/meter";
 import { PageHead } from "@/components/ledger/shared";
@@ -657,18 +657,7 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
             <p className="lg-set-note">
               Which day counts as today, when a follow-up is due and every time shown, for the whole workspace and its agents.
             </p>
-            <ActionForm
-              action={updateTimeZone}
-              submitLabel="Save"
-              submitAriaLabel="Save time zone"
-              successMessage="Saved."
-              savedNote
-              className="lg-setrow lg-zoneform"
-              focusAfter=".lg-zoneform button[type=submit]"
-            >
-              {ids}
-              <TimeZoneSelect key={workspace.timeZone} value={workspace.timeZone} />
-            </ActionForm>
+            <TimeZoneForm workspaceId={workspaceId} value={workspace.timeZone} action={updateTimeZone} />
             <p className="lg-hint mt-2">Follow-ups keep the day they were set for.</p>
           </Disclosure>
         ) : (

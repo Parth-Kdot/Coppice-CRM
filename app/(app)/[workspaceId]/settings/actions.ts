@@ -6,7 +6,8 @@ import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { failure } from "@/lib/action-failure";
 import { requireMembership, requireOwner } from "@/lib/authz";
-import { changeTimeZone, releaseClaimsOf } from "@/lib/claims";
+import { changeTimeZone, dbNow, releaseClaimsOf } from "@/lib/claims";
+import { datesIn, formatYmd } from "@/lib/dates";
 import { prisma } from "@/lib/db";
 import { refuseInDemo } from "@/lib/demo/create";
 import { notFound } from "@/lib/messages";
@@ -193,20 +194,26 @@ export async function updateClaimWindow(_prev: ActionResult | null, form: FormDa
 }
 
 // Settings > Time zone (owner). Every page shows dates in it, so the whole workspace is drawn again.
-export async function updateTimeZone(_prev: ActionResult | null, form: FormData): Promise<ActionResult> {
+// `today`: what day it is there, when that is another day than it was ("Thu, Dec 31").
+export async function updateTimeZone(_prev: ActionResult | null, form: FormData): Promise<ActionResult<{ today: string | null }>> {
   const parsed = timeZoneSchema.safeParse({ workspaceId: form.get("workspaceId"), timeZone: form.get("timeZone") });
   if (!parsed.success) return { ok: false, error: "Pick a time zone from the list." };
   const { workspaceId, timeZone } = parsed.data;
+  let today: string | null = null;
 
   try {
     const owner = await requireOwner(workspaceId);
     await limitWrites(owner.userId);
+    const now = await dbNow();
+    const before = (await datesOf(workspaceId)).dayString(now);
     if (!(await changeTimeZone(owner, timeZone))) return { ok: false, error: "Coppice doesn't know that time zone. Pick another one nearby." };
+    const after = datesIn(timeZone).dayString(now);
+    if (after !== before) today = formatYmd(after, { weekday: "short", month: "short", day: "numeric" });
   } catch (e) {
     return refused(e, "updateTimeZone", workspaceId);
   }
   revalidatePath(`/${workspaceId}`, "layout");
-  return { ok: true, data: undefined };
+  return { ok: true, data: { today } };
 }
 
 export async function updateAiSettings(_prev: ActionResult | null, form: FormData): Promise<ActionResult> {

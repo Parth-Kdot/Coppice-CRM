@@ -97,13 +97,13 @@ type Props = {
   children?: ReactNode;
 };
 
-// The first box the browser would refuse (empty but required, not an email, too long), with the
-// reason in the app's own words. The form sets noValidate, so the browser's bubble never shows and
-// this says it under the form instead, with that box marked and focused. A box can bring its own
-// words for being empty (data-empty).
-export function firstInvalid(
-  form: HTMLFormElement,
-): { el: HTMLElement; message: string } | null {
+// Every box the browser would refuse (empty but required, not an email, too long), with the reason in
+// the app's own words. The form sets noValidate, so the browser's bubble never shows and this is said
+// under each box instead, all at once, with the first one focused. A box can bring its own words for
+// being empty (data-empty).
+type BadBox = { el: HTMLElement; message: string };
+function invalidBoxes(form: HTMLFormElement): BadBox[] {
+  const bad: BadBox[] = [];
   for (const el of form.querySelectorAll<
     HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement
   >("input, textarea, select")) {
@@ -137,9 +137,9 @@ export function firstInvalid(
             : v.tooLong
               ? `That's longer than ${what} allows.`
               : el.validationMessage;
-    return { el, message };
+    bad.push({ el, message });
   }
-  return null;
+  return bad;
 }
 
 // The row after (else before) `li`, its first button: where focus goes when `li` leaves.
@@ -263,16 +263,11 @@ export function ActionForm({
   const form = useRef<HTMLFormElement>(null);
   // Set once the person has said yes, so the submit that follows goes straight through.
   const confirmed = useRef(false);
-  // A box the browser would refuse, said in the app's words (firstInvalid), until it is edited.
-  const [invalid, setInvalid] = useState<{
-    el: HTMLElement;
-    message: string;
-  } | null>(null);
+  // The boxes the browser would refuse, said in the app's words (invalidBoxes), each until it is edited.
+  const [invalid, setInvalid] = useState<BadBox[]>([]);
   useEffect(() => {
-    if (!invalid) return;
-    const { el } = invalid;
-    el.setAttribute("aria-invalid", "true");
-    return () => el.removeAttribute("aria-invalid");
+    for (const { el } of invalid) el.setAttribute("aria-invalid", "true");
+    return () => invalid.forEach(({ el }) => el.removeAttribute("aria-invalid"));
   }, [invalid]);
 
   // A refusal from the server about a form with one box to type in is about that box: it is written
@@ -313,14 +308,13 @@ export function ActionForm({
       ref={form}
       noValidate
       onSubmit={(e) => {
-        const bad = firstInvalid(e.currentTarget);
-        if (bad) {
+        const bad = invalidBoxes(e.currentTarget);
+        setInvalid(bad);
+        if (bad.length > 0) {
           e.preventDefault();
-          setInvalid(bad);
-          focusSoon(bad.el);
+          focusSoon(bad[0].el);
           return;
         }
-        setInvalid(null);
         e.preventDefault();
         const submitter = (e.nativeEvent as SubmitEvent)
           .submitter as HTMLElement | null;
@@ -350,10 +344,10 @@ export function ActionForm({
         });
       }}
       onInput={
-        showSaved || invalid || serverField
+        showSaved || invalid.length > 0 || serverField
           ? (e) => {
               if (showSaved) setSavedFor(null);
-              if (invalid && invalid.el === e.target) setInvalid(null);
+              if (invalid.some(({ el }) => el === e.target)) setInvalid(invalid.filter(({ el }) => el !== e.target));
               if (serverField && serverField === e.target) {
                 setServerField(null);
                 setEditedAfter(state);
@@ -384,11 +378,13 @@ export function ActionForm({
           )}
         </span>
       )}
-      {invalid && <FieldError field={invalid.el} message={invalid.message} />}
-      {!invalid && state && !state.ok && !quietError && serverField && (
+      {invalid.map(({ el, message }) => (
+        <FieldError key={message} field={el} message={message} />
+      ))}
+      {invalid.length === 0 && state && !state.ok && !quietError && serverField && (
         <FieldError field={serverField} message={state.error} />
       )}
-      {!invalid &&
+      {invalid.length === 0 &&
         state &&
         !state.ok &&
         !quietError &&

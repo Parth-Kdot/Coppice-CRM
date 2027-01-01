@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
+import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import { ActionForm, useActionFormPending } from "@/components/action-form";
 import { CHANNEL_LABELS, CHANNELS } from "@/lib/channels";
 import { addDays, formatYmd, ymdMaybeYear } from "@/lib/dates";
@@ -48,6 +48,12 @@ function newKey(): string {
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
 }
 
+// The short form (the queue's rows, Ask Coppice) is drawn deep inside lists: their page hands it the
+// workspace's templates here. Names are enough, since it only records which one was sent.
+export type TemplateName = Pick<TemplateOption, "id" | "name" | "arm">;
+const TemplateNames = createContext<TemplateName[]>([]);
+export const TemplateNamesProvider = ({ templates, children }: { templates: TemplateName[]; children: ReactNode }) => <TemplateNames value={templates}>{children}</TemplateNames>;
+
 type Props = {
   workspaceId: string;
   companyId: string;
@@ -64,6 +70,8 @@ type Props = {
   templates?: TemplateOption[];
   // What fills a template in: the company's contacts (who it greets), the person logging and the club.
   fillIns?: TemplateFillIns;
+  // Nothing is logged yet: a first email is likely to come from a template, so the picker starts open.
+  pickFirst?: boolean;
   // A refusal that took this form off the page with it (someone else holds the company now); the
   // default writes it as a margin note (ActionForm onLost).
   onLost?: (error: string) => void;
@@ -75,9 +83,10 @@ type Props = {
   onLogged?: () => Promise<void> | void;
 };
 
-export function LogOutreachForm({ workspaceId, companyId, action, today, aiDraftId, initialNote = "", compact = false, label = "Log outreach", templates = [], fillIns, onLost, settleInto, onLogged }: Props) {
+export function LogOutreachForm({ workspaceId, companyId, action, today, aiDraftId, initialNote = "", compact = false, label = "Log outreach", templates = [], fillIns, pickFirst = false, onLost, settleInto, onLogged }: Props) {
   const id = useId();
   const wrap = useRef<HTMLDivElement>(null);
+  const names = useContext(TemplateNames);
   // The server action, with the finish moment around it. Nothing waits on the stamp: it plays while
   // the fresh page arrives. Only onLogged (a row leaving) is awaited, and it always resolves.
   const logAndStamp = useCallback(
@@ -235,10 +244,12 @@ export function LogOutreachForm({ workspaceId, companyId, action, today, aiDraft
 
         <NoteBox id={`${id}-note`} rows={compact ? 2 : 3} initialNote={initialNote} keepFor={aiDraftId ? undefined : companyId} />
         {!aiDraftId && templates.length > 0 && (
-          <Disclosure summary="Used a template?" count={experimentRunning(templates) ? "Experiment running" : undefined} variant="inline" className="lg-tpldisc">
-            <TemplatePicker key={logged} id={`${id}-tpl`} templates={templates} fillIns={fillIns} />
+          // Keyed, so a save closes it with the rest of the form.
+          <Disclosure key={logged} defaultOpen={pickFirst && logged === 0} summary="Used a template?" count={experimentRunning(templates) ? "Experiment running" : undefined} variant="inline" className="lg-tpldisc">
+            <TemplatePicker id={`${id}-tpl`} templates={templates} fillIns={fillIns} />
           </Disclosure>
         )}
+        {!aiDraftId && templates.length === 0 && compact && names.length > 0 && <TemplateName key={logged} id={`${id}-tpl`} templates={names} />}
       </ActionForm>
     </div>
   );
@@ -301,6 +312,35 @@ function NoteBox({ id, rows, initialNote, keepFor }: { id: string; rows: number;
   );
 }
 
+// The short form's one line: which template the email came from, with no text to copy.
+function TemplateName({ id, templates }: { id: string; templates: TemplateName[] }) {
+  const [templateId, setTemplateId] = useState("");
+  return (
+    <div className="lg-tplpick">
+      <TemplateSelect id={id} templates={templates} value={templateId} onChange={setTemplateId} />
+    </div>
+  );
+}
+
+function TemplateSelect({ id, templates, value, onChange }: { id: string; templates: TemplateName[]; value: string; onChange: (id: string) => void }) {
+  return (
+    <>
+      <label className="lg-label" htmlFor={id}>
+        Template
+      </label>
+      <select id={id} name="templateId" className="lg-select" value={value} onChange={(event) => onChange(event.target.value)}>
+        <option value="">No template</option>
+        {templates.map((t) => (
+          <option key={t.id} value={t.id}>
+            {t.name}
+          </option>
+        ))}
+      </select>
+      <ExperimentLine templates={templates} selectedId={value} onUse={onChange} />
+    </>
+  );
+}
+
 // "Based on a template": a select of the workspace's templates and, once one is picked, its text with
 // a Copy button, for pasting into your own mail. The fill-ins are already the real names: the contact
 // it greets (the first one, or the one picked when there are several), the person logging and the club.
@@ -328,30 +368,11 @@ function TemplatePicker({ id, templates, fillIns }: { id: string; templates: Tem
 
   return (
     <div className="lg-tplpick">
-      <label className="lg-label" htmlFor={id}>
-        Template
-      </label>
-      <select
+      <TemplateSelect
         id={id}
-        name="templateId"
-        className="lg-select"
-        value={templateId}
-        onChange={(event) => {
-          setTemplateId(event.target.value);
-          setCopied("");
-        }}
-      >
-        <option value="">No template</option>
-        {templates.map((t) => (
-          <option key={t.id} value={t.id}>
-            {t.name}
-          </option>
-        ))}
-      </select>
-      <ExperimentLine
         templates={templates}
-        selectedId={templateId}
-        onUse={(pick) => {
+        value={templateId}
+        onChange={(pick) => {
           setTemplateId(pick);
           setCopied("");
         }}

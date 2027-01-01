@@ -534,6 +534,11 @@
     position: absolute;
     inset: 0;
   }
+  /* Pressed, and lit until the company's page arrives. */
+  .lg-slipcard:has(.lg-slip-link:active, [data-going]) {
+    border-color: var(--moss);
+    background: var(--moss-wash);
+  }
   .lg-slip-link:focus-visible {
     outline: none;
   }

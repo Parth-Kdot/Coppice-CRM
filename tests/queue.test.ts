@@ -463,4 +463,14 @@ describe("Needs an owner", () => {
     // The due one is under Up for grabs, not here too.
     expect(names(queue.grabs.rows)).toEqual(["Due reply"]);
   });
+
+  it("lists a Contacted company once everyone who wrote to it has left", async () => {
+    await seed(OWNER, ["Left behind", "Someone still here", "Held"].map((name) => ({ name, stage: "CONTACTED" as const, followUpDays: 3, holder: name === "Held" ? "officerA" : undefined })));
+    await withTenant(OWNER, async (tx) => {
+      // ownerB was never in this workspace, which is how someone who left looks.
+      for (const { id, name } of await tx.company.findMany({ select: { id: true, name: true } }))
+        for (const senderId of name === "Someone still here" ? ["ownerB", "officerA"] : ["ownerB"]) await tx.outreach.create({ data: { workspaceId: "a", companyId: id, senderId } });
+    });
+    expect(names((await home(OWNER)).needsOwnerRows)).toEqual(["Left behind"]);
+  });
 });

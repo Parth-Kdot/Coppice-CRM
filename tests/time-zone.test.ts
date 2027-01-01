@@ -123,6 +123,20 @@ describe("changing it", () => {
     expect(await zoneOf()).toBe("America/Chicago");
   });
 
+  it("says what day it is now when the move changes it", async () => {
+    // Kiritimati and Pago Pago are 25 hours apart, so never on the same day.
+    await changeTimeZone(OWNER, "Pacific/Pago_Pago");
+    const moved = await asUser("ownerA", () => updateTimeZone(null, form({ workspaceId: "a", timeZone: "Pacific/Kiritimati" })));
+    expect(moved).toEqual({ ok: true, data: { today: formatYmd(await dbToday("a"), { weekday: "short", month: "short", day: "numeric" }) } });
+    const same = await asUser("ownerA", () => updateTimeZone(null, form({ workspaceId: "a", timeZone: "Pacific/Kiritimati" })));
+    expect(same).toEqual({ ok: true, data: { today: null } });
+  });
+
+  it("is listed by the name people use now, not the one the browser kept", () => {
+    expect(zoneLabel("Asia/Calcutta")).toContain("Kolkata");
+    expect(zoneLabel("America/Coral_Harbour")).toContain("Atikokan");
+  });
+
   it("can never store a name Postgres can't convert with", async () => {
     await expect(prisma.workspace.update({ where: { id: "a" }, data: { timeZone: "Mars/Olympus" } })).rejects.toThrow();
     expect(await changeTimeZone(OWNER, "Mars/Olympus")).toBe(false);
