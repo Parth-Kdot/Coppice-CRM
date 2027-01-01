@@ -378,7 +378,12 @@ export async function logOutreach(_prev: ActionResult | null, form: FormData): P
   try {
     const member = await requireMembership(workspaceId);
     const result = await claims.logOutreach(member, companyId, input);
-    if (!result.ok) return result;
+    if (!result.ok) {
+      // Someone else holds it now, or it was closed or archived: redraw the pages that said otherwise.
+      // The typed note is kept in the browser (components/ledger/kept-note.tsx).
+      refresh(workspaceId, companyId);
+      return result;
+    }
   } catch (e) {
     return failure(e);
   }

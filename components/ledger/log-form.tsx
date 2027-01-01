@@ -3,8 +3,9 @@
 import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
 import { ActionForm, useActionFormPending } from "@/components/action-form";
 import { CHANNEL_LABELS, CHANNELS } from "@/lib/channels";
-import { addDays, formatYmd } from "@/lib/dates";
+import { addDays, formatYmd, ymdMaybeYear } from "@/lib/dates";
 import { NOTE_MAX } from "@/lib/limits";
+import { fill, greetingName } from "@/lib/placeholders";
 import type { TemplateOption } from "@/lib/templates";
 import type { ActionResult } from "@/lib/validation";
 import type { Channel } from "@/generated/prisma/enums";
@@ -15,6 +16,7 @@ import { Disclosure } from "./disclosure";
 import { whenDrawn } from "./focus";
 import { completeStamp } from "./motion-kit";
 import { ExperimentLine, experimentRunning } from "./lab/experiment-line";
+import { keepNote, readKeptNote } from "./kept-note";
 import "./company.css";
 import "./templates.css";
 
@@ -24,7 +26,7 @@ import "./templates.css";
 // server action has always read: channel, followUpOn, note and, under an AI draft, aiDraftId. Saving
 // renews your claim and moves a Not contacted company to Contacted; the server does both. When the
 // workspace has templates, a picker records which one the email was based on (templateId) and shows
-// its text to copy. Under an AI draft there is no picker: that email is credited to the draft.
+// its text to copy, with the names filled in. Under an AI draft there is no picker: that email is credited to the draft.
 //
 // Each entry carries a key (clientKey, a UUID made in the browser and renewed after every save), so
 // a double press, a retry or a second tab logs it once: the server keeps the first and answers ok to
@@ -60,6 +62,11 @@ type Props = {
   label?: string;
   // The workspace's templates that are not archived, as the company page loads them (getCompanyPage in lib/companies.ts).
   templates?: TemplateOption[];
+  // What fills a template in: the company's contacts (who it greets), the person logging and the club.
+  fillIns?: TemplateFillIns;
+  // A refusal that took this form off the page with it (someone else holds the company now); the
+  // default writes it as a margin note (ActionForm onLost).
+  onLost?: (error: string) => void;
   // The finish moment. After a save the Log button is stamped. `settleInto` (a selector for the
   // list the new entry is drawn in, e.g. "#outreach .lg-entries") stamps that entry too once the
   // fresh render brings it, so the eye follows the entry into the log. `onLogged` runs before the
@@ -68,7 +75,7 @@ type Props = {
   onLogged?: () => Promise<void> | void;
 };
 
-export function LogOutreachForm({ workspaceId, companyId, action, today, aiDraftId, initialNote = "", compact = false, label = "Log outreach", templates = [], settleInto, onLogged }: Props) {
+export function LogOutreachForm({ workspaceId, companyId, action, today, aiDraftId, initialNote = "", compact = false, label = "Log outreach", templates = [], fillIns, onLost, settleInto, onLogged }: Props) {
   const id = useId();
   const wrap = useRef<HTMLDivElement>(null);
   // The server action, with the finish moment around it. Nothing waits on the stamp: it plays while
@@ -78,6 +85,7 @@ export function LogOutreachForm({ workspaceId, companyId, action, today, aiDraft
       const seen = settleInto ? new Set(Array.from(document.querySelectorAll<HTMLElement>(`${settleInto} [data-entry-id]`), (el) => el.dataset.entryId)) : null;
       const result = await action(prev, form);
       if (!result.ok) return result;
+      if (!aiDraftId) keepNote(companyId, "");
       void completeStamp(wrap.current?.querySelector('button[type="submit"]'));
       if (seen && settleInto) {
         // The new entry, once the fresh render draws it at the top of the list, settles in with the
@@ -103,7 +111,7 @@ export function LogOutreachForm({ workspaceId, companyId, action, today, aiDraft
       }
       return result;
     },
-    [action, settleInto, onLogged],
+    [action, settleInto, onLogged, aiDraftId, companyId],
   );
   const followPick = useRef<HTMLInputElement | null>(null);
   const [channel, setChannel] = useState<Channel>("EMAIL");
@@ -152,8 +160,8 @@ export function LogOutreachForm({ workspaceId, companyId, action, today, aiDraft
     { value: "14", label: "14 days", ariaLabel: `In 14 days, ${formatYmd(addDays(today, 14))}` },
     {
       value: "pick",
-      label: followMode === "pick" && followPicked ? formatYmd(followPicked) : "Pick",
-      ariaLabel: followMode === "pick" && followPicked ? `Pick a day, ${formatYmd(followPicked)} chosen` : "Pick a day",
+      label: followMode === "pick" && followPicked ? ymdMaybeYear(followPicked, today) : "Pick",
+      ariaLabel: followMode === "pick" && followPicked ? `Pick a day, ${ymdMaybeYear(followPicked, today)} chosen` : "Pick a day",
       inputRef: (el) => {
         followPick.current = el;
       },
@@ -167,7 +175,7 @@ export function LogOutreachForm({ workspaceId, companyId, action, today, aiDraft
         action={logAndStamp}
         submitLabel={label}
         primary
-        successMessage={`Outreach logged. Follow up ${formatYmd(followUpOn)}.`}
+        successMessage={`Outreach logged. Follow up ${ymdMaybeYear(followUpOn, today)}.`}
         onSuccess={() => {
           setLogged((n) => n + 1);
           setClientKey(newKey());
@@ -179,6 +187,7 @@ export function LogOutreachForm({ workspaceId, companyId, action, today, aiDraft
           setFollowPicked(null);
           setOpen(false);
         }}
+        onLost={onLost}
         className={`lg-logform ${compact ? "lg-logform-compact" : ""}`}
       >
         <input type="hidden" name="workspaceId" value={workspaceId} />
@@ -201,7 +210,7 @@ export function LogOutreachForm({ workspaceId, companyId, action, today, aiDraft
             }}
           />
           <p className="lg-hint lg-followon" aria-live="polite">
-            Comes back to the queue on {formatYmd(followUpOn)}.
+            Comes back to the queue on {ymdMaybeYear(followUpOn, today)}.
           </p>
           {open && (
             <CalendarPopover
@@ -224,10 +233,10 @@ export function LogOutreachForm({ workspaceId, companyId, action, today, aiDraft
           )}
         </div>
 
-        <NoteBox id={`${id}-note`} rows={compact ? 2 : 3} initialNote={initialNote} />
+        <NoteBox id={`${id}-note`} rows={compact ? 2 : 3} initialNote={initialNote} keepFor={aiDraftId ? undefined : companyId} />
         {!aiDraftId && templates.length > 0 && (
           <Disclosure summary="Used a template?" count={experimentRunning(templates) ? "Experiment running" : undefined} variant="inline" className="lg-tpldisc">
-            <TemplatePicker key={logged} id={`${id}-tpl`} templates={templates} />
+            <TemplatePicker key={logged} id={`${id}-tpl`} templates={templates} fillIns={fillIns} />
           </Disclosure>
         )}
       </ActionForm>
@@ -238,7 +247,13 @@ export function LogOutreachForm({ workspaceId, companyId, action, today, aiDraft
 // The note, with Ctrl/Cmd+Enter to save. The shortcut is refused while a save is in flight (the
 // button is disabled then, but requestSubmit() would not care), and between the press and the
 // moment the form reports pending, so pressing it twice quickly saves once.
-function NoteBox({ id, rows, initialNote }: { id: string; rows: number; initialNote: string }) {
+// `keepFor`: the company the note is kept for while it isn't logged (kept-note.tsx), so a claim that
+// ends while someone types never takes their words with it.
+function NoteBox({ id, rows, initialNote, keepFor }: { id: string; rows: number; initialNote: string; keepFor?: string }) {
+  const box = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    if (keepFor && box.current && !box.current.value) box.current.value = readKeptNote(keepFor);
+  }, [keepFor]);
   const pending = useActionFormPending();
   const sent = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -257,6 +272,7 @@ function NoteBox({ id, rows, initialNote }: { id: string; rows: number; initialN
         Note
       </label>
       <textarea
+        ref={box}
         id={id}
         name="note"
         className="lg-textarea"
@@ -265,6 +281,7 @@ function NoteBox({ id, rows, initialNote }: { id: string; rows: number; initialN
         placeholder="What you sent or talked about"
         defaultValue={initialNote}
         aria-keyshortcuts="Control+Enter Meta+Enter"
+        onChange={keepFor ? (event) => keepNote(keepFor, event.target.value) : undefined}
         onKeyDown={(event) => {
           if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
             event.preventDefault();
@@ -285,11 +302,20 @@ function NoteBox({ id, rows, initialNote }: { id: string; rows: number; initialN
 }
 
 // "Based on a template": a select of the workspace's templates and, once one is picked, its text with
-// a Copy button, for pasting into your own mail. The placeholders are left for you to fill in there.
-function TemplatePicker({ id, templates }: { id: string; templates: TemplateOption[] }) {
+// a Copy button, for pasting into your own mail. The fill-ins are already the real names: the contact
+// it greets (the first one, or the one picked when there are several), the person logging and the club.
+// With no contact, or one whose name is only an address, the greeting says "there", as in an AI draft.
+export type TemplateFillIns = { contacts: { id: string; name: string; email: string | null }[]; senderName: string; orgName: string };
+
+function TemplatePicker({ id, templates, fillIns }: { id: string; templates: TemplateOption[]; fillIns?: TemplateFillIns }) {
+  const contacts = fillIns?.contacts ?? [];
+  const [contactId, setContactId] = useState("");
+  const contact = contacts.find((c) => c.id === contactId) ?? contacts[0] ?? null;
   const [templateId, setTemplateId] = useState("");
   const [copied, setCopied] = useState("");
   const chosen = templates.find((t) => t.id === templateId);
+  const text = !chosen ? "" : fillIns ? fill(chosen.body, { firstName: greetingName(contact) ?? "there", senderName: fillIns.senderName, orgName: fillIns.orgName }) : chosen.body;
+  const greets = chosen?.body.includes("firstName");
 
   const copy = async (text: string) => {
     try {
@@ -332,16 +358,35 @@ function TemplatePicker({ id, templates }: { id: string; templates: TemplateOpti
       />
       {chosen && (
         <div className="lg-tplshow">
+          {greets && contacts.length > 1 && (
+            <label className="lg-label lg-tplto">
+              Written to
+              <select
+                className="lg-select"
+                value={contact?.id}
+                onChange={(event) => {
+                  setContactId(event.target.value);
+                  setCopied("");
+                }}
+              >
+                {contacts.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           <p className="lg-tpltext" aria-label={`Text of ${chosen.name}`}>
-            {chosen.body}
+            {text}
           </p>
           <div className="lg-tplshow-acts">
-            <button type="button" className="lg-btn lg-btn-sm" onClick={() => copy(chosen.body)}>
+            <button type="button" className="lg-btn lg-btn-sm" onClick={() => copy(text)}>
               <CopyLinkIcon size={16} />
               Copy text
             </button>
             <p className="lg-hint" role="status">
-              {copied || "Replace the {{...}} parts with real names before you send."}
+              {copied || (greets && greetingName(contact) === null ? "No contact name to greet yet, so it says \"there\"." : "The names are filled in. Read it once before you send.")}
             </p>
           </div>
         </div>

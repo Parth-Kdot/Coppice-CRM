@@ -5,7 +5,7 @@ import { unmarkReply } from "@/app/(app)/[workspaceId]/companies/actions";
 import type { Channel, Stage, Via } from "@/generated/prisma/enums";
 import { CHANNEL_LABELS } from "@/lib/channels";
 import type { ReplyChoice } from "@/lib/companies";
-import { TIME_ZONE } from "@/lib/dates";
+import { dayString, formatYmd, timeOfDay } from "@/lib/dates";
 import { STAGE_LABELS } from "@/lib/stages";
 import { boardYear } from "../board-year";
 import { Disclosure } from "../disclosure";
@@ -25,16 +25,16 @@ import "../templates.css";
 // "Nov 21", with the year when it isn't this year ("Nov 21, 2025"), and the time when two entries
 // of the same list share a day.
 function dateLabel(date: Date, thisYear: number, withTime: boolean): string {
-  const year = Number(date.toLocaleDateString("en-US", { timeZone: TIME_ZONE, year: "numeric" }));
-  const text = date.toLocaleDateString("en-US", { timeZone: TIME_ZONE, month: "short", day: "numeric", ...(year !== thisYear ? { year: "numeric" } : {}) });
-  return withTime ? `${text}, ${date.toLocaleTimeString("en-US", { timeZone: TIME_ZONE, hour: "numeric", minute: "2-digit" })}` : text;
+  const ymd = dayString(date);
+  const text = formatYmd(ymd, { month: "short", day: "numeric", ...(Number(ymd.slice(0, 4)) !== thisYear ? { year: "numeric" } : {}) });
+  return withTime ? `${text}, ${timeOfDay(date)}` : text;
 }
 
-// The date column: the day on one line (never split between month and day) and, when two entries
+// The date column: month and day stay together (a year may drop to the next line on a phone) and, when two entries
 // share a day, the time on its own smaller line beneath it, so a narrow column never breaks mid-date.
 function DateCell({ label }: { label: string }) {
   const at = label.search(/, \d{1,2}:\d{2}\s?[AP]M$/);
-  const day = (at < 0 ? label : label.slice(0, at)).replace(/ /g, "\u00a0");
+  const day = (at < 0 ? label : label.slice(0, at)).replace(/ (?!\d{4}$)/g, "\u00a0");
   return at < 0 ? (
     <>{day}</>
   ) : (
@@ -44,12 +44,11 @@ function DateCell({ label }: { label: string }) {
     </>
   );
 }
-const dayKey = (date: Date) => date.toLocaleDateString("en-CA", { timeZone: TIME_ZONE });
 function sharedDays(dates: Date[]): Set<string> {
   const seen = new Set<string>();
   const shared = new Set<string>();
   for (const d of dates) {
-    const k = dayKey(d);
+    const k = dayString(d);
     if (seen.has(k)) shared.add(k);
     seen.add(k);
   }
@@ -217,7 +216,7 @@ function OutreachList({
     <>
       <ShowMore initial={5} label="outreach entries" as="ol" listClassName="lg-entries">
         {outreach.map((o, i) => (
-          <OutreachEntry key={o.id} o={o} label={dateLabel(o.sentAt, thisYear, shared.has(dayKey(o.sentAt)))} turnover={turnoverBefore(o.sentAt, outreach[i - 1]?.sentAt)} unmark={unmark} />
+          <OutreachEntry key={o.id} o={o} label={dateLabel(o.sentAt, thisYear, shared.has(dayString(o.sentAt)))} turnover={turnoverBefore(o.sentAt, outreach[i - 1]?.sentAt)} unmark={unmark} />
         ))}
       </ShowMore>
       {(total > outreach.length || older) && (
@@ -299,7 +298,7 @@ function StageMoves({ changes, total, thisYear, olderHref, older }: { changes: C
             {turnoverBefore(s.changedAt, changes[i - 1]?.changedAt)}
             <div className="lg-entryline">
               <time className="lg-entrydate" dateTime={s.changedAt.toISOString()}>
-                <DateCell label={dateLabel(s.changedAt, thisYear, shared.has(dayKey(s.changedAt)))} />
+                <DateCell label={dateLabel(s.changedAt, thisYear, shared.has(dayString(s.changedAt)))} />
               </time>
               <p className="lg-entrybody">
                 {s.changedBy.name} moved it from {STAGE_LABELS[s.fromStage]} to {STAGE_LABELS[s.toStage]}
@@ -338,7 +337,7 @@ function FollowUpMoves({ changes, total, thisYear, olderHref, older }: { changes
             {turnoverBefore(f.changedAt, changes[i - 1]?.changedAt)}
             <div className="lg-entryline">
               <time className="lg-entrydate" dateTime={f.changedAt.toISOString()}>
-                <DateCell label={dateLabel(f.changedAt, thisYear, shared.has(dayKey(f.changedAt)))} />
+                <DateCell label={dateLabel(f.changedAt, thisYear, shared.has(dayString(f.changedAt)))} />
               </time>
               <p className="lg-entrybody">
                 {f.fromAt

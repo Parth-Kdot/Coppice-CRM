@@ -61,6 +61,11 @@
     margin-top: 0;
     background: var(--sheet);
   }
+  .lg-tplto {
+    display: grid;
+    gap: 4px;
+    margin-bottom: 8px;
+  }
   .lg-tplshow-acts {
     display: flex;
     flex-wrap: wrap;
@@ -82,8 +87,11 @@
   }
   .lg-replyask-body {
     display: grid;
+    /* A long name with no spaces wraps instead of pushing the buttons out of the dialog. */
+    grid-template-columns: minmax(0, 1fr);
     gap: 10px;
     padding: 20px;
+    overflow-wrap: anywhere;
   }
   /* A column of rows that keep their own height: a grid squeezed them into each other once the list
      scrolled. */
