@@ -84,6 +84,10 @@ export async function requireMembershipOr404(workspaceId: string): Promise<Membe
 // knows it existed: their old link goes to the workspace list, which says what happened and, to an
 // owner, offers to restore it.
 export async function requireMemberPage(workspaceId: string) {
+  // Signed in, the membership is asked for alongside the workspace row, which saves every page a wait.
+  // Its answer is only used below, after the workspace is known to exist (checkMembership is cached).
+  const early = await currentSession();
+  if (early) checkMembership(early.user.id, workspaceId).catch(() => {});
   if (!(await workspaceExists(workspaceId))) {
     const session = await currentSession();
     if (session) await sendToDeletedNotice(session.user.id, workspaceId);
