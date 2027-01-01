@@ -209,7 +209,6 @@ export default async function StatsPage({ params, searchParams }: PageProps<"/[w
     gaps.noTemplate > 0 && `${formatCount(gaps.noTemplate)} ${gaps.noTemplate === 1 ? "send has" : "sends have"} no template`,
     gaps.maturing > 0 && `${formatCount(gaps.maturing)} too new to count yet`,
   ].filter((part): part is string => typeof part === "string");
-  const gapTotal = gaps.repliedUnmarked + gaps.noTemplate + gaps.maturing;
 
   return (
     <div className="lg-page-stats">
@@ -302,7 +301,7 @@ export default async function StatsPage({ params, searchParams }: PageProps<"/[w
       )}
 
       {gapParts.length > 0 && (
-        <Disclosure summary="Missing data" count={gapTotal} className="lg-stats-more">
+        <Disclosure summary="Missing data" count={gaps.repliedUnmarked > 0 ? `${formatCount(gaps.repliedUnmarked)} to fix` : undefined} className="lg-stats-more">
           <p className="lg-hint">{sentenceCase(gapParts.join(", "))}.</p>
           <dl className="lg-tally lg-gaps">
             <div>
