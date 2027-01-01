@@ -1,9 +1,11 @@
 import { cache } from "react";
 import type { Channel, Stage } from "@/generated/prisma/enums";
 import { dbNow, heldBy } from "@/lib/claims";
+import { datesIn } from "@/lib/dates";
 import { withTenant, type Tenant } from "@/lib/db";
+import { datesOf } from "@/lib/workspace-row";
 import { scorecard, tally, type OutreachRow, type TemplateInfo } from "@/lib/stats-math";
-import { currentBoardYear, dayString, monthOf, yearWindow, type YearWindow } from "./year";
+import { currentBoardYear, monthOf, yearWindow, type YearWindow } from "./year";
 
 // "Your year in Coppice" (Part 1 of the Time Capsule): code only, no AI. loadYearData reads the
 // workspace's outreach, stage moves, companies and templates in a few flat queries, like
@@ -56,7 +58,7 @@ export const loadYearData = (tenant: Tenant, start: number): Promise<YearData> =
 const readYear = cache(async (userId: string, workspaceId: string, start: number): Promise<YearData> => {
   const tenant: Tenant = { userId, workspaceId };
   const now = await dbNow();
-  const window = yearWindow(start);
+  const window = yearWindow(start, await datesOf(workspaceId));
   const inYear = { gte: window.from, lt: window.to };
   const data = await withTenant(tenant, async (tx) => {
     const outreach = await tx.outreach.findMany({
@@ -175,7 +177,7 @@ export function recap(data: YearData, userId: string): Recap {
   const perMonth = new Map<number, number>();
   for (const row of rows) {
     perCompany.set(row.companyId, (perCompany.get(row.companyId) ?? 0) + 1);
-    const month = monthOf(row.sentAt);
+    const month = monthOf(row.sentAt, data.window.timeZone);
     perMonth.set(month, (perMonth.get(month) ?? 0) + 1);
   }
   const longest = [...perCompany.entries()].sort((a, b) => b[1] - a[1] || nameOf(data, a[0]).localeCompare(nameOf(data, b[0])) || a[0].localeCompare(b[0]))[0];
@@ -243,7 +245,7 @@ export function repliedCompanies(rows: readonly RecapOutreach[], changes: readon
 
 // Monday first, so a tie between Sunday and Monday goes to Monday.
 const weekOrder = (day: number) => (day + 6) % 7;
-const weekdayOf = (date: Date) => new Date(`${dayString(date)}T12:00:00Z`).getUTCDay();
+const weekdayOf = (date: Date, timeZone: string) => new Date(`${datesIn(timeZone).dayString(date)}T12:00:00Z`).getUTCDay();
 
 function storyOf(data: YearData, rows: RecapOutreach[], committed: RecapStageChange[], userId: string): RecapStory {
   const perMonth = new Map<number, number>();
@@ -251,11 +253,11 @@ function storyOf(data: YearData, rows: RecapOutreach[], committed: RecapStageCha
   const perChannel = new Map<Channel, number>();
   const perDay = new Map<number, number>();
   for (const row of rows) {
-    const month = monthOf(row.sentAt);
+    const month = monthOf(row.sentAt, data.window.timeZone);
     perMonth.set(month, (perMonth.get(month) ?? 0) + 1);
     perCompany.set(row.companyId, (perCompany.get(row.companyId) ?? 0) + 1);
     perChannel.set(row.channel, (perChannel.get(row.channel) ?? 0) + 1);
-    const day = weekdayOf(row.sentAt);
+    const day = weekdayOf(row.sentAt, data.window.timeZone);
     perDay.set(day, (perDay.get(day) ?? 0) + 1);
   }
   const months = Array.from({ length: 12 }, (_, i) => {
@@ -294,5 +296,5 @@ function storyOf(data: YearData, rows: RecapOutreach[], committed: RecapStageCha
 
 // The recap for a board year (this one unless a year is given), for the person asking.
 export async function loadRecap(tenant: Tenant, start?: number): Promise<Recap> {
-  return recap(await loadYearData(tenant, start ?? (await currentBoardYear())), tenant.userId);
+  return recap(await loadYearData(tenant, start ?? (await currentBoardYear(tenant.workspaceId))), tenant.userId);
 }

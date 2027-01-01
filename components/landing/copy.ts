@@ -353,7 +353,7 @@ export const FEATURES = {
       title: "For people building with AI agents",
       short: "An owner can let members connect ChatGPT, Cursor or another agent.",
       tag: "Off by default",
-      detail: "Everything an agent changes is marked, and permanent deletes still need your yes. Each member decides whether their agent may only read, or also make changes as them. An agent cannot change members, roles, the claim window, the AI settings or the switch that lets agents connect. Claims, outreach, stage moves and follow-up dates it makes are marked via agent. Every change is listed in Settings for the whole team, and lines about who is leaving show to owners only. The /agent page lists every tool, with four downloadable skills and a two-tool Code Mode for agents with small context.",
+      detail: "Everything an agent changes is marked, and it can't delete contacts, facts or packets. Each member decides whether their agent may only read, or also make changes as them. An agent cannot change members, roles, the claim window, the AI settings or the switch that lets agents connect. Claims, outreach, stage moves and follow-up dates it makes are marked via agent. Every change is listed in Settings for the whole team, and lines about who is leaving show to owners only. The /agent page lists every tool, with four downloadable skills and a two-tool Code Mode for agents with small context.",
       href: "/agent",
       linkLabel: "Coppice for AI agents",
     },
@@ -451,7 +451,7 @@ export const FAQ = [
   },
   {
     q: "Can we leave, and what happens to our data?",
-    a: "An owner can download companies, contacts and outreach as CSV files from Settings at any time. An owner can also delete the workspace and everything in it, and anyone can delete their own account in Settings.",
+    a: "An owner can download companies, contacts and outreach as CSV files from Settings at any time. An owner can also delete the workspace, which can be restored for seven days and is then gone for good. Anyone can delete their own account in Settings.",
   },
 ];
 

@@ -7,7 +7,7 @@ import { focusSoon } from "@/components/ledger/focus";
 import { AiDraftIcon, ExternalIcon, WarningIcon } from "@/components/ledger/icons";
 import { QuillWait } from "@/components/ledger/marks";
 import { ErrorLine } from "@/components/ledger/shared";
-import { when } from "@/lib/dates";
+import { useDates } from "@/components/ledger/time-zone";
 import { BRIEF_SOURCES_MAX } from "@/lib/limits";
 import type { BriefView } from "@/lib/research/brief";
 import { DOOR_LABELS } from "@/lib/research/doors";
@@ -178,6 +178,7 @@ const addFor = (props: CardProps, entry: { id: string; accepted: boolean }) => (
 );
 
 function BriefCard(props: CardProps) {
+  const { when } = useDates();
   const { brief } = props;
   const flagged = brief.pages.filter((p) => p.injection.length > 0);
 
@@ -310,6 +311,7 @@ function InboxList(props: CardProps) {
 }
 
 function PagesRead({ pages }: { pages: BriefView["pages"] }) {
+  const { when } = useDates();
   const read = pages.filter((p) => !p.skipped);
   return (
     <details className="lg-more lg-brief-pages">

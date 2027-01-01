@@ -63,7 +63,7 @@ export const GUIDE: GuideTopic[] = [
     body: [
       `After you reach out, log it on the company: how you did it (email, LinkedIn, in person or other), an optional note of up to ${NOTE_MAX} characters, and a follow-up date. You need to hold the claim to log.`,
       "Logging sets last contacted to now, renews your claim and moves a Not contacted company to Contacted. The company comes back to your queue on its follow-up date.",
-      "A follow-up date can be today or any day up to a year ahead, counted in West Lafayette time.",
+      "A follow-up date can be today or any day up to a year ahead, counted in the workspace's time zone.",
       "Ask Coppice can also set only the follow-up date, without logging anything. That changes the date alone: it doesn't claim the company, renew a claim or add an outreach entry. It works on any open company that nobody else holds.",
     ],
   },
@@ -161,7 +161,7 @@ export const GUIDE: GuideTopic[] = [
     body: [
       "An owner can allow outside agents for the workspace in Settings. They are off by default.",
       "Each person connects their own agent and chooses whether it can only read, or can also make changes as them: companies and contacts (including putting back a value changed in the last hour), claims, outreach, follow-ups, stages and imports, and for owners facts, templates and the handoff. Claims, outreach, stage moves and follow-up dates are marked via agent in the company's history, and every change an agent makes is listed in Settings for the whole workspace (lines about who is leaving show to owners only).",
-      `An agent follows the same rules you do: a live claim held by someone else blocks it, and Committed, Declined, permanent deletes, verifying a fact, experiments, a CSV import and the handoff steps that change many companies or publish the handoff need an explicit yes. It cannot change members, roles, invitations, the claim window, the AI settings or the agents switch. Each person is limited to ${MCP_LIMITS.read} reads and ${MCP_LIMITS.action} changes a minute.`,
+      `An agent follows the same rules you do: a live claim held by someone else blocks it, and Committed, Declined, verifying a fact, experiments, a CSV import and the handoff steps that change many companies or publish the handoff need an explicit yes. It cannot delete contacts, facts or uploaded packets. It cannot change members, roles, invitations, the claim window, the AI settings or the agents switch. Each person is limited to ${MCP_LIMITS.read} reads and ${MCP_LIMITS.action} changes a minute.`,
       "Whatever an agent reads, including contact names and notes, goes to the company behind that agent. That is separate from Coppice's own AI.",
     ],
   },

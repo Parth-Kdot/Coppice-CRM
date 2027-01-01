@@ -2,6 +2,8 @@ import { z } from "zod";
 import { Channel, DraftKind, ProspectLane, Stage } from "@/generated/prisma/enums";
 import { clamped, keptItems } from "@/lib/ai/schema";
 import { STATUS_VALUE_MAX, STATUS_VALUES_MAX } from "@/lib/import-stage";
+import { isTimeZone } from "@/lib/dates";
+import { guessedZone } from "@/lib/time-zones";
 import { placeholderProblem } from "@/lib/placeholders";
 import { parseSourceUrl, SKIP_MESSAGES, SOURCE_URL_MAX } from "@/lib/research/urls";
 import { MCP_SCOPES } from "@/lib/mcp/config";
@@ -84,7 +86,8 @@ const workspaceName = z
   .max(WORKSPACE_NAME_MAX, `Keep the name to ${WORKSPACE_NAME_MAX} characters or fewer.`)
   .refine(hasNoNul, NUL_MESSAGE);
 
-export const createWorkspaceSchema = z.object({ name: workspaceName });
+// timeZone: what the creator's browser reports. Never a reason to refuse: one we can't use means the default.
+export const createWorkspaceSchema = z.object({ name: workspaceName, timeZone: z.unknown().optional().transform(guessedZone) });
 
 // Our ids are 25 to 36 characters. The cap stops anyone sending megabytes into a lookup.
 const id = z.string().min(1).max(64).refine(hasStorableText, NUL_MESSAGE);
@@ -108,6 +111,7 @@ export const workspaceIdSchema = id;
 
 // Settings > Workspace (owner): rename, and delete confirmed by typing the workspace's name.
 export const renameWorkspaceSchema = z.object({ workspaceId: id, name: workspaceName });
+export const timeZoneSchema = z.object({ workspaceId: id, timeZone: z.string().max(64).refine(isTimeZone, "Pick a time zone from the list.") });
 export const deleteWorkspaceSchema = z.object({
   workspaceId: id,
   // Compared with the stored name in the action; capped so a huge paste is refused cheaply.
@@ -930,14 +934,6 @@ export const mcpSaveContactSchema = z.object({
   name: mcpText(CONTACT_LIMITS.name, "The contact's name. Required for a new contact; left out on a change it stays as it is.").optional(),
   email: mcpText(254, "Their email address. On a change, leave out to keep it or send an empty string to clear it.").optional(),
   title: mcpText(CONTACT_LIMITS.title, "Their job title. On a change, leave out to keep it or send an empty string to clear it.").optional(),
-});
-
-export const MCP_DELETE_KINDS = ["contact", "fact", "fact_sheet"] as const;
-export const mcpDeletePermanentlySchema = z.object({
-  workspaceId: mcpWorkspace,
-  what: z.enum(MCP_DELETE_KINDS).describe("contact (any member), fact or fact_sheet (an uploaded packet with its facts; owners only)."),
-  id: mcpId("The contact's id from get_company, the fact's id or the file's id from list_facts."),
-  confirm: mcpConfirm("Required as true, after the person agrees. This cannot be undone."),
 });
 
 // ----- Group K, knowledge: facts, templates, emails, research sources, brief items -----

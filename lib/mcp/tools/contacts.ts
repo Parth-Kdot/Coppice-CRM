@@ -1,14 +1,14 @@
 import { emailDomainTypo, freeMailTypo } from "@/lib/duplicates";
 import type { z } from "zod";
-import { addContact, removeContact, updateContact } from "@/lib/companies";
+import { addContact, updateContact } from "@/lib/companies";
 import { withTenant } from "@/lib/db";
-import { deleteFact, deleteFactSheet } from "@/lib/facts";
 import { notFoundMessage } from "@/lib/messages";
-import { contactFieldsSchema, type mcpDeletePermanentlySchema, type mcpSaveContactSchema } from "@/lib/validation";
-import { confirmNeeded, confirmNeededLater, fail, formCheck, fromResult, ok, openCompany, openWorkspace, recordActivity, untrusted, type McpPrincipal, type ToolResult, type Untrusted } from "./shared";
+import { contactFieldsSchema, type mcpSaveContactSchema } from "@/lib/validation";
+import { fail, formCheck, fromResult, ok, openCompany, openWorkspace, recordActivity, untrusted, type McpPrincipal, type ToolResult, type Untrusted } from "./shared";
 
-// Group P, contacts: add or change a contact, and the one tool for every permanent delete. A
-// contact lives under a company, so both tools check the company first: it must be in the
+// Group P, contacts: add or change a contact. Deleting one is left to the person, in the app: an agent
+// reads text other people wrote, and a yes it sends for a delete can't be told from a real one. A
+// contact lives under a company, so the tool checks the company first: it must be in the
 // workspace and not archived (the app hides these controls on an archived company), and a contact
 // must belong to the company the assistant named, which lib/companies.ts does not check itself.
 
@@ -60,40 +60,6 @@ export async function saveContactTool(principal: McpPrincipal, args: z.infer<typ
   return fromResult(result, async () => {
     await recordActivity(principal, member, { tool: "save_contact", action: "updated", companyId: args.companyId, targetId: args.contactId });
     return ok({ saved: true, changed: true, contactId: args.contactId, ...typoWarning(fields.data.email, found.company.website) });
-  });
-}
-
-const WHAT: Record<z.infer<typeof mcpDeletePermanentlySchema>["what"], string> = {
-  contact: "Deleting a contact removes their name, email and title for good.",
-  fact: "Deleting a fact removes it for good. A fact read from a packet can only come back by uploading the packet again.",
-  fact_sheet:
-    "Deleting an uploaded packet removes its page text and every fact read from it, verified ones included. Facts typed by hand stay. It can only come back by uploading the file again and verifying the facts again.",
-};
-
-export async function deletePermanentlyTool(principal: McpPrincipal, args: z.infer<typeof mcpDeletePermanentlySchema>): Promise<ToolResult> {
-  // A contact needs no database read to ask first, so asking costs nothing. Facts and packets are
-  // owner only: the gate and the owner check come first, then the question (the counted call is given back).
-  if (args.what === "contact" && args.confirm !== true) return confirmNeeded("delete_permanently", WHAT.contact);
-  const gate = await openWorkspace(principal, args.workspaceId, "action", { owner: args.what !== "contact" });
-  if (gate.refused) return gate.refused;
-  const { member } = gate;
-  if (args.confirm !== true) return confirmNeededLater(principal, "delete_permanently", WHAT[args.what]);
-
-  if (args.what === "contact") {
-    const contact = await withTenant(member, (tx) => tx.contact.findFirst({ where: { id: args.id, workspaceId: member.workspaceId }, select: { companyId: true } }));
-    if (!contact) return fail(notFoundMessage("Contact"));
-    const found = await openCompany(member, contact.companyId);
-    if (found.refused) return found.refused;
-    const result = await removeContact(member, args.id);
-    return fromResult(result, async () => {
-      await recordActivity(principal, member, { tool: "delete_permanently", action: "deleted_contact", companyId: contact.companyId, targetId: args.id });
-      return ok({ deleted: "contact" });
-    });
-  }
-  const result = args.what === "fact" ? await deleteFact(member, args.id) : await deleteFactSheet(member, args.id);
-  return fromResult(result, async () => {
-    await recordActivity(principal, member, { tool: "delete_permanently", action: args.what === "fact" ? "deleted_fact" : "deleted_fact_sheet", targetId: args.id });
-    return ok({ deleted: args.what });
   });
 }
 

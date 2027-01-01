@@ -1,8 +1,8 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { searchCompanies } from "@/app/(app)/[workspaceId]/search-actions";
-import { dayMaybeYear } from "@/lib/dates";
 import { addContact } from "@/lib/companies";
 import { dbNow } from "@/lib/claims";
+import { datesIn, DEFAULT_TIME_ZONE } from "@/lib/dates";
 import { prisma, withTenant, type Tenant } from "@/lib/db";
 import { nameKey } from "@/lib/duplicates";
 import { asUser } from "./helpers/next-request";
@@ -121,7 +121,7 @@ describe("company search counts follow-up days on the database clock", () => {
     const now = await dbNow();
     const dueOn = (name: string) => {
       const at = stored.find((c) => c.name === name)?.nextFollowUpAt;
-      return at ? dayMaybeYear(at, now) : null;
+      return at ? datesIn(DEFAULT_TIME_ZONE).dayMaybeYear(at, now) : null;
     };
 
     // Only Date is faked, so the database connection keeps working while Node thinks it is 2031.

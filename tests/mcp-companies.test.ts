@@ -15,8 +15,7 @@ import { resetAndSeed } from "./helpers/seed";
 // Groups C and P of the MCP server, against the real database and the official client: the tools
 // that existed first (list_companies, get_company, get_follow_up_queue, list_my_claims,
 // claim_company, log_outreach, change_stage) with their extensions, then the rest of Group C
-// (duplicates, create and edit, archive, release, replies, follow-ups) and Group P (contacts and
-// permanent deletes). tests/mcp.test.ts keeps the original behavior tests. Seed: workspace "a" (ownerA owner, officerA officer) and "b" (ownerB).
+// (duplicates, create and edit, archive, release, replies, follow-ups) and Group P (contacts). tests/mcp.test.ts keeps the original behavior tests. Seed: workspace "a" (ownerA owner, officerA officer) and "b" (ownerB).
 
 const tokenFor = tokenCache();
 const B = { userId: "ownerB", workspaceId: "b" };
@@ -90,7 +89,7 @@ const makeContext = async (): Promise<Ctx> => {
   // A company in a reply stage with one logged email, for mark_reply.
   const repliedId = await company("Replied Co");
   await claimCompany(OWNER_A, repliedId);
-  const logged = await logOutreach(OWNER_A, repliedId, { channel: "EMAIL", note: null, followUpOn: await dbToday() });
+  const logged = await logOutreach(OWNER_A, repliedId, { channel: "EMAIL", note: null, followUpOn: await dbToday("a") });
   if (!logged.ok) throw new Error("seed");
   await changeStage(OWNER_A, repliedId, "REPLIED");
   const fact = await addFact(OWNER_A, "We host 600 students.");
@@ -172,12 +171,12 @@ const ROWS: ToolRow<Ctx>[] = [
   {
     name: "log_outreach",
     kind: "action",
-    args: async (c) => ({ companyId: c.theirs, channel: "EMAIL", followUpOn: await dbToday() }),
+    args: async (c) => ({ companyId: c.theirs, channel: "EMAIL", followUpOn: await dbToday("a") }),
     activity: {
       tool: "log_outreach",
       action: "logged",
       company: true,
-      success: async (c) => ({ ...(await claimed(c)), channel: "EMAIL", followUpOn: await dbToday() }),
+      success: async (c) => ({ ...(await claimed(c)), channel: "EMAIL", followUpOn: await dbToday("a") }),
     },
   },
   {
@@ -204,7 +203,7 @@ const ROWS: ToolRow<Ctx>[] = [
   {
     name: "set_follow_up",
     kind: "action",
-    args: async (c) => ({ companyId: c.companyId, followUpOn: addDays(await dbToday(), 5) }),
+    args: async (c) => ({ companyId: c.companyId, followUpOn: addDays(await dbToday("a"), 5) }),
     activity: { tool: "set_follow_up", action: "follow_up_set", company: true },
   },
   {
@@ -212,15 +211,6 @@ const ROWS: ToolRow<Ctx>[] = [
     kind: "action",
     args: (c) => ({ companyId: c.companyId, name: "New Person" }),
     activity: { tool: "save_contact", action: "added", company: true },
-  },
-  {
-    name: "delete_permanently",
-    kind: "action",
-    // A fact is an owner's to delete, so an officer gets the owners-only answer.
-    owner: true,
-    args: (c) => ({ what: "fact", id: c.factId, confirm: true }),
-    confirm: { args: (c) => ({ what: "fact", id: c.factId }), says: /Deleting a fact removes it for good/ },
-    activity: { tool: "delete_permanently", action: "deleted_fact" },
   },
   {
     name: "change_stage",
@@ -290,7 +280,7 @@ describe("list_companies", () => {
   });
 
   it("followUp: overdue, due_this_week and none; neverContacted; notesMention and industry", async () => {
-    const today = await dbToday();
+    const today = await dbToday("a");
     const late = await company("Late", { industry: "Retail", notes: "Likes the Grand Prix" });
     const soon = await company("Soon", { industry: "retail" });
     const far = await company("Far");
@@ -315,7 +305,7 @@ describe("list_companies", () => {
   });
 
   it("sorts by name, follow_up, last_contact and created", async () => {
-    const today = await dbToday();
+    const today = await dbToday("a");
     const first = await company("Bee");
     const second = await company("Ant");
     const third = await company("Cat");
@@ -383,7 +373,7 @@ describe("get_company", () => {
     const template = await withTenant(OWNER_A, (tx) => tx.template.create({ data: { workspaceId: "a", name: "Warm intro", body: "Hello" }, select: { id: true } }));
     await addContact(OWNER_A, id, { name: "Sam" });
     expect((await callAs("ownerA", "claim_company", { companyId: id })).isError).toBeFalsy();
-    const logged = await callAs("ownerA", "log_outreach", { companyId: id, channel: "EMAIL", followUpOn: await dbToday(), templateId: template.id });
+    const logged = await callAs("ownerA", "log_outreach", { companyId: id, channel: "EMAIL", followUpOn: await dbToday("a"), templateId: template.id });
     expect(logged.isError).toBeFalsy();
     const outreachId = resultJson(logged).outreachId;
     await changeStage(OWNER_A, id, "REPLIED");
@@ -578,7 +568,7 @@ describe("get_company previousVersions", () => {
 
 describe("get_follow_up_queue", () => {
   it("adds how many companies you hold that are not due, and pages both lists with a cursor", async () => {
-    const today = await dbToday();
+    const today = await dbToday("a");
     const held = await company("Held later");
     await claimCompany(OWNER_A, held);
     await logOutreach(OWNER_A, held, { channel: "EMAIL", note: null, followUpOn: addDays(today, 9) });
@@ -637,7 +627,7 @@ describe("log_outreach", () => {
     const id = await company("Acme");
     await callAs("ownerA", "claim_company", { companyId: id });
     await clearActivity();
-    const args = { companyId: id, channel: "EMAIL", followUpOn: await dbToday(), clientKey: crypto.randomUUID() };
+    const args = { companyId: id, channel: "EMAIL", followUpOn: await dbToday("a"), clientKey: crypto.randomUUID() };
     const first = resultJson(await callAs("ownerA", "log_outreach", args));
     const retry = resultJson(await callAs("ownerA", "log_outreach", args));
     expect(first).toMatchObject({ logged: true });
@@ -653,9 +643,9 @@ describe("log_outreach", () => {
     await callAs("ownerA", "claim_company", { companyId: one });
     await callAs("ownerA", "claim_company", { companyId: two });
     const clientKey = crypto.randomUUID();
-    await callAs("ownerA", "log_outreach", { companyId: one, channel: "EMAIL", followUpOn: await dbToday(), clientKey });
+    await callAs("ownerA", "log_outreach", { companyId: one, channel: "EMAIL", followUpOn: await dbToday("a"), clientKey });
     await clearActivity();
-    const refused = await callAs("ownerA", "log_outreach", { companyId: two, channel: "EMAIL", followUpOn: await dbToday(), clientKey });
+    const refused = await callAs("ownerA", "log_outreach", { companyId: two, channel: "EMAIL", followUpOn: await dbToday("a"), clientKey });
     expect(refused.isError).toBe(true);
     expect(await activityRows("a")).toEqual([]);
   });
@@ -669,7 +659,7 @@ describe("log_outreach", () => {
     const active = await make("a", OWNER_A, false);
     const old = await make("a", OWNER_A, true);
     const foreign = await make("b", B, false);
-    const base = { companyId: id, channel: "EMAIL", followUpOn: await dbToday() };
+    const base = { companyId: id, channel: "EMAIL", followUpOn: await dbToday("a") };
     for (const templateId of [old.id, foreign.id, "no-such-template"]) {
       const refused = await callAs("ownerA", "log_outreach", { ...base, templateId });
       expect(refused.isError, templateId).toBe(true);
@@ -683,7 +673,7 @@ describe("log_outreach", () => {
 
   it("refuses a note with a NUL character and a clientKey that is not a UUID, before anything runs", async () => {
     const id = await company("Acme");
-    const base = { companyId: id, channel: "EMAIL", followUpOn: await dbToday() };
+    const base = { companyId: id, channel: "EMAIL", followUpOn: await dbToday("a") };
     expect((await callAs("ownerA", "log_outreach", { ...base, note: "a\0b" })).isError).toBe(true);
     expect((await callAs("ownerA", "log_outreach", { ...base, clientKey: "retry-1" })).isError).toBe(true);
     expect(await prisma.mcpRateLimit.count()).toBe(0);
@@ -698,7 +688,7 @@ describe("the activity row of the first tools", () => {
     // The owner is blocked by the officer's live claim: a refusal writes nothing.
     const blocked = await callAs("ownerA", "claim_company", { companyId: id });
     expect(blocked.isError).toBe(true);
-    await callAs("officerA", "log_outreach", { companyId: id, channel: "LINKEDIN", followUpOn: await dbToday() });
+    await callAs("officerA", "log_outreach", { companyId: id, channel: "LINKEDIN", followUpOn: await dbToday("a") });
     await callAs("officerA", "change_stage", { companyId: id, stage: "REPLIED" });
     const rows = await activityRows("a", "officerA");
     expect(rows.map((r) => [r.userId, r.tool, r.action, r.companyId])).toEqual([
@@ -1081,7 +1071,7 @@ describe("mark_reply", () => {
   const replied = async () => {
     const id = await company("Acme");
     await claimCompany(OWNER_A, id);
-    const logged = await logOutreach(OWNER_A, id, { channel: "EMAIL", note: null, followUpOn: await dbToday() });
+    const logged = await logOutreach(OWNER_A, id, { channel: "EMAIL", note: null, followUpOn: await dbToday("a") });
     if (!logged.ok) throw new Error("seed");
     await changeStage(OWNER_A, id, "REPLIED");
     return { id, outreachId: logged.data.outreachId };
@@ -1111,7 +1101,7 @@ describe("mark_reply", () => {
   it("marks a reply on a Declined company, since a no counts as a reply", async () => {
     const id = await company("Acme");
     await claimCompany(OWNER_A, id);
-    const logged = await logOutreach(OWNER_A, id, { channel: "EMAIL", note: null, followUpOn: await dbToday() });
+    const logged = await logOutreach(OWNER_A, id, { channel: "EMAIL", note: null, followUpOn: await dbToday("a") });
     if (!logged.ok) throw new Error("seed");
     await changeStage(OWNER_A, id, "DECLINED");
     expect((await callAs("ownerA", "mark_reply", { companyId: id, outreachId: logged.data.outreachId })).isError).toBeFalsy();
@@ -1126,7 +1116,7 @@ describe("unmark_reply", () => {
   const marked = async () => {
     const id = await company("Acme");
     await claimCompany(OWNER_A, id);
-    const logged = await logOutreach(OWNER_A, id, { channel: "EMAIL", note: null, followUpOn: await dbToday() });
+    const logged = await logOutreach(OWNER_A, id, { channel: "EMAIL", note: null, followUpOn: await dbToday("a") });
     if (!logged.ok) throw new Error("seed");
     await changeStage(OWNER_A, id, "REPLIED");
     await markReply(OWNER_A, id, logged.data.outreachId);
@@ -1164,7 +1154,7 @@ describe("unmark_reply", () => {
 describe("set_follow_up", () => {
   it("sets only the follow-up date: no claim, no outreach, last contact untouched", async () => {
     const id = await company("Acme");
-    const on = addDays(await dbToday(), 9);
+    const on = addDays(await dbToday("a"), 9);
     const data = await json("officerA", "set_follow_up", { companyId: id, followUpOn: on });
     expect(data.followUpOn).toBe(on);
     const detail = await getCompanyDetail(OWNER_A, id);
@@ -1174,7 +1164,7 @@ describe("set_follow_up", () => {
 
   it("records the move as via ASSISTANT, and get_company lists it with calendar days and the mover wrapped", async () => {
     const id = await company("Acme");
-    const today = await dbToday();
+    const today = await dbToday("a");
     const first = addDays(today, 9);
     const second = addDays(today, 14);
     await json("officerA", "set_follow_up", { companyId: id, followUpOn: first });
@@ -1191,7 +1181,7 @@ describe("set_follow_up", () => {
 
   it("refuses a date outside today to a year out, a closed company and someone else's live claim, and writes no row", async () => {
     const id = await company("Acme");
-    const today = await dbToday();
+    const today = await dbToday("a");
     expect(said(await callAs("ownerA", "set_follow_up", { companyId: id, followUpOn: addDays(today, 400) }))).toBe("Pick a follow-up date from today to a year from now.");
     expect(said(await callAs("ownerA", "set_follow_up", { companyId: id, followUpOn: addDays(today, -1) }))).toBe("Pick a follow-up date from today to a year from now.");
     await claimCompany(OWNER_A, id);
@@ -1203,7 +1193,7 @@ describe("set_follow_up", () => {
   });
 });
 
-// ----- Group P: save_contact and delete_permanently -----
+// ----- Group P: save_contact -----
 
 describe("save_contact", () => {
   it("adds a contact through the app's form rules: trimmed, the email lowercased, empty boxes are none", async () => {
@@ -1405,84 +1395,18 @@ describe("restore_previous_version", () => {
   });
 });
 
-describe("delete_permanently", () => {
-  const withContact = async () => {
+describe("deleting for good", () => {
+  it("is not offered to an agent, which is told to leave it to the person", async () => {
     const id = await company("Acme");
     const added = await addContact(OWNER_A, id, { name: "Sam" });
     if (!added.ok) throw new Error("seed");
-    return { id, contactId: added.data.contactId };
-  };
-
-  it("a contact needs confirm, asked before the gate so it costs no change, then deletes and writes one row", async () => {
-    const { id, contactId } = await withContact();
-    const asking = await callAs("officerA", "delete_permanently", { what: "contact", id: contactId });
-    expect(resultText(asking)).toMatch(/Deleting a contact removes their name, email and title for good\. Ask the person to confirm, then call delete_permanently again with confirm: true\. Nothing was changed\./);
-    expect(await prisma.mcpRateLimit.count({ where: { kind: "action" } })).toBe(0);
-    expect((await getCompanyDetail(OWNER_A, id))?.contacts).toHaveLength(1);
-    expect((await callAs("officerA", "delete_permanently", { what: "contact", id: contactId, confirm: true })).isError).toBeFalsy();
-    expect((await getCompanyDetail(OWNER_A, id))?.contacts).toEqual([]);
-    expect(await activityRows("a", "officerA")).toMatchObject([{ tool: "delete_permanently", action: "deleted_contact", companyId: id, targetId: contactId }]);
-  });
-
-  it("refuses a contact that is not there, of another workspace or of an archived company", async () => {
-    const { id, contactId } = await withContact();
-    expect(resultText(await callAs("ownerA", "delete_permanently", { what: "contact", id: "nope", confirm: true }))).toBe("Contact not found.");
-    const theirs = await createCompany(B, { name: "Theirs" });
-    if (theirs.status !== "saved") throw new Error("seed");
-    const theirContact = await addContact(B, theirs.companyId, { name: "B Person" });
-    if (!theirContact.ok) throw new Error("seed");
-    expect(resultText(await callAs("ownerA", "delete_permanently", { what: "contact", id: theirContact.data.contactId, confirm: true }))).toBe("Contact not found.");
-    await patch(id, { archivedAt: new Date() });
-    expect(resultText(await callAs("ownerA", "delete_permanently", { what: "contact", id: contactId, confirm: true }))).toBe("This company is archived. Unarchive it first.");
-    expect((await getCompanyDetail(OWNER_A, id))?.contacts).toHaveLength(1);
-    expect((await getCompanyDetail(B, theirs.companyId))?.contacts).toHaveLength(1);
-    expect(await activityRows("a")).toEqual([]);
-  });
-
-  it("a fact is an owner's: an officer is refused before and after confirm, an owner deletes it with confirm", async () => {
-    const fact = await addFact(OWNER_A, "We host 600 students.");
-    if (!fact.ok) throw new Error("seed");
-    for (const confirm of [undefined, true]) {
-      const refused = await callAs("officerA", "delete_permanently", { what: "fact", id: fact.data.factId, confirm });
-      expect(resultText(refused)).toBe("Only the workspace owner can do that.");
-    }
-    expect(await withTenant(OWNER_A, (tx) => tx.factSheetItem.count())).toBe(1);
-    const asking = await callAs("ownerA", "delete_permanently", { what: "fact", id: fact.data.factId });
-    expect(resultText(asking)).toMatch(/Nothing was changed\./);
-    // The counted call was given back.
-    expect(await prisma.mcpRateLimit.findMany({ where: { userId: "ownerA", kind: "action" } })).toMatchObject([{ count: 0 }]);
-    expect((await callAs("ownerA", "delete_permanently", { what: "fact", id: fact.data.factId, confirm: true })).isError).toBeFalsy();
-    expect(await withTenant(OWNER_A, (tx) => tx.factSheetItem.count())).toBe(0);
-    expect(await activityRows("a")).toMatchObject([{ action: "deleted_fact", targetId: fact.data.factId, companyId: null }]);
-  });
-
-  it("deleting an uploaded packet removes its pages and its packet facts, and keeps facts typed by hand", async () => {
-    const hand = await addFact(OWNER_A, "Typed by hand.");
-    if (!hand.ok) throw new Error("seed");
-    const sheet = await withTenant(OWNER_A, async (tx) => {
-      const created = await tx.factSheet.create({ data: { workspaceId: "a", fileName: "packet.pdf", pageCount: 1, uploadedById: "ownerA" }, select: { id: true } });
-      await tx.factSheetPage.create({ data: { workspaceId: "a", factSheetId: created.id, pageNumber: 1, text: "Page text" } });
-      await tx.factSheetItem.create({
-        data: { workspaceId: "a", factSheetId: created.id, source: "PDF", text: "From the packet.", quote: "Page", pageNumber: 1, quoteFound: true, createdById: "ownerA" },
-      });
-      return created.id;
-    });
-    const asking = await callAs("ownerA", "delete_permanently", { what: "fact_sheet", id: sheet });
-    expect(resultText(asking)).toMatch(/Facts typed by hand stay/);
-    expect(await withTenant(OWNER_A, (tx) => tx.factSheet.count())).toBe(1);
-    expect((await callAs("ownerA", "delete_permanently", { what: "fact_sheet", id: sheet, confirm: true })).isError).toBeFalsy();
-    expect(await withTenant(OWNER_A, (tx) => tx.factSheet.count())).toBe(0);
-    expect(await withTenant(OWNER_A, (tx) => tx.factSheetPage.count())).toBe(0);
-    expect((await withTenant(OWNER_A, (tx) => tx.factSheetItem.findMany({ select: { id: true } }))).map((f) => f.id)).toEqual([hand.data.factId]);
-    expect(await activityRows("a")).toMatchObject([{ action: "deleted_fact_sheet", targetId: sheet }]);
-  });
-
-  it("is published as destructive and takes only the three kinds", async () => {
     const client = await mcpClient(await tokenFor("ownerA"));
-    const tool = (await client.listTools()).tools.find((t) => t.name === "delete_permanently");
-    expect(tool?.annotations?.destructiveHint).toBe(true);
-    const refused = await callAs("ownerA", "delete_permanently", { what: "company", id: "x", confirm: true });
-    expect(refused.isError).toBe(true);
+    expect((await client.listTools()).tools.filter((t) => /delete|remove/.test(t.name))).toEqual([]);
+    expect(client.getInstructions()).toContain("No tool deletes a contact, a fact or an uploaded packet");
+    await callAs("ownerA", "delete_permanently", { what: "contact", id: added.data.contactId, confirm: true }).catch(() => undefined);
+    await callAs("ownerA", "call_tool", { name: "delete_permanently", arguments: { workspaceId: "a", what: "contact", id: added.data.contactId, confirm: true } }).catch(() => undefined);
+    expect((await getCompanyDetail(OWNER_A, id))?.contacts).toHaveLength(1);
+    expect(await activityRows("a")).toEqual([]);
   });
 });
 

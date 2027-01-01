@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { PreviousVersions } from "@/components/ledger/company/previous-versions";
 import { previousItems, valueDigest, type PreviousVersionRow } from "@/lib/previous-versions";
 import { PREVIOUS_VERSION_MS, replacedLine, type PreviousItem } from "@/lib/previous-versions-copy";
+import { datesIn, DEFAULT_TIME_ZONE } from "@/lib/dates";
 
 // The previous versions list on the company page, rendered on the server: the wording of each line,
 // what the button is called, and when a row is not drawn. The form's own behavior (pending, errors,
@@ -168,13 +169,13 @@ describe("previousItems", () => {
       row({ id: "t", field: "TITLE", contactId: "ct1" }),
       row({ id: "e", field: "EMAIL", contactId: "ct1" }),
     ];
-    const items = previousItems(rows, current, "u1", now);
+    const items = previousItems(rows, current, "u1", now, datesIn(DEFAULT_TIME_ZONE));
     expect(items.company.map((i) => i.versionId)).toEqual(["a", "i", "w", "n"]);
     expect(items.contacts.ct1.map((i) => i.versionId)).toEqual(["e", "t"]);
   });
 
   it("marks long notes: over 140 characters or with a line break, notes only", () => {
-    const longOf = (field: PreviousVersionRow["field"], value: string) => previousItems([row({ id: "x", field, value })], current, "u1", now).company[0].long;
+    const longOf = (field: PreviousVersionRow["field"], value: string) => previousItems([row({ id: "x", field, value })], current, "u1", now, datesIn(DEFAULT_TIME_ZONE)).company[0].long;
     expect(longOf("NOTES", "y".repeat(141))).toBe(true);
     expect(longOf("NOTES", "a\nb")).toBe(true);
     expect(longOf("NOTES", "y".repeat(140))).toBe(false);
@@ -183,13 +184,13 @@ describe("previousItems", () => {
   });
 
   it("knows which are the viewer's, and opens the box for anyone who made one of the company's changes", () => {
-    expect(previousItems([row({ replacedById: "u1" })], current, "u1", now).mine).toBe(true);
-    expect(previousItems([row({ replacedById: "u2" })], current, "u1", now).mine).toBe(false);
-    expect(previousItems([row({ contactId: "ct1", field: "TITLE" })], current, "u1", now).mine).toBe(false);
+    expect(previousItems([row({ replacedById: "u1" })], current, "u1", now, datesIn(DEFAULT_TIME_ZONE)).mine).toBe(true);
+    expect(previousItems([row({ replacedById: "u2" })], current, "u1", now, datesIn(DEFAULT_TIME_ZONE)).mine).toBe(false);
+    expect(previousItems([row({ contactId: "ct1", field: "TITLE" })], current, "u1", now, datesIn(DEFAULT_TIME_ZONE)).mine).toBe(false);
   });
 
   it("carries the digest of the current value, the age, the assistant mark and the labels", () => {
-    const items = previousItems([row({ id: "w", field: "WEBSITE", via: "ASSISTANT" }), row({ id: "i", field: "INDUSTRY", value: null }), row({ id: "e", field: "EMAIL", contactId: "ct1" })], current, "u1", now);
+    const items = previousItems([row({ id: "w", field: "WEBSITE", via: "ASSISTANT" }), row({ id: "i", field: "INDUSTRY", value: null }), row({ id: "e", field: "EMAIL", contactId: "ct1" })], current, "u1", now, datesIn(DEFAULT_TIME_ZONE));
     const website = items.company.find((i) => i.versionId === "w")!;
     expect(website).toMatchObject({ expected: valueDigest("acme.com"), ageMs: 10 * 60_000, byAssistant: true, restoreLabel: "Restore the previous website", focusAfter: ".lg-company h1" });
     expect(items.company.find((i) => i.versionId === "i")).toMatchObject({ expected: valueDigest(null), restoreLabel: "Restore the previous industry (empty)" });

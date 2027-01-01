@@ -47,7 +47,7 @@ export const NAMES = {
 //   Aperture     Contacted, due today, free, an outreach entry noting "zebra program"
 //   100% Pure    Not contacted, no date, free, no industry
 export async function seedPipeline(): Promise<Pipeline> {
-  const today = await dbToday();
+  const today = await dbToday("a");
   const id: Record<string, string> = {};
   id.bramble = await make(OWNER, NAMES.bramble, { industry: "Consulting" });
   id.acme = await make(OWNER, NAMES.acme, { industry: "Technology", website: "acme.example", notes: "Wants a sponsor deck for fall." });

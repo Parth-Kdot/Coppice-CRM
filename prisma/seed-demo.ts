@@ -1,4 +1,5 @@
-import { claimCompany, dbNow, dbToday } from "@/lib/claims";
+import { claimCompany, dbNow } from "@/lib/claims";
+import { datesIn, DEFAULT_TIME_ZONE } from "@/lib/dates";
 import { prisma, withTenant } from "@/lib/db";
 import { aiSteps, basicsSteps } from "@/lib/onboarding-steps";
 import { DEMO_WORKSPACE_ID, PEOPLE, TEMPLATES, emailOf } from "./seed-data";
@@ -115,7 +116,7 @@ async function markToursDone(now: Date) {
 
 export async function seedDemo({ ownerEmail }: { ownerEmail?: string } = {}): Promise<SeedResult> {
   const now = await dbNow();
-  const today = await dbToday();
+  const today = datesIn(DEFAULT_TIME_ZONE).dayString(now);
   const workspace = await upsertPeople(Date.parse(`${today}T00:00:00Z`));
   const ownerNote = await addOwnerFromEnv(ownerEmail, now);
 

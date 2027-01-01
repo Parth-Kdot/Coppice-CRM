@@ -4,6 +4,7 @@ import { boardYear } from "@/components/ledger/board-year";
 import { NavProgress } from "@/components/ledger/nav-progress";
 import { WorkspaceShell } from "@/components/ledger/shell";
 import { TourGate } from "@/components/ledger/tour-gate";
+import { TimeZoneProvider } from "@/components/ledger/time-zone";
 import { TourMenuItems } from "@/components/ledger/user-menu";
 import { isConfigured } from "@/lib/ai/client";
 import { roleLabel } from "@/lib/authz";
@@ -57,11 +58,12 @@ export default async function WorkspaceLayout({ children, params }: LayoutProps<
   const samplesOnly = tourDue && !demo && membership.role === "owner" && counts.companies > 0 && (await onlySamples(membership));
 
   return (
+    <TimeZoneProvider timeZone={workspace.timeZone}>
     <WorkspaceShell
       workspaceId={workspaceId}
       workspaceName={workspace.name}
       workspaces={workspaces}
-      volume={boardYear(now).long}
+      volume={boardYear(now, workspace.timeZone).long}
       demo={demo}
       askOn={workspace.aiEnabled}
       scoutOn={flags.SHOW_PROSPECT_SCOUT}
@@ -102,5 +104,6 @@ export default async function WorkspaceLayout({ children, params }: LayoutProps<
     >
       <DemoProvider demo={demo}>{children}</DemoProvider>
     </WorkspaceShell>
+    </TimeZoneProvider>
   );
 }

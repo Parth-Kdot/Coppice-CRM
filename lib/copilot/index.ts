@@ -140,7 +140,7 @@ export async function askCopilot(member: Membership, input: AskInput): Promise<C
   if (!gate.ok) return failure(gate.error);
 
   const now = await dbNow();
-  const today = await dbToday();
+  const today = await dbToday(member.workspaceId);
   const thread = await openForTurn(member, input.threadId, now);
   const industries = await listIndustries(member);
   const shown = await namesOf(member, thread.shownIds);
@@ -243,7 +243,7 @@ export async function rerunTurn(member: Membership, turnId: string, filter: Copi
 
   const now = await dbNow();
   const base = filter ? { ...turn.intent, filter } : turn.intent;
-  const checked = recheckStored(base, await checkContext(member, turn.question, await dbToday()));
+  const checked = recheckStored(base, await checkContext(member, turn.question, await dbToday(member.workspaceId)));
   if (!checked.usable) return { ok: false, error: TURN_UNANSWERED };
   const built = await buildView(member, checked.intent, checked.notes, now);
   if (filter) await saveEdit(member, turnId, built.intent, built.shown);
@@ -304,7 +304,7 @@ export async function openThread(member: Membership, threadId: string | null = n
   const last = thread.turns.findLast((turn) => turn.status === "ANSWERED" && turn.intent);
   let latest: CopilotAnswer | null = null;
   if (last && last.intent) {
-    const checked = recheckStored(last.intent, await checkContext(member, last.question, await dbToday()));
+    const checked = recheckStored(last.intent, await checkContext(member, last.question, await dbToday(member.workspaceId)));
     if (checked.usable) {
       const built = await buildView(member, checked.intent, checked.notes, await dbNow());
       latest = present(built, { threadId: thread.threadId, turnId: last.id, question: last.question, createdAt: last.createdAt });

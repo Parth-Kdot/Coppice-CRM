@@ -3,7 +3,8 @@ import type { Membership } from "@/lib/authz";
 import { CHANNEL_LABELS } from "@/lib/channels";
 import { claimState, dbNow, dbToday, FOLLOW_UP_RANGE_MESSAGE, type ClaimState } from "@/lib/claims";
 import { getCompanyDetail } from "@/lib/companies";
-import { day, localMidnight } from "@/lib/dates";
+import { formatYmd } from "@/lib/dates";
+import { datesOf } from "@/lib/workspace-row";
 import { prisma, withTenant } from "@/lib/db";
 import { followUpOk } from "@/lib/copilot/intent";
 import { FORCE_RELEASE_LABEL, legalMoves, MOVE_LABELS, stageChoices, stageConfirm, type CompanyState, type LegalMoves, type MoveType, type StageConfirm } from "@/lib/copilot/moves";
@@ -48,7 +49,7 @@ export type Known = { id: string; name: string; state: CompanyState };
 
 // "Nov 21", with the year once it isn't this year's.
 export function dateLabel(ymd: string, today: string): string {
-  const base = day(localMidnight(ymd));
+  const base = formatYmd(ymd);
   return ymd.slice(0, 4) === today.slice(0, 4) ? base : `${base}, ${ymd.slice(0, 4)}`;
 }
 
@@ -61,13 +62,13 @@ export async function loadKnown(member: Membership, ids: readonly string[]): Pro
   const rows = await withTenant(member, (tx) =>
     tx.company.findMany({
       where: { workspaceId: member.workspaceId, id: { in: [...new Set(ids)] } },
-      select: { id: true, name: true, stage: true, archivedAt: true, claimedById: true, claimExpiresAt: true, claimedBy: { select: { name: true } } },
+      select: { id: true, name: true, stage: true, archivedAt: true, claimedById: true, claimExpiresAt: true, claimedBy: { select: { name: true } }, workspace: { select: { timeZone: true } } },
     }),
   );
   return new Map(
     rows.map((r) => [
       r.id,
-      { id: r.id, name: r.name, state: { stage: r.stage, archived: r.archivedAt !== null, holderId: r.claimedById, holderName: r.claimedBy?.name ?? null, holdEndsAt: r.claimExpiresAt } },
+      { id: r.id, name: r.name, state: { stage: r.stage, archived: r.archivedAt !== null, holderId: r.claimedById, holderName: r.claimedBy?.name ?? null, holdEndsAt: r.claimExpiresAt, timeZone: r.workspace.timeZone } },
     ]),
   );
 }
@@ -77,7 +78,7 @@ export type CardContext = { member: Membership; now: Date; today: string; claimW
 export async function cardContext(member: Membership, at?: Date): Promise<CardContext> {
   const [now, today, workspace] = await Promise.all([
     at ?? dbNow(),
-    dbToday(),
+    dbToday(member.workspaceId),
     prisma.workspace.findUniqueOrThrow({ where: { id: member.workspaceId }, select: { claimWindowDays: true } }),
   ]);
   return { member, now, today, claimWindowDays: workspace.claimWindowDays };
@@ -209,16 +210,19 @@ export async function companyCard(member: Membership, companyId: string, now?: D
   const at = now ?? (await dbNow());
   const detail = await getCompanyDetail(member, companyId, { outreach: CARD_OUTREACH, history: 1 });
   if (!detail) return null;
+  const dates = await datesOf(member.workspaceId);
+  const { day } = dates;
   const state: CompanyState = {
     stage: detail.stage,
     archived: detail.archivedAt !== null,
     holderId: detail.claimedById,
     holderName: detail.claimedBy?.name ?? null,
     holdEndsAt: detail.claimExpiresAt,
+    timeZone: dates.timeZone,
   };
   const moves = legalMoves(state, member, at);
   const claim = claimState(detail, at, member.userId);
-  const due = dueText(detail.nextFollowUpAt, at);
+  const due = dueText(detail.nextFollowUpAt, at, dates);
   return {
     id: detail.id,
     name: detail.name,

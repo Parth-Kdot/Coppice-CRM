@@ -1,14 +1,12 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { GET as cronGet } from "@/app/api/cron/purge-previous-versions/route";
-import { auth } from "@/lib/auth";
 import { dbNow } from "@/lib/claims";
 import { deleteUnusedClients } from "@/lib/cleanup";
 import { prisma } from "@/lib/db";
 import { createDemoWorkspace, DEMO_ASSISTANTS, DEMO_SITEWIDE_KEY, DEMO_SLUG_PREFIX, DEMO_TTL_MS, networkOf, takeDemoSlot } from "@/lib/demo/create";
-import { appUrl } from "@/lib/mcp/config";
 import { resetAndSeed } from "./helpers/seed";
 
-// The daily cleanup (lib/cleanup.ts), and the demo's hourly counts outliving Better Auth's own.
+// The daily cleanup (lib/cleanup.ts), and the site's counts.
 
 const DAY = 24 * 60 * 60 * 1000;
 const cron = () => cronGet(new Request("http://localhost/api/cron/purge-previous-versions"));
@@ -22,6 +20,7 @@ beforeEach(async () => {
   await resetAndSeed();
   await prisma.oauthClient.deleteMany();
   await prisma.rateLimit.deleteMany();
+  await prisma.siteCounter.deleteMany();
 });
 afterAll(async () => {
   await prisma.oauthClient.deleteMany();
@@ -79,20 +78,21 @@ describe("the daily cleanup", () => {
 });
 
 describe("the demo's hourly counts", () => {
-  const getOk = (ip: string) => auth.handler(new Request(new URL("/api/auth/ok", appUrl()), { headers: { "x-forwarded-for": ip } }));
-  const age = (where: object, ms: number) => prisma.rateLimit.updateMany({ where, data: { lastRequest: BigInt(Date.now() - ms) } });
-
-  it("survive Better Auth deleting its own old rows", async () => {
+  it("live apart from Better Auth's own, which deletes old rows of its table", async () => {
     await takeDemoSlot("203.0.113.7", await dbNow());
-    await age({}, 50 * 60_000);
-    // A window that ends and starts again is when Better Auth deletes old rows.
-    await getOk("203.0.113.8");
-    await age({ key: { contains: "203.0.113.8" } }, 20_000);
-    await prisma.rateLimit.create({ data: { id: "stale", key: "stale", count: 1, lastRequest: BigInt(Date.now() - 2 * 60 * 60_000) } });
-    await getOk("203.0.113.8");
-    await vi.waitFor(async () => expect(await prisma.rateLimit.findUnique({ where: { key: "stale" } })).toBeNull());
-    expect(await prisma.rateLimit.findUnique({ where: { key: DEMO_SITEWIDE_KEY } })).toMatchObject({ count: 1 });
-    expect(await prisma.rateLimit.findUnique({ where: { key: "try:203.0.113.7" } })).toMatchObject({ count: 1 });
+    const keys = (await prisma.siteCounter.findMany()).map((r) => [r.key, r.count]).sort();
+    expect(keys).toEqual([[DEMO_SITEWIDE_KEY, 1], ["try:203.0.113.7", 1]].sort());
+    expect(await prisma.rateLimit.count()).toBe(0);
+  });
+
+  it("keep an address no longer than its hour, and old counts are cleared daily", async () => {
+    const row = (key: string, hours: number) => prisma.siteCounter.create({ data: { key, count: 3, windowStart: new Date(Date.now() - hours * 60 * 60_000) } });
+    await row("try:old", 1.5);
+    await row("try:new", 0.5);
+    await row("ai:gemini", 20);
+    await row("ai:groq", 60);
+    await cron();
+    expect((await prisma.siteCounter.findMany({ select: { key: true } })).map((r) => r.key).sort()).toEqual(["ai:gemini", "try:new"]);
   });
 
   it.each([

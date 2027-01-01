@@ -14,6 +14,7 @@ import { activityRows, clearActivity, defineToolTables, OWNER_A, tokenCache, typ
 import { deleteOAuthClients, mcpClient, resultJson, resultText, restoreFetch, routeAppFetches } from "./helpers/oauth";
 import { allVersions } from "./helpers/previous-versions";
 import { resetAndSeed } from "./helpers/seed";
+import { datesIn, DEFAULT_TIME_ZONE } from "@/lib/dates";
 
 // Group K of the MCP server, knowledge (facts, templates, prepare_email, research sources and
 // accept_brief_item), against the real database and the official client. Nothing here calls a
@@ -428,7 +429,7 @@ describe("list_templates", () => {
     const id = await template("Used");
     const co = await company("Acme");
     await claimCompany(OWNER_A, co);
-    const logged = await logOutreach(OWNER_A, co, { channel: "EMAIL", note: null, followUpOn: await dbToday(), templateId: id });
+    const logged = await logOutreach(OWNER_A, co, { channel: "EMAIL", note: null, followUpOn: await dbToday("a"), templateId: id });
     expect(logged.ok).toBe(true);
     expect((await json("ownerA", "list_templates")).templates[0]).toMatchObject({ id, uses: 1 });
     expect((await json("officerA", "list_templates")).templates[0].uses).toBeUndefined();
@@ -592,8 +593,8 @@ describe("prepare_email", () => {
   describe("with the company's own record as support", () => {
     const historyOf = async (data: { findings: { kind: string; reason: string }[] }) => data.findings.filter((f) => f.kind === "history").map((f) => f.reason);
     async function lastYear(companyId: string, rows: { reply?: boolean; committed?: boolean }) {
-      const start = boardYearOf(await dbToday()) - 1;
-      const when = (days: number) => new Date(yearWindow(start).from.getTime() + days * DAY);
+      const start = boardYearOf(await dbToday("a")) - 1;
+      const when = (days: number) => new Date(yearWindow(start, datesIn(DEFAULT_TIME_ZONE)).from.getTime() + days * DAY);
       await withTenant(OWNER_A, async (tx) => {
         if (rows.reply) await tx.outreach.create({ data: { workspaceId: "a", companyId, senderId: "ownerA", sentAt: when(10), gotReply: true } });
         if (rows.committed) await tx.stageChange.create({ data: { workspaceId: "a", companyId, changedById: "ownerA", fromStage: "REPLIED", toStage: "COMMITTED", changedAt: when(20) } });

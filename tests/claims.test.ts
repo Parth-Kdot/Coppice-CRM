@@ -65,7 +65,7 @@ const setStage = (id: string, stage: string) =>
 const outreach = async (days = 7, extra: Partial<OutreachInput> = {}): Promise<OutreachInput> => ({
   channel: "EMAIL",
   note: "Sent the sponsorship packet",
-  followUpOn: addDays(await dbToday(), days),
+  followUpOn: addDays(await dbToday("a"), days),
   ...extra,
 });
 
@@ -395,7 +395,7 @@ describe("claim actions", () => {
   it("claims and logs outreach through the form", async () => {
     const id = await company();
     expect(await asUser("officerA", () => claimAction(null, form(ref(id))))).toEqual({ ok: true, data: undefined });
-    const fields = { ...ref(id), channel: "IN_PERSON", note: " Met at the career fair ", followUpOn: addDays(await dbToday(), 7) };
+    const fields = { ...ref(id), channel: "IN_PERSON", note: " Met at the career fair ", followUpOn: addDays(await dbToday("a"), 7) };
     expect(await asUser("officerA", () => logOutreachAction(null, form(fields)))).toEqual({ ok: true, data: undefined });
     expect(await withTenant(OWNER, (tx) => tx.outreach.findFirst({ select: { channel: true, note: true } }))).toEqual({
       channel: "IN_PERSON",
@@ -411,7 +411,7 @@ describe("claim actions", () => {
   ] as const)("refuses %j", async ([bad, error]) => {
     const id = await company();
     await claimCompany(OFFICER, id);
-    const fields = { ...ref(id), channel: "EMAIL", note: "", followUpOn: addDays(await dbToday(), 7), ...bad };
+    const fields = { ...ref(id), channel: "EMAIL", note: "", followUpOn: addDays(await dbToday("a"), 7), ...bad };
     expect(await asUser("officerA", () => logOutreachAction(null, form(fields)))).toEqual({ ok: false, error });
     expect(await outreachCount()).toBe(0);
   });
@@ -435,7 +435,7 @@ describe("claim actions", () => {
     const id = await company();
     await claimCompany(OWNER, id);
     expect(await asUser("officerA", () => claimAction(null, form(ref(id))))).toEqual({ ok: false, error: expect.stringContaining("claimed this first") });
-    const followUpOn = addDays(await dbToday(), 7);
+    const followUpOn = addDays(await dbToday("a"), 7);
     expect(await asUser("officerA", () => logOutreachAction(null, form({ ...ref(id), channel: "EMAIL", followUpOn })))).toEqual({
       ok: false,
       error: expect.stringContaining("Nothing was saved."),
@@ -484,7 +484,7 @@ describe("what pages show for a claim", () => {
   });
 
   it("dbNow and dbToday read the same database clock", async () => {
-    const [now, today] = [await dbNow(), await dbToday()];
+    const [now, today] = [await dbNow(), await dbToday("a")];
     expect(Math.abs(now.getTime() - Date.now())).toBeLessThan(60_000);
     expect(today).toMatch(/^\d{4}-\d{2}-\d{2}$/);
   });

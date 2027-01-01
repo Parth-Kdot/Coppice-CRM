@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import SettingsPage from "@/app/(app)/[workspaceId]/settings/page";
-import { createCompany } from "@/lib/companies";
+import { createCompany, removeContact } from "@/lib/companies";
 import { prisma, withTenant } from "@/lib/db";
 import { ACTIVITY_LINES } from "@/lib/mcp/activity";
 import { ACTIVITY_SHOWN, listActivity } from "@/lib/mcp/activity-list";
@@ -221,7 +221,9 @@ describe("the list on the Settings page", () => {
   it("shows a deleted contact as a fixed phrase and an unknown pair as the plain fallback", async () => {
     const acme = await company("Acme Corp");
     const contact = resultJson(await callAs("ownerA", "save_contact", { companyId: acme, name: "Sam Lee" }));
-    await callAs("ownerA", "delete_permanently", { what: "contact", id: contact.contactId, confirm: true });
+    // A line written while agents could still delete, about a contact that is gone.
+    await removeContact(OWNER_A, contact.contactId);
+    await withTenant(OWNER_A, async (tx) => tx.assistantActivity.create({ data: { workspaceId: "a", userId: "ownerA", clientId: (await tx.assistantActivity.findFirstOrThrow()).clientId, tool: "delete_permanently", action: "deleted_contact", companyId: acme, targetId: contact.contactId } }));
     // A row from a later version of Coppice, with a tool and action this one does not know.
     await withTenant(OWNER_A, (tx) => tx.assistantActivity.create({ data: { workspaceId: "a", userId: "ownerA", clientId: null, tool: "a_future_tool", action: "done", companyId: acme } }));
     const text = section(await page("officerA"));

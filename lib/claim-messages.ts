@@ -1,4 +1,4 @@
-import { day } from "@/lib/dates";
+import { datesIn } from "@/lib/dates";
 import { STAGE_LABELS } from "@/lib/stages";
 import type { Stage } from "@/generated/prisma/enums";
 
@@ -10,16 +10,16 @@ import type { Stage } from "@/generated/prisma/enums";
 // and checks every wording against what they return, so the two cannot drift.
 
 export const claimClosed = (stage: Stage) => `This company is ${STAGE_LABELS[stage]}, so it can't be claimed.`;
-export const claimTaken = (holderName: string | null, claimEnds: Date) => `${holderName} claimed this first. It's theirs until ${day(claimEnds)}.`;
+export const claimTaken = (holderName: string | null, claimEnds: Date, timeZone: string) => `${holderName} claimed this first. It's theirs until ${datesIn(timeZone).day(claimEnds)}.`;
 
 export const NOT_YOURS_TO_RELEASE = "You haven't claimed this company.";
 export const OWNERS_FORCE_RELEASE = "Only an owner can force-release a claim.";
 
 export const logClosed = (stage: Stage) => `This company is ${STAGE_LABELS[stage]}.`;
-export const logHeld = (holderName: string | null, claimEnds: Date) => `${holderName} has claimed this company until ${day(claimEnds)}.`;
+export const logHeld = (holderName: string | null, claimEnds: Date, timeZone: string) => `${holderName} has claimed this company until ${datesIn(timeZone).day(claimEnds)}.`;
 export const LOG_NEEDS_CLAIM = "Claim this company before logging outreach.";
 
-export const stageHeld = (holderName: string | null, claimEnds: Date) => `${holderName} has claimed this company until ${day(claimEnds)}. Ask them, or an owner.`;
+export const stageHeld = (holderName: string | null, claimEnds: Date, timeZone: string) => `${holderName} has claimed this company until ${datesIn(timeZone).day(claimEnds)}. Ask them, or an owner.`;
 
 export const followUpClosed = (stage: Stage) => `This company is ${STAGE_LABELS[stage]}, so its follow-up can't change.`;
-export const followUpHeld = (holderName: string | null, claimEnds: Date) => `${holderName} has claimed this company until ${day(claimEnds)}.`;
+export const followUpHeld = (holderName: string | null, claimEnds: Date, timeZone: string) => `${holderName} has claimed this company until ${datesIn(timeZone).day(claimEnds)}.`;

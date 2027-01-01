@@ -3,7 +3,7 @@ import type { Stage } from "@/generated/prisma/enums";
 import type { Membership } from "@/lib/authz";
 import { changeStage, claimCompany, dbNow, forceRelease, logOutreach, releaseClaim, setFollowUp, dbToday } from "@/lib/claims";
 import { createCompany } from "@/lib/companies";
-import { addDays } from "@/lib/dates";
+import { addDays, DEFAULT_TIME_ZONE } from "@/lib/dates";
 import { prisma, withTenant } from "@/lib/db";
 import { loadKnown } from "@/lib/copilot/cards";
 import {
@@ -31,6 +31,7 @@ const OWNER: Actor = { userId: "ownerA", role: "owner" };
 const OFFICER: Actor = { userId: "officerA", role: "member" };
 
 const state = (over: Partial<CompanyState> = {}): CompanyState => ({
+  timeZone: DEFAULT_TIME_ZONE,
   stage: "CONTACTED",
   archived: false,
   holderId: null,
@@ -209,7 +210,7 @@ async function seed(scenario: Scenario, actor: Membership): Promise<string> {
 // Runs one move for real and returns its refusal, or null if it went through. A move's refusal text
 // can end in "Nothing was saved.", which a card that was never tried leaves off.
 async function tryMove(type: MoveType, actor: Membership, id: string, move: { force: boolean; reason: string | null }): Promise<string | null> {
-  const today = await dbToday();
+  const today = await dbToday("a");
   const result =
     type === "CLAIM"
       ? await claimCompany(actor, id)

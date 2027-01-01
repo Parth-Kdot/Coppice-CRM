@@ -1,11 +1,13 @@
 import type { Membership } from "@/lib/authz";
 import { dbNow, dbToday } from "@/lib/claims";
-import { localMidnight } from "@/lib/dates";
+import { datesIn, DEFAULT_TIME_ZONE } from "@/lib/dates";
 import { prisma, withTenant } from "@/lib/db";
 import type { ScorecardReply } from "@/lib/validation";
 import type { WeeklyCounts } from "@/lib/weekly-brief/facts";
 import { WEEKLY_PROMPT_EXAMPLES } from "@/lib/weekly-brief/prompt";
 import { weekRanges, weekStartOf } from "@/lib/weekly-brief/week";
+
+const { localMidnight } = datesIn(DEFAULT_TIME_ZONE);
 
 // The Monday brief's fixture, shared by its own tests and by the eval suite f6:weekly-brief. Every
 // row is dated from the database clock relative to this week's Monday, so the counts below hold on
@@ -43,9 +45,9 @@ export const WEEKLY_FIXTURE_COUNTS: Omit<WeeklyCounts, "weekStart"> = {
 
 export async function seedWeeklyFixture(): Promise<{ weekStart: string; now: Date }> {
   const now = await dbNow();
-  const today = await dbToday();
+  const today = await dbToday("a");
   const weekStart = weekStartOf(today);
-  const { prevStart, lastStart, thisStart, nextStart } = weekRanges(weekStart);
+  const { prevStart, lastStart, thisStart, nextStart } = weekRanges(weekStart, datesIn(DEFAULT_TIME_ZONE));
   const todayStart = localMidnight(today);
   const at = (base: Date, ms: number) => new Date(base.getTime() + ms);
   const old = at(lastStart, -30 * DAY);

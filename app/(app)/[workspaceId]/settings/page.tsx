@@ -12,6 +12,8 @@ import { LockIcon, WarningIcon } from "@/components/ledger/icons";
 import { CopyInviteButton, DeleteWorkspaceForm, InviteForm, MemberList, OpenFromHash, type MemberRow } from "@/components/ledger/invite-form";
 import { ResearchSourcesSection } from "@/components/ledger/research-sources";
 import { SettingSwitch } from "@/components/ledger/setting-switch";
+import { TimeZoneSelect } from "@/components/ledger/time-zone-field";
+import { zoneLabel } from "@/lib/time-zones";
 import { Meter } from "@/components/ledger/meter";
 import { PageHead } from "@/components/ledger/shared";
 import { ShowMore } from "@/components/ledger/show-more";
@@ -26,7 +28,7 @@ import { AI_WINDOW_DAYS, aiUsageDetail } from "@/lib/ai/run";
 import { NEED_MORE_ANSWERS, needMoreState, type NeedMoreAnswer } from "@/lib/ai/need-more";
 import { describeAiFailures, describeAiUsage, NOT_COUNTED_NOTE } from "@/lib/ai/usage";
 import { requireMembershipOr404, roleLabel } from "@/lib/authz";
-import { day } from "@/lib/dates";
+import { datesIn } from "@/lib/dates";
 import { prisma } from "@/lib/db";
 import { verifiedFacts } from "@/lib/facts";
 import { getProgress } from "@/lib/onboarding";
@@ -38,7 +40,7 @@ import { listSources } from "@/lib/research/sources";
 import { toRole } from "@/lib/roles";
 import { getExperimentView } from "@/lib/template-lab/lab";
 import { listTemplates } from "@/lib/templates";
-import { ONLY_OWNER_MESSAGE, workspaceRow } from "@/lib/workspaces";
+import { firstOwnerMessage, firstOwnerOf, ONLY_OWNER_MESSAGE, workspaceRow } from "@/lib/workspaces";
 import {
   cancelInvitation,
   changeMemberRole,
@@ -47,6 +49,7 @@ import {
   leaveWorkspace,
   removeMember,
   renameWorkspace,
+  updateTimeZone,
   answerNeedMore,
   updateAiSettings,
   updateClaimWindow,
@@ -129,7 +132,7 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
     prisma.membership.findMany({
       where: { workspaceId },
       // Emails are only loaded for owners, so they never reach an officer's browser at all.
-      select: { id: true, userId: true, role: true, createdAt: true, user: { select: { name: true, email: isOwner } } },
+      select: { id: true, userId: true, role: true, createdAt: true, ownerSince: true, user: { select: { name: true, email: isOwner } } },
       // The id breaks ties (an import of members can share a timestamp), so rows never swap places.
       orderBy: [{ createdAt: "asc" }, { id: "asc" }],
     }),
@@ -169,6 +172,8 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
   // Research pages: owners always manage them; officers see them only while the feature is on.
   const sources = ownerSources ?? (aiOn ? await listSources(me) : []);
 
+  const { day } = datesIn(workspace.timeZone);
+  const firstOwner = firstOwnerOf(members);
   // My own row first, then everyone else in the order they joined.
   const rows: MemberRow[] = members
     .map((m) => ({
@@ -177,6 +182,8 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
       // A demo member's stored address only marks the copy for cleanup; show a plain club address.
       email: isDemoEmail(m.user.email) ? demoDisplayEmail(m.user.name) : (m.user.email ?? null),
       role: toRole(m.role),
+      // The first owner's row says why the others can't demote or remove them.
+      locked: m.id === firstOwner?.id ? firstOwnerMessage(m.user.name) : undefined,
       joined: day(m.createdAt),
       isMe: m.userId === me.userId,
     }))
@@ -293,8 +300,8 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
               <p className="max-w-[66ch]">
                 Members can connect their own agent (any that supports remote MCP servers) to read this workspace and, if they allow it, make
                 changes as them: companies, contacts, claims, outreach, follow-ups, stages, imports and, for owners, facts, templates,{" "}
-                {researchShown && "research pages, "}template experiments and the year-end handoff. It follows the same rules as the member. Permanent deletes need the
-                member&apos;s agreement, and an agent cannot change members, roles, invitations, the claim window, the AI settings or this
+                {researchShown && "research pages, "}template experiments and the year-end handoff. It follows the same rules as the member. An agent cannot delete
+                contacts, facts or uploaded packets, and it cannot change members, roles, invitations, the claim window, the AI settings or this
                 switch. Claims, outreach, stage moves and follow-up dates are marked &quot;via agent&quot; in a company&apos;s history, and
                 every change is listed below. Lines about who is leaving show to owners only.
               </p>
@@ -367,7 +374,7 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
               Every member sees this list, with each agent&apos;s name. Lines about who is leaving show to owners only. It shows the last{" "}
               {ACTIVITY_SHOWN} changes in this workspace, newest first.
             </p>
-            <AssistantActivityList items={activity} />
+            <AssistantActivityList items={activity} timeZone={workspace.timeZone} />
             {!isOwner && (
               <p className="mt-3">
                 {workspace.mcpEnabled ? "Agents are on in this workspace. Only owners can change this." : "Only owners can turn agents on."}
@@ -645,6 +652,33 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
           </p>
         )}
 
+        {isOwner ? (
+          <Disclosure summary="Time zone" count={zoneLabel(workspace.timeZone)} id="time-zone">
+            <p className="lg-set-note">
+              Which day counts as today, when a follow-up is due and every time shown, for the whole workspace and its agents.
+            </p>
+            <ActionForm
+              action={updateTimeZone}
+              submitLabel="Save"
+              submitAriaLabel="Save time zone"
+              successMessage="Saved."
+              savedNote
+              className="lg-setrow lg-zoneform"
+              focusAfter=".lg-zoneform button[type=submit]"
+            >
+              {ids}
+              <TimeZoneSelect key={workspace.timeZone} value={workspace.timeZone} />
+            </ActionForm>
+            <p className="lg-hint mt-2">Follow-ups keep the day they were set for.</p>
+          </Disclosure>
+        ) : (
+          <p className="lg-set-line">
+            <LockIcon size={16} className="lg-set-line-icon" />
+            <span className="lg-set-line-title">Time zone</span>
+            <span className="lg-disc-count">{zoneLabel(workspace.timeZone)}. Only owners can change this.</span>
+          </p>
+        )}
+
         {researchShown && (isOwner || aiOn) && (
           <Disclosure
             summary="Research sources"
@@ -653,6 +687,7 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
             className="lg-set-wrap"
           >
             <ResearchSourcesSection
+              timeZone={workspace.timeZone}
               workspaceId={workspaceId}
               sources={sources}
               isOwner={isOwner}

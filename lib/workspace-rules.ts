@@ -1,4 +1,5 @@
 import { AuthzError } from "@/lib/authz";
+import type { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/db";
 import { DEMO_EMAIL_DOMAIN, DEMO_SLUG_PREFIX } from "@/lib/demo/create";
 
@@ -28,8 +29,8 @@ export function isListedCreator(email: string): boolean {
   return allowed.includes(email.toLowerCase());
 }
 
-// How many workspaces this person owns now.
-export const ownedWorkspaceCount = (userId: string) => prisma.membership.count({ where: { userId, role: "owner" } });
+// How many workspaces this person owns now. One they deleted doesn't count while it waits to be restored.
+export const ownedWorkspaceCount = (userId: string) => prisma.membership.count({ where: { userId, role: "owner", workspace: { deletedAt: null } } });
 
 // Why this person may not create one more workspace, or null when they may. A try-it visitor
 // (lib/demo/create.ts) never may.
@@ -47,7 +48,7 @@ export async function createRefusal(user: { id: string; email: string }): Promis
 export async function undoCreateOverLimit(user: { id: string; email: string }, workspaceId: string): Promise<boolean> {
   if (isListedCreator(user.email)) return false;
   const owned = await prisma.membership.findMany({
-    where: { userId: user.id, role: "owner" },
+    where: { userId: user.id, role: "owner", workspace: { deletedAt: null } },
     select: { workspaceId: true },
     orderBy: [{ createdAt: "asc" }, { id: "asc" }],
   });
@@ -57,6 +58,20 @@ export async function undoCreateOverLimit(user: { id: string; email: string }, w
 }
 
 export const canCreateWorkspace = async (user: { id: string; email: string }) => (await createRefusal(user)) === null;
+
+// Another workspace with AI on that one of this workspace's owners owns too, or null.
+export const aiElsewhere = (tx: Prisma.TransactionClient, workspaceId: string) =>
+  tx.workspace.findFirst({
+    where: {
+      id: { not: workspaceId },
+      aiEnabled: true,
+      deletedAt: null,
+      // The try-it copies have AI on and scripted answers; they are nobody's allowance.
+      NOT: { slug: { startsWith: DEMO_SLUG_PREFIX } },
+      memberships: { some: { role: "owner", user: { memberships: { some: { workspaceId, role: "owner" } } } } },
+    },
+    select: { name: true, memberships: { where: { role: "owner" }, select: { userId: true } } },
+  });
 
 // Turns the workspace's AI on, or refuses with an AuthzError that says why. The caller has checked
 // that `userId` owns the workspace. The check and the write share one serializable transaction, so
@@ -73,18 +88,9 @@ export async function enableAiWithinAllowance(userId: string, workspaceId: strin
           const current = await tx.workspace.findUniqueOrThrow({ where: { id: workspaceId }, select: { aiEnabled: true } });
           // Already on: only the limit changes, and nothing needs checking.
           if (!current.aiEnabled && !exempt) {
-            const other = await tx.workspace.findFirst({
-              where: {
-                id: { not: workspaceId },
-                aiEnabled: true,
-                // The try-it copies have AI on and scripted answers; they are nobody's allowance.
-                NOT: { slug: { startsWith: DEMO_SLUG_PREFIX } },
-                memberships: { some: { role: "owner", user: { memberships: { some: { workspaceId, role: "owner" } } } } },
-              },
-              select: { name: true, memberships: { where: { userId, role: "owner" }, select: { id: true } } },
-            });
+            const other = await aiElsewhere(tx, workspaceId);
             // The other workspace is named only to someone who owns it too.
-            if (other) throw new AuthzError(other.memberships.length > 0 ? AI_TAKEN_BY_YOU(other.name) : AI_TAKEN_BY_COOWNER);
+            if (other) throw new AuthzError(other.memberships.some((m) => m.userId === userId) ? AI_TAKEN_BY_YOU(other.name) : AI_TAKEN_BY_COOWNER);
           }
           await tx.workspace.update({ where: { id: workspaceId }, data: { aiEnabled: true, aiMonthlyLimit: limit } });
         },

@@ -38,7 +38,7 @@ export type WeeklyCounts = {
 };
 
 // Every count, one query at a time inside one withTenant (never Promise.all on one transaction),
-// each with workspaceId in its where. `today` is the start of today in West Lafayette, `now` the
+// each with workspaceId in its where. `today` is the start of today in the workspace's time zone, `now` the
 // database clock: both are read by the caller from dbNow and dbToday.
 export async function readWeeklyCounts(tenant: Tenant, weekStart: string, ranges: WeekRanges, clock: { now: Date; todayStart: Date }): Promise<WeeklyCounts> {
   const { workspaceId } = tenant;

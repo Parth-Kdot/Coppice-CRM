@@ -18,7 +18,8 @@ import { isConfigured } from "@/lib/ai/client";
 import { isDemoWorkspace } from "@/lib/demo/create";
 import { aiUsage, DAILY_ARCHIVE_QUESTIONS_PER_PERSON } from "@/lib/ai/run";
 import { requireMembershipOr404, type Membership } from "@/lib/authz";
-import { currentBoardYear, listMembers, listYears, loadCalendar, loadPlaybook, loadRecap, memberView, ownerView, PAST_YEARS, yearWindow } from "@/lib/capsule";
+import { currentBoardYear, listMembers, listYears, loadCalendar, loadPlaybook, loadRecap, memberView, ownerView, PAST_YEARS } from "@/lib/capsule";
+import { yearLabel } from "@/lib/smart-import/dates";
 import { yearAllowed } from "@/lib/capsule/year";
 import { dbNow, dbToday } from "@/lib/claims";
 import { prisma } from "@/lib/db";
@@ -58,7 +59,7 @@ export default async function CapsulePage({ params, searchParams }: PageProps<"/
 
   // The year card is drawn first; the handoff and the rest stream in after it (CapsuleRest), so a
   // big handoff no longer holds the whole page back.
-  const current = await currentBoardYear();
+  const current = await currentBoardYear(workspaceId);
   const recap = await loadRecap(member, current);
   const pages = recapPages(recap);
   const ready = recapReady(recap);
@@ -154,7 +155,7 @@ export default async function CapsulePage({ params, searchParams }: PageProps<"/
 async function CapsuleRest({ member, current, requested, recapEmpty }: { member: Membership; current: number; requested: number | null; recapEmpty: boolean }) {
   const { workspaceId } = member;
   const owner = member.role === "owner";
-  const today = await dbToday();
+  const today = await dbToday(member.workspaceId);
   const usage = await aiUsage(member);
   // The try-it workspace answers from a script, so it needs no key.
   const archiveOn = usage.enabled && (isConfigured("groq") || (await isDemoWorkspace(member.workspaceId)));
@@ -167,7 +168,7 @@ async function CapsuleRest({ member, current, requested, recapEmpty }: { member:
       ? requested
       : current
     : (years.find((y) => y.boardYearStart === requested) ?? years[0])?.boardYearStart ?? current;
-  const label = yearWindow(year).label;
+  const label = yearLabel(year);
 
   const view = owner ? unwrap(await ownerView(member, year)) : null;
   // A brand-new or empty workspace has nothing to hand off for a long while, so the handoff starts
@@ -183,7 +184,7 @@ async function CapsuleRest({ member, current, requested, recapEmpty }: { member:
   const yearOptions = owner
     ? Array.from({ length: PAST_YEARS + 1 }, (_, i) => current - i).map((y) => {
         const found = years.find((r) => r.boardYearStart === y);
-        return { year: y, label: yearWindow(y).label, hint: found ? (found.status === "PUBLISHED" ? "Published" : "Draft") : "Not started" };
+        return { year: y, label: yearLabel(y), hint: found ? (found.status === "PUBLISHED" ? "Published" : "Draft") : "Not started" };
       })
     : years.map((y) => ({ year: y.boardYearStart, label: y.label, hint: undefined }));
 

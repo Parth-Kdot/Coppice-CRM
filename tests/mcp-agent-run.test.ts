@@ -63,7 +63,7 @@ describe("log_outreach replays", () => {
   it("answers a retry with the saved entry and date, never the retry's arguments", async () => {
     const id = await company("Hatch");
     must(await claimCompany(OWNER_A, id));
-    const today = await dbToday();
+    const today = await dbToday("a");
     const key = "0b6a8f2e-1d3c-4e5f-9a7b-2c4d6e8f0a1b";
     const first = await json("ownerA", "log_outreach", { companyId: id, channel: "EMAIL", followUpOn: addDays(today, 2), clientKey: key });
     expect(first).toMatchObject({ logged: true, followUpOn: addDays(today, 2) });
@@ -81,7 +81,7 @@ describe("log_outreach replays", () => {
     must(await claimCompany(OWNER_A, a));
     must(await claimCompany(OWNER_A, b));
     const key = "7c1e2d3f-4a5b-4c6d-8e9f-0a1b2c3d4e5f";
-    const followUpOn = addDays(await dbToday(), 3);
+    const followUpOn = addDays(await dbToday("a"), 3);
     expect((await callAs("ownerA", "log_outreach", { companyId: a, channel: "EMAIL", followUpOn, clientKey: key })).isError).toBeFalsy();
     const reused = await callAs("ownerA", "log_outreach", { companyId: b, channel: "EMAIL", followUpOn, clientKey: key });
     expect(reused.isError).toBe(true);
@@ -122,7 +122,7 @@ describe("follow-up days and the queue", () => {
   it("gives each follow-up as a plain day beside the timestamp", async () => {
     const id = await company("Composites Canada");
     must(await claimCompany(OWNER_A, id));
-    const day = addDays(await dbToday(), 4);
+    const day = addDays(await dbToday("a"), 4);
     must(await logOutreach(OWNER_A, id, { channel: "EMAIL", note: null, followUpOn: day }));
     const list = await json("ownerA", "list_companies");
     expect(list.companies[0]).toMatchObject({ nextFollowUpOn: day, nextFollowUpAt: expect.stringMatching(/T0[45]:00:00\.000Z$/) });
@@ -132,7 +132,7 @@ describe("follow-up days and the queue", () => {
   it("lists Replied companies nobody holds under needsAnOwner, with today and each row's stage", async () => {
     const id = await company("Lenovo Foundation");
     const due = await company("Amazon");
-    const today = await dbToday();
+    const today = await dbToday("a");
     must(await claimCompany(OWNER_A, id));
     must(await logOutreach(OWNER_A, id, { channel: "EMAIL", note: null, followUpOn: addDays(today, 7) }));
     await withTenant(OWNER_A, (tx) => tx.company.update({ where: { id }, data: { stage: "REPLIED", claimedById: null, claimExpiresAt: null } }));

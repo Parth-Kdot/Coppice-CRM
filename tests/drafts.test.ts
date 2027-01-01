@@ -149,7 +149,7 @@ describe("draftEmail", () => {
     fakeGemini(...drafted(variant(1)));
     const first = await draftEmail(OWNER, companyId, { kind: "FIRST_TOUCH", contactId, note: null });
     if (!first.ok) throw new Error(first.error);
-    const followUpOn = addDays(await dbToday(), 7);
+    const followUpOn = addDays(await dbToday("a"), 7);
     await logOutreach(OWNER, companyId, { channel: "EMAIL", note: null, followUpOn, aiDraftId: first.data[0].id });
     await logOutreach(OWNER, companyId, { channel: "LINKEDIN", note: "Talked to Hank", followUpOn });
 
@@ -171,7 +171,7 @@ describe("draftEmail", () => {
     const first = await draftEmail(OFFICER, companyId, { kind: "FIRST_TOUCH", contactId, note: null });
     if (!first.ok) throw new Error(first.error);
     expect(first.data[0].subject).toBe("Hank, a note from officerA at Org A");
-    const logged = await logOutreach(OFFICER, companyId, { channel: "EMAIL", note: null, followUpOn: addDays(await dbToday(), 7), aiDraftId: first.data[0].id });
+    const logged = await logOutreach(OFFICER, companyId, { channel: "EMAIL", note: null, followUpOn: addDays(await dbToday("a"), 7), aiDraftId: first.data[0].id });
     expect(logged.ok).toBe(true);
 
     fakeGemini(...drafted(variant(2)));
@@ -190,7 +190,7 @@ describe("draftEmail", () => {
       const first = await draftEmail(OFFICER, companyId, { kind: "FIRST_TOUCH", contactId, note: null });
       if (!first.ok) throw new Error(first.error);
       expect(first.data[0].subject).toBe("Hank, a note from officerA at Org A");
-      const logged = await logOutreach(OFFICER, companyId, { channel: "EMAIL", note: null, followUpOn: addDays(await dbToday(), 7), aiDraftId: first.data[0].id });
+      const logged = await logOutreach(OFFICER, companyId, { channel: "EMAIL", note: null, followUpOn: addDays(await dbToday("a"), 7), aiDraftId: first.data[0].id });
       if (!logged.ok) throw new Error(logged.error);
     }
 
@@ -229,7 +229,7 @@ describe("draftEmail", () => {
   // a reply ("Hugo replied and asked whether students could visit"), and both follow-ups said
   // "following up on my October 30 email" as if nobody had answered.
   it("tells a follow-up that the company replied: its stage, and which outreach got the reply, never the note", async () => {
-    const followUpOn = addDays(await dbToday(), 7);
+    const followUpOn = addDays(await dbToday("a"), 7);
     expect((await claimCompany(OWNER, companyId)).ok).toBe(true);
     const logged = await logOutreach(OWNER, companyId, { channel: "EMAIL", note: "Hank replied and asked whether students could visit", followUpOn });
     if (!logged.ok) throw new Error(logged.error);
@@ -250,7 +250,7 @@ describe("draftEmail", () => {
   // A reply mark can't tell a yes from a no. A company that answered no, was declined and then
   // reopened must not get "thanks for getting back to me".
   it("tells a follow-up on a reopened decline that the reply was a no", async () => {
-    const followUpOn = addDays(await dbToday(), 7);
+    const followUpOn = addDays(await dbToday("a"), 7);
     expect((await claimCompany(OWNER, companyId)).ok).toBe(true);
     const logged = await logOutreach(OWNER, companyId, { channel: "EMAIL", note: null, followUpOn });
     if (!logged.ok) throw new Error(logged.error);
@@ -268,7 +268,7 @@ describe("draftEmail", () => {
   // Only a reply sent before the decline was the no. A newer outreach that got an answer after the
   // reopen is a plain reply.
   it("a reply to outreach logged after the decline is a plain reply", async () => {
-    const followUpOn = addDays(await dbToday(), 7);
+    const followUpOn = addDays(await dbToday("a"), 7);
     expect((await claimCompany(OWNER, companyId)).ok).toBe(true);
     const first = await logOutreach(OWNER, companyId, { channel: "EMAIL", note: null, followUpOn });
     if (!first.ok) throw new Error(first.error);
@@ -289,7 +289,7 @@ describe("draftEmail", () => {
 
   it("an outreach with no reply says nothing about one, and the stage is still given", async () => {
     expect((await claimCompany(OWNER, companyId)).ok).toBe(true);
-    expect((await logOutreach(OWNER, companyId, { channel: "EMAIL", note: null, followUpOn: addDays(await dbToday(), 7) })).ok).toBe(true);
+    expect((await logOutreach(OWNER, companyId, { channel: "EMAIL", note: null, followUpOn: addDays(await dbToday("a"), 7) })).ok).toBe(true);
     fakeGemini(...drafted(variant(1)));
     await draftEmail(OWNER, companyId, { kind: "FOLLOW_UP", contactId: null, note: null });
     expect(promptOf()).toContain("Stage: Contacted");
@@ -404,7 +404,7 @@ describe("logging a draft as sent", () => {
 
   it("links the outreach to the draft", async () => {
     const aiDraftId = await myDraft(OWNER);
-    const followUpOn = addDays(await dbToday(), 7);
+    const followUpOn = addDays(await dbToday("a"), 7);
     expect(await logOutreach(OWNER, companyId, { channel: "EMAIL", note: null, followUpOn, aiDraftId })).toMatchObject({ ok: true });
     expect(await withTenant(OWNER, (tx) => tx.outreach.findMany({ select: { aiDraftId: true } }))).toEqual([{ aiDraftId }]);
   });
@@ -415,7 +415,7 @@ describe("logging a draft as sent", () => {
     const other = await newCompany("Initech");
     const mineElsewhere = await myDraft(OWNER, other);
     await claimCompany(OWNER, companyId);
-    const followUpOn = addDays(await dbToday(), 7);
+    const followUpOn = addDays(await dbToday("a"), 7);
     for (const aiDraftId of [officers, mineElsewhere, "missing"]) {
       expect(await logOutreach(OWNER, companyId, { channel: "EMAIL", note: null, followUpOn, aiDraftId })).toEqual({
         ok: false,
@@ -461,7 +461,7 @@ describe("draft actions", () => {
     const result = await asUser("officerA", () => draftAction(null, draftForm()));
     if (!result.ok) throw new Error(result.error);
     const aiDraftId = result.data[0].id;
-    const fields = { workspaceId: "a", companyId, channel: "EMAIL", note: "Sent", followUpOn: addDays(await dbToday(), 7), aiDraftId };
+    const fields = { workspaceId: "a", companyId, channel: "EMAIL", note: "Sent", followUpOn: addDays(await dbToday("a"), 7), aiDraftId };
     expect(await asUser("officerA", () => logOutreachAction(null, form(fields)))).toEqual({ ok: true, data: undefined });
     expect(await withTenant(OWNER, (tx) => tx.outreach.findFirst({ select: { aiDraftId: true, note: true } }))).toEqual({ aiDraftId, note: "Sent" });
   });

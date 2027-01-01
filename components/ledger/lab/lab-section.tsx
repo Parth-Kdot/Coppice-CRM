@@ -1,6 +1,6 @@
 import { Disclosure } from "@/components/ledger/disclosure";
 import { RangeBar } from "@/components/ledger/stats-blocks";
-import { day } from "@/lib/dates";
+import { datesIn } from "@/lib/dates";
 import { formatCount, formatPct, formatRange, MATURITY_DAYS, MIN_SENDS, type Rated } from "@/lib/stats-math";
 import type { ArmView, ExperimentView } from "@/lib/template-lab/experiment";
 import { EndExperiment } from "./end-experiment";
@@ -108,7 +108,8 @@ function ArmLine({ arm }: { arm: ArmView }) {
   );
 }
 
-export function TemplateLab({ view, isOwner, canStart, workspaceId }: { view: ExperimentView | null; isOwner: boolean; canStart: boolean; workspaceId: string }) {
+export function TemplateLab({ timeZone, view, isOwner, canStart, workspaceId }: { timeZone: string; view: ExperimentView | null; isOwner: boolean; canStart: boolean; workspaceId: string }) {
+  const { day } = datesIn(timeZone);
   // Officers have nothing to read until an experiment exists; an owner with AI off has nothing to do.
   if (!view && !(isOwner && canStart)) return null;
 

@@ -4,7 +4,7 @@ import { Ribbon } from "@/components/ledger/marks";
 import type { Stage, Via } from "@/generated/prisma/enums";
 import type { Role } from "@/lib/authz";
 import type { ClaimView } from "@/lib/claims";
-import { day, daysBetween, timeOfDay } from "@/lib/dates";
+import { datesIn } from "@/lib/dates";
 import { TERMINAL_STAGES } from "@/lib/stages";
 import type { ActionResult } from "@/lib/validation";
 import "@/components/ledger/company.css";
@@ -26,6 +26,7 @@ type Props = {
   actions: { claim: Action; release: Action; forceRelease: Action };
   // The page's clock (the database's), for the days left on your own claim.
   now?: Date;
+  timeZone: string;
 };
 
 // The claim ticket at the top of the right-hand page: a paper ticket with a perforated stub. The
@@ -43,6 +44,7 @@ type Props = {
 // The section is keyed by state, so a new ticket is a new element and never inherits a torn one.
 export function ClaimPanel(props: Props) {
   const { state, holderName, expiresAt, actions } = props;
+  const { day, daysBetween, timeOfDay } = datesIn(props.timeZone);
   if (TERMINAL_STAGES.includes(props.stage)) return null;
   const holder = holderName ?? "Someone";
   const first = holder.split(/\s+/)[0] || holder;

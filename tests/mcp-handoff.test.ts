@@ -74,7 +74,7 @@ beforeEach(async () => {
   await withTenant(OWNER, (tx) => tx.membership.updateMany({ where: { workspaceId: "a" }, data: { departingAt: null } }));
   await prisma.workspace.update({ where: { id: "a" }, data: { aiEnabled: false, mcpEnabled: true } });
   year = await lastYear();
-  today = await dbToday();
+  today = await dbToday("a");
   await seedHandoff(year);
 });
 
@@ -939,7 +939,7 @@ describe("the steps keep their order, and stay inside the workspace", () => {
 
 describe("which companies a handoff covers", () => {
   it("this year's handoff covers Committed and Declined companies with no outreach logged (an imported tracker)", async () => {
-    const current = await currentBoardYear();
+    const current = await currentBoardYear("a");
     await withTenant(OWNER, (tx) =>
       tx.company.createMany({
         data: [

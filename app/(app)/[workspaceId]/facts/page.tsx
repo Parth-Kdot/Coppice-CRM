@@ -10,7 +10,7 @@ import { isDemoWorkspace } from "@/lib/demo/create";
 import { aiUsage } from "@/lib/ai/run";
 import { requireMembershipOr404 } from "@/lib/authz";
 import { dbNow } from "@/lib/claims";
-import { day } from "@/lib/dates";
+import { datesOf } from "@/lib/workspace-row";
 import { plural } from "@/lib/format";
 import { getFactSheet, hasMaskToken, isStale, type FactSheetView } from "@/lib/facts";
 import { FACT_MAX } from "@/lib/validation";
@@ -44,6 +44,7 @@ export default async function FactSheetPage({ params }: PageProps<"/[workspaceId
   const [sheet, ai, now] = await Promise.all([getFactSheet(tenant), aiUsage(tenant), dbNow()]);
   const aiReady = isConfigured() && ai.enabled;
 
+  const { day } = await datesOf(workspaceId);
   const view = (f: Fact): FactView => ({
     id: f.id,
     text: f.text,

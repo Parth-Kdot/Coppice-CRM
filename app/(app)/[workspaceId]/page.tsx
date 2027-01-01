@@ -23,7 +23,7 @@ import { WeeklyBrief } from "@/components/ledger/weekly-brief";
 import { claimState, dbToday } from "@/lib/claims";
 import { isFeatureOn } from "@/lib/features";
 import { renderedAt } from "@/lib/rendered-at";
-import { daysBetween, day, dayMaybeYear, formatYmd } from "@/lib/dates";
+import { datesIn, formatYmd } from "@/lib/dates";
 import { withTenant } from "@/lib/db";
 import { companiesInOpenPairs } from "@/lib/company-pairs";
 import { clampUpto, getQueueHome, QUEUE_STEP, type QueueGroup, type QueueRow as QueueRecord } from "@/lib/queue";
@@ -90,12 +90,13 @@ export default async function QueuePage({ params, searchParams }: PageProps<"/[w
   // mine / never / all are still read so old links load; only `never` means something now (it opens Fresh leads).
   const filters = queueFiltersSchema.parse({ mine: first("mine"), never: first("never"), all: first("all"), upto: first("upto") });
   const upto = clampUpto(filters.upto);
+  const { day, dayMaybeYear, daysBetween } = datesIn(workspace.timeZone);
 
   // `today` is for the rows' own log form ("Log outreach" opens it under the row); fetched alongside.
   // Each has its own transaction, so they run side by side.
   const [home, today, duplicates, sampleRows, logged] = await Promise.all([
     getQueueHome(membership, { upto, now }),
-    dbToday(),
+    dbToday(workspaceId),
     companiesInOpenPairs(membership),
     liveSampleCompanies(membership),
     withTenant(membership, (tx) => tx.outreach.findFirst({ where: { workspaceId }, select: { id: true } })),

@@ -1,7 +1,7 @@
 import type { z } from "zod";
 import { AuthzError, checkMembership, type Membership } from "@/lib/authz";
 import { claimState } from "@/lib/claims";
-import { dayString } from "@/lib/dates";
+import { datesIn, type Dates } from "@/lib/dates";
 import { prisma, withTenant } from "@/lib/db";
 import { COMPANY_ARCHIVED, notFoundMessage, OWNERS_ONLY } from "@/lib/messages";
 import { WRITE_SCOPE } from "@/lib/mcp/config";
@@ -38,7 +38,7 @@ export const iso = (date: Date | null) => date?.toISOString() ?? null;
 // A follow-up date as the app means it: a day in the club's time zone (lib/dates.ts), stored as
 // local midnight. The timestamp alone reads as the day before for anyone west of it, and its UTC
 // hour moves with daylight saving time, so every answer also gives the plain day.
-export const followUpFields = (date: Date | null) => ({ nextFollowUpOn: date ? dayString(date) : null, nextFollowUpAt: iso(date) });
+export const followUpFields = (date: Date | null, { dayString }: Dates) => ({ nextFollowUpOn: date ? dayString(date) : null, nextFollowUpAt: iso(date) });
 
 export function ok(payload: Record<string, unknown>): ToolResult {
   return { content: [{ type: "text", text: JSON.stringify({ notice: UNTRUSTED_NOTICE, ...payload }, null, 2) }] };
@@ -116,10 +116,10 @@ export async function limited(principal: McpPrincipal, kind: McpCallKind): Promi
   return fail(`Rate limit reached: ${MCP_LIMITS[kind]} ${what} a minute per person. Try again in ${result.retryAfterSeconds} seconds.`);
 }
 
-export type Gate = { member: Membership; refused?: undefined } | { refused: ToolResult };
+export type Gate = { member: Membership; dates: Dates; refused?: undefined } | { refused: ToolResult };
 
-// The gate in front of every workspace tool. Returns the membership to act with, or the result to
-// send back instead. With { owner: true } an officer is refused with the app's own wording
+// The gate in front of every workspace tool. Returns the membership to act with and the date helpers
+// in the workspace's time zone, or the result to send back instead. With { owner: true } an officer is refused with the app's own wording
 // (OWNERS_ONLY in lib/messages.ts); the lib functions an owner tool calls check the owner again.
 export async function openWorkspace(
   principal: McpPrincipal,
@@ -137,10 +137,10 @@ export async function openWorkspace(
     if (e instanceof AuthzError) return { refused: fail(NOT_A_MEMBER) };
     throw e;
   }
-  const workspace = await prisma.workspace.findUnique({ where: { id: workspaceId }, select: { mcpEnabled: true } });
+  const workspace = await prisma.workspace.findUnique({ where: { id: workspaceId }, select: { mcpEnabled: true, timeZone: true } });
   if (!workspace?.mcpEnabled) return { refused: fail(MCP_OFF) };
   if (options.owner && member.role !== "owner") return { refused: fail(OWNERS_ONLY.error) };
-  return { member };
+  return { member, dates: datesIn(workspace.timeZone) };
 }
 
 // ----- Confirm -----

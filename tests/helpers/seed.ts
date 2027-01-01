@@ -6,6 +6,8 @@ import { prisma, withTenant } from "@/lib/db";
 export async function resetAndSeed() {
   await prisma.workspace.deleteMany();
   await prisma.user.deleteMany();
+  // Site-wide counts belong to no workspace, so they'd carry from one test to the next.
+  await prisma.siteCounter.deleteMany();
 
   // Lowercase emails, like Better Auth stores them after Google sign-in.
   const user = (id: string) => ({ id, name: id, email: `${id.toLowerCase()}@example.com`, emailVerified: true });

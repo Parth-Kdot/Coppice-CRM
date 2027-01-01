@@ -208,6 +208,8 @@ export type MemberRow = {
   role: "owner" | "member";
   joined: string;
   isMe: boolean;
+  // Why the other owners can't demote or remove this person (the first owner), if they can't.
+  locked?: string;
 };
 
 // Past this many members the list shows the first ten, "Show all", and a filter box.
@@ -278,6 +280,8 @@ export function MemberList({
         ? {
             key: "officer",
             label: "Make an officer",
+            disabled: !!m.locked,
+            disabledReason: m.locked,
             action: actions.changeRole,
             fields: { ...fields, role: "member" },
             confirmMessage: `Make ${first} an officer? They keep their claims, but can no longer invite people or change settings.`,
@@ -295,6 +299,8 @@ export function MemberList({
         key: "remove",
         label: "Remove",
         danger: true,
+        disabled: !!m.locked,
+        disabledReason: m.locked,
         action: actions.remove,
         fields,
         confirmMessage: `Remove ${m.name} from ${workspaceName}? Their claims are released.`,
@@ -387,7 +393,10 @@ export function DeleteWorkspaceForm({ workspaceId, workspaceName, action }: { wo
       }}
     >
       <input type="hidden" name="workspaceId" value={workspaceId} />
-      <p>Deleting removes every company, contact, outreach entry and template in it, for everyone. It can&apos;t be undone.</p>
+      <p>
+        Nobody can open the workspace after this, or the companies, contacts, outreach and templates in it. An owner can restore it from the workspace list for 7
+        days. After that it is gone for good.
+      </p>
       <div>
         <label className="lg-label" htmlFor={`${id}-name`}>
           Type <span className="lg-wrap-any">&ldquo;{workspaceName}&rdquo;</span> to confirm

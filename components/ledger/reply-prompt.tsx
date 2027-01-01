@@ -4,7 +4,7 @@ import { useActionState, useCallback, useId, useRef, useState } from "react";
 import { markReply, unmarkReply } from "@/app/(app)/[workspaceId]/companies/actions";
 import { CHANNEL_LABELS } from "@/lib/channels";
 import type { ReplyChoice } from "@/lib/companies";
-import { day, when } from "@/lib/dates";
+import { useDates } from "@/components/ledger/time-zone";
 import type { ActionResult } from "@/lib/validation";
 import { CheckIcon } from "./icons";
 import { useNotify } from "./providers";
@@ -40,6 +40,7 @@ export function singleReply(choices: ReplyChoice[], declined: boolean): ReplyCho
 // ("Moved to Replied. Marked the Nov 21 outreach as the reply."), with "Not the reply" to undo the
 // mark. If the mark is refused, the note says the move happened and why the mark did not.
 export function useQuickReply() {
+  const { day } = useDates();
   const notify = useNotify();
   return useCallback(
     async ({ workspaceId, companyId, choice, moved, avoid }: { workspaceId: string; companyId: string; choice: ReplyChoice; moved: string; avoid?: Element | null }) => {
@@ -62,7 +63,7 @@ export function useQuickReply() {
         },
       });
     },
-    [notify],
+    [notify, day],
   );
 }
 
@@ -80,6 +81,7 @@ type Props = {
 };
 
 export function ReplyPrompt({ workspaceId, companyId, companyName, choices, onDone, returnFocus, declined = false }: Props) {
+  const { day, when } = useDates();
   const id = useId();
   const notify = useNotify();
   const dialog = useRef<HTMLDialogElement | null>(null);

@@ -52,7 +52,7 @@ type Props = {
   workspaceId: string;
   companyId: string;
   action: (prev: ActionResult | null, form: FormData) => Promise<ActionResult>;
-  // Today in West Lafayette, from the database ("2026-10-25").
+  // Today in the workspace's time zone, from the database ("2026-10-25").
   today: string;
   // Logging a letter that came from an AI draft: the log records which draft it was, and the
   // channel is email.

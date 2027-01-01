@@ -1,6 +1,6 @@
 import { numbersIn } from "@/lib/ai/text";
 import type { ClaimSupport } from "@/lib/claim-support";
-import { dayString } from "@/lib/dates";
+import { datesIn } from "@/lib/dates";
 import { domainKey } from "@/lib/duplicates";
 import { yearLabel } from "@/lib/smart-import/dates";
 
@@ -136,7 +136,7 @@ export function ruleSupport(s: ClaimSupport): RuleSupport {
     const numbers = new Set([...numbersIn(item.quote), ...numbersIn(item.deadline ?? "")]);
     return [...numbers].map((number) => ({ number, words }));
   });
-  const historyYears = [...new Set(s.years.flatMap((y) => y.committed.map((d) => String(Number(dayString(d).slice(0, 4))))))];
+  const historyYears = [...new Set(s.years.flatMap((y) => y.committed.map((d) => String(Number(datesIn(s.timeZone).dayString(d).slice(0, 4))))))];
   const sites = [...new Set(s.items.flatMap((item) => domainKey(item.url) ?? []))];
   return { brief, historyYears, sites, history: historyProof(s) };
 }

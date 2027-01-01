@@ -288,8 +288,8 @@ export function ConnectAgents({
             <h3>Guardrails</h3>
             <p>
               An agent can do what you can do and nothing more. It can&apos;t use Coppice&apos;s AI features, so it never spends your AI credits.
-              It can&apos;t change members, roles, invitations, the claim window or the AI settings. Permanent deletes need your yes in the chat, and
-              each person gets {MCP_LIMITS.read} reads and {MCP_LIMITS.action} changes a minute.
+              It can&apos;t change members, roles, invitations, the claim window or the AI settings, and it can&apos;t delete contacts,
+              facts or uploaded packets. Each person gets {MCP_LIMITS.read} reads and {MCP_LIMITS.action} changes a minute.
             </p>
           </div>
         </div>
