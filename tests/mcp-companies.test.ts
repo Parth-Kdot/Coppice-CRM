@@ -15,8 +15,7 @@ import { resetAndSeed } from "./helpers/seed";
 // Groups C and P of the MCP server, against the real database and the official client: the tools
 // that existed first (list_companies, get_company, get_follow_up_queue, list_my_claims,
 // claim_company, log_outreach, change_stage) with their extensions, then the rest of Group C
-// (duplicates, create and edit, archive, release, replies, follow-ups) and Group P (contacts and
-// permanent deletes). tests/mcp.test.ts keeps the original behavior tests. Seed: workspace "a" (ownerA owner, officerA officer) and "b" (ownerB).
+// (duplicates, create and edit, archive, release, replies, follow-ups) and Group P (contacts). tests/mcp.test.ts keeps the original behavior tests. Seed: workspace "a" (ownerA owner, officerA officer) and "b" (ownerB).
 
 const tokenFor = tokenCache();
 const B = { userId: "ownerB", workspaceId: "b" };
@@ -212,15 +211,6 @@ const ROWS: ToolRow<Ctx>[] = [
     kind: "action",
     args: (c) => ({ companyId: c.companyId, name: "New Person" }),
     activity: { tool: "save_contact", action: "added", company: true },
-  },
-  {
-    name: "delete_permanently",
-    kind: "action",
-    // A fact is an owner's to delete, so an officer gets the owners-only answer.
-    owner: true,
-    args: (c) => ({ what: "fact", id: c.factId, confirm: true }),
-    confirm: { args: (c) => ({ what: "fact", id: c.factId }), says: /Deleting a fact removes it for good/ },
-    activity: { tool: "delete_permanently", action: "deleted_fact" },
   },
   {
     name: "change_stage",
@@ -1203,7 +1193,7 @@ describe("set_follow_up", () => {
   });
 });
 
-// ----- Group P: save_contact and delete_permanently -----
+// ----- Group P: save_contact -----
 
 describe("save_contact", () => {
   it("adds a contact through the app's form rules: trimmed, the email lowercased, empty boxes are none", async () => {
@@ -1405,84 +1395,18 @@ describe("restore_previous_version", () => {
   });
 });
 
-describe("delete_permanently", () => {
-  const withContact = async () => {
+describe("deleting for good", () => {
+  it("is not offered to an agent, which is told to leave it to the person", async () => {
     const id = await company("Acme");
     const added = await addContact(OWNER_A, id, { name: "Sam" });
     if (!added.ok) throw new Error("seed");
-    return { id, contactId: added.data.contactId };
-  };
-
-  it("a contact needs confirm, asked before the gate so it costs no change, then deletes and writes one row", async () => {
-    const { id, contactId } = await withContact();
-    const asking = await callAs("officerA", "delete_permanently", { what: "contact", id: contactId });
-    expect(resultText(asking)).toMatch(/Deleting a contact removes their name, email and title for good\. Ask the person to confirm, then call delete_permanently again with confirm: true\. Nothing was changed\./);
-    expect(await prisma.mcpRateLimit.count({ where: { kind: "action" } })).toBe(0);
-    expect((await getCompanyDetail(OWNER_A, id))?.contacts).toHaveLength(1);
-    expect((await callAs("officerA", "delete_permanently", { what: "contact", id: contactId, confirm: true })).isError).toBeFalsy();
-    expect((await getCompanyDetail(OWNER_A, id))?.contacts).toEqual([]);
-    expect(await activityRows("a", "officerA")).toMatchObject([{ tool: "delete_permanently", action: "deleted_contact", companyId: id, targetId: contactId }]);
-  });
-
-  it("refuses a contact that is not there, of another workspace or of an archived company", async () => {
-    const { id, contactId } = await withContact();
-    expect(resultText(await callAs("ownerA", "delete_permanently", { what: "contact", id: "nope", confirm: true }))).toBe("Contact not found.");
-    const theirs = await createCompany(B, { name: "Theirs" });
-    if (theirs.status !== "saved") throw new Error("seed");
-    const theirContact = await addContact(B, theirs.companyId, { name: "B Person" });
-    if (!theirContact.ok) throw new Error("seed");
-    expect(resultText(await callAs("ownerA", "delete_permanently", { what: "contact", id: theirContact.data.contactId, confirm: true }))).toBe("Contact not found.");
-    await patch(id, { archivedAt: new Date() });
-    expect(resultText(await callAs("ownerA", "delete_permanently", { what: "contact", id: contactId, confirm: true }))).toBe("This company is archived. Unarchive it first.");
-    expect((await getCompanyDetail(OWNER_A, id))?.contacts).toHaveLength(1);
-    expect((await getCompanyDetail(B, theirs.companyId))?.contacts).toHaveLength(1);
-    expect(await activityRows("a")).toEqual([]);
-  });
-
-  it("a fact is an owner's: an officer is refused before and after confirm, an owner deletes it with confirm", async () => {
-    const fact = await addFact(OWNER_A, "We host 600 students.");
-    if (!fact.ok) throw new Error("seed");
-    for (const confirm of [undefined, true]) {
-      const refused = await callAs("officerA", "delete_permanently", { what: "fact", id: fact.data.factId, confirm });
-      expect(resultText(refused)).toBe("Only the workspace owner can do that.");
-    }
-    expect(await withTenant(OWNER_A, (tx) => tx.factSheetItem.count())).toBe(1);
-    const asking = await callAs("ownerA", "delete_permanently", { what: "fact", id: fact.data.factId });
-    expect(resultText(asking)).toMatch(/Nothing was changed\./);
-    // The counted call was given back.
-    expect(await prisma.mcpRateLimit.findMany({ where: { userId: "ownerA", kind: "action" } })).toMatchObject([{ count: 0 }]);
-    expect((await callAs("ownerA", "delete_permanently", { what: "fact", id: fact.data.factId, confirm: true })).isError).toBeFalsy();
-    expect(await withTenant(OWNER_A, (tx) => tx.factSheetItem.count())).toBe(0);
-    expect(await activityRows("a")).toMatchObject([{ action: "deleted_fact", targetId: fact.data.factId, companyId: null }]);
-  });
-
-  it("deleting an uploaded packet removes its pages and its packet facts, and keeps facts typed by hand", async () => {
-    const hand = await addFact(OWNER_A, "Typed by hand.");
-    if (!hand.ok) throw new Error("seed");
-    const sheet = await withTenant(OWNER_A, async (tx) => {
-      const created = await tx.factSheet.create({ data: { workspaceId: "a", fileName: "packet.pdf", pageCount: 1, uploadedById: "ownerA" }, select: { id: true } });
-      await tx.factSheetPage.create({ data: { workspaceId: "a", factSheetId: created.id, pageNumber: 1, text: "Page text" } });
-      await tx.factSheetItem.create({
-        data: { workspaceId: "a", factSheetId: created.id, source: "PDF", text: "From the packet.", quote: "Page", pageNumber: 1, quoteFound: true, createdById: "ownerA" },
-      });
-      return created.id;
-    });
-    const asking = await callAs("ownerA", "delete_permanently", { what: "fact_sheet", id: sheet });
-    expect(resultText(asking)).toMatch(/Facts typed by hand stay/);
-    expect(await withTenant(OWNER_A, (tx) => tx.factSheet.count())).toBe(1);
-    expect((await callAs("ownerA", "delete_permanently", { what: "fact_sheet", id: sheet, confirm: true })).isError).toBeFalsy();
-    expect(await withTenant(OWNER_A, (tx) => tx.factSheet.count())).toBe(0);
-    expect(await withTenant(OWNER_A, (tx) => tx.factSheetPage.count())).toBe(0);
-    expect((await withTenant(OWNER_A, (tx) => tx.factSheetItem.findMany({ select: { id: true } }))).map((f) => f.id)).toEqual([hand.data.factId]);
-    expect(await activityRows("a")).toMatchObject([{ action: "deleted_fact_sheet", targetId: sheet }]);
-  });
-
-  it("is published as destructive and takes only the three kinds", async () => {
     const client = await mcpClient(await tokenFor("ownerA"));
-    const tool = (await client.listTools()).tools.find((t) => t.name === "delete_permanently");
-    expect(tool?.annotations?.destructiveHint).toBe(true);
-    const refused = await callAs("ownerA", "delete_permanently", { what: "company", id: "x", confirm: true });
-    expect(refused.isError).toBe(true);
+    expect((await client.listTools()).tools.filter((t) => /delete|remove/.test(t.name))).toEqual([]);
+    expect(client.getInstructions()).toContain("No tool deletes a contact, a fact or an uploaded packet");
+    await callAs("ownerA", "delete_permanently", { what: "contact", id: added.data.contactId, confirm: true }).catch(() => undefined);
+    await callAs("ownerA", "call_tool", { name: "delete_permanently", arguments: { workspaceId: "a", what: "contact", id: added.data.contactId, confirm: true } }).catch(() => undefined);
+    expect((await getCompanyDetail(OWNER_A, id))?.contacts).toHaveLength(1);
+    expect(await activityRows("a")).toEqual([]);
   });
 });
 

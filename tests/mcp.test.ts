@@ -584,7 +584,6 @@ describe("tools over the current protocol (the official MCP client)", () => {
         "claim_company",
         "create_company",
         "decide_prospect",
-        "delete_permanently",
         "end_experiment",
         "fill_blank_dates",
         "get_company",
@@ -841,7 +840,7 @@ describe("action tools", () => {
     const id = await company();
     const client = await mcpClient(await tokenFor("officerA"));
     const listed = resultJson(await client.callTool({ name: "search_tools", arguments: {} }));
-    expect(listed.count).toBe(52);
+    expect(listed.count).toBe(51);
     expect(listed.tools.map((t: { name: string }) => t.name)).not.toContain("call_tool");
     const found = resultJson(await client.callTool({ name: "search_tools", arguments: { query: "claim a company" } }));
     expect(found.tools[0].name).toBe("claim_company");

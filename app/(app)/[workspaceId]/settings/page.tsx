@@ -298,8 +298,8 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
               <p className="max-w-[66ch]">
                 Members can connect their own agent (any that supports remote MCP servers) to read this workspace and, if they allow it, make
                 changes as them: companies, contacts, claims, outreach, follow-ups, stages, imports and, for owners, facts, templates, research
-                pages, template experiments and the year-end handoff. It follows the same rules as the member. Permanent deletes need the
-                member&apos;s agreement, and an agent cannot change members, roles, invitations, the claim window, the AI settings or this
+                pages, template experiments and the year-end handoff. It follows the same rules as the member. An agent cannot delete
+                contacts, facts or uploaded packets, and it cannot change members, roles, invitations, the claim window, the AI settings or this
                 switch. Claims, outreach, stage moves and follow-up dates are marked &quot;via assistant&quot; in a company&apos;s history, and
                 every change is listed below. Lines about who is leaving show to owners only.
               </p>

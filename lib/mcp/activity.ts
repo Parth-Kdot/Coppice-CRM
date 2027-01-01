@@ -105,6 +105,7 @@ export const ACTIVITY_LINES: Record<string, Partial<Record<ActivityAction, Line>
   unmark_reply: { updated: line("removed a reply mark from", "company") },
   set_follow_up: { follow_up_set: line("set a follow-up date for", "company") },
   save_contact: { added: line("added", "contact"), updated: line("edited", "contact") },
+  // No longer a tool: agents can't delete for good. Kept for the lines it already wrote.
   delete_permanently: {
     deleted_contact: line("deleted", "contact"),
     deleted_fact: line("deleted", "fact"),

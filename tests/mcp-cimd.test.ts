@@ -1605,8 +1605,8 @@ describe("a full connection with a metadata document", () => {
     expect(row).toMatchObject({ clientDiscoveryId: "cimd", tokenEndpointAuthMethod: "none", clientSecret: null, name: "Doc Assistant", redirectUris: [REDIRECT_URI] });
 
     const client = await mcpClient(token.body.access_token);
-    // 52 tools, plus Code Mode's search_tools and call_tool.
-    expect((await client.listTools()).tools).toHaveLength(54);
+    // 51 tools, plus Code Mode's search_tools and call_tool.
+    expect((await client.listTools()).tools).toHaveLength(53);
 
     const renewed = await refresh(url, token.body.refresh_token);
     expect(renewed.status).toBe(200);

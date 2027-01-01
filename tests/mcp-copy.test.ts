@@ -59,13 +59,13 @@ describe("what people are told about assistants", () => {
     expect(text).not.toMatch(/it's not [^.]*, it's/i);
   });
 
-  it("the scope labels name everything the tools do, and only say deletes happen after the person agrees", () => {
+  it("the scope labels name everything the tools do, and say deletes are left to the person", () => {
     const read = SCOPE_LABELS[READ_SCOPE];
     for (const word of ["companies", "contacts", "notes", "outreach", "claims", "queue", "members' names", "facts", "templates", "stats", "research briefs", "handoff"]) {
       expect(read, word).toContain(word);
     }
     const write = SCOPE_LABELS[WRITE_SCOPE];
-    for (const word of ["companies and contacts", "claim and release", "log outreach", "follow-up dates", "stages", "duplicates", "import", "facts", "templates", "research pages", "experiments", "handoff", "Permanent deletes happen only after you agree"]) {
+    for (const word of ["companies and contacts", "claim and release", "log outreach", "follow-up dates", "stages", "duplicates", "import", "facts", "templates", "research pages", "experiments", "handoff", "cannot delete contacts, facts or uploaded packets"]) {
       expect(write, word).toContain(word);
     }
   });
@@ -110,8 +110,9 @@ describe("what people are told about assistants", () => {
   it("keeps what an assistant cannot do true in Settings, the README and the guide", () => {
     for (const text of [settingsSource, assistantsReadme]) {
       expect(text).toMatch(/cannot (change members|invite)/);
-      expect(text).toMatch(/Permanent deletes/i);
+      expect(text).toMatch(/cannot\s+delete\s+contacts, facts or uploaded packets/);
     }
+    expect(assistantsGuide).toContain("It cannot delete contacts, facts or uploaded packets.");
     expect(assistantsGuide).toContain("It cannot change members, roles, invitations, the claim window, the AI settings or the assistants switch.");
     // The README names what really asks first.
     for (const word of ["verifying a fact", "starting or ending an experiment", "Committed or Declined", "importing a CSV", "publish the handoff", "releasing someone else's claim"]) {

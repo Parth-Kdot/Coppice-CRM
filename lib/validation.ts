@@ -920,14 +920,6 @@ export const mcpSaveContactSchema = z.object({
   title: mcpText(CONTACT_LIMITS.title, "Their job title. On a change, leave out to keep it or send an empty string to clear it.").optional(),
 });
 
-export const MCP_DELETE_KINDS = ["contact", "fact", "fact_sheet"] as const;
-export const mcpDeletePermanentlySchema = z.object({
-  workspaceId: mcpWorkspace,
-  what: z.enum(MCP_DELETE_KINDS).describe("contact (any member), fact or fact_sheet (an uploaded packet with its facts; owners only)."),
-  id: mcpId("The contact's id from get_company, the fact's id or the file's id from list_facts."),
-  confirm: mcpConfirm("Required as true, after the person agrees. This cannot be undone."),
-});
-
 // ----- Group K, knowledge: facts, templates, emails, research sources, brief items -----
 
 export const mcpListFactsSchema = z.object({ workspaceId: mcpWorkspace, cursor: mcpCursor });
