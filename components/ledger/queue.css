@@ -251,6 +251,7 @@
   }
   .lg-qnote {
     min-width: 0;
+    padding-right: 4px;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -574,6 +575,8 @@
     }
     .lg-qnote-line {
       display: block;
+      /* Room for the slanted closing quote mark. */
+      padding-right: 4px;
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;

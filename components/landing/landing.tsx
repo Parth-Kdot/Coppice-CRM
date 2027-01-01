@@ -32,7 +32,7 @@ export function Landing({ visitor, demoBusy = null }: { visitor: Visitor; demoBu
         </Hero>
         <SheetCompare />
         <Seasons />
-        <Screens />
+        <Screens visitor={visitor} />
         <AgentsSection />
         <Trust />
         <GetStarted />

@@ -39,7 +39,7 @@ export function LandingNav({ signedIn }: { signedIn: boolean }) {
 
   const main = signedIn
     ? { href: "/workspaces", label: "Open your workspaces", short: "Workspaces" }
-    : { href: "/signin", label: "Sign in with Google", short: "Sign in" };
+    : { href: "/signin", label: "Sign in", short: "Sign in" };
   return (
     <header ref={header} className="ld-nav" data-open={open}>
       <a className="lg-skip" href="#top-of-page">
