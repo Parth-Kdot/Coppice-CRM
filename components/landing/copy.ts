@@ -263,7 +263,7 @@ export const PHILOSOPHY = {
 
 export const FEATURES = {
   headline: "Everything else in the app",
-  sub: "Smart import, research briefs, Prospect Scout, the Monday brief, template stats and the rest, each with how it works.",
+  sub: "Smart import, Ask Coppice, the Monday brief, template stats and the rest, each with how it works.",
   seeAll: "See all features",
   seeFewer: "Show fewer",
   // Each feature's long paragraph opens on request.
@@ -449,7 +449,7 @@ export const FAQ = [
   },
   {
     q: "What are the AI limits?",
-    a: "AI is off until an owner turns it on. It works as soon as it is on. Each person can own one workspace with AI on. A workspace then gets 300 AI credits in every 30 days unless the owner changes that number, and each person has a daily limit on drafts, research briefs and questions. Everything else in Coppice works with AI off.",
+    a: "AI is off until an owner turns it on. It works as soon as it is on. Each person can own one workspace with AI on. A workspace then gets 300 AI credits in every 30 days unless the owner changes that number, and each person has a daily limit on drafts and questions. Everything else in Coppice works with AI off.",
   },
   {
     q: "Can we leave, and what happens to our data?",
