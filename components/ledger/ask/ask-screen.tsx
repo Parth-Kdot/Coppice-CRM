@@ -3,7 +3,6 @@
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { askQuestion, chooseStarter, removeChip, showAgain, startConversation } from "@/app/(app)/[workspaceId]/ask/actions";
-import { DemoAiNote } from "@/components/ledger/demo-note";
 import { focusSoon } from "@/components/ledger/focus";
 import { preloadMotion } from "@/components/ledger/motion-kit";
 import { OverflowMenu } from "@/components/ledger/overflow-menu";
@@ -23,7 +22,7 @@ import type { ActionCard, CopilotAnswer, Entry, FilterChip, Starter, TurnView } 
 // The longest question the server takes (COPILOT_QUESTION_MAX in lib/validation.ts).
 const QUESTION_MAX = 500;
 // Short enough to show whole in the box at phone width.
-const PLACEHOLDER = "Ask about your pipeline";
+const PLACEHOLDER = "Who's overdue?";
 const STOPPED = "You stopped waiting for this one. Ask it again whenever you like.";
 const UNREACHABLE = "Coppice couldn't reach the server just now. Nothing was changed. Try again.";
 
@@ -291,7 +290,7 @@ export function AskScreen({
   // questions below it; once there is a thread it is pinned under the thread.
   return (
     <div className="lg-page-ask" data-empty={empty || undefined}>
-      <PageHead title="Ask Coppice" sub="Ask about your pipeline or how Coppice works. Answers are read from your workspace.">
+      <PageHead title="Ask Coppice" sub="The chatbot that knows all your sponsors.">
         {!empty && <OverflowMenu label="More actions for Ask Coppice" items={[{ key: "new", label: "New conversation", hint: "Starts a clean thread", onSelect: () => void fresh() }]} />}
       </PageHead>
 
@@ -320,13 +319,11 @@ export function AskScreen({
         </ol>
       )}
 
-      <DemoAiNote>Sample answers from a script. Nothing is sent to an AI provider in the demo.</DemoAiNote>
-
       {problem && <ErrorLine>{problem}</ErrorLine>}
 
       <form className="lg-askform" onSubmit={submit}>
         <label htmlFor={`${hintId}-q`} className="lg-sr">
-          {PLACEHOLDER}
+          Ask about your sponsors
         </label>
         <div className="lg-askform-row">
           <input
@@ -370,9 +367,6 @@ export function AskScreen({
             Or start with one of these
           </h2>
           <StarterChips starters={starters} onPick={(s) => void starter(s)} disabled={working} labelledBy={`${hintId}-start`} />
-          <p className="lg-askstart-note">
-            Answers come from your outreach log: who was contacted, replies, stages, follow-up dates and claims. Starter questions don&apos;t use an AI credit.
-          </p>
         </section>
       )}
     </div>

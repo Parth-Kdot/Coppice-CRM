@@ -11,8 +11,7 @@ import { MOTION_OK, setupGsap } from "./motion";
 
 // The final call to action. When the stool scrolls into view its shoots draw once, one after
 // another, and the leaves open along them. Nothing repeats. With reduced motion (or without script)
-// the finished stool is simply there. Under the buttons, the name in two lines: the stool is what a
-// coppiced tree looks like. The footer carries the one line about who built this.
+// the finished stool is simply there. Under the buttons, where the name comes from. The footer carries the one line about who built this.
 export function Final({ visitor }: { visitor: Visitor }) {
   const root = useRef<HTMLElement>(null);
   const stool = useRef<SVGSVGElement>(null);
@@ -64,21 +63,15 @@ export function Final({ visitor }: { visitor: Visitor }) {
             ) : (
               <>
                 <GoogleLink className="lg-btn lg-btn-primary ld-btn-lg" />
-                {visitor === "demo" ? (
-                  <Link href="/workspaces" className="lg-btn ld-btn-lg">
-                    {HERO.backToDemo}
-                  </Link>
-                ) : (
-                  <form action="/try" method="post">
+                                  <form action="/try" method="post">
                     <button type="submit" className="lg-btn ld-btn-lg">
                       {HERO.tryDemo}
                     </button>
                   </form>
-                )}
               </>
             )}
           </div>
-          {visitor !== "member" && (
+          {visitor === "guest" && (
             <p className="ld-micro ld-final-terms">
               <SignInTerms />
             </p>
@@ -89,7 +82,7 @@ export function Final({ visitor }: { visitor: Visitor }) {
         </div>
       </div>
 
-      <SiteFooter onLanding showSignIn={visitor !== "member"} />
+      <SiteFooter onLanding showSignIn={visitor === "guest"} />
     </section>
   );
 }

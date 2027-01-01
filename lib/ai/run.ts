@@ -78,7 +78,7 @@ export const AI_ERROR_MESSAGES: Record<AiErrorCode, string> = {
   not_configured: "AI isn't available right now.",
   bad_key: `The AI service turned Coppice away. ${TELL_US}`,
   rate_limited: "The AI is busy right now. Try again in a minute.",
-  quota_exhausted: "Today's free AI quota is used up. It resets tomorrow; everything else still works.",
+  quota_exhausted: "AI is done for today. It resets tomorrow; everything else still works.",
   timeout: "The AI took too long to answer. Try again.",
   // Features with something the person can change say so through runAi's `messages` (drafts: the note).
   blocked: "The AI declined to answer this request. Try again later.",

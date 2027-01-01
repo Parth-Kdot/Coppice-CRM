@@ -1,11 +1,8 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { AGENT_ICON_PATHS } from "@/components/landing/agent-icons";
-import { AGENT_SKILLS } from "@/lib/agent/catalog";
 import { agentClients } from "@/lib/agent/clients";
-import { codeModeCost } from "@/lib/agent/code-mode";
-import { MCP_LIMITS } from "@/lib/mcp/rate-limit";
-import { Bars, PathMark } from "./bars";
+import { PathMark } from "./bars";
 import { CopyButton, CopyField } from "./copy-field";
 
 // "Connect your agents" in Settings: right under Members, for officers and owners alike, so nobody
@@ -15,13 +12,11 @@ import { CopyButton, CopyField } from "./copy-field";
 // the like, over MCP) lives in this one section: the owner's switch at the top (`control`), the
 // address to paste, a tile for each common client with its steps and its own Copy, a short example
 // of what asking looks like, then agent access and activity (`access`: your connected agents, what
-// agents changed) and the deeper part (agent mode, skills, Code Mode, the guardrails), each folded.
+// agents changed), folded, and a small link to /agent for developers.
 // Coppice's own AI is a separate section further down (AI features).
 //
 // In a try-it copy nothing here connects: the address and steps are shown so a visitor sees how it
 // works, with a note that their own workspace is where it happens and the way to start one.
-
-const SKILL_COUNT: Record<number, string> = { 2: "Two", 3: "Three", 4: "Four", 5: "Five", 6: "Six" };
 
 export type AgentsStatus = "on" | "off" | "demo";
 
@@ -43,32 +38,6 @@ function Command({ text }: { text: string }) {
   );
 }
 
-// The token comparison drawn as two bars on one scale, each named on its left and counted on its
-// right: every tool, and Code Mode's two. SVG widths, so no inline style is needed.
-function TokenBars({ all, code, tools, percent }: { all: number; code: number; tools: number; percent: number }) {
-  const scale = 300;
-  const rows = [
-    { name: `All ${tools} tools`, tokens: all, width: scale, cls: "lg-agents-bar-all" },
-    { name: "Code Mode", tokens: code, width: Math.max(4, Math.round((code / all) * scale)), cls: "lg-agents-bar-code" },
-  ];
-  return (
-    <div className="lg-agents-tokens">
-      <p className="lg-agents-tokens-big">
-        {percent}% <span>less context</span>
-      </p>
-      <div className="lg-agents-barrows" role="img" aria-label={rows.map((r) => `${r.name}: about ${r.tokens.toLocaleString("en-US")} tokens`).join(". ")}>
-        {rows.map((r) => (
-          <div key={r.name} className="lg-agents-barrow" aria-hidden="true">
-            <span className="lg-agents-barname">{r.name}</span>
-            <Bars className="lg-agents-bar" viewBox={`0 0 ${scale} 16`} bars={[{ width: r.width, height: 16, rx: 2, className: r.cls }]} />
-            <span className="lg-agents-barval">about {r.tokens.toLocaleString("en-US")} tokens</span>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
-
 export function ConnectAgents({
   address,
   status,
@@ -86,7 +55,6 @@ export function ConnectAgents({
   access: ReactNode;
   accessHint: string;
 }) {
-  const cost = codeModeCost();
   const guide = (
     <div className="lg-agents-body">
       <div className="lg-agents-steps">
@@ -142,8 +110,7 @@ export function ConnectAgents({
             Sign in and approve
           </p>
           <p className="lg-agents-text">
-            Sign in with the same Google account you use here. Coppice shows what the agent asks for, read only or read and change, and you
-            allow it or deny it. There is no API key to paste.
+            Use the same Google account you use here. You choose whether it can only read or also make changes.
           </p>
         </div>
       </div>
@@ -151,7 +118,7 @@ export function ConnectAgents({
       {/* What it looks like once connected: one question and the kind of answer that comes back. */}
       <figure className="lg-agents-example" aria-labelledby="agents-example-cap">
         <figcaption id="agents-example-cap" className="lg-agents-example-cap">
-          Then just ask <span className="lg-muted">(an example, with made-up companies)</span>
+          Then just ask
         </figcaption>
         <p className="lg-agents-ask">What&apos;s due this week?</p>
         <div className="lg-agents-reply">
@@ -186,14 +153,13 @@ export function ConnectAgents({
         )}
       </div>
       <p className="lg-agents-lead">
-        Ask Claude, ChatGPT or Cursor about your sponsors and let it do the busywork here. It works with your permissions, claims a company
-        before it logs anything, and every change it makes carries its name.
+        Ask Claude, ChatGPT or Cursor about your sponsors and have it log your outreach.
       </p>
       {control && <div className="lg-agents-switch">{control}</div>}
 
       {status === "demo" ? (
         <div className="lg-agents-note" role="note">
-          <p>Connecting is switched off in the demo, since nothing here is kept. In your own workspace it takes about a minute.</p>
+          <p>Sign in to connect yours. It takes about a minute.</p>
           <Link href="/signin" className="lg-btn lg-btn-sm lg-btn-primary">
             Sign in with Google to connect yours
           </Link>
@@ -212,7 +178,6 @@ export function ConnectAgents({
         <details className="lg-agents-more lg-agents-guide" data-open-from-hash>
           <summary>
             <span className="lg-agents-more-title">How to connect an agent</span>
-            <span className="lg-agents-more-hint">The address, the steps for each agent and an example</span>
           </summary>
           {guide}
         </details>
@@ -226,57 +191,11 @@ export function ConnectAgents({
         {access}
       </details>
 
-      <details className="lg-agents-more" data-tour="agents-more">
-        <summary>
-          <span className="lg-agents-more-title">How it works under the hood</span>
-          <span className="lg-agents-more-hint">Agent mode, skills, Code Mode and the guardrails</span>
-        </summary>
-        <div className="lg-agents-facts">
-          <div className="lg-agents-fact">
-            <h3>Agent mode</h3>
-            <p>Every tool, written for agents instead of people. Point any agent here and it knows what Coppice can do before it connects.</p>
-            <p className="lg-agents-paths">
-              <Link href="/agent" className="lg-agents-path">
-                /agent
-              </Link>
-              <a href="/agent.json" className="lg-agents-path">
-                /agent.json
-              </a>
-              <a href="/llms.txt" className="lg-agents-path">
-                /llms.txt
-              </a>
-            </p>
-          </div>
-          <div className="lg-agents-fact">
-            <h3>Agent skills</h3>
-            <p>
-              {SKILL_COUNT[AGENT_SKILLS.length] ?? AGENT_SKILLS.length} ready-made skills teach an agent your club&apos;s rules: connecting, a weekly
-              outreach run, importing an old tracker and the year-end handover.
-            </p>
-            <p className="lg-agents-paths">
-              <a href="/skills/index.txt" className="lg-agents-path">
-                /skills
-              </a>
-            </p>
-          </div>
-          <div className="lg-agents-fact lg-agents-fact-wide">
-            <h3>Code Mode</h3>
-            <p>
-              Instead of loading all {cost.tools} tools before it does anything, the agent loads two, search_tools and call_tool, finds the
-              one it needs among the other {cost.tools - 2} when it needs it, and runs it with the same checks.
-            </p>
-            <TokenBars all={cost.allTokens} code={cost.codeModeTokens} tools={cost.tools} percent={cost.percentSaved} />
-          </div>
-          <div className="lg-agents-fact lg-agents-fact-wide">
-            <h3>Guardrails</h3>
-            <p>
-              An agent can do what you can do and nothing more. It can&apos;t use Coppice&apos;s AI features, so it never spends your AI credits.
-              It can&apos;t change members, roles, invitations, the claim window or the AI settings, and it can&apos;t delete contacts,
-              facts or uploaded packets. Each person gets {MCP_LIMITS.read} reads and {MCP_LIMITS.action} changes a minute.
-            </p>
-          </div>
-        </div>
-      </details>
+      <p className="lg-agents-dev">
+        <Link href="/agent" className="lg-link">
+          For developers
+        </Link>
+      </p>
     </section>
   );
 }

@@ -4,7 +4,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { explainStats } from "@/app/(app)/[workspaceId]/stats/actions";
 import { AiRefusal } from "@/components/ledger/ai-refusal";
 import { AiWait, useStoppable, type WaitStep } from "@/components/ledger/ai-wait";
-import { DemoAiNote, useInDemo } from "@/components/ledger/demo-note";
+import { DemoAiNote } from "@/components/ledger/demo-note";
 import { focusSoon } from "@/components/ledger/focus";
 import "../pages.css";
 import "../stats.css";
@@ -42,7 +42,6 @@ const WAIT: readonly WaitStep[] = [
 ];
 
 export function ExplainPanel({ workspaceId, paragraphs, written, changed, dropped = 0, canAsk, limitLine }: Props) {
-  const inDemo = useInDemo();
   const id = useId();
   const { state, pending, stopped, start, stop } = useStoppable(explainStats);
   const button = useRef<HTMLButtonElement>(null);
@@ -66,7 +65,7 @@ export function ExplainPanel({ workspaceId, paragraphs, written, changed, droppe
     <section className="lg-panel lg-explain" aria-labelledby={`${id}-h`} data-has-text={hasText || undefined}>
       <div className="lg-panel-head">
         <h2 id={`${id}-h`} className="lg-panel-title">
-          In plain words
+          What this means
         </h2>
         {hasText && written && <span className="lg-panel-count">{written}</span>}
       </div>
@@ -76,6 +75,7 @@ export function ExplainPanel({ workspaceId, paragraphs, written, changed, droppe
             The numbers have changed since this was written.
           </p>
         )}
+        {hasText && <DemoAiNote />}
         {hasText && (
           <div ref={text} tabIndex={-1} className="lg-explain-text" aria-label="The numbers in plain words">
             {paragraphs.map((paragraph, p) => (
@@ -108,8 +108,7 @@ export function ExplainPanel({ workspaceId, paragraphs, written, changed, droppe
         )}
         {!hasText && (
           <p className="lg-hint lg-explain-intro">
-            Coppice reads the numbers above out in a few short paragraphs. It only repeats numbers this page already shows, and it never ranks anything
-            the table does not.
+            Get a quick read on what&apos;s working and what to try next.
           </p>
         )}
 
@@ -131,14 +130,12 @@ export function ExplainPanel({ workspaceId, paragraphs, written, changed, droppe
             >
               {pending ? "Explaining..." : label}
             </button>
-            <p className="lg-hint">Uses one AI credit.{inDemo ? "" : " Sends Google the template names and the numbers on this page, nothing else."}</p>
             {limitLine && <AiRefusal workspaceId={workspaceId}>{limitLine}</AiRefusal>}
             {state && !state.ok && !pending && !limitLine && <AiRefusal workspaceId={workspaceId}>{state.error}</AiRefusal>}
             {stopped && !pending && <p className="lg-hint" role="status">You can carry on. If the text still gets written, it appears here.</p>}
           </form>
         )}
         {pending && <AiWait steps={WAIT} onStop={stop} />}
-        <DemoAiNote />
       </div>
     </section>
   );

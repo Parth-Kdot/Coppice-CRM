@@ -227,8 +227,15 @@
   .lg-lab-rule {
     max-width: 66ch;
   }
-  .lg-lab-empty {
-    max-width: 66ch;
+  .lg-lab-start {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 12px;
+  }
+  .lg-lab-start .lg-select {
+    width: auto;
+    max-width: 100%;
   }
 
   .lg-arms {

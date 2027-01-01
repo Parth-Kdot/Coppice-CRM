@@ -14,15 +14,12 @@ const anchor = (area: string) => area.toLowerCase().replace(/[^a-z]+/g, "-");
 
 // The summary at the top, for someone who reads only this.
 const IN_SHORT: [string, string][] = [
-  ["Landing page", "It starts with the trouble a shared sheet causes, shows readable pictures of the app, and its main button goes straight to Google."],
-  ["Starting a club", "The first page has two steps, sample companies give you something to work on, and a short list stays until a teammate joins."],
-  ["Import", "It reads messy sheets: title rows, wide sheets, pasted cells, odd statuses, duplicates and do-not-contact rows. It asks where it isn't sure."],
-  ["Daily work", "You can change or remove a follow-up date without logging outreach, claims show at once, and your note is kept if someone else takes the company."],
-  ["AI", "Drafts read better and show first, with the fact check after. You can stop waiting, and every screen says what it costs and what leaves Coppice."],
-  ["Time Capsule", "Steps tick themselves, you can skip the calendar, and the numbers count only what is really there."],
-  ["Agents", "Steps for each app, a shorter permission page, and no agent can delete anything for good."],
-  ["Your data", "Export to CSV, a time zone for each club, seven days to restore a deleted club, and a way to delete your account."],
-  ["Speed and security", "Tabs you have visited open at once. Sign-in tables are locked down, Google tokens are encrypted, and saving and AI have fair limits."],
+  ["Landing page", "Every note you gave is done. The video plays by itself, each problem sits beside its fix, and the board, emails, Ask and Time Capsule move and point at one thing at a time."],
+  ["Words", "Captions, disclaimers and AI small print are cut on every page. An asterisk holds the one line about AI."],
+  ["AI providers", "Named once, on the Privacy page. Free tiers are not mentioned anywhere."],
+  ["Demo", "It is “Try the demo” everywhere. Nobody is told to go back to something they haven't seen."],
+  ["Stats", "Opens with the email that gets the most replies. The table and the math are folded."],
+  ["Time Capsule", "Real cards from your year at the top, and handoff steps that unlock in order."],
 ];
 
 // Every entry of the manifest by area, the unseen ones included.
@@ -34,7 +31,7 @@ export default async function ChangesPage({ searchParams }: PageProps<"/changes"
 
   return (
     <main id="main" className="rv-page rv-page-wide">
-      <h1 className="rv-h1">What changed overnight</h1>
+      <h1 className="rv-h1">What changed after your review</h1>
       {end && (
         <p className="rv-warn" role="status">
           That was the last page with changes.

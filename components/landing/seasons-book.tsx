@@ -56,7 +56,6 @@ export function Captions() {
               </li>
             ))}
           </ul>
-          <p className="ld-caption-who lg-sc">{s.who}</p>
         </li>
       ))}
     </ol>

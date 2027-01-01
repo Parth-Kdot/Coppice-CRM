@@ -43,10 +43,11 @@ export function Handoff({
   aiReads: boolean;
   initialStep: number;
 }) {
-  // Review, Playbook, Calendar and Publish all work on the companies Relationship cards finds, so
-  // until it has run they are greyed out and say so.
+  // Review, Playbook, Calendar and Publish all work on the companies Relationship cards makes, so
+  // until there is at least one card they are greyed out and say so.
   const cardsAt = STEPS.findIndex((s) => s.key === "cards");
-  const blocked = (i: number) => !view && i > cardsAt;
+  const noCards = !view || view.counts.cards === 0;
+  const blocked = (i: number) => noCards && i > cardsAt;
   const param = useSearchParams().get("step");
   // Where the page opened with no step in the address. Kept, so finishing a step's work and the
   // fresh page that follows never moves the owner on by itself.
@@ -127,9 +128,9 @@ export function Handoff({
         <p className="lg-cap-stepof lg-hint" aria-hidden="true">
           Step {step + 1} of {STEPS.length}: {current.label}
         </p>
-        {!view && (
+        {noCards && (
           <p id="cap-steps-blocked" className="lg-hint lg-cap-blocked">
-            Finish Relationship cards first. The steps after it use the companies it finds.
+            Make the cards to unlock the rest.
           </p>
         )}
       </nav>
@@ -147,7 +148,7 @@ export function Handoff({
         {current.key === "playbook" && (
           <div>
             <h3 className="lg-cap-steph">The playbook</h3>
-            <p className="lg-muted lg-cap-stepsub">One page of what worked this year, made from the numbers in Stats and the year&apos;s outreach. No AI wrote it. It goes into the capsule as it is.</p>
+            <p className="lg-muted lg-cap-stepsub">What worked this year, on one page.</p>
             {playbook}
           </div>
         )}

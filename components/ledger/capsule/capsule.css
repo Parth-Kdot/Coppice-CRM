@@ -36,38 +36,116 @@
 
   /* ---------- The cover of the recap, at the top of the page ---------- */
   .lg-cap-hero {
-    display: flex;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
     align-items: center;
-    gap: 22px;
-    padding: 20px 24px;
-    /* Ruled paper only in the stamp's margin, closed by a margin line: the heading, the line
-       under it and the button sit on clean paper, so no rule runs through words. */
-    --cap-margin: 147px; /* the padding, the 112 px stamp and half the gap */
-    background-color: var(--sheet);
-    background-image:
-      linear-gradient(to right, transparent calc(var(--cap-margin) - 1px), var(--rule) calc(var(--cap-margin) - 1px), var(--rule) var(--cap-margin), transparent var(--cap-margin)),
-      repeating-linear-gradient(to bottom, transparent 0, transparent calc(var(--pitch) - 1px), color-mix(in srgb, var(--rule) 60%, transparent) calc(var(--pitch) - 1px), color-mix(in srgb, var(--rule) 60%, transparent) var(--pitch));
-    background-repeat: no-repeat;
-    background-size:
-      100% 100%,
-      var(--cap-margin) 100%;
+    gap: 24px;
+    overflow: hidden;
+    min-height: 360px;
+    padding: 28px 36px;
+    border-color: #1f1b14;
+    background: #1f1b14;
+    color: var(--paper);
   }
-  .lg-cap-herostamp {
-    flex: none;
-    color: var(--moss);
+  .lg-cap-hero .lg-cap-kicker {
+    color: #e7c77a;
   }
   .lg-cap-herobody {
     min-width: 0;
   }
   .lg-cap-herotitle {
-    margin: 2px 0 4px;
+    text-wrap: balance;
+    margin: 6px 0 10px;
     font-family: var(--font-display);
     font-weight: 400;
-    font-size: var(--fs-5);
-    line-height: 1.1;
+    font-size: clamp(2.25rem, 5vw, 3.75rem);
+    line-height: 1.02;
+  }
+  .lg-cap-herolead {
+    max-width: 34ch;
+    color: color-mix(in srgb, var(--paper) 78%, transparent);
   }
   .lg-cap-heroact {
-    margin-top: 12px;
+    margin-top: 20px;
+  }
+  .lg-cap-heroact .lg-cap-yearbtn.lg-btn-primary,
+  .lg-cap-heroact .lg-cap-yearbtn.lg-btn-primary:hover:not(:disabled) {
+    --lg-yearfill: #e7c77a;
+    color: #1f1b14;
+  }
+  /* The fan: the middle card in front, one leaning out on each side. */
+  .lg-cap-deck {
+    position: relative;
+    display: grid;
+    place-items: center;
+    height: 316px;
+    color: #e7c77a;
+  }
+  .lg-cap-mini {
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+    width: 200px;
+    height: 288px;
+    padding: 16px;
+    overflow: hidden;
+    border-radius: 12px;
+    background: var(--cap-bg);
+    box-shadow: 0 20px 40px -16px rgb(0 0 0 / 0.7);
+    color: var(--cap-fg);
+  }
+  .lg-cap-mini[data-i="0"] {
+    z-index: 2;
+  }
+  .lg-cap-mini[data-i="1"] {
+    transform: translateX(-118px) rotate(-8deg) scale(0.92);
+  }
+  .lg-cap-mini[data-i="2"] {
+    transform: translateX(118px) rotate(8deg) scale(0.92);
+  }
+  .lg-cap-mini-kicker {
+    color: var(--cap-dim);
+    font-size: var(--fs-1);
+    font-weight: 600;
+  }
+  .lg-cap-mini-value {
+    color: var(--cap-accent);
+    font-family: var(--font-display);
+    font-size: 3.25rem;
+    line-height: 1.05;
+  }
+  .lg-cap-mini-value[data-word] {
+    font-size: 1.75rem;
+  }
+  .lg-cap-mini-line {
+    font-size: var(--fs-1);
+    line-height: 1.35;
+  }
+  .lg-cap-mini .lg-cap-viz {
+    min-height: 0;
+    margin-top: auto;
+    padding-top: 10px;
+  }
+  .lg-cap-mini .lg-cap-ring {
+    width: 96px;
+    height: 96px;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .lg-cap-mini {
+      animation: lg-cap-deal 700ms cubic-bezier(0.2, 0.9, 0.3, 1.1) backwards;
+    }
+    .lg-cap-mini[data-i="1"] {
+      animation-delay: 160ms;
+    }
+    .lg-cap-mini[data-i="2"] {
+      animation-delay: 280ms;
+    }
+    @keyframes lg-cap-deal {
+      from {
+        opacity: 0;
+        transform: translateY(60px) scale(0.9);
+      }
+    }
   }
   .lg-cap-board {
     margin-bottom: 8px;
@@ -132,7 +210,8 @@
       background-color 420ms var(--ease-out, ease-out),
       color 420ms var(--ease-out, ease-out);
   }
-  .lg-cap-sheet[data-theme="paper"] {
+  .lg-cap-sheet[data-theme="paper"],
+  .lg-cap-mini[data-theme="paper"] {
     --cap-bg: var(--paper);
     --cap-fg: var(--ink);
     --cap-dim: var(--ink-2);
@@ -141,7 +220,8 @@
     --cap-orb-a: color-mix(in srgb, var(--moss-wash) 90%, transparent);
     --cap-orb-b: color-mix(in srgb, var(--rust-wash) 80%, transparent);
   }
-  .lg-cap-sheet[data-theme="wash"] {
+  .lg-cap-sheet[data-theme="wash"],
+  .lg-cap-mini[data-theme="wash"] {
     --cap-bg: var(--moss-wash);
     --cap-fg: var(--ink);
     --cap-dim: var(--ink-2);
@@ -150,7 +230,8 @@
     --cap-orb-a: color-mix(in srgb, #b9cfa6 80%, transparent);
     --cap-orb-b: color-mix(in srgb, var(--paper) 90%, transparent);
   }
-  .lg-cap-sheet[data-theme="ink"] {
+  .lg-cap-sheet[data-theme="ink"],
+  .lg-cap-mini[data-theme="ink"] {
     --cap-bg: #1f1b14;
     --cap-fg: var(--paper);
     --cap-dim: color-mix(in srgb, var(--paper) 70%, transparent);
@@ -159,7 +240,8 @@
     --cap-orb-a: color-mix(in srgb, var(--moss-2) 55%, transparent);
     --cap-orb-b: color-mix(in srgb, var(--rust) 40%, transparent);
   }
-  .lg-cap-sheet[data-theme="rust"] {
+  .lg-cap-sheet[data-theme="rust"],
+  .lg-cap-mini[data-theme="rust"] {
     --cap-bg: var(--rust);
     --cap-fg: #fbf3e7;
     --cap-dim: color-mix(in srgb, #fbf3e7 80%, transparent);
@@ -168,7 +250,8 @@
     --cap-orb-a: color-mix(in srgb, #e0763c 60%, transparent);
     --cap-orb-b: color-mix(in srgb, #f6d79a 34%, transparent);
   }
-  .lg-cap-sheet[data-theme="gold"] {
+  .lg-cap-sheet[data-theme="gold"],
+  .lg-cap-mini[data-theme="gold"] {
     --cap-bg: #e7c77a;
     --cap-fg: var(--ink);
     --cap-dim: #4a3f2c;
@@ -796,28 +879,6 @@
   }
 
   /* ---------- The teaser on the page: three numbers next to the button ---------- */
-  .lg-cap-teaser {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px 22px;
-    margin: 10px 0 0;
-  }
-  .lg-cap-teaser > div {
-    display: flex;
-    flex-direction: column-reverse;
-  }
-  .lg-cap-teaser dt {
-    color: var(--ink-2);
-    font-size: var(--fs-1);
-  }
-  .lg-cap-teaser dd {
-    margin: 0;
-    font-family: var(--font-display);
-    font-size: var(--fs-5);
-    line-height: 1.05;
-    color: var(--moss);
-  }
-
   /* ---------- The stepper ---------- */
   .lg-cap-steps {
     display: flex;
@@ -1378,25 +1439,14 @@
       padding: 10px 14px 16px;
     }
     .lg-cap-hero {
-      flex-direction: column;
-      align-items: flex-start;
-      gap: 6px;
-      padding: 16px 14px 18px;
-      /* The stamp sits above the words here, so the ruled band runs across the top behind it and
-         a rule closes it before the kicker. */
-      --cap-band: 128px;
-      background-image:
-        linear-gradient(to bottom, transparent calc(var(--cap-band) - 1px), var(--rule) calc(var(--cap-band) - 1px), var(--rule) var(--cap-band), transparent var(--cap-band)),
-        repeating-linear-gradient(to bottom, transparent 0, transparent calc(var(--pitch) - 1px), color-mix(in srgb, var(--rule) 60%, transparent) calc(var(--pitch) - 1px), color-mix(in srgb, var(--rule) 60%, transparent) var(--pitch));
-      background-size:
-        100% 100%,
-        100% var(--cap-band);
+      grid-template-columns: minmax(0, 1fr);
+      padding: 24px 16px 8px;
     }
-    .lg-cap-herostamp {
-      margin-bottom: 8px;
+    .lg-cap-mini[data-i="1"] {
+      transform: translateX(-76px) rotate(-8deg) scale(0.88);
     }
-    .lg-cap-herotitle {
-      font-size: var(--fs-5);
+    .lg-cap-mini[data-i="2"] {
+      transform: translateX(76px) rotate(8deg) scale(0.88);
     }
     /* Six steps in one row would be too narrow to read: numbers only, the name of the step in hand under them. */
     /* Hidden from sight only: the button keeps its name ("Review") for screen readers. */

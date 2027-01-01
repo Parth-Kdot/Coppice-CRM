@@ -1598,12 +1598,13 @@ const ask2 = (question: string) => asUser("ownerA", () => askArchive(null, form(
 
 describe("what the privacy wording says reaches Groq", () => {
   it("names the company names, the notes and their dates, the channel and the archive question, with contact details masked", () => {
-    expect(CAPSULE_PRIVACY).toContain("Groq");
+    // The provider is named once, on the Privacy page; this note says what is sent.
+    expect(CAPSULE_PRIVACY).not.toMatch(/Groq|Gemini/);
     expect(CAPSULE_PRIVACY).toMatch(/companies' names/);
     expect(CAPSULE_PRIVACY).toMatch(/notes and outreach notes/);
     expect(CAPSULE_PRIVACY).toMatch(/each with its date/);
     expect(CAPSULE_PRIVACY).toMatch(/cards also send the channel/);
-    expect(CAPSULE_PRIVACY).toMatch(/Ask the Archive sends the question you type/);
+    expect(CAPSULE_PRIVACY).toMatch(/Ask past boards sends the question you type/);
     expect(CAPSULE_PRIVACY).toMatch(/Email addresses and phone numbers are masked before anything is sent/);
   });
 

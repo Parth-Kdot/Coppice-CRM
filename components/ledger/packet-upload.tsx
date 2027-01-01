@@ -91,8 +91,7 @@ export function PacketUpload({
   if (demo) {
     return (
       <p className="lg-hint lg-demoai">
-        Uploading is off in the demo, so there is nothing to choose here. In your own workspace you pick your packet&apos;s PDF, AI lists the facts in it with the page
-        each one came from, and you check them. The facts below are made up for the demo.
+        Upload your packet and Coppice pulls out the facts. Sign in to use yours.
       </p>
     );
   }

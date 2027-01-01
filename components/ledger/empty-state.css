@@ -21,13 +21,6 @@
   .lg-blank-text {
     min-width: 0;
   }
-  .lg-blank-kicker {
-    color: var(--ink-2);
-    font-size: var(--fs-1);
-    font-weight: 600;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-  }
   .lg-blank-title {
     margin-top: 4px;
     font-family: var(--font-display);
@@ -55,10 +48,6 @@
   .lg-blank-note > * + * {
     margin-top: 8px;
   }
-  .lg-blank-more {
-    margin-top: 12px;
-    font-size: var(--fs-2);
-  }
 
   /* The picture: a framed screenshot, cut off at a fixed height, or a small drawn example. */
   .lg-blank-preview {
@@ -85,11 +74,6 @@
   }
   .lg-blank-cards .lg-blank-shot {
     border: 1px solid var(--rule);
-  }
-  .lg-blank-cap {
-    margin-top: 8px;
-    color: var(--ink-2);
-    font-size: var(--fs-1);
   }
   @media (max-width: 860px) {
     .lg-blank-frame {

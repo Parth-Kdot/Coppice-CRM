@@ -4,7 +4,7 @@ import { useActionState, useId, useRef, useState } from "react";
 import { proposeVariants, startExperiment, type ProposalView, type ProposedVariant } from "@/app/(app)/[workspaceId]/stats/actions";
 import { AiRefusal } from "@/components/ledger/ai-refusal";
 import { AiWait, useStoppable, type WaitStep } from "@/components/ledger/ai-wait";
-import { DemoAiNote, useInDemo } from "@/components/ledger/demo-note";
+import { DemoAiNote } from "@/components/ledger/demo-note";
 import { Disclosure } from "@/components/ledger/disclosure";
 import { focusSoon } from "@/components/ledger/focus";
 import { completeStamp, removeAway } from "@/components/ledger/motion-kit";
@@ -34,7 +34,6 @@ const WAIT: readonly WaitStep[] = [
 type Props = { workspaceId: string; templateId: string; templateName: string; onClose: () => void };
 
 export function VariantDialog({ workspaceId, templateId, templateName, onClose }: Props) {
-  const inDemo = useInDemo();
   const id = useId();
   const notify = useNotify();
   const dialog = useRef<HTMLDialogElement | null>(null);
@@ -133,13 +132,8 @@ export function VariantDialog({ workspaceId, templateId, templateName, onClose }
           >
             <input type="hidden" name="workspaceId" value={workspaceId} />
             <input type="hidden" name="templateId" value={templateId} />
-            <p>
-              Coppice asks {inDemo ? "AI" : "Google's AI"} for two or three versions of this template. Each changes one thing and nothing else, and code checks that before
-              you see it. Nothing is saved until you start an experiment.
-            </p>
-            <p className="lg-hint">{inDemo ? "" : "Sends Google this template's text and your verified facts. "}Uses one AI credit.</p>
+            <p>Get two or three versions of this email, each with one thing changed. Test them and keep the winner.</p>
             {!asking && !again && proposal && !proposal.ok && <AiRefusal workspaceId={workspaceId}>{proposal.error}</AiRefusal>}
-            <DemoAiNote />
             {asking && <AiWait steps={WAIT} onStop={stop} />}
             <div className="lg-variantdlg-acts">
               <button type="button" className="lg-btn" onClick={close} disabled={asking}>
@@ -157,12 +151,12 @@ export function VariantDialog({ workspaceId, templateId, templateName, onClose }
             <input type="hidden" name="workspaceId" value={workspaceId} />
             <input type="hidden" name="templateId" value={templateId} />
             <input type="hidden" name="variants" value={JSON.stringify(chosen)} />
+            <DemoAiNote />
             <p className="lg-hint">
               {proposal.data.dropped > 0
                 ? `${proposal.data.dropped === 1 ? "One more" : `${proposal.data.dropped} more`} didn't pass Coppice's checks and ${proposal.data.dropped === 1 ? "was" : "were"} left out. `
                 : ""}
-              Each one below keeps your placeholders, adds no new numbers or links, and changes one place only. Pick one or two to run against your
-              original.
+              Each one changes a single thing. Pick one or two to test against your original.
             </p>
             {shown.length === 0 ? (
               <p className="lg-muted">You discarded all of them.</p>
@@ -192,13 +186,13 @@ export function VariantDialog({ workspaceId, templateId, templateName, onClose }
                 </button>
               )}
               <button ref={startButton} type="submit" className="lg-btn lg-btn-primary" disabled={starting || chosen.length === 0}>
-                {starting ? "Starting..." : chosen.length > 1 ? "Start experiment with 2" : "Start experiment"}
+                {starting ? "Starting..." : chosen.length > 1 ? "Start the test with 2" : "Start the test"}
               </button>
             </div>
             <p className="lg-hint lg-variantdlg-note" role="status">
               {chosen.length === 0
                 ? "Pick one or two."
-                : `${chosen.length} picked. They run against the original, and the log form suggests whichever has the fewest sends.`}
+                : `${chosen.length} picked. Coppice tells your team which one to send next.`}
             </p>
           </form>
         )}

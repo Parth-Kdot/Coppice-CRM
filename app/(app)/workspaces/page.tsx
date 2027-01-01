@@ -122,7 +122,6 @@ export default async function WorkspacesPage({ searchParams }: { searchParams: P
 
         {memberships.length > 0 && (
           <>
-            <p className="lg-sub">Open your workspace or start a new one.</p>
             <ul className="lg-wscards" aria-label="Your workspaces">
               {memberships.map(({ role, workspace }) => (
                 <li key={workspace.id}>
@@ -158,7 +157,7 @@ export default async function WorkspacesPage({ searchParams }: { searchParams: P
                       <strong>{w.name}</strong>
                     </p>
                     <p className="lg-hint">
-                      Deleted {w.deletedOn}. After {w.until} it is gone for good, with everything in it.
+                      Gone for good after {w.until}.
                     </p>
                   </div>
                   <RestoreForm id={w.id} name={w.name} />
@@ -197,7 +196,7 @@ export default async function WorkspacesPage({ searchParams }: { searchParams: P
         {nothingHere && (
           <div className="lg-welcome">
             <p className="lg-welcome-lead">
-              Coppice keeps your club&apos;s sponsor outreach in one place: every company, who is talking to it, and when it is due a follow-up.
+              Every sponsor, who&apos;s talking to them, and when to follow up.
             </p>
             <section className="lg-welcome-card" aria-labelledby="welcome-create">
               {canCreate ? (
@@ -213,7 +212,7 @@ export default async function WorkspacesPage({ searchParams }: { searchParams: P
                     <BrowserZoneField />
                   </ActionForm>
                   <p className="lg-hint lg-welcome-after">
-                    You&apos;ll be its Owner. Next you bring in your sponsor list (or try it with sample companies) and invite your officers.
+                    Next, add your sponsors and invite your team.
                   </p>
                 </>
               ) : (
@@ -230,12 +229,12 @@ export default async function WorkspacesPage({ searchParams }: { searchParams: P
                 Joining your club&apos;s team instead?
               </h2>
               <p>
-                Ask your president or workspace owner to invite the Google email you just used:{" "}
+                Ask your club&apos;s owner to invite{" "}
                 {/* Whole on one line where there is room; on a phone it may break once, after the @. */}
                 <strong className="hidden whitespace-nowrap sm:inline">{user.email}</strong>
                 <strong className="break-words sm:hidden">
                   <EmailText email={user.email} />
-                </strong>. Their invite shows up here with a Join button. Coppice doesn&apos;t email you, so check back once they say it&apos;s sent.
+                </strong>. The invite shows up here. We don&apos;t send an email, so check back.
               </p>
               <div className="lg-wspath-acts">
                 <Link href="/workspaces" className="lg-btn" prefetch={false}>

@@ -22,8 +22,6 @@ export default async function SignInPage({ searchParams }: PageProps<"/signin">)
   const next = safeNextPath(search.next) ?? "/workspaces";
   const session = await auth.api.getSession({ headers: await headers() });
   if (session && !isDemoEmail(session.user.email)) redirect(next);
-  // /try sends a visitor who still has a copy back to it.
-  const inDemo = Boolean(session);
 
   return (
     <div className="lg-auth">
@@ -36,22 +34,19 @@ export default async function SignInPage({ searchParams }: PageProps<"/signin">)
       </div>
       <main id="main" tabIndex={-1} className="lg-auth-main lg-page-enter">
         <h1 className="lg-auth-title">Coppice</h1>
-        <p className="lg-auth-sub">Sponsorship outreach tracking for student clubs. Sign in with Google to open your club&apos;s workspace or start one.</p>
+        <p className="lg-auth-sub">See who&apos;s talking to every sponsor, and never lose the list again.</p>
         <ErrorLine>{search.error ? "Sign-in didn't finish. Please try again." : null}</ErrorLine>
         {search.deleted && !session && <p className="lg-auth-who" role="status">Your account is deleted and you are signed out.</p>}
         <GoogleSignInButton next={next} className="lg-auth-google" />
-        <p className="lg-auth-who">
-          Coppice gets your name, email and profile picture from Google. Joining a club? Use the address your owner invited.
-        </p>
+        <p className="lg-auth-who">Joining a club? Use the email they invited.</p>
         {/* A private copy of a made-up workspace, no sign-up (app/try/route.ts). */}
         <form action="/try" method="post" className="lg-auth-who">
-          {inDemo ? "Not done looking around?" : "Not ready?"}{" "}
           <button type="submit" className="lg-link lg-auth-tap lg-auth-try">
-            {inDemo ? "Back to the demo" : "Try the demo workspace first"}
+            Try the demo
           </button>
         </form>
         <p className="lg-auth-legal">
-          By signing in you agree to the{" "}
+          We get your name, email and photo from Google. By signing in you agree to the{" "}
           <Link href="/terms" className="lg-link lg-auth-tap">
             Terms
           </Link>{" "}
@@ -63,7 +58,7 @@ export default async function SignInPage({ searchParams }: PageProps<"/signin">)
         </p>
         <nav aria-label="More" className="lg-auth-foot">
           <Link href="/" className="lg-link lg-auth-tap">
-            Back to the home page
+            Home
           </Link>
         </nav>
       </main>

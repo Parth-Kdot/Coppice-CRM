@@ -26,7 +26,7 @@ function countsText(stat: Rated): string {
   return parts.join(", ");
 }
 
-function standingOf(stat: Rated, standing: Standing, hasChance: boolean): ReactNode {
+function standingOf(stat: Rated, standing: Standing): ReactNode {
   if (stat.status === "none") return <span className="lg-muted">No sends yet</span>;
   if (stat.status === "too_few") {
     return (
@@ -40,9 +40,8 @@ function standingOf(stat: Rated, standing: Standing, hasChance: boolean): ReactN
   }
   if (standing === "best") return <span className="lg-badge lg-best">Best</span>;
   if (standing === "worst") return <span className="lg-badge lg-worst">Worst</span>;
-  // Rated, with no verdict of its own: the chance line says how it compares, and a row without one
-  // (an attempt, one template alone) says only that the number has enough behind it.
-  return hasChance ? null : <span className="lg-muted">Enough sends</span>;
+  // Rated, with no verdict of its own: the number speaks for itself.
+  return null;
 }
 
 // The cells after the name, the same for a template, a split row and the comparison table. `chance`
@@ -71,7 +70,7 @@ function StatCells({ stat, standing = null, rated = true, chance }: { stat: Rate
       </td>
       <td data-label="Rating" className="lg-c-standing">
         <span className="lg-cell">
-          {rated ? standingOf(stat, standing, chance !== undefined) : <span className="lg-muted">Never ranked</span>}
+          {rated ? standingOf(stat, standing) : <span className="lg-muted">Never ranked</span>}
           {chance !== undefined && <ChanceLine chance={chance} className="lg-hint lg-chance" />}
         </span>
       </td>
