@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import { isIP } from "node:net";
 import { cache } from "react";
 import type { Prisma } from "@/generated/prisma/client";
 import type { Stage } from "@/generated/prisma/enums";
@@ -19,7 +20,7 @@ import { DEMO_FACTS, DEMO_PEOPLE, DEMO_SPONSORS, DEMO_TEMPLATES, type DemoPerson
 // Copies are marked two ways, and both must match before anything is deleted: the workspace slug
 // starts with DEMO_SLUG_PREFIX and carries the time it was made, and the users' emails end with
 // DEMO_EMAIL_DOMAIN (.invalid can never be a real address). Copies older than DEMO_TTL_MS are
-// deleted the next time someone starts the demo.
+// deleted the next time someone starts the demo, and once a day by the cron (lib/cleanup.ts).
 
 export const DEMO_SLUG_PREFIX = "try-demo-";
 export const DEMO_TTL_MS = 45 * 60 * 1000;
@@ -96,10 +97,24 @@ export async function liveDemoCopy(userId: string, now: Date): Promise<string | 
   return membership?.workspaceId ?? null;
 }
 
-// The rateLimit rows (the table Better Auth's limits use) that count new copies: one per network
-// address, "try:<address>", and one for the whole site. The site-wide key has no colon after "try",
+// An IPv6 household or campus is given a whole /64, so one computer there can use any of its 2^64
+// addresses: the first four groups name the network. An IPv4 address counts as it is, also when it is
+// written inside an IPv6 one ("::ffff:203.0.113.7").
+export function networkOf(ip: string): string {
+  const inside = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/i.exec(ip);
+  if (inside) return inside[1];
+  if (isIP(ip) !== 6) return ip;
+  const [head, tail = ""] = ip.toLowerCase().split("%")[0].split("::");
+  const groups = (part: string) => (part ? part.split(":") : []);
+  const [start, end] = [groups(head), groups(tail)];
+  const zeros = ip.includes("::") ? Array(Math.max(0, 8 - start.length - end.length)).fill("0") : [];
+  return [...start, ...zeros, ...end].slice(0, 4).map((g) => g.replace(/^0+(?=.)/, "")).join(":") + "::/64";
+}
+
+// The rateLimit rows (the table Better Auth's limits use) that count new copies: one per network,
+// "try:<address>", and one for the whole site. The site-wide key has no colon after "try",
 // so no address can name it. In each row lastRequest is when its hour started.
-const networkKey = (ip: string) => `try:${ip}`;
+const networkKey = (ip: string) => `try:${networkOf(ip)}`;
 export const DEMO_SITEWIDE_KEY = "try-sitewide";
 
 // Takes one of a row's `limit` slots for the hour, or says when the hour that is full started.

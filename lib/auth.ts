@@ -265,6 +265,10 @@ export const auth = betterAuth({
   // on every request (lib/authz.ts), so removing someone from a workspace takes effect at once;
   // only signing out on another device can take up to five minutes to reach this one.
   session: { cookieCache: { enabled: true, maxAge: 5 * 60 } },
+  // Google's access and refresh tokens are encrypted with BETTER_AUTH_SECRET before they are stored.
+  // Coppice never uses them after sign-in. Ones stored before this was on are replaced with encrypted
+  // ones at the person's next sign-in, and are read as they are until then.
+  account: { encryptOAuthTokens: true },
   socialProviders: {
     google: {
       clientId: requireEnv("GOOGLE_CLIENT_ID"),
@@ -321,6 +325,10 @@ export const auth = betterAuth({
       "/oauth2/token": { window: 60, max: 300 },
       "/oauth2/consent": { window: 60, max: 10 },
       "/oauth2/continue": { window: 60, max: 10 },
+      // No endpoint has this path. Better Auth deletes every row of the rateLimit table older than the
+      // longest window it knows, which used to be a minute, and the demo's hourly counts
+      // (lib/demo/create.ts) live in that table. An hour here keeps them for their whole hour.
+      "/keep-rows-for-an-hour": { window: 60 * 60, max: 1 },
     },
   },
   // jwt() holds the signing keys (the jwks table, private keys encrypted with BETTER_AUTH_SECRET)
