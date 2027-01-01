@@ -6,9 +6,10 @@ import { dbNow } from "@/lib/claims";
 import { DAY_MS } from "@/lib/dates";
 import { advisoryXactLock, withTenant, type Tenant } from "@/lib/db";
 import { breakdownAiUsage, type AiBreakdown } from "@/lib/ai/usage";
-import { AI_OFF_MESSAGE } from "@/lib/ai/messages";
+import { AI_OFF_MESSAGE, creditsUsedUp } from "@/lib/ai/messages";
 import { SCOUT_RUNS_PER_DAY } from "@/lib/limits";
 import type { ActionResult } from "@/lib/validation";
+import { CONTACT_EMAIL } from "@/lib/contact";
 import { workspaceRow } from "@/lib/workspaces";
 import { isDemoWorkspace } from "@/lib/demo/create";
 import { DEMO_AI_MESSAGE, hasStaticScript, scriptedPause, SCRIPTED_MODEL, scriptedReply } from "@/lib/demo/scripted-ai";
@@ -67,10 +68,13 @@ export const WEEKLY_BRIEF_MIN_LEFT = 20;
 // A failed call's code in AiRun: the client's codes, plus a reply the caller's checks refused.
 export type AiRunError = AiErrorCode | "broke_rules";
 
+// The failures only the people running Coppice can fix say how to reach them.
+const TELL_US = `If it keeps happening, write to ${CONTACT_EMAIL}.`;
+
 // What people see when a call fails. Never the model's raw error.
 export const AI_ERROR_MESSAGES: Record<AiErrorCode, string> = {
   not_configured: "AI isn't available right now.",
-  bad_key: "The AI service turned Coppice away. If it keeps happening, let us know.",
+  bad_key: `The AI service turned Coppice away. ${TELL_US}`,
   rate_limited: "The AI is busy right now. Try again in a minute.",
   quota_exhausted: "Today's free AI quota is used up. It resets tomorrow; everything else still works.",
   timeout: "The AI took too long to answer. Try again.",
@@ -78,7 +82,7 @@ export const AI_ERROR_MESSAGES: Record<AiErrorCode, string> = {
   blocked: "The AI declined to answer this request. Try again later.",
   truncated: "The AI's answer was cut off. Try again.",
   invalid_output: "The AI sent back something unusable. Try again.",
-  rejected: "The AI service refused this request. If it keeps happening, let us know.",
+  rejected: `The AI service refused this request. ${TELL_US}`,
   unavailable: "The AI service isn't responding. Try again in a few minutes.",
 };
 const BROKE_RULES = "The AI's answer didn't pass Coppice's checks. Try again.";
@@ -190,7 +194,7 @@ async function refusalIn(tx: Prisma.TransactionClient, tenant: Tenant, feature: 
   if (!workspace.aiEnabled) return { message: AI_OFF_MESSAGE, hit: null };
   const used = await tx.aiRun.count({ where: countedSince(tenant.workspaceId, new Date(now.getTime() - AI_WINDOW_DAYS * DAY_MS)) });
   if (used >= workspace.aiMonthlyLimit) {
-    const message = `This workspace has used its ${workspace.aiMonthlyLimit} AI credits for the last ${AI_WINDOW_DAYS} days. An owner can raise the limit in Settings.`;
+    const message = creditsUsedUp(used, workspace.aiMonthlyLimit);
     // The Monday brief writes itself, so its refusal is not a person running out.
     return { message, hit: feature === "WEEKLY_BRIEF" ? null : "WORKSPACE_LIMIT" };
   }
@@ -345,13 +349,15 @@ export async function runAiReached<S extends z.ZodType>(
   request: GenerateRequest<S>,
   options: RunOptions<z.output<S>> = {},
 ): Promise<{ result: AiResult<z.output<S>>; reachedModel: string | null }> {
-  if (await isDemoWorkspace(tenant.workspaceId)) return { result: await runScripted(tenant, request, options), reachedModel: null };
+  const demo = await isDemoWorkspace(tenant.workspaceId);
   let reservation = options.reservation;
   if (!reservation) {
-    const reserved = await reserveAi(tenant, request.feature);
+    const reserved = await reserveAi(tenant, request.feature, { scripted: options.demo !== undefined });
     if (!reserved.ok) return { result: reserved, reachedModel: null };
     reservation = reserved.data;
   }
+  // Counted like a real call, so the credits on screen move by what the page says a click uses.
+  if (demo) return { result: await runScripted(tenant, request, reservation, options), reachedModel: null };
 
   const started = performance.now();
   let result: Awaited<ReturnType<typeof generate<S>>>;
@@ -379,8 +385,8 @@ export async function runAiReached<S extends z.ZodType>(
 
 // The try-it workspace (lib/demo): no model is called and nothing leaves the server. The feature's
 // scripted reply goes through the request's schema and the caller's own checks, like a real one.
-// A reservation the caller already made is closed so it never stays RUNNING.
-async function runScripted<S extends z.ZodType>(tenant: Tenant, request: GenerateRequest<S>, options: RunOptions<z.output<S>>): Promise<AiResult<z.output<S>>> {
+// The reservation is closed so it never stays RUNNING.
+async function runScripted<S extends z.ZodType>(tenant: Tenant, request: GenerateRequest<S>, reservation: AiReservation, options: RunOptions<z.output<S>>): Promise<AiResult<z.output<S>>> {
   const started = performance.now();
   const reply = options.demo ? options.demo() : scriptedReply(request.feature);
   // A short pause, so the screen's loading state shows as it would with a real call.
@@ -388,7 +394,7 @@ async function runScripted<S extends z.ZodType>(tenant: Tenant, request: Generat
   const parsed = request.schema.safeParse(reply);
   const error: AiRunError | null = parsed.success ? (options.accept?.(parsed.data) ?? null) : "invalid_output";
   if (reply === undefined || !parsed.success || error) console.warn(`demo: no usable scripted reply for ${request.feature}`);
-  if (options.reservation) await finish(tenant, options.reservation.id, { model: SCRIPTED_MODEL, error, usage: null, latencyMs: Math.round(performance.now() - started) });
+  await finish(tenant, reservation.id, { model: SCRIPTED_MODEL, error, usage: null, latencyMs: Math.round(performance.now() - started) });
   if (parsed.success && error === null) return { ok: true, data: parsed.data, model: SCRIPTED_MODEL };
   return { ok: false, error: DEMO_AI_MESSAGE };
 }
