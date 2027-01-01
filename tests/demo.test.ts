@@ -100,6 +100,8 @@ describe("try-it demo workspace", () => {
     const home = await getQueueHome(copy);
     const due = home.yours.rows.map((r) => dayString(r.nextFollowUpAt as Date));
     expect(due.filter((d) => d < today).length).toBeGreaterThanOrEqual(3);
+    // Due all day, from its midnight.
+    expect(due.filter((d) => d === today)).toHaveLength(1);
     const upcoming = await withTenant(copy, (tx) =>
       tx.company.findMany({ where: { workspaceId, claimedById: copy.userId }, select: { nextFollowUpAt: true } }),
     );

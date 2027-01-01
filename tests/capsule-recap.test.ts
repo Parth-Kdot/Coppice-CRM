@@ -1,6 +1,6 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { loadPlaybook, median, yearFigures } from "@/lib/capsule/playbook";
-import { loadRecap, loadYearData, recap, repliedCompanies, type RecapOutreach, type YearData } from "@/lib/capsule/recap";
+import { loadRecap, loadYearData, recap, repliedCompanies, standingMoves, type RecapOutreach, type YearData } from "@/lib/capsule/recap";
 import { yearWindow } from "@/lib/capsule/year";
 import { dbNow } from "@/lib/claims";
 import { prisma, withTenant } from "@/lib/db";
@@ -347,6 +347,14 @@ describe("recap(): the rules, on rows made by hand", () => {
     expect(r.story.replyRate).toBe(0.5);
   });
 
+  it("drops a move undone within a week, and keeps one a company moved on from or started over after", () => {
+    const move = (companyId: string, toStage: "REPLIED" | "COMMITTED", day: string) => ({ companyId, toStage, changedAt: at(`${day}T12:00:00Z`) });
+    const back = (companyId: string, toStage: "CONTACTED" | "REPLIED" | "IN_CONVERSATION", day: string) => ({ companyId, toStage, changedAt: at(`${day}T13:00:00Z`) });
+    const moves = [move("undone", "REPLIED", "2025-09-01"), move("again", "REPLIED", "2025-09-01"), move("again", "REPLIED", "2025-09-03"), move("onward", "REPLIED", "2025-09-01"), move("sponsor", "COMMITTED", "2025-09-01"), move("slip", "REPLIED", "2025-09-01"), move("slip", "COMMITTED", "2025-09-02")];
+    const later = [back("undone", "CONTACTED", "2025-09-01"), back("again", "CONTACTED", "2025-09-02"), back("onward", "IN_CONVERSATION", "2025-09-02"), back("sponsor", "CONTACTED", "2026-04-01"), back("slip", "REPLIED", "2025-09-02")];
+    expect(standingMoves(moves, later)).toEqual([moves[2], moves[3], moves[4], moves[5]]);
+  });
+
   it("has no fastest reply, and no best template, when there is nothing to base them on", () => {
     const r = recap(data([row("1", "c1", "2025-09-01T17:00:00Z")]), "me");
     expect(r.team.fastestReply).toBeNull();
@@ -447,6 +455,15 @@ describe("loadYearData", () => {
     expect(d.outreach).toHaveLength(47);
     expect(d.templates.map((t) => t.name).sort()).toEqual(["Good", "Poor"]);
     expect(d.now.getTime()).toBeLessThanOrEqual((await dbNow()).getTime());
+  });
+
+  it("does not count a reply that was moved straight back to Contacted", async () => {
+    const before = recap(await loadYearData(OWNER, year), "ownerA").story.companiesReplied;
+    const change = (fromStage: "CONTACTED" | "REPLIED", toStage: "CONTACTED" | "REPLIED", hour: number) => ({ workspaceId: "a", companyId: "p-5", changedById: "ownerA", fromStage, toStage, changedAt: inYear(year, 3, 1, hour) });
+    await withTenant(OWNER, (tx) => tx.stageChange.create({ data: change("CONTACTED", "REPLIED", 10) }));
+    expect(recap(await loadYearData(OWNER, year), "ownerA").story.companiesReplied).toBe(before + 1);
+    await withTenant(OWNER, (tx) => tx.stageChange.create({ data: change("REPLIED", "CONTACTED", 11) }));
+    expect(recap(await loadYearData(OWNER, year), "ownerA").story.companiesReplied).toBe(before);
   });
 
   it("counts a company added this year already at Committed (an imported tracker), with nobody as the mover", async () => {

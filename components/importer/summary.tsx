@@ -87,7 +87,12 @@ export function ImportSummary({
     <section className="lg-importbar" aria-label="Import summary" ref={bar}>
       {importing === 0 ? (
         <p className="lg-importbar-line" role="status">
-          {zeroReason}
+          {zeroReason}{" "}
+          {onJump && (
+            <button type="button" className="lg-linkbtn" onClick={onJump}>
+              Review the possible duplicates
+            </button>
+          )}
         </p>
       ) : (
         <>

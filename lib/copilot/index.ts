@@ -9,7 +9,7 @@ import { scriptedCopilot } from "@/lib/demo/scripts/copilot";
 import { buildView, type BuiltView, type CopilotView, type ViewParts } from "@/lib/copilot/answer";
 import { filterChips, type FilterChip } from "@/lib/copilot/chips";
 import { GUIDE_IDS, guideIndex } from "@/lib/copilot/guide";
-import { answerChange, checkIntent, isChangeRequest, NONE_INTENT, questionProblem, recheckStored, type CheckContext } from "@/lib/copilot/intent";
+import { answerChange, answerCount, checkIntent, isChangeRequest, NONE_INTENT, questionProblem, recheckStored, type CheckContext } from "@/lib/copilot/intent";
 import { namesOf, newThread, openForTurn, readThread, readTurn, recordTurn, saveEdit, type Turn } from "@/lib/copilot/memory";
 import { buildPrompt } from "@/lib/copilot/prompt";
 import { companyNamedIn } from "@/lib/copilot/query";
@@ -200,7 +200,7 @@ export async function askCopilot(member: Membership, input: AskInput): Promise<C
   }
 
   const first = checkIntent(fromModelIntent(result.data), check);
-  const checked = answerChange(first, question, first.intent.view === "none" && isChangeRequest(question) ? await companyNamedIn(member, question) : null);
+  const checked = answerCount(answerChange(first, question, first.intent.view === "none" && isChangeRequest(question) ? await companyNamedIn(member, question) : null), question);
   const built = await buildView(member, checked.intent, checked.notes, now);
   const saved = await recordTurn(
     member,

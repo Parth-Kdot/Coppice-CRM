@@ -3,6 +3,7 @@ import { findHeaderRow } from "@/lib/csv-header";
 import { checkRows, guessMapping, notCompanyReason, parseCsv, previewImport, runImport, splitEmailCell } from "@/lib/csv";
 import { prisma, withTenant, type Tenant } from "@/lib/db";
 import { guessStage, statusKey } from "@/lib/import-stage";
+import { stagesComingIn } from "@/lib/import-review";
 import { importMappingSchema, type ImportMapping } from "@/lib/validation";
 import { resetAndSeed } from "./helpers/seed";
 
@@ -91,6 +92,45 @@ describe("a real club's sheet, imported as it is", () => {
     // Every value set back to Not contacted stays that way.
     expect(ok(await previewImport(OWNER, text, { ...mapping, stageValues: {} })).stageCounts).toEqual({});
     expect(ok(await runImport(OWNER, text, mapping, [], [])).stages).toEqual({ REPLIED: 1, IN_CONVERSATION: 1 });
+  });
+});
+
+describe("the Committed and Declined rows to confirm", () => {
+  const TWICE = "Company,Status,Notes\nAcme Robotics,emailed 2x,\nacme robotics,GAVE,\nBirch Labs,DNC,\n";
+
+  it("counts only the rows coming in, and again when a duplicate is chosen the other way", async () => {
+    const p = ok(await previewImport(OWNER, TWICE, null));
+    expect(p.defaultSkips).toEqual([3]);
+    expect(stagesComingIn(p, new Set(p.defaultSkips))).toEqual({ CONTACTED: [2], DECLINED: [4] });
+    expect(stagesComingIn(p, new Set([2]))).toEqual({ COMMITTED: [3], DECLINED: [4] });
+    expect(stagesComingIn(p, new Set([3, 4]))).toEqual({ CONTACTED: [2] });
+    // The import writes the same.
+    expect(ok(await runImport(OWNER, TWICE, { ...p.mapping, closedConfirmed: true }, p.defaultSkips, p.seen)).stages).toEqual({ CONTACTED: 1, DECLINED: 1 });
+  });
+
+  it("counts a row declined by the do-not-contact duplicate it is kept over", async () => {
+    const text = "Company,Status,Notes\nAcme Robotics,emailed,\nAcme Robotics Inc,emailed,Do not contact again\n";
+    const p = ok(await previewImport(OWNER, text, null));
+    expect(stagesComingIn(p, new Set([3]))).toEqual({ DECLINED: [2] });
+    expect(ok(await runImport(OWNER, text, { ...p.mapping, closedConfirmed: true }, [3], p.seen)).stages).toEqual({ DECLINED: 1 });
+  });
+});
+
+describe("a status with no letters or digits", () => {
+  const TEXT = "Company,Status\nAcme,emailed\nBirch,??\nCedar,-\nDogwood,\nElm,emailed\n";
+
+  it("is a status to decide, and is refused until someone does; dashes and blanks are empty", async () => {
+    const p = ok(await previewImport(OWNER, TEXT, null));
+    expect(p.statuses.map(({ label, count, stage }) => ({ label, count, stage }))).toEqual([
+      { label: "emailed", count: 2, stage: "CONTACTED" },
+      { label: "??", count: 1, stage: null },
+    ]);
+    expect(await runImport(OWNER, TEXT, p.mapping, [], p.seen)).toEqual({ ok: false, error: "Choose a stage for every status first. Coppice couldn't read \u201c??\u201d." });
+    const decided = importMappingSchema.parse({ ...p.mapping, stageValues: { ...p.mapping.stageValues, "??": "REPLIED" } });
+    expect(ok(await runImport(OWNER, TEXT, decided, [], p.seen)).stages).toEqual({ CONTACTED: 2, REPLIED: 1, NOT_CONTACTED: 2 });
+  });
+  test.each([["??", "??"], ["...", "..."], ["!", "!"], ["\u2705", "\u2705"], ["--", ""], ["\u2014", ""], [" ", ""], ["sent??", "sent"]])("%s is kept as %j", (cell, key) => {
+    expect(statusKey(cell)).toBe(key);
   });
 });
 

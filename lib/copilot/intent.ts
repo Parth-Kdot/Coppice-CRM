@@ -67,6 +67,7 @@ export const CODE_REPLIES: Record<StoredIntent["view"], string> = {
   company: "Here is that company.",
   plan: "Here is a plan.",
   stats: "Here are your stats.",
+  stages: "Here is how many companies are at each stage.",
   guide: "Here is what the Coppice guide says.",
   none: "I can't answer that from your outreach log. Coppice tracks who was contacted, their replies and stages, not amounts or anything outside the log.",
 };
@@ -90,6 +91,23 @@ export function answerChange(checked: Checked, question: string, company: string
     ? { ...checked.intent, view: "company", reply: CHANGE_BELOW, company: { id: null, name: company } }
     : { ...checked.intent, reply: CANT_CHANGE };
   return { ...checked, intent, notes: [] };
+}
+
+// "How many companies are committed and how many declined?": totals by stage, which Stats counts. The
+// demo's script asks this first, and for a typed question it catches a model that answers that it
+// can't count. A question with another condition in it (a claim, a date, a template) is left alone.
+const COUNT_ASKED = /\b(?:how many|number of|counts?|totals?|breakdown|break down)\b/i;
+const STAGE_NAMED = /\b(?:not contacted|contacted|replied|in conversation|committed|declined)\b/gi;
+const PIPELINE_NAMED = /\b(?:stages?|pipeline|on (?:the|our) board)\b/i;
+const OTHER_CONDITION = /\b(?:overdue|due|follow(?:-| )?ups?|claims?|claimed|unclaimed|hold|holds|held|templates?|drafts?|emails?|week|month|today|yesterday|year|semester|minutes?|days?)\b/i;
+export function asksStageCounts(question: string): boolean {
+  if (!COUNT_ASKED.test(question) || OTHER_CONDITION.test(question)) return false;
+  return PIPELINE_NAMED.test(question) || new Set(question.toLowerCase().match(STAGE_NAMED) ?? []).size > 1;
+}
+
+export function answerCount(checked: Checked, question: string): Checked {
+  if (checked.intent.view !== "none" || !asksStageCounts(question)) return checked;
+  return { intent: { ...NONE_INTENT, view: "stages", reply: CODE_REPLIES.stages }, notes: [], usable: true };
 }
 
 // ----- The reply sentence -----

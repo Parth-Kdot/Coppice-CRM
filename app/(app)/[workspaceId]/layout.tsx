@@ -12,7 +12,7 @@ import { roleLabel } from "@/lib/authz";
 import { DemoProvider } from "@/components/ledger/demo-note";
 import { DEMO_TTL_MS, isDemoWorkspace } from "@/lib/demo/create";
 import { features } from "@/lib/features";
-import { onlySamples } from "@/lib/import-sample-server";
+import { onlySamples, samplesRemoved } from "@/lib/import-sample-server";
 import { basicsDoneElsewhere, complete, getProgress } from "@/lib/onboarding";
 import { basicsPending } from "@/lib/onboarding-steps";
 import { loadWorkspace, signedInMember } from "./load-workspace";
@@ -57,6 +57,7 @@ export default async function WorkspaceLayout({ children, params }: LayoutProps<
   // Only asked while the intro tour is due: its last card then points an owner at their own list.
   const tourDue = basicsPending(basicsDone ? { basicsDoneAt: true, basicsRole } : progress, membership.role);
   const samplesOnly = tourDue && !demo && membership.role === "owner" && counts.companies > 0 && (await onlySamples(membership));
+  const hadSamples = counts.companies === 0 && (await samplesRemoved(membership));
 
   return (
     <TimeZoneProvider timeZone={workspace.timeZone}>
@@ -81,6 +82,7 @@ export default async function WorkspaceLayout({ children, params }: LayoutProps<
           <TourGate
             pending={tourDue}
             samplesOnly={samplesOnly}
+            hadSamples={hadSamples}
             workspaceId={workspaceId}
             workspaceName={workspace.name}
             demoLifetime={demo ? demoLifetime : undefined}

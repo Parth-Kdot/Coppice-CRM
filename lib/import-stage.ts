@@ -18,12 +18,13 @@ export const STATUS_VALUES_MAX = 40;
 export const STATUS_VALUE_MAX = 80;
 
 // Lower case, single spaces, no punctuation at the ends: the key a status value is mapped by.
-// A cell that is only a symbol (a tick, "$$") keeps it, so it is still a status to decide.
+// A cell with no letters or digits (a tick, "$$", "??") keeps what it has, so it is still a status to
+// decide. Only dashes mean an empty cell, as in the other columns (lib/csv.ts FILLER).
 export const statusKey = (cell: string) => {
   // A status is a few words; the cut keeps a page-long cell away from the patterns below.
   const whole = cell.trim().slice(0, STATUS_VALUE_MAX * 4).toLowerCase().replace(/\s+/g, " ");
   const plain = whole.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "");
-  return (plain || (/\p{S}/u.test(whole) ? whole : "")).slice(0, STATUS_VALUE_MAX);
+  return (plain || (/^[-\u2013\u2014 ]*$/.test(whole) ? "" : whole)).slice(0, STATUS_VALUE_MAX);
 };
 
 // A do-not-contact line anywhere in a row's cells, found by code: the words that say it, or null.
