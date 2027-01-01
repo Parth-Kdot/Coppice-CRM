@@ -3,7 +3,8 @@ import type { Prisma } from "@/generated/prisma/client";
 import { auth } from "@/lib/auth";
 import { prisma, withTenant } from "@/lib/db";
 import { MCP_SCOPES, mcpResourceUrl } from "@/lib/mcp/config";
-import { listMyWorkspaces } from "@/lib/workspaces";
+import { siteUrl } from "@/lib/site-url";
+import { listMyWorkspaces, listRestorable } from "@/lib/workspaces";
 import type { Change, CompanyKind } from "./changes";
 
 // Turns a route pattern into an address in the reviewer's own club.
@@ -24,8 +25,12 @@ function companyWhere(kind: CompanyKind, userId: string): Prisma.CompanyWhereInp
 
 export async function pathFor(route: string, change: Pick<Change, "open" | "company">, userId: string | null): Promise<string | null> {
   let path = route + (change.open ?? "");
-  if (!route.includes("[")) return path;
+  if (!path.includes("[")) return path;
   if (!userId) return null;
+  if (path.includes("[deletedId]")) {
+    const [deleted] = await listRestorable(userId);
+    return deleted ? path.replace("[deletedId]", deleted.id) : `${route}?list=1`;
+  }
   const [first] = await listMyWorkspaces(userId);
   if (!first) return null;
   const workspaceId = first.workspace.id;
@@ -42,28 +47,28 @@ export async function pathFor(route: string, change: Pick<Change, "open" | "comp
   return path;
 }
 
-const AGENT_ID = "coppice-review-agent";
-const CALLBACK = "http://127.0.0.1:43123/callback";
-
 // The page where a person allows an agent only opens from a request Better Auth signed. This starts one
 // for a made-up agent, the way a real agent does, and returns where Better Auth sends the browser.
-export async function consentPath(request: Request): Promise<string> {
+export async function consentPath(cookie: string): Promise<string> {
   // Starts Better Auth, which writes the row for Coppice's own address that the agent is linked to below.
   await auth.$context;
+  // Allow and Don't allow both lead back to the list of changes. One agent for each address.
+  const callback = new URL("/changes", siteUrl()).toString();
+  const agentId = `review-agent-${createHash("sha256").update(callback).digest("hex").slice(0, 12)}`;
   await prisma.oauthClient.createMany({
     data: [
       {
-        id: AGENT_ID,
-        clientId: AGENT_ID,
+        id: agentId,
+        clientId: agentId,
         name: "Review agent (made up)",
         createdAt: new Date(),
         updatedAt: new Date(),
         scopes: [...MCP_SCOPES],
         contacts: [],
-        redirectUris: [CALLBACK],
+        redirectUris: [callback],
         postLogoutRedirectUris: [],
         tokenEndpointAuthMethod: "none",
-        applicationType: "native",
+        applicationType: "web",
         grantTypes: ["authorization_code", "refresh_token"],
         responseTypes: ["code"],
         requirePKCE: true,
@@ -71,11 +76,11 @@ export async function consentPath(request: Request): Promise<string> {
     ],
     skipDuplicates: true,
   });
-  await prisma.oauthClientResource.createMany({ data: [{ id: AGENT_ID, clientId: AGENT_ID, resourceId: mcpResourceUrl(), createdAt: new Date() }], skipDuplicates: true });
+  await prisma.oauthClientResource.createMany({ data: [{ id: agentId, clientId: agentId, resourceId: mcpResourceUrl(), createdAt: new Date() }], skipDuplicates: true });
   const query = new URLSearchParams({
     response_type: "code",
-    client_id: AGENT_ID,
-    redirect_uri: CALLBACK,
+    client_id: agentId,
+    redirect_uri: callback,
     scope: MCP_SCOPES.join(" "),
     state: randomUUID(),
     code_challenge: createHash("sha256").update(randomUUID()).digest("base64url"),
@@ -84,10 +89,10 @@ export async function consentPath(request: Request): Promise<string> {
     prompt: "consent",
   });
   const answer = await auth.handler(
-    new Request(new URL(`/api/auth/oauth2/authorize?${query}`, request.url), { headers: { cookie: request.headers.get("cookie") ?? "", accept: "text/html" } }),
+    new Request(new URL(`/api/auth/oauth2/authorize?${query}`, siteUrl()), { headers: { cookie, accept: "text/html" } }),
   );
   const location = answer.headers.get("location");
   if (!location) return "/changes";
-  const to = new URL(location, request.url);
+  const to = new URL(location, siteUrl());
   return to.pathname + to.search;
 }

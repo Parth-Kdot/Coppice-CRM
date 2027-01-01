@@ -62,7 +62,7 @@ export function createMarks(layer: HTMLElement, items: Item[], onFound: (ids: Re
   };
 
   function scan() {
-    const open = [...document.querySelectorAll<HTMLElement>("dialog:modal, [popover]:popover-open")].filter((el) => el !== layer);
+    const open = [...document.querySelectorAll<HTMLElement>("dialog:modal, [popover]:popover-open")].filter((el) => el !== layer && !el.matches("[data-rv-own]"));
     const signature = open.map((el) => `${el.tagName}${el.className}${el.id}`).join("|");
     if (signature !== onTop || !layer.matches(":popover-open")) {
       onTop = signature;
@@ -130,18 +130,18 @@ export function createMarks(layer: HTMLElement, items: Item[], onFound: (ids: Re
       place(m.box, r.left, r.top);
       m.box.style.setProperty("width", px(r.right - r.left));
       m.box.style.setProperty("height", px(r.bottom - r.top));
-      // The tag sits on the box's top left corner; where two would land on each other, the later one
-      // moves along.
+      // The tag sits on the box's top right corner, clear of the words, which start on the left. Where
+      // two would land on each other, the later one moves along.
       const w = 12 + String(m.item.number).length * 8;
       const y = Math.max(r.top - 14, 0);
-      let x = Math.min(Math.max(r.left - 4, 0), width - w);
-      for (const t of tags) if (Math.abs(t.y - y) < 18 && x < t.x + t.w && x + w > t.x) x = t.x + t.w + 2;
-      if (x + w > width) x = width - w;
+      let x = Math.min(Math.max(r.right - w + 6, 0), width - w);
+      for (const t of tags) if (Math.abs(t.y - y) < 18 && x < t.x + t.w && x + w > t.x) x = t.x - w - 2;
+      if (x < 0) x = 0;
       tags.push({ x, y, w });
       place(tag, x, y);
     });
-    // The red stops at the panel in the corner. In a dialog the panel is behind, so it doesn't.
-    const p = dialogOpen ? null : document.querySelector(".rv-panel")?.getBoundingClientRect();
+    // The red stops at the panel in the corner.
+    const p = document.querySelector(".rv-panel")?.getBoundingClientRect();
     const hole = p ? `, ${px(p.left)} ${px(p.top)}, ${px(p.left)} ${px(p.bottom)}, ${px(p.right)} ${px(p.bottom)}, ${px(p.right)} ${px(p.top)}, ${px(p.left)} ${px(p.top)}, 0 0` : "";
     canvas.style.setProperty("clip-path", hole ? `polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0${hole})` : "none");
     if (shown) placeTip(shown);
@@ -150,8 +150,12 @@ export function createMarks(layer: HTMLElement, items: Item[], onFound: (ids: Re
   function placeTip(m: Mark) {
     const t = (m.tag as HTMLElement).getBoundingClientRect();
     const box = tip.getBoundingClientRect();
-    const below = t.bottom + 6 + box.height < window.innerHeight;
-    place(tip, Math.max(8, Math.min(t.left, document.documentElement.clientWidth - box.width - 8)), below ? t.bottom + 6 : Math.max(8, t.top - box.height - 6));
+    const on = m.box.getBoundingClientRect();
+    // Beside what it is about, never over it if there is room: above, or else below.
+    const above = Math.min(t.top, on.top) - box.height - 6;
+    const below = on.bottom + 6;
+    const y = above >= 8 ? above : below + box.height < window.innerHeight ? below : t.bottom + 6;
+    place(tip, Math.max(8, Math.min(t.right - box.width, document.documentElement.clientWidth - box.width - 8)), y);
   }
   function showTip(m: Mark) {
     if (shown?.box === m.box) return;
@@ -168,6 +172,8 @@ export function createMarks(layer: HTMLElement, items: Item[], onFound: (ids: Re
 
   // The layer takes no clicks, and a dialog makes everything outside it unclickable, so the tag under
   // the pointer is worked out from where the pointer is.
+  // A tag behind the panel can't be seen, so a press there is for the panel.
+  const onPanel = (e: Event) => (e.target as Element).closest?.("[data-rv-own]") !== null;
   const tagAt = (x: number, y: number, pad: number) =>
     marks.find((m) => {
       if (!m.tag || m.tag.hidden) return false;
@@ -176,14 +182,15 @@ export function createMarks(layer: HTMLElement, items: Item[], onFound: (ids: Re
     });
   const onMove = (e: PointerEvent) => {
     if (e.pointerType !== "mouse") return;
-    const m = tagAt(e.clientX, e.clientY, 0);
+    const m = onPanel(e) ? undefined : tagAt(e.clientX, e.clientY, 0);
     if (m) showTip(m);
     else if (shown) hideTip();
   };
   // A press on a tag is for the tag alone, never for what is under it.
   const onPress = (e: MouseEvent) => {
     if (e.type === "click" && e.detail === 0) return; // pressed from the keyboard or a script
-    const m = tagAt(e.clientX, e.clientY, 2);
+    if (onPanel(e)) return;
+    const m = tagAt(e.clientX, e.clientY, (e as PointerEvent).pointerType === "touch" ? 6 : 2);
     if (!m) {
       if (e.type === "click") hideTip();
       return;

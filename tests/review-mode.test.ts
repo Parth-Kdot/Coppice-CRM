@@ -29,6 +29,9 @@ describe("review mode", () => {
   it("is on in a preview, and off Vercel opens clubs for this machine only", () => {
     env("1", "preview", "1");
     expect(mayOpenClubs(to("coppice-git-review.vercel.app"))).toBe(true);
+    expect(mayOpenClubs(to("coppicecrm.com"))).toBe(false);
+    vi.stubEnv("VERCEL_PROJECT_PRODUCTION_URL", "boilerpitch.vercel.app");
+    expect(mayOpenClubs(to("boilerpitch.vercel.app"))).toBe(false);
     env("1", "", "");
     expect(mayOpenClubs(to("localhost:3109"))).toBe(true);
     expect(mayOpenClubs(to("coppicecrm.com"))).toBe(false);
@@ -45,9 +48,14 @@ describe("the list of changes", () => {
 
   it("says where every visible entry is", () => {
     for (const c of CHANGES.filter((c) => c.kind !== "behind the scenes")) {
+      // One that no page here can show says when it does.
+      if (c.route === null) {
+        expect(c.reach, c.id).toBeTruthy();
+        continue;
+      }
       expect(c.route, c.id).toMatch(/^\//);
       expect(c.selector, c.id).toBeTruthy();
-      expect(STOPS, c.id).toContain(c.route);
+      expect(STOPS.some((stop) => stop.route === c.route && stop.club === (c.club ?? null)), c.id).toBe(true);
     }
   });
 

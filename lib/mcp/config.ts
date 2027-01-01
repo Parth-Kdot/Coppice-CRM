@@ -1,3 +1,4 @@
+import "@/preview/env"; // review copies only
 import { features } from "@/lib/features";
 
 // Settings shared by the auth config (lib/auth.ts), the MCP route (app/api/mcp) and the pages

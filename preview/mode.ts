@@ -9,10 +9,12 @@ export function reviewMode(): boolean {
   return process.env.VERCEL_ENV === "preview" || (!process.env.VERCEL && !process.env.VERCEL_ENV);
 }
 
-// The extra check for the routes that sign someone in: off Vercel, only a request sent to this machine.
+// The extra check for the routes that sign someone in. On Vercel, only a request sent to a preview's own
+// address, so a preview that someone points the real domain at still opens nothing. Off Vercel, only a
+// request sent to this machine.
 export function mayOpenClubs(request: Request): boolean {
   if (!reviewMode()) return false;
-  if (process.env.VERCEL_ENV === "preview") return true;
   const host = request.headers.get("host") ?? "";
+  if (process.env.VERCEL_ENV === "preview") return host.endsWith(".vercel.app") && host !== process.env.VERCEL_PROJECT_PRODUCTION_URL;
   return /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(host);
 }

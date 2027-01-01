@@ -79,6 +79,14 @@
   font: 500 14px/1.35 var(--font-sans);
   box-shadow: 0 3px 14px rgb(0 0 0 / 25%);
 }
+.rv-panel[popover] {
+  inset: auto 12px 12px auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: visible;
+  text-align: left;
+}
 .rv-panel[data-open] {
   width: 320px;
 }
@@ -298,4 +306,26 @@ body:has(.lg-tour-card) .rv-panel {
 }
 .rv-list li[data-kind="behind the scenes"] .rv-kind {
   color: #675b57;
+}
+.rv-how {
+  margin: 12px 0 28px;
+  padding-left: 20px;
+  list-style: decimal;
+}
+.rv-how li {
+  padding: 3px 0;
+}
+.rv-starts h3 {
+  font-weight: 600;
+}
+.rv-stop {
+  border-bottom: 1px solid #e5d8d4;
+  color: #675b57;
+  font-size: 13px;
+}
+.rv-page .rv-short {
+  margin: 8px 0 28px;
+}
+.rv-short li {
+  padding: 5px 0;
 }

@@ -1,3 +1,5 @@
+import "@/preview/env"; // review copies only
+
 // The site's public address, so share cards, canonical links and the sitemap are absolute.
 // BETTER_AUTH_URL is set wherever Google sign-in works; Vercel's production domain is the
 // fallback, then localhost.
