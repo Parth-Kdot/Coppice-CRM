@@ -1,4 +1,4 @@
-import { GoogleGenAI, ThinkingLevel, type GenerateContentResponse } from "@google/genai";
+import type { GenerateContentResponse, ThinkingLevel as GeminiThinking } from "@google/genai";
 import Groq from "groq-sdk";
 import type { z } from "zod";
 import type { AiFeature } from "@/generated/prisma/enums";
@@ -42,7 +42,12 @@ import { toGeminiSchema, toGroqSchema } from "@/lib/ai/schema";
 // 3.8 can answer nothing for long stretches on a free key (503 "high demand", or a hang), and a
 // call that tried it first waited out its whole first try. `tryMs` caps one try on a model that
 // isn't first in line, so a hanging fallback can't eat the drafting call's time budget.
-type Model = { model: string; thinkingLevel?: ThinkingLevel; tryMs?: number };
+//
+// The Gemini SDK is loaded by the first call to it, never at the top of this file: every page asks
+// isConfigured(), and loading the SDK with them added about a tenth of a second to a cold start. Its
+// names for the thinking levels are spelled out here for the same reason.
+const ThinkingLevel = { LOW: "LOW" as GeminiThinking, MEDIUM: "MEDIUM" as GeminiThinking };
+type Model = { model: string; thinkingLevel?: GeminiThinking; tryMs?: number };
 // `overallMs` is the whole call's time budget, every model included, when it isn't the usual minute
 // (OVERALL_TIMEOUT_MS): shorter for a convenience (Smart import's column suggestions), longer for
 // reading a long document. The wait lines on screen quote these, so change them together.
@@ -328,6 +333,7 @@ async function callModel<S extends z.ZodType>(
   request: GenerateRequest<S>,
   signal: AbortSignal,
 ): Promise<GenerateResult<z.output<S>>> {
+  const { GoogleGenAI } = await import("@google/genai");
   const ai = new GoogleGenAI({
     apiKey: process.env.GEMINI_API_KEY,
     httpOptions: { timeout: timeoutMs, retryOptions: { attempts, httpStatusCodes: [500, 503, 504] } },
