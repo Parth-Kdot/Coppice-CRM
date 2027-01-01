@@ -4,6 +4,7 @@ import { answerNeedMore } from "@/app/(app)/[workspaceId]/settings/actions";
 import { generate, OVERFLOW_FEATURES, ROUTES } from "@/lib/ai/client";
 import { needMoreState } from "@/lib/ai/need-more";
 import { AI_ERROR_MESSAGES, aiGate, DAILY_DRAFTS_PER_PERSON, LIMIT_HIT_QUIET_MS, reserveAi, runAi } from "@/lib/ai/run";
+import { fairShare, quotaKey, SHARE_USED } from "@/lib/ai/shared-quota";
 import { dbNow } from "@/lib/claims";
 import { prisma, withTenant, type Tenant } from "@/lib/db";
 import { form } from "./helpers/form";
@@ -46,6 +47,7 @@ beforeEach(async () => {
 });
 afterEach(() => {
   vi.unstubAllGlobals();
+  delete process.env.AI_DAILY_CALLS_GEMINI;
   delete process.env.GEMINI_API_KEY;
   delete process.env.GROQ_API_KEY;
 });
@@ -202,5 +204,53 @@ describe("Need more? (an owner's answer)", () => {
     expect((await send("ownerA", "ALWAYS")).ok).toBe(false);
     expect(await events()).toEqual([]);
     expect(await events(B)).toEqual([]);
+  });
+});
+
+describe("the day's calls every workspace shares", () => {
+  const spend = async (count: number, windowStart?: Date) => {
+    const row = { count, windowStart: windowStart ?? (await dbNow()) };
+    await prisma.siteCounter.upsert({ where: { key: quotaKey("gemini") }, create: { key: quotaKey("gemini"), ...row }, update: row });
+  };
+  const used = async (provider: "gemini" | "groq" = "gemini") => (await prisma.siteCounter.findUnique({ where: { key: quotaKey(provider) } }))?.count ?? 0;
+  beforeEach(async () => {
+    process.env.AI_DAILY_CALLS_GEMINI = "100";
+    await turnOn();
+    await prisma.workspace.update({ where: { id: "b" }, data: { aiEnabled: true, aiMonthlyLimit: 300 } });
+  });
+
+  it("counts each provider's calls from every workspace together, not the checks before them", async () => {
+    await aiGate(A, "DRAFT");
+    expect(await used()).toBe(0);
+    for (const who of [A, B]) expect((await reserveAi(who, "DRAFT")).ok).toBe(true);
+    expect((await reserveAi(A, "COPILOT")).ok).toBe(true);
+    expect([await used(), await used("groq")]).toEqual([2, 1]);
+  });
+
+  it("past half, asks a workspace that had its share to wait, and lets the others on", async () => {
+    await pastRuns(A, fairShare(100), "CLAIM_CHECK");
+    await spend(49);
+    expect((await reserveAi(A, "DRAFT")).ok).toBe(true);
+    expect(await used()).toBe(50);
+    expect(await aiGate(A, "DRAFT")).toEqual({ ok: false, error: SHARE_USED });
+    expect(await reserveAi(A, "DRAFT")).toEqual({ ok: false, error: SHARE_USED });
+    expect(await events()).toEqual([{ userId: "ownerA", kind: "PROVIDER_QUOTA", feature: "DRAFT" }]);
+    expect((await reserveAi(B, "DRAFT")).ok).toBe(true);
+    // The other provider has a day of its own.
+    expect((await reserveAi(A, "COPILOT")).ok).toBe(true);
+  });
+
+  it("stops everyone at the day's number, and never goes past it when calls race", async () => {
+    await spend(98);
+    const results = await Promise.all([A, B, A, B, A].map((who) => reserveAi(who, "DRAFT")));
+    expect(results.filter((r) => r.ok)).toHaveLength(2);
+    expect(results.filter((r) => !r.ok)).toEqual(Array(3).fill({ ok: false, error: AI_ERROR_MESSAGES.quota_exhausted }));
+    expect(await used()).toBe(100);
+  });
+
+  it("starts again the next day", async () => {
+    await spend(100, new Date((await dbNow()).getTime() - 25 * 60 * 60_000));
+    expect((await reserveAi(A, "DRAFT")).ok).toBe(true);
+    expect(await used()).toBe(1);
   });
 });

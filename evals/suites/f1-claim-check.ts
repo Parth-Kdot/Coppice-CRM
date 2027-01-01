@@ -7,6 +7,7 @@ import { DAY_MS } from "@/lib/dates";
 import { withTenant } from "@/lib/db";
 import { addFact } from "@/lib/facts";
 import { boardYearOf } from "@/lib/smart-import/dates";
+import { datesOf } from "@/lib/workspace-row";
 import { OWNER } from "../../tests/helpers/stats-fixture";
 import { CLAIM_CASES, CLAIM_NAMES, HISTORY_CASES, type ClaimCase } from "../sets/f1-claim-check";
 import { FACTS } from "../sets/f1-drafts";
@@ -37,8 +38,9 @@ async function company(name: string): Promise<string> {
 // Last board year: two outreach entries, the second marked replied, a move to Replied and a move to
 // Committed that the company never left.
 async function seedHistory(companyId: string) {
-  const lastYear = boardYearOf(await dbToday()) - 1;
-  const day = (n: number) => new Date(yearWindow(lastYear).from.getTime() + n * DAY_MS);
+  const lastYear = boardYearOf(await dbToday(OWNER.workspaceId)) - 1;
+  const dates = await datesOf(OWNER.workspaceId);
+  const day = (n: number) => new Date(yearWindow(lastYear, dates).from.getTime() + n * DAY_MS);
   await withTenant(OWNER, async (tx) => {
     const base = { workspaceId: OWNER.workspaceId, companyId };
     await tx.outreach.createMany({

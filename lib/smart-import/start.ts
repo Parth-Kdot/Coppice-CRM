@@ -45,7 +45,7 @@ export async function startSmartRead(
   // Refuse early (no session, no look-alike call) if the row pass can't run at all.
   const gate = await aiGate(tenant, "IMPORT_ROWS");
   if (!gate.ok) return gate;
-  const today = await dbToday();
+  const today = await dbToday(tenant.workspaceId);
 
   const table = parseCsv(text, choices.mapping.headerRow);
   if (!table.ok) return table;

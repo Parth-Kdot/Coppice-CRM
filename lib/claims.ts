@@ -2,11 +2,12 @@ import { cache } from "react";
 import type { Channel, Stage, Via } from "@/generated/prisma/client";
 import type { Membership } from "@/lib/authz";
 import { followUpClosed, followUpHeld } from "@/lib/claim-messages";
-import { day, TIME_ZONE } from "@/lib/dates";
+import { datesIn } from "@/lib/dates";
 import { prisma, withTenant, type Tenant } from "@/lib/db";
 import { notFound } from "@/lib/messages";
 import { REPLY_STAGES, STAGE_LABELS, TERMINAL_STAGES } from "@/lib/stages";
 import type { ActionResult } from "@/lib/validation";
+import { datesOf } from "@/lib/workspace-row";
 import { Prisma } from "@/generated/prisma/client";
 
 // Everything that touches a claim lives here (only lib/claims.ts writes a claim). A claim says "I'm pitching this
@@ -29,6 +30,8 @@ type ClaimRow = {
   holderName: string | null;
   claimExpiresAt: Date | null;
   live: boolean;
+  // The workspace's time zone, for the day a refusal names.
+  timeZone: string;
 };
 
 // Reads a company's claim. With `lock`, the row stays locked until the transaction ends, so the
@@ -37,13 +40,15 @@ async function readClaim(tx: Tx, workspaceId: string, companyId: string, { lock 
   const rows = lock
     ? await tx.$queryRaw<ClaimRow[]>`
         SELECT c.stage, c."archivedAt" IS NOT NULL AS archived, c."claimedById", u.name AS "holderName",
-               c."claimExpiresAt", (c."claimedById" IS NOT NULL AND c."claimExpiresAt" > now()) AS live
+               c."claimExpiresAt", (c."claimedById" IS NOT NULL AND c."claimExpiresAt" > now()) AS live,
+               (SELECT w."timeZone" FROM public.workspace w WHERE w.id = c."workspaceId") AS "timeZone"
         FROM "Company" c LEFT JOIN "user" u ON u.id = c."claimedById"
         WHERE c.id = ${companyId} AND c."workspaceId" = ${workspaceId}
         FOR UPDATE OF c`
     : await tx.$queryRaw<ClaimRow[]>`
         SELECT c.stage, c."archivedAt" IS NOT NULL AS archived, c."claimedById", u.name AS "holderName",
-               c."claimExpiresAt", (c."claimedById" IS NOT NULL AND c."claimExpiresAt" > now()) AS live
+               c."claimExpiresAt", (c."claimedById" IS NOT NULL AND c."claimExpiresAt" > now()) AS live,
+               (SELECT w."timeZone" FROM public.workspace w WHERE w.id = c."workspaceId") AS "timeZone"
         FROM "Company" c LEFT JOIN "user" u ON u.id = c."claimedById"
         WHERE c.id = ${companyId} AND c."workspaceId" = ${workspaceId}`;
   return rows[0] ?? null;
@@ -52,7 +57,7 @@ async function readClaim(tx: Tx, workspaceId: string, companyId: string, { lock 
 const NOT_FOUND = notFound("Company");
 const closedMessage = (stage: Stage) => `This company is ${STAGE_LABELS[stage]}, so it can't be claimed.`;
 // The short date used everywhere a claim's end is shown: "Nov 21".
-const until = (row: ClaimRow) => day(row.claimExpiresAt as Date);
+const until = (row: ClaimRow) => datesIn(row.timeZone).day(row.claimExpiresAt as Date);
 
 // A live claim by someone else blocks this person, unless they're an owner.
 function blockedBy(row: ClaimRow, actor: Membership): string | null {
@@ -60,19 +65,14 @@ function blockedBy(row: ClaimRow, actor: Membership): string | null {
   return `${row.holderName} has claimed this company until ${until(row)}. Ask them, or an owner.`;
 }
 
-// The database's clock, read once per request: the time (for "held until", "expired") and today's
-// date in West Lafayette ("2026-10-25"). Comparing against the server's clock instead could
-// disagree with the claim SQL. React's cache shares one read between the layout, generateMetadata
-// and the page of the same request; outside a render (actions, tests) it simply reads again.
-const dbClock = cache(async (): Promise<{ now: Date; today: string }> => {
-  const [clock] = await prisma.$queryRaw<{ now: Date; today: string }[]>`
-    SELECT now() AS now, to_char((now() AT TIME ZONE ${TIME_ZONE})::date, 'YYYY-MM-DD') AS today`;
-  return clock;
+// The database's clock, read once per request: the time for "held until", "expired" and today. Comparing
+// against the server's clock instead could disagree with the claim SQL. React's cache shares one
+// read between the layout, generateMetadata and the page of the same request; outside a render
+// (actions, tests) it simply reads again.
+export const dbNow = cache(async (): Promise<Date> => {
+  const [clock] = await prisma.$queryRaw<{ now: Date }[]>`SELECT now() AS now`;
+  return clock.now;
 });
-
-export async function dbNow(): Promise<Date> {
-  return (await dbClock()).now;
-}
 
 // What a page should show for a company's claim, given the database's time (from dbNow) and who
 // is looking: nobody holds it, you hold it, someone else holds it, or someone's claim ran out.
@@ -114,9 +114,10 @@ export const notHeldByOthers = (userId: string, now: Date): Prisma.CompanyWhereI
   OR: [{ claimedById: null }, { claimExpiresAt: { lte: now } }, { claimedById: userId }],
 });
 
-// Today's date in West Lafayette ("2026-10-25"), from the database clock.
-export async function dbToday(): Promise<string> {
-  return (await dbClock()).today;
+// Today's date in the workspace's time zone ("2026-10-25"), from the database clock.
+export async function dbToday(workspaceId: string): Promise<string> {
+  const { dayString } = await datesOf(workspaceId);
+  return dayString(await dbNow());
 }
 
 // Claims several companies at once, for a demo copy being made (lib/demo/create.ts): the same rule as
@@ -265,13 +266,14 @@ export function releaseMarkedClaims(actor: Tenant, options: { refuseWhenEveryone
 
 // The follow-up date rule and its time-zone conversion, shared by logOutreach and setFollowUp so the
 // two can never disagree. A follow-up is a calendar date from today to a year out, "today" being
-// West Lafayette's date by the database clock; it is stored as midnight there.
+// the date in the workspace's time zone by the database clock; it is stored as midnight there.
 export const FOLLOW_UP_RANGE_MESSAGE = "Pick a follow-up date from today to a year from now.";
-const followUpAt = (followUpOn: string) => Prisma.sql`(${followUpOn}::date)::timestamp AT TIME ZONE ${TIME_ZONE}`;
-async function followUpInRange(tx: Tx, followUpOn: string): Promise<boolean> {
+const zoneOf = (workspaceId: string) => Prisma.sql`(SELECT "timeZone" FROM public.workspace WHERE id = ${workspaceId})`;
+const followUpAt = (workspaceId: string, followUpOn: string) => Prisma.sql`(${followUpOn}::date)::timestamp AT TIME ZONE ${zoneOf(workspaceId)}`;
+async function followUpInRange(tx: Tx, workspaceId: string, followUpOn: string): Promise<boolean> {
   const [{ inRange }] = await tx.$queryRaw<{ inRange: boolean }[]>`
-    SELECT ${followUpOn}::date BETWEEN (now() AT TIME ZONE ${TIME_ZONE})::date
-                                   AND (now() AT TIME ZONE ${TIME_ZONE})::date + 365 AS "inRange"`;
+    SELECT ${followUpOn}::date BETWEEN (now() AT TIME ZONE ${zoneOf(workspaceId)})::date
+                                   AND (now() AT TIME ZONE ${zoneOf(workspaceId)})::date + 365 AS "inRange"`;
   return inRange;
 }
 // Whether the text is YYYY-MM-DD and a real calendar day ("2026-02-30" is not). Checked before the
@@ -280,6 +282,31 @@ export function isCalendarDate(text: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return false;
   const date = new Date(`${text}T00:00:00Z`);
   return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === text;
+}
+
+// Settings > Time zone. A follow-up is stored as the midnight its day starts at, so moving the club to
+// another zone rewrites every one to the same calendar day's midnight there: what was due Friday is
+// still due Friday. So is a last contact date an import wrote as a day; one with a time of day is a
+// moment and stays. One transaction, with the workspace row locked, so two changes at once can't both
+// convert from the same old zone. Returns false when Postgres doesn't know the zone.
+export async function changeTimeZone(owner: Membership, timeZone: string): Promise<boolean> {
+  return withTenant(owner, async (tx) => {
+    const [row] = await tx.$queryRaw<{ old: string; known: boolean }[]>`
+      SELECT "timeZone" AS old, EXISTS (SELECT 1 FROM pg_timezone_names WHERE name = ${timeZone}) AS known
+      FROM public.workspace WHERE id = ${owner.workspaceId} FOR UPDATE`;
+    if (!row?.known) return false;
+    if (row.old === timeZone) return true;
+    await tx.$executeRaw`
+      UPDATE "Company" SET
+        "nextFollowUpAt" = date_trunc('day', "nextFollowUpAt" AT TIME ZONE ${row.old}) AT TIME ZONE ${timeZone},
+        "lastContactedAt" = CASE
+          WHEN "lastContactedAt" AT TIME ZONE ${row.old} = date_trunc('day', "lastContactedAt" AT TIME ZONE ${row.old})
+          THEN ("lastContactedAt" AT TIME ZONE ${row.old}) AT TIME ZONE ${timeZone}
+          ELSE "lastContactedAt" END
+      WHERE "workspaceId" = ${owner.workspaceId} AND ("nextFollowUpAt" IS NOT NULL OR "lastContactedAt" IS NOT NULL)`;
+    await tx.workspace.update({ where: { id: owner.workspaceId }, data: { timeZone } });
+    return true;
+  });
 }
 
 // aiDraftId: the AI draft this outreach sent, if any ("I sent it"), so stats can compare drafted
@@ -314,8 +341,8 @@ export function logOutreach(actor: Tenant, companyId: string, input: OutreachInp
       const done = await tx.outreach.findFirst({ where: { workspaceId: actor.workspaceId, clientKey: key }, select: { id: true, companyId: true } });
       if (done) return done.companyId === companyId ? { ok: true, data: { outreachId: done.id } } : NOT_FOUND;
     }
-    // The follow-up must be from today to a year out, "today" being West Lafayette's date.
-    if (!(await followUpInRange(tx, input.followUpOn))) return { ok: false, error: FOLLOW_UP_RANGE_MESSAGE };
+    // The follow-up must be from today to a year out, "today" being the workspace's date.
+    if (!(await followUpInRange(tx, actor.workspaceId, input.followUpOn))) return { ok: false, error: FOLLOW_UP_RANGE_MESSAGE };
     // Only your own draft of this company can be credited.
     if (input.aiDraftId) {
       const draft = await tx.aiDraft.findFirst({
@@ -337,7 +364,7 @@ export function logOutreach(actor: Tenant, companyId: string, input: OutreachInp
     const updated = await tx.$queryRaw<{ fromStage: Stage; toStage: Stage }[]>`
       UPDATE "Company" c
       SET "lastContactedAt" = now(),
-          "nextFollowUpAt" = ${followUpAt(input.followUpOn)},
+          "nextFollowUpAt" = ${followUpAt(actor.workspaceId, input.followUpOn)},
           "claimExpiresAt" = GREATEST(c."claimExpiresAt", now() + make_interval(days => (SELECT "claimWindowDays" FROM public.workspace WHERE id = ${actor.workspaceId}))),
           stage = CASE WHEN c.stage = 'NOT_CONTACTED' THEN 'CONTACTED'::"Stage" ELSE c.stage END,
           "updatedAt" = now()
@@ -401,14 +428,14 @@ export function logOutreach(actor: Tenant, companyId: string, input: OutreachInp
 // for, so the history lists them in the order they happened. `changed` says whether a row was written.
 export function setFollowUp(actor: Tenant, companyId: string, followUpOn: string, via: Via = "APP"): Promise<ActionResult<{ nextFollowUpAt: Date; changed: boolean }>> {
   return withTenant(actor, async (tx) => {
-    if (!isCalendarDate(followUpOn) || !(await followUpInRange(tx, followUpOn))) return { ok: false, error: FOLLOW_UP_RANGE_MESSAGE };
+    if (!isCalendarDate(followUpOn) || !(await followUpInRange(tx, actor.workspaceId, followUpOn))) return { ok: false, error: FOLLOW_UP_RANGE_MESSAGE };
     const [before] = await tx.$queryRaw<{ nextFollowUpAt: Date | null }[]>`
       SELECT "nextFollowUpAt" FROM "Company"
       WHERE id = ${companyId} AND "workspaceId" = ${actor.workspaceId}
       FOR UPDATE`;
     const updated = await tx.$queryRaw<{ nextFollowUpAt: Date; at: Date }[]>`
       UPDATE "Company"
-      SET "nextFollowUpAt" = ${followUpAt(followUpOn)},
+      SET "nextFollowUpAt" = ${followUpAt(actor.workspaceId, followUpOn)},
           "updatedAt" = now()
       WHERE id = ${companyId} AND "workspaceId" = ${actor.workspaceId}
         AND "archivedAt" IS NULL
@@ -434,7 +461,7 @@ export function setFollowUp(actor: Tenant, companyId: string, followUpOn: string
     // test can time reliably, so coverage skips it.
     /* v8 ignore next */
     if (!row.live) return { ok: false, error: "The claim on this company just changed. Try again." };
-    return { ok: false, error: followUpHeld(row.holderName, row.claimExpiresAt as Date) };
+    return { ok: false, error: followUpHeld(row.holderName, row.claimExpiresAt as Date, row.timeZone) };
   });
 }
 

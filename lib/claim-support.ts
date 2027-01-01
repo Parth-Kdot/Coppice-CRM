@@ -1,11 +1,12 @@
 import type { Stage } from "@/generated/prisma/enums";
 import { yearWindow } from "@/lib/capsule/year";
-import { dayString, DAY_MS, formatYmd } from "@/lib/dates";
+import { datesIn, DAY_MS, formatYmd } from "@/lib/dates";
 import { withTenant, type Tenant } from "@/lib/db";
 import { parseStoredBrief, type StoredBrief } from "@/lib/research/brief";
 import { DOOR_LABELS } from "@/lib/research/doors";
 import { FLAG_LABELS, SECTION_HEADINGS } from "@/lib/research/sections";
 import { boardYearOf, yearLabel } from "@/lib/smart-import/dates";
+import { datesOf } from "@/lib/workspace-row";
 
 // What the Claim Checker may use as proof besides the verified facts: the research brief items a
 // person accepted ("Add to notes") for this company, and the company's own logged history (stage
@@ -29,9 +30,11 @@ export type ClaimSupport = {
   // The newest outcome: a lasting move to Committed, or a move to Declined. A reply followed by a
   // decline is no proof of a good relationship.
   lastOutcome: "COMMITTED" | "DECLINED" | null;
+  // The workspace's, for the months and years named from the dates above.
+  timeZone: string;
 };
 
-export const NO_SUPPORT = (currentYear: number): ClaimSupport => ({ items: [], years: [], currentYear, lastOutcome: null });
+export const NO_SUPPORT = (currentYear: number, timeZone: string): ClaimSupport => ({ items: [], years: [], currentYear, lastOutcome: null, timeZone });
 
 // A move to Committed counts only if the company stayed Committed this long, or still is, so a
 // mistaken click undone a minute later is never proof.
@@ -52,7 +55,8 @@ type Move = { fromStage: Stage; toStage: Stage; changedAt: Date };
 type Sent = { sentAt: Date; gotReply: boolean };
 
 // The pure part: rows in, a summary per board year out. `moves` oldest first.
-export function summarize(outreach: Sent[], moves: Move[], currentYear: number): Omit<ClaimSupport, "items"> {
+export function summarize(outreach: Sent[], moves: Move[], currentYear: number, timeZone: string): Omit<ClaimSupport, "items"> {
+  const { dayString } = datesIn(timeZone);
   const years = new Map<number, YearHistory>();
   const yearOf = (d: Date) => {
     const start = boardYearOf(dayString(d));
@@ -88,13 +92,14 @@ export function summarize(outreach: Sent[], moves: Move[], currentYear: number):
     }
   });
   for (const year of years.values()) year.replies = Math.max(marked.get(year.start) ?? 0, answered.get(year.start) ?? 0);
-  return { years: [...years.values()].sort((a, b) => b.start - a.start), currentYear, lastOutcome };
+  return { years: [...years.values()].sort((a, b) => b.start - a.start), currentYear, lastOutcome, timeZone };
 }
 
 // The company's history as short lines for the AI check, written by code: per board year, newest
 // first, the outreach and reply counts and the month of each move to Committed or Declined. Never
 // names, notes, senders, channels, templates, or the stage the company is in now.
-export function historyLines(s: Pick<ClaimSupport, "years" | "currentYear">): string[] {
+export function historyLines(s: Pick<ClaimSupport, "years" | "currentYear" | "timeZone">): string[] {
+  const { dayString } = datesIn(s.timeZone);
   const month = (d: Date) => formatYmd(dayString(d), { month: "long", year: "numeric" });
   const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
   const lines = s.years
@@ -118,10 +123,11 @@ export function historyLines(s: Pick<ClaimSupport, "years" | "currentYear">): st
 // the workspace; never call this inside a transaction that also calls a model.
 export async function claimSupport(tenant: Tenant, companyId: string, today: string): Promise<ClaimSupport> {
   const currentYear = boardYearOf(today);
+  const dates = await datesOf(tenant.workspaceId);
   const where = { companyId, workspaceId: tenant.workspaceId };
   const { briefs, outreach, moves, facts } = await withTenant(tenant, async (tx) => {
     const briefs = await tx.companyBrief.findMany({
-      where: { ...where, status: "READY", accepted: { isEmpty: false }, createdAt: { gte: yearWindow(currentYear - 1).from } },
+      where: { ...where, status: "READY", accepted: { isEmpty: false }, createdAt: { gte: yearWindow(currentYear - 1, dates).from } },
       // Never the pages' inboxes or stored text: only where each page ended up.
       select: { brief: true, accepted: true, pages: { where: { workspaceId: tenant.workspaceId }, select: { position: true, finalUrl: true } } },
       orderBy: { createdAt: "desc" },
@@ -160,7 +166,7 @@ export async function claimSupport(tenant: Tenant, companyId: string, today: str
     .filter((item) => item.factId === undefined || verified.get(item.factId) === item.title)
     .map((item): SupportItem => ({ label: item.label, title: item.title, detail: item.detail, deadline: item.deadline, quote: item.quote, url: item.url }))
     .slice(0, SUPPORT_ITEMS);
-  return { items, ...summarize(outreach, moves, currentYear) };
+  return { items, ...summarize(outreach, moves, currentYear, dates.timeZone) };
 }
 
 type Entry = { id: string; page: number; item: Omit<SupportItem, "url"> & { factId?: string } };

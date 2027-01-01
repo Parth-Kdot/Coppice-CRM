@@ -238,7 +238,7 @@ describe("scripted AI in the demo workspace", () => {
   });
 
   it("builds Time Capsule cards from each company's notes", async () => {
-    const start = await startReport(owner, await currentBoardYear());
+    const start = await startReport(owner, await currentBoardYear(owner.workspaceId));
     if (!start.ok) throw new Error(start.error);
     const chunk = await readCardChunk(owner, start.data.reportId, 0);
     if (!chunk.ok) throw new Error(chunk.error);

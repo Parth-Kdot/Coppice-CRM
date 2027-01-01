@@ -34,6 +34,8 @@ export type CompanyState = {
   holderId: string | null;
   holderName: string | null;
   holdEndsAt: Date | null;
+  // The workspace's time zone, for the day a reason names.
+  timeZone: string;
 };
 export type Actor = { userId: string; role: "owner" | "member" };
 
@@ -87,7 +89,7 @@ export function legalMoves(company: CompanyState, actor: Actor, now: Date): Lega
   const claim: Move = closed
     ? no("CLAIM", claimClosed(company.stage))
     : othersLive
-      ? no("CLAIM", claimTaken(company.holderName, ends))
+      ? no("CLAIM", claimTaken(company.holderName, ends, company.timeZone))
       : ok("CLAIM");
 
   // Release works on your own claim, live or not. An owner can clear someone else's live claim.
@@ -100,14 +102,14 @@ export function legalMoves(company: CompanyState, actor: Actor, now: Date): Lega
       : no("RELEASE", NOT_YOURS_TO_RELEASE);
 
   // Logging needs your own claim (renewed by logging, so an expired one of yours still works).
-  const log: Move = closed ? no("LOG", logClosed(company.stage)) : mine ? ok("LOG") : othersLive ? no("LOG", logHeld(company.holderName, ends)) : no("LOG", LOG_NEEDS_CLAIM);
+  const log: Move = closed ? no("LOG", logClosed(company.stage)) : mine ? ok("LOG") : othersLive ? no("LOG", logHeld(company.holderName, ends, company.timeZone)) : no("LOG", LOG_NEEDS_CLAIM);
 
-  const move: Move = othersLive && actor.role !== "owner" ? no("MOVE_STAGE", stageHeld(company.holderName, ends)) : ok("MOVE_STAGE");
+  const move: Move = othersLive && actor.role !== "owner" ? no("MOVE_STAGE", stageHeld(company.holderName, ends, company.timeZone)) : ok("MOVE_STAGE");
 
   const followUp: Move = closed
     ? no("SET_FOLLOW_UP", followUpClosed(company.stage))
     : othersLive
-      ? no("SET_FOLLOW_UP", followUpHeld(company.holderName, ends))
+      ? no("SET_FOLLOW_UP", followUpHeld(company.holderName, ends, company.timeZone))
       : ok("SET_FOLLOW_UP");
 
   return { CLAIM: claim, RELEASE: release, LOG: log, MOVE_STAGE: move, SET_FOLLOW_UP: followUp };

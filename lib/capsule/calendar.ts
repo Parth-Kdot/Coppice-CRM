@@ -2,7 +2,8 @@ import type { Stage } from "@/generated/prisma/enums";
 import { dbToday } from "@/lib/claims";
 import type { Membership } from "@/lib/authz";
 import { withTenant } from "@/lib/db";
-import { addDays, dayString } from "@/lib/dates";
+import { addDays, type Dates } from "@/lib/dates";
+import { datesOf } from "@/lib/workspace-row";
 import { RECONTACT_MAX_DAYS } from "./limits";
 import { fail, findReport, isOwner, NO_HANDOFF, OWNER_ONLY, PUBLISHED_LOCK, type Done } from "./shared";
 import { cardBody, type CardBullet } from "./types";
@@ -40,7 +41,7 @@ export function proposeRecontact(bullets: readonly Pick<CardBullet, "section" | 
 // The date a card starts with when it is approved: its proposal, unless the company already has an
 // upcoming follow-up before that, which applying the proposal would push back. The calendar still
 // shows such a proposal, for the owner to pick. A follow-up day that has passed holds nothing back.
-export function startingDate(proposed: string | null, nextFollowUpAt: Date | null, today: string): string | null {
+export function startingDate(proposed: string | null, nextFollowUpAt: Date | null, today: string, { dayString }: Dates): string | null {
   const followUp = nextFollowUpAt ? dayString(nextFollowUpAt) : null;
   return proposed && followUp && followUp >= today && followUp < proposed ? null : proposed;
 }
@@ -72,7 +73,8 @@ export type CalendarRow = {
 // The approved, unhidden cards of a handoff, for the calendar step. Owners only.
 export async function loadCalendar(actor: Membership, reportId: string): Promise<Done<CalendarRow[]>> {
   if (!isOwner(actor)) return fail(OWNER_ONLY);
-  const today = await dbToday();
+  const today = await dbToday(actor.workspaceId);
+  const { dayString } = await datesOf(actor.workspaceId);
   return withTenant(actor, async (tx) => {
     const report = await findReport(tx, actor.workspaceId, reportId);
     if (!report) return fail(NO_HANDOFF);
@@ -111,7 +113,7 @@ export type SavedDates = { saved: number; refused: { companyId: string; reason: 
 // they are reopened.
 export async function saveRecontactDates(actor: Membership, reportId: string, dates: readonly { companyId: string; date: string | null }[]): Promise<Done<SavedDates>> {
   if (!isOwner(actor)) return fail(OWNER_ONLY);
-  const today = await dbToday();
+  const today = await dbToday(actor.workspaceId);
   return withTenant(actor, async (tx) => {
     const report = await findReport(tx, actor.workspaceId, reportId);
     if (!report) return fail(NO_HANDOFF);
@@ -152,7 +154,7 @@ export async function saveRecontactDates(actor: Membership, reportId: string, da
 // companies (left alone), gets this date. Returns how many were set.
 export async function fillBlankDates(actor: Membership, reportId: string, date: string): Promise<Done<{ set: number }>> {
   if (!isOwner(actor)) return fail(OWNER_ONLY);
-  const today = await dbToday();
+  const today = await dbToday(actor.workspaceId);
   const problem = dateProblem(date, today);
   if (problem) return fail(problem);
   return withTenant(actor, async (tx) => {

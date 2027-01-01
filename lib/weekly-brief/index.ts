@@ -3,7 +3,8 @@ import type { Membership } from "@/lib/authz";
 import { isConfigured } from "@/lib/ai/client";
 import { AI_ERROR_MESSAGES, aiGate, runAi, type AiRunError } from "@/lib/ai/run";
 import { dbNow, dbToday, heldBy } from "@/lib/claims";
-import { addDays, day, formatYmd, localMidnight, TIME_ZONE } from "@/lib/dates";
+import { addDays, formatYmd, type Dates } from "@/lib/dates";
+import { datesOf } from "@/lib/workspace-row";
 import { withTenant } from "@/lib/db";
 import { isDemoWorkspace } from "@/lib/demo/create";
 import { scriptedWeeklyBrief } from "@/lib/demo/scripts/narrative";
@@ -123,11 +124,11 @@ export type WeeklyBriefView = {
   openByDefault: boolean;
 };
 
-const writtenText = (date: Date) =>
-  date.toLocaleString("en-US", { timeZone: TIME_ZONE, weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+const writtenText = (date: Date, { timeZone }: Dates) =>
+  date.toLocaleString("en-US", { timeZone, weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 
 type Clock = { now: Date; today: string };
-const readClock = async (clock?: Clock): Promise<Clock> => clock ?? { now: await dbNow(), today: await dbToday() };
+const readClock = async (workspaceId: string, clock?: Clock): Promise<Clock> => clock ?? { now: await dbNow(), today: await dbToday(workspaceId) };
 
 type Row = { status: "WRITING" | "READY" | "FAILED"; error: string | null; attempts: number; startedAt: Date };
 const isStale = (row: Row, now: Date) => row.status === "WRITING" && now.getTime() - row.startedAt.getTime() >= WRITING_STALE_MS;
@@ -141,7 +142,7 @@ const mayTakeOver = (row: Row, now: Date) => (isStale(row, now) && row.attempts 
 // any more when next week starts (lib/claims.ts's own filter, read at both moments). A person holds
 // a few dozen claims at most, so they are sorted here.
 const MINE_READ = 50;
-async function myClaimsEnding(member: Membership, now: Date, nextStart: Date): Promise<WeeklyBriefView["mine"]> {
+async function myClaimsEnding(member: Membership, now: Date, nextStart: Date, { day }: Dates): Promise<WeeklyBriefView["mine"]> {
   return withTenant(member, async (tx) => {
     const where = {
       AND: [{ workspaceId: member.workspaceId, archivedAt: null, stage: { notIn: TERMINAL_STAGES } }, heldBy(member.userId, now), { NOT: heldBy(member.userId, nextStart) }],
@@ -156,8 +157,8 @@ async function myClaimsEnding(member: Membership, now: Date, nextStart: Date): P
   });
 }
 
-const countsNow = (member: Membership, weekStart: string, clock: Clock): Promise<WeeklyCounts> =>
-  readWeeklyCounts(member, weekStart, weekRanges(weekStart), { now: clock.now, todayStart: localMidnight(clock.today) });
+const countsNow = (member: Membership, weekStart: string, clock: Clock, dates: Dates): Promise<WeeklyCounts> =>
+  readWeeklyCounts(member, weekStart, weekRanges(weekStart, dates), { now: clock.now, todayStart: dates.localMidnight(clock.today) });
 
 // Whether a call could be made right now, without reserving one: Groq set up, and the gate passes
 // (AI on, the 30-day limit, and more than 20 calls left).
@@ -171,16 +172,17 @@ async function callable(member: Membership): Promise<boolean> {
 // Makes no AI call and writes nothing. `clock` is the page's own read of the database clock.
 export async function readWeeklyBrief(member: Membership, clock?: Clock): Promise<WeeklyBriefView | null> {
   const workspace = await workspaceRow(member.workspaceId);
-  const { now, today } = await readClock(clock);
+  const { now, today } = await readClock(member.workspaceId, clock);
+  const dates = await datesOf(member.workspaceId);
   const weekStart = weekStartOf(today);
-  const ranges = weekRanges(weekStart);
+  const ranges = weekRanges(weekStart, dates);
 
   // With AI off the card still shows the week counted by code (and this person's claims), never a
   // stored AI text, and the browser is never asked to write one.
   if (!workspace.aiEnabled) {
-    const mine = await myClaimsEnding(member, now, ranges.nextStart);
-    const lines = weeklyLines(await countsNow(member, weekStart, { now, today }), lastWeekLabel(weekStart));
-    return { weekStart, weekLabel: `Week of ${day(ranges.thisStart)}`, mine, openByDefault: isOpenByDefault(today), state: "code-only", paragraphs: [], dropped: 0, lines, writtenAt: null };
+    const mine = await myClaimsEnding(member, now, ranges.nextStart, dates);
+    const lines = weeklyLines(await countsNow(member, weekStart, { now, today }, dates), lastWeekLabel(weekStart));
+    return { weekStart, weekLabel: `Week of ${formatYmd(weekStart)}`, mine, openByDefault: isOpenByDefault(today), state: "code-only", paragraphs: [], dropped: 0, lines, writtenAt: null };
   }
 
   const row = await withTenant(member, (tx) =>
@@ -189,8 +191,8 @@ export async function readWeeklyBrief(member: Membership, clock?: Clock): Promis
       select: { status: true, error: true, attempts: true, startedAt: true, facts: true, paragraphs: true, droppedSentences: true, writtenAt: true },
     }),
   );
-  const mine = await myClaimsEnding(member, now, ranges.nextStart);
-  const base = { weekStart, weekLabel: `Week of ${day(ranges.thisStart)}`, mine, openByDefault: isOpenByDefault(today) };
+  const mine = await myClaimsEnding(member, now, ranges.nextStart, dates);
+  const base = { weekStart, weekLabel: `Week of ${formatYmd(weekStart)}`, mine, openByDefault: isOpenByDefault(today) };
 
   if (row?.status === "READY") {
     const facts = storedFacts.safeParse(row.facts);
@@ -202,7 +204,7 @@ export async function readWeeklyBrief(member: Membership, clock?: Clock): Promis
         paragraphs: resolveParagraphs(paragraphs.data, facts.data.facts),
         dropped: row.droppedSentences,
         lines: weeklyLines(facts.data.counts, lastWeekLabel(weekStart)),
-        writtenAt: row.writtenAt ? writtenText(row.writtenAt) : null,
+        writtenAt: row.writtenAt ? writtenText(row.writtenAt, dates) : null,
       };
     }
   }
@@ -215,7 +217,7 @@ export async function readWeeklyBrief(member: Membership, clock?: Clock): Promis
   // The browser asks for a write only when one could be made.
   if (state === "missing" && !(await callable(member))) state = "code-only";
 
-  const lines = weeklyLines(await countsNow(member, weekStart, { now, today }), lastWeekLabel(weekStart));
+  const lines = weeklyLines(await countsNow(member, weekStart, { now, today }, dates), lastWeekLabel(weekStart));
   return { ...base, state, paragraphs: [], dropped: 0, lines, writtenAt: null };
 }
 
@@ -234,7 +236,8 @@ export async function ensureWeeklyBrief(member: Membership): Promise<EnsureOutco
 
   // 2. Take the week's slot.
   const now = await dbNow();
-  const today = await dbToday();
+  const today = await dbToday(member.workspaceId);
+  const dates = await datesOf(member.workspaceId);
   const weekStart = weekStartOf(today);
   const slot = await withTenant(member, async (tx): Promise<{ id: string; attempts: number } | EnsureOutcome> => {
     const { workspaceId } = member;
@@ -265,7 +268,7 @@ export async function ensureWeeklyBrief(member: Membership): Promise<EnsureOutco
   const store = (data: Parameters<typeof storeRow>[2]) => storeRow(member, slot, data);
 
   // 3. The numbers, outside any transaction.
-  const counts = await countsNow(member, weekStart, { now, today });
+  const counts = await countsNow(member, weekStart, { now, today }, dates);
   const factsOnly = countFacts(counts);
   if (isQuiet(counts)) {
     await store({ status: "READY", facts: { counts, facts: factsOnly, names: {} }, paragraphs: [], droppedSentences: 0, model: null, writtenAt: await dbNow() });

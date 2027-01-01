@@ -136,8 +136,9 @@ export default function PrivacyPage() {
           are the only owner of a workspace, make someone else Owner or delete the workspace first.
         </p>
         <p>
-          An owner can delete a whole workspace in Settings under Workspace, and can remove a member at any time. Deleted data is removed
-          from the live database; backups age out on their own schedule.
+          An owner can delete a whole workspace in Settings under Workspace, and can remove a member at any time. Nobody can open a deleted
+          workspace, and an owner can restore it for seven days. After that it and everything in it is removed from the live database;
+          backups age out on their own schedule.
         </p>
         <p>
           If you can&apos;t sign in, or your name or address is in a club&apos;s contacts and you want it removed, email{" "}

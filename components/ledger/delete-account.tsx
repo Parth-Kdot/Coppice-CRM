@@ -9,8 +9,9 @@ import "./danger.css";
 const WORD = "delete my account";
 
 // "Delete my account" in Settings and on the workspace list. `blocked` is the reason it can't be done
-// yet (the only owner of a workspace), said instead of the form.
-export function DeleteAccountForm({ blocked }: { blocked: string | null }) {
+// yet (the only owner of a workspace), said instead of the form. `waiting`: a workspace they deleted can
+// still be restored.
+export function DeleteAccountForm({ blocked, waiting = false }: { blocked: string | null; waiting?: boolean }) {
   const id = useId();
   const [typed, setTyped] = useState("");
   const [state, formAction, pending] = useActionState(async (prev: ActionResult | null, data: FormData) => (await deleteAccount(prev, data)) ?? null, null);
@@ -29,6 +30,7 @@ export function DeleteAccountForm({ blocked }: { blocked: string | null }) {
         You leave every workspace, your claims are released, and your name, email, picture, sign-ins and Ask Coppice conversations are deleted. It can&apos;t be
         undone.
       </p>
+      {waiting && <p>A deleted workspace that only you could restore goes for good too.</p>}
       <p>Outreach and notes you logged stay with your club, under the name &ldquo;Former member&rdquo;.</p>
       <div>
         <label className="lg-label" htmlFor={`${id}-confirm`}>

@@ -16,7 +16,7 @@ import {
   type BoardPaging,
 } from "@/lib/board";
 import { countPossibleDuplicates, listPossibleDuplicatePairs, markSeparate } from "@/lib/company-pairs";
-import { day, when } from "@/lib/dates";
+import { datesIn, DEFAULT_TIME_ZONE } from "@/lib/dates";
 import { prisma, withTenant, type Tenant } from "@/lib/db";
 import { nameKey } from "@/lib/duplicates";
 import { STAGES } from "@/lib/stages";
@@ -24,6 +24,8 @@ import { boardFiltersSchema, boardQuery, type BoardFilters } from "@/lib/validat
 import { form } from "./helpers/form";
 import { asUser } from "./helpers/next-request";
 import { resetAndSeed } from "./helpers/seed";
+
+const { day, when } = datesIn(DEFAULT_TIME_ZONE);
 
 vi.mock("next/headers", () => import("./helpers/next-request"));
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));

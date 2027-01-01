@@ -48,7 +48,7 @@ export type CheckContext = {
   // The company ids that were in the "shown" list this request sent the model.
   shownIds: ReadonlySet<string>;
   industries: readonly string[];
-  // The database's today in West Lafayette, "2026-11-13".
+  // The database's today in the workspace's time zone, "2026-11-13".
   today: string;
   guideIds: readonly string[];
   // Names a model sentence may use besides the question's own words: the companies just shown and the

@@ -558,7 +558,7 @@ describe("the server refuses what the UI hides", () => {
   it("logging the same form twice (one clientKey) adds one entry; a malformed key is refused", async () => {
     const acme = await make(A, "Acme");
     await claims.claimCompany(A, acme);
-    const today = await claims.dbToday();
+    const today = await claims.dbToday("a");
     const fields = { workspaceId: "a", companyId: acme, channel: "EMAIL", note: "Sent", followUpOn: addDays(today, 7), clientKey: "6f1c1f1e-8a6f-4d8e-9f39-0c8a4b2d7e11" };
     const [one, two] = await Promise.all([asUser("ownerA", () => logOutreach(null, form(fields))), asUser("ownerA", () => logOutreach(null, form(fields)))]);
     expect(one).toEqual(OK);
@@ -630,7 +630,7 @@ describe("logging outreach after the claim went to someone else", () => {
     const id = await make(A, "Acme");
     await claims.claimCompany({ userId: "officerA", workspaceId: "a" }, id);
     revalidatePath.mockClear();
-    const entry = form({ workspaceId: "a", companyId: id, channel: "EMAIL", note: "Called", followUpOn: addDays(await claims.dbToday(), 7) });
+    const entry = form({ workspaceId: "a", companyId: id, channel: "EMAIL", note: "Called", followUpOn: addDays(await claims.dbToday("a"), 7) });
     expect(await asUser("ownerA", () => logOutreach(null, entry))).toMatchObject({ ok: false, error: expect.stringContaining("has claimed this company") });
     expect(revalidatePath.mock.calls.map(([path]) => path)).toEqual(expect.arrayContaining([companyPage(id), "/a", "/a/board"]));
   });

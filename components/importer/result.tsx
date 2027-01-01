@@ -3,12 +3,14 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { decodeCsvBytes } from "@/lib/csv-file";
+import { addDays, formatYmd, type Dates } from "@/lib/dates";
 import { formatCount, plural } from "@/lib/format";
 import { Disclosure } from "@/components/ledger/disclosure";
 import { Tick } from "@/components/ledger/marks";
 import { celebrate } from "@/components/ledger/motion-kit";
 import { ShowMore } from "@/components/ledger/show-more";
 import { ErrorLine } from "@/components/ledger/shared";
+import { useDates } from "@/components/ledger/time-zone";
 import type { ImportResult } from "@/lib/csv";
 import type { ActionResult } from "@/lib/validation";
 import { RemoveSamples } from "./remove-samples";
@@ -137,15 +139,11 @@ function FailedList({ failed, file, headerRow }: { failed: Failed[]; file: File;
   );
 }
 
-const dayAfter = (days: number) => {
-  const at = new Date();
-  at.setDate(at.getDate() + days);
-  return at.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
-};
+const dayAfter = (days: number, { dayString }: Dates) => formatYmd(addDays(dayString(new Date()), days), { weekday: "short", month: "short", day: "numeric" });
 
 // What the import did, in the words of the queue, one short line for each thing that happened: who
 // comes back when, what's fresh to claim, and what's already settled.
-export function whatHappened(stages: Partial<Record<Stage, number>>, followUpDays: number | undefined, sample = false): string[] {
+export function whatHappened(stages: Partial<Record<Stage, number>>, followUpDays: number | undefined, dates: Dates, sample = false): string[] {
   const n = (s: Stage) => stages[s] ?? 0;
   const open = n("CONTACTED") + n("REPLIED") + n("IN_CONVERSATION");
   const [committed, declined] = [n("COMMITTED"), n("DECLINED")];
@@ -155,7 +153,7 @@ export function whatHappened(stages: Partial<Record<Stage, number>>, followUpDay
   else if (open > 0) {
     lines.push(
       followUpDays && followUpDays > 0
-        ? `${formatCount(open)} you already emailed ${open === 1 ? "comes" : "come"} back to your queue on ${dayAfter(followUpDays)}.`
+        ? `${formatCount(open)} you already emailed ${open === 1 ? "comes" : "come"} back to your queue on ${dayAfter(followUpDays, dates)}.`
         : `${formatCount(open)} you already emailed ${open === 1 ? "is" : "are"} on the board with no follow-up date.`,
     );
   }
@@ -177,6 +175,7 @@ export function ImportDone({
   again: () => void;
   removeSamples?: (workspaceId: string) => Promise<ActionResult<{ archived: number; kept: number }>>;
 }) {
+  const dates = useDates();
   const tallyRef = useRef<HTMLDListElement>(null);
   const sealRef = useRef<HTMLSpanElement>(null);
   useEffect(() => {
@@ -193,7 +192,7 @@ export function ImportDone({
   const repeated = new Set([...count].filter(([, n]) => n > 1).map(([key]) => key));
 
   const added = result.data.imported;
-  const summary = result.stages ? whatHappened(result.stages, result.followUpDays, result.sample) : [];
+  const summary = result.stages ? whatHappened(result.stages, result.followUpDays, dates, result.sample) : [];
   // Zero tiles say nothing, so only the counts that happened are shown; Imported always is.
   const tiles = [
     { key: "imported", label: "Imported", value: result.data.imported, tone: "ok" as const, always: true },

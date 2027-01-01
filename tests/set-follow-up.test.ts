@@ -3,11 +3,13 @@ import { setFollowUp as setFollowUpAction } from "@/app/(app)/[workspaceId]/comp
 import type { Membership } from "@/lib/authz";
 import { claimCompany, dbToday, FOLLOW_UP_RANGE_MESSAGE, isCalendarDate, logOutreach, setFollowUp } from "@/lib/claims";
 import { archiveCompany, createCompany } from "@/lib/companies";
-import { addDays, localMidnight } from "@/lib/dates";
+import { addDays, datesIn, DEFAULT_TIME_ZONE } from "@/lib/dates";
 import { prisma, withTenant } from "@/lib/db";
 import { form } from "./helpers/form";
 import { asUser, signedOut } from "./helpers/next-request";
 import { resetAndSeed } from "./helpers/seed";
+
+const { localMidnight } = datesIn(DEFAULT_TIME_ZONE);
 
 vi.mock("next/headers", () => import("./helpers/next-request"));
 // A spy, so a test can check which pages the action refreshes.
@@ -42,7 +44,7 @@ let today: string;
 beforeEach(async () => {
   await resetAndSeed();
   revalidatePath.mockClear();
-  today = await dbToday();
+  today = await dbToday("a");
 });
 
 afterAll(async () => {

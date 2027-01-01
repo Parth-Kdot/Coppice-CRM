@@ -213,10 +213,10 @@ describe("the departing guard", () => {
   const write = (tenant: Tenant, where: { workspaceId: string; userId: string }, departingAt: Date | null) =>
     withTenant(tenant, (tx) => tx.membership.updateMany({ where, data: { departingAt } }));
 
-  it("is one of the triggers on membership, next to the keep-an-owner rule", async () => {
+  it("is one of the triggers on membership, next to the two that look after owners", async () => {
     const rows = await prisma.$queryRaw<{ name: string }[]>`
       SELECT tgname AS name FROM pg_trigger WHERE tgrelid = 'public.membership'::regclass AND NOT tgisinternal ORDER BY tgname`;
-    expect(rows.map((r) => r.name)).toEqual(["membership_departing_guard", "membership_departing_guard_insert", "membership_keep_an_owner"]);
+    expect(rows.map((r) => r.name)).toEqual(["membership_departing_guard", "membership_departing_guard_insert", "membership_keep_an_owner", "membership_owner_since"]);
   });
 
   it("lets an owner mark and clear a member of their own workspace", async () => {

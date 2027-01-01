@@ -7,6 +7,7 @@ import { prisma, withTenant } from "@/lib/db";
 import { workspaceStats } from "@/lib/stats";
 import { resetAndSeed } from "./helpers/seed";
 import { inYear, lastYear, OFFICER, OWNER, OTHER_OWNER } from "./helpers/capsule";
+import { datesIn, DEFAULT_TIME_ZONE } from "@/lib/dates";
 
 // The recap ("Your year in Coppice") and the playbook against the real database as app_user, with a
 // fixture whose every number was worked out by hand. Everything is dated inside last year's board
@@ -115,7 +116,7 @@ afterAll(async () => {
 describe("the recap, worked out by hand", () => {
   it("counts the team's year", async () => {
     const r = await loadRecap(OWNER, year);
-    expect(r.year).toEqual({ start: year, label: yearWindow(year).label });
+    expect(r.year).toEqual({ start: year, label: yearWindow(year, datesIn(DEFAULT_TIME_ZONE)).label });
     expect(r.empty).toBe(false);
     expect(r.team).toMatchObject({
       companiesContacted: 41,
@@ -243,7 +244,7 @@ describe("the playbook, worked out by hand", () => {
 // The pure functions, on rows made by hand.
 
 const at = (iso: string) => new Date(iso);
-const WINDOW = yearWindow(2025);
+const WINDOW = yearWindow(2025, datesIn(DEFAULT_TIME_ZONE));
 const row = (id: string, companyId: string, sentAt: string, extra: Partial<RecapOutreach> = {}): RecapOutreach => ({
   id,
   companyId,

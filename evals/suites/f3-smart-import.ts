@@ -47,7 +47,7 @@ export const suite: Suite = {
       const created = await createCompany(OWNER, e);
       if (created.status !== "saved") throw new Error(`eval company ${e.name} was flagged`);
     }
-    const cycleStart = boardYearOf(await dbToday());
+    const cycleStart = boardYearOf(await dbToday(OWNER.workspaceId));
     const choices = { mapping: CASE.mapping, freeText: CASE.freeText, cycleStart };
     let started: SmartStart | null = null;
     const rates: Record<string, Rate> = {};

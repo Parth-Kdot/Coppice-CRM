@@ -7,6 +7,7 @@ import { DAY_MS } from "@/lib/dates";
 import { advisoryXactLock, withTenant, type Tenant } from "@/lib/db";
 import { breakdownAiUsage, type AiBreakdown } from "@/lib/ai/usage";
 import { AI_OFF_MESSAGE, creditsUsedUp } from "@/lib/ai/messages";
+import { sharedRefusal, takeSharedCall } from "@/lib/ai/shared-quota";
 import { SCOUT_RUNS_PER_DAY } from "@/lib/limits";
 import type { ActionResult } from "@/lib/validation";
 import { CONTACT_EMAIL } from "@/lib/contact";
@@ -20,6 +21,7 @@ import { DEMO_AI_MESSAGE, hasStaticScript, scriptedPause, SCRIPTED_MODEL, script
 // 2. refuses if the workspace used its limit of AI calls in the last 30 days, or (for drafts and
 //    research briefs) this person made too many in the last 24 hours, so a free-tier quota is
 //    shared fairly;
+//    The day's calls on the provider's key are also shared between workspaces (lib/ai/shared-quota.ts);
 // 3. reserves the call: steps 1-2 and writing the AiRun row as RUNNING happen in one transaction
 //    that first takes the workspace's advisory lock, so calls made at the same moment are counted
 //    one after another and can't all pass a limit (reserveAi);
@@ -165,11 +167,18 @@ function configProblem(feature: AiFeature): string | null {
 
 // Whether this person may make an AI call for this feature right now (steps 1 and 2 above), as
 // the reason it may not, or null. Runs inside a transaction: reserveAi's, under the workspace lock.
-async function gateIn(tx: Prisma.TransactionClient, tenant: Tenant, feature: AiFeature, now: Date): Promise<string | null> {
-  const refusal = await refusalIn(tx, tenant, feature, now);
+async function gateIn(tx: Prisma.TransactionClient, tenant: Tenant, feature: AiFeature, now: Date, { demo = false } = {}): Promise<string | null> {
+  const refusal = (await refusalIn(tx, tenant, feature, now)) ?? (demo ? null : await sharedQuotaIn(tx, tenant, feature, now));
   if (!refusal) return null;
   if (refusal.hit) await noteLimitHit(tx, tenant, refusal.hit, feature, now);
   return refusal.message;
+}
+
+// The quota every workspace shares (lib/ai/shared-quota.ts). The Monday brief writes itself, so its
+// refusal is not a person running out.
+async function sharedQuotaIn(tx: Prisma.TransactionClient, tenant: Tenant, feature: AiFeature, now: Date): Promise<Refusal | null> {
+  const message = await sharedRefusal(tx, tenant.workspaceId, feature, now, AI_ERROR_MESSAGES.quota_exhausted);
+  return message === null ? null : { message, hit: feature === "WEEKLY_BRIEF" ? null : "PROVIDER_QUOTA" };
 }
 
 // At most one row an hour for the same person, limit and feature, so someone pressing a refused
@@ -284,8 +293,10 @@ export async function reserveAi(tenant: Tenant, feature: AiFeature, options: Gat
   const now = await dbNow();
   return withTenant(tenant, async (tx): Promise<ActionResult<AiReservation>> => {
     await advisoryXactLock(tx, `ai:${tenant.workspaceId}`);
-    const refused = await gateIn(tx, tenant, feature, now);
+    const refused = await gateIn(tx, tenant, feature, now, { demo });
     if (refused) return { ok: false, error: refused };
+    // Last before the write, so the site's one counter row is held only for a moment.
+    if (!demo && !(await takeSharedCall(tx, feature, now))) return { ok: false, error: AI_ERROR_MESSAGES.quota_exhausted };
     const run = await tx.aiRun.create({
       data: { workspaceId: tenant.workspaceId, userId: tenant.userId, feature, model: ROUTES[feature].model, status: "RUNNING", latencyMs: 0 },
       select: { id: true },

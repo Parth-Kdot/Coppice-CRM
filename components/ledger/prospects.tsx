@@ -7,7 +7,7 @@ import { DuplicateIcon, ExternalIcon, WarningIcon } from "@/components/ledger/ic
 import { OverflowMenu } from "@/components/ledger/overflow-menu";
 import { RunPanel, type ScoutPageChoice } from "@/components/ledger/scout-run-panel";
 import { ShowMore } from "@/components/ledger/show-more";
-import { when } from "@/lib/dates";
+import { useDates } from "@/components/ledger/time-zone";
 import { LANE_LABELS, type ProspectLaneName } from "@/lib/limits";
 import type { ActionResult } from "@/lib/validation";
 import "@/components/ledger/research.css";
@@ -138,6 +138,7 @@ function SetAsideList({ setAside, workspaceId, aside }: { setAside: Prospect[]; 
 }
 
 function LatestRun({ run }: { run: RunView }) {
+  const { when } = useDates();
   const flagged = run.pages.filter((p) => p.injection.length > 0);
   const skipped = run.pages.filter((p) => p.skipped);
   return (

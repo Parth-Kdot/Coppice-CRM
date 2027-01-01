@@ -2,7 +2,7 @@
 
 import { AuthzError, requireMembership } from "@/lib/authz";
 import { claimState, type ClaimState } from "@/lib/claims";
-import { day } from "@/lib/dates";
+import { datesOf } from "@/lib/workspace-row";
 import { notFound } from "@/lib/messages";
 import { companiesInOpenPairs } from "@/lib/company-pairs";
 import { getFreshLeads } from "@/lib/queue";
@@ -42,6 +42,7 @@ export async function loadFreshLeads(workspaceId: string, offset: number): Promi
     throw e;
   }
 
+  const { day } = await datesOf(member.workspaceId);
   const [page, duplicates] = await Promise.all([getFreshLeads(member, parsed.data.offset, undefined, { free: true }), companiesInOpenPairs(member)]);
   return {
     ok: true,

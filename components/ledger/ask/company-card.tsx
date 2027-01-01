@@ -10,7 +10,8 @@ import { LogOutreachForm } from "@/components/ledger/log-form";
 import { removeAway } from "@/components/ledger/motion-kit";
 import { OverflowMenu } from "@/components/ledger/overflow-menu";
 import { ErrorLine } from "@/components/ledger/shared";
-import { addDays, day, formatYmd } from "@/lib/dates";
+import { addDays, formatYmd } from "@/lib/dates";
+import { useDates } from "@/components/ledger/time-zone";
 import type { CompanyCard as CompanyCardData } from "@/lib/copilot";
 import type { Stage } from "@/generated/prisma/enums";
 import { ConfirmCard } from "./cards";
@@ -26,6 +27,7 @@ const FOLLOW_UP_DAYS = [3, 7, 14, 30] as const;
 const MOVE_NAMES = { CLAIM: "Claim", RELEASE: "Release", LOG: "Log outreach", MOVE_STAGE: "Move stage", SET_FOLLOW_UP: "Set follow-up" } as const;
 
 export function CompanyCard({ company, workspaceId, today, onChanged }: { company: CompanyCardData; workspaceId: string; today: string; onChanged: () => void }) {
+  const { day } = useDates();
   const [card, setCard] = useState<ActionCard | null>(null);
   const [logging, setLogging] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);

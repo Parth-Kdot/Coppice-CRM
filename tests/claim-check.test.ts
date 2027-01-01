@@ -5,7 +5,7 @@ import { aiCheck, checkDraft, readCheck } from "@/lib/claim-check";
 import { checkRules, checkTemplateRules, factNumbers, HISTORY_REASON, repliedReason, TEMPLATE_REASONS, type RuleSupport } from "@/lib/claim-rules";
 import { yearWindow } from "@/lib/capsule/year";
 import { dbToday } from "@/lib/claims";
-import { DAY_MS } from "@/lib/dates";
+import { datesIn, DAY_MS, DEFAULT_TIME_ZONE } from "@/lib/dates";
 import { boardYearOf } from "@/lib/smart-import/dates";
 import { addContact, createCompany } from "@/lib/companies";
 import { prisma, withTenant } from "@/lib/db";
@@ -323,8 +323,8 @@ describe("the AI check", () => {
 
   describe("with this company's accepted research and history", () => {
     async function history() {
-      const start = boardYearOf(await dbToday()) - 1;
-      const lastYear = (days: number) => new Date(yearWindow(start).from.getTime() + days * DAY_MS);
+      const start = boardYearOf(await dbToday("a")) - 1;
+      const lastYear = (days: number) => new Date(yearWindow(start, datesIn(DEFAULT_TIME_ZONE)).from.getTime() + days * DAY_MS);
       await addContact(OWNER, companyId, { name: "Hank Scorpio", email: "hank@globex.com", title: null });
       await withTenant(OWNER, async (tx) => {
         await tx.outreach.create({ data: { workspaceId: "a", companyId, senderId: "officerA", sentAt: lastYear(30), gotReply: true, note: "Spoke with Hank Scorpio at hank@globex.com" } });

@@ -1,6 +1,8 @@
 import { afterAll, beforeEach, describe, expect, it, test } from "vitest";
 import type { Prisma } from "@/generated/prisma/client";
 import { prisma, withTenant, type Tenant } from "@/lib/db";
+import { Client } from "pg";
+import { testDatabaseUrls } from "./test-db";
 import { resetAndSeed } from "./helpers/seed";
 
 // Row-level security, tested against the real database as app_user (the role the app uses).
@@ -88,7 +90,7 @@ describe("the database role", () => {
     expect(row).toEqual({ enabled: true, forced: true });
   });
 
-  it("every table with a workspaceId has a policy, except Better Auth's (protected in app code)", async () => {
+  it("every table with a workspaceId has a policy", async () => {
     const rows = await prisma.$queryRaw<{ table: string; enabled: boolean }[]>`
       SELECT c.relname AS table, c.relrowsecurity AS enabled
       FROM information_schema.columns col
@@ -97,7 +99,35 @@ describe("the database role", () => {
       WHERE col.table_schema = 'public' AND col.column_name = 'workspaceId'`;
     const unprotected = rows.filter((r) => !r.enabled).map((r) => r.table).sort();
     // A new tenant table that forgets its policy shows up here and fails the test.
-    expect(unprotected).toEqual(["invitation", "membership"]);
+    expect(unprotected).toEqual([]);
+  });
+
+  it("every table has row-level security, the sign-in tables too", async () => {
+    const rows = await prisma.$queryRaw<{ table: string }[]>`
+      SELECT c.relname AS table FROM pg_class c
+      WHERE c.relnamespace = 'public'::regnamespace AND c.relkind IN ('r', 'p') AND NOT c.relrowsecurity AND c.relname <> '_prisma_migrations'`;
+    expect(rows).toEqual([]);
+  });
+
+  // Supabase gives its own roles (anon, authenticated) rights on new tables. Should one ever be handed a
+  // grant here, it still sees no session, sign-in or address, and can write none.
+  it("shows a role that isn't the app's nothing in the sign-in tables, even with a grant", async () => {
+    const owner = new Client({ connectionString: testDatabaseUrls().ownerUrl });
+    await owner.connect();
+    try {
+      await owner.query("BEGIN");
+      await owner.query("CREATE ROLE rls_stranger");
+      await owner.query("GRANT USAGE ON SCHEMA public TO rls_stranger");
+      await owner.query("GRANT SELECT, UPDATE ON ALL TABLES IN SCHEMA public TO rls_stranger");
+      await owner.query("SET LOCAL ROLE rls_stranger");
+      for (const table of ["user", "session", "account", "verification", "workspace", "membership", "invitation", "jwks", "oauthRefreshToken", "SiteCounter"]) {
+        expect((await owner.query(`SELECT count(*)::int AS n FROM public."${table}"`)).rows, table).toEqual([{ n: 0 }]);
+      }
+      expect((await owner.query(`UPDATE public."user" SET name = 'x'`)).rowCount).toBe(0);
+    } finally {
+      await owner.query("ROLLBACK");
+      await owner.end();
+    }
   });
 
   it("app_user can't read Prisma's migration history", async () => {

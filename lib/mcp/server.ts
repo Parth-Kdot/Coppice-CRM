@@ -13,7 +13,6 @@ import {
   mcpChangeStageSchema,
   mcpCompanySchema,
   mcpCreateCompanySchema,
-  mcpDeletePermanentlySchema,
   mcpEndExperimentSchema,
   mcpFillBlankDatesSchema,
   mcpGetHandoffSchema,
@@ -67,6 +66,7 @@ const INSTRUCTIONS = [
   "Claim a company before logging outreach on it; a live claim by someone else blocks you.",
   "Only change things the person asked for. Ask before moving a company to COMMITTED or DECLINED.",
   "Ask the person before anything marked destructive or that needs confirm: true, and send confirm: true only after they agree.",
+  "No tool deletes a contact, a fact or an uploaded packet: when one should go, tell the person, and they delete it in the Coppice app.",
   "Coppice sends no email itself: logging outreach records what the person did.",
   "Follow-up dates are days in the club's time zone: read nextFollowUpOn (YYYY-MM-DD), not the UTC timestamp.",
   "When a refusal has a nextStep, that is Coppice's own advice for what to do next.",
@@ -499,18 +499,6 @@ function registerContactTools(server: ToolRegistry, principal: McpPrincipal) {
       scopeChallenge: needsWrite,
     },
     (args) => tools.guarded(() => tools.saveContactTool(principal, args)),
-  );
-  server.registerTool(
-    "delete_permanently",
-    {
-      title: "Delete for good",
-      description:
-        "Permanently delete a contact (any member), a fact or an uploaded packet with its facts (owners). It cannot be undone. Needs confirm: true after the person agrees.",
-      inputSchema: mcpDeletePermanentlySchema,
-      annotations: { ...ACTION, destructiveHint: true },
-      scopeChallenge: needsWrite,
-    },
-    (args) => tools.guarded(() => tools.deletePermanentlyTool(principal, args)),
   );
 }
 

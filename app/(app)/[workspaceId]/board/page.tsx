@@ -11,7 +11,7 @@ import { ARCHIVED_PAGE, COLUMN_CAP, getBoard, nextColumnSize, parseBoardPaging, 
 import { claimState, dbNow } from "@/lib/claims";
 import { listIndustries } from "@/lib/companies";
 import { DUPLICATE_PAIR_LIMIT, listDuplicateReview } from "@/lib/company-pairs";
-import { daysBetween, day, dayMaybeYear } from "@/lib/dates";
+import { datesOf } from "@/lib/workspace-row";
 import { TERMINAL_STAGES } from "@/lib/stages";
 import { boardFiltersSchema, boardQuery, type BoardFilters } from "@/lib/validation";
 import { pageTitle } from "../page-title";
@@ -54,6 +54,7 @@ export default async function BoardPage({ params, searchParams }: PageProps<"/[w
     listDuplicateReview(tenant, DUPLICATE_PAIR_LIMIT),
   ]);
 
+  const { day, dayMaybeYear, daysBetween } = await datesOf(workspaceId);
   const base = `/${workspaceId}/board`;
   const href = (changes: Partial<BoardFilters>, page: Partial<BoardPaging> = {}) =>
     `${base}${withPaging(boardQuery({ ...filters, ...changes }), { ...paging, moved: null, ...page })}`;

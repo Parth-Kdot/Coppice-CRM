@@ -24,6 +24,7 @@ import { ChevronRightIcon } from "./icons";
 import { Tick } from "./marks";
 import { celebrate, completeStamp, prefersReducedMotion } from "./motion-kit";
 import { useNotify } from "./providers";
+import { useDates } from "./time-zone";
 import { Drawing } from "./tour-art";
 import { runDemo, spotOf, spotsOf } from "./tour-demo";
 import { bandTarget, FOCUSABLE, hasUnsavedInput, inkBoxes, matches, PHONE, pickAnchor, pinned, scrollIntoBand, withoutTourParam } from "./tour-dom";
@@ -116,6 +117,7 @@ export function Tour(props: TourProps) {
   const router = useRouter();
   const pathname = usePathname();
   const notify = useNotify();
+  const dates = useDates();
   const titleId = useId();
   const bodyId = useId();
 
@@ -527,7 +529,7 @@ export function Tour(props: TourProps) {
       saved = window.scrollY;
       until = Date.now() + 2500;
       user = false;
-      const day = new Date(Date.now() + claimWindowDays * 86_400_000).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+      const day = dates.day(new Date(Date.now() + claimWindowDays * 86_400_000));
       setClaimed({ key: stepKey, name, until: day });
     };
     const keep = () => {
@@ -549,7 +551,7 @@ export function Tour(props: TourProps) {
       window.removeEventListener("touchmove", mine);
       window.removeEventListener("keydown", mine);
     };
-  }, [view, run?.tour, step?.key, stepKey, claimWindowDays]);
+  }, [view, run?.tour, step?.key, stepKey, claimWindowDays, dates]);
 
   // The highlight: an attribute the stylesheet draws as the moss outline.
   useEffect(() => {

@@ -39,11 +39,13 @@ export const requireUser = cache(async () => {
 // Cached per request by (userId, workspaceId), for the same reason as requireUser. Membership is
 // still read once in every request, so someone removed from a workspace loses it on their next click.
 export const checkMembership = cache(async (userId: string, workspaceId: string): Promise<Membership> => {
-  const row = await prisma.membership.findUnique({
-    where: { workspaceId_userId: { workspaceId, userId } },
+  // A workspace an owner deleted is closed to everyone from that moment, while it can still be restored
+  // (lib/workspaces.ts). Every page, action, route and agent tool passes through here.
+  const row = await prisma.membership.findFirst({
+    where: { workspaceId, userId, workspace: { deletedAt: null } },
     select: { role: true },
   });
-  // Same error whether the workspace doesn't exist or you aren't in it, so ids can't be probed.
+  // Same error whether the workspace doesn't exist, was deleted, or you aren't in it, so ids can't be probed.
   if (!row) throw new AuthzError("You are not a member of this workspace.");
   return { userId, workspaceId, role: toRole(row.role) };
 });

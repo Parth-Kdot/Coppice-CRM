@@ -6,7 +6,7 @@ import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { failure } from "@/lib/action-failure";
 import { requireMembership, requireOwner } from "@/lib/authz";
-import { releaseClaimsOf } from "@/lib/claims";
+import { changeTimeZone, releaseClaimsOf } from "@/lib/claims";
 import { prisma } from "@/lib/db";
 import { refuseInDemo } from "@/lib/demo/create";
 import { notFound } from "@/lib/messages";
@@ -17,6 +17,7 @@ import {
   deleteWorkspace as deleteWorkspaceRow,
   inviteExpiryLabel,
   memberUserId,
+  protectFirstOwner,
   renameWorkspace as renameWorkspaceRow,
   setAiSettings,
   setClaimWindow,
@@ -33,9 +34,11 @@ import {
   memberSchema,
   needMoreSchema,
   renameWorkspaceSchema,
+  timeZoneSchema,
   workspaceIdSchema,
   type ActionResult,
 } from "@/lib/validation";
+import { datesOf } from "@/lib/workspace-row";
 import { limitWrites } from "@/lib/write-limits";
 
 // Every action checks our own rule first (requireOwner / requireMembership), then calls
@@ -72,7 +75,7 @@ export async function inviteMember(_prev: ActionResult<InviteResult> | null, for
       body: { email, role, organizationId: workspaceId },
       headers: await headers(),
     });
-    result = { email, renewed: existing !== null, until: inviteExpiryLabel(new Date(invitation.expiresAt)) };
+    result = { email, renewed: existing !== null, until: inviteExpiryLabel(new Date(invitation.expiresAt), await datesOf(workspaceId)) };
   } catch (e) {
     return failure(e, "inviteMember");
   }
@@ -111,8 +114,9 @@ export async function changeMemberRole(_prev: ActionResult | null, form: FormDat
   const { workspaceId, memberId, role } = parsed.data;
 
   try {
-    await requireOwner(workspaceId);
+    const owner = await requireOwner(workspaceId);
     await refuseInDemo(workspaceId);
+    if (role !== "owner") await protectFirstOwner(owner.userId, workspaceId, memberId);
     await auth.api.updateMemberRole({
       body: { memberId, role, organizationId: workspaceId },
       headers: await headers(),
@@ -136,6 +140,7 @@ export async function removeMember(_prev: ActionResult | null, form: FormData): 
     await refuseInDemo(workspaceId);
     const memberUser = await memberUserId(workspaceId, memberId);
     if (!memberUser) return notFound("Member");
+    await protectFirstOwner(owner.userId, workspaceId, memberId);
     await auth.api.removeMember({
       body: { memberIdOrEmail: memberId, organizationId: workspaceId },
       headers: await headers(),
@@ -183,6 +188,23 @@ export async function updateClaimWindow(_prev: ActionResult | null, form: FormDa
     return failure(e, "updateClaimWindow");
   }
   revalidatePath(settingsPath(workspaceId));
+  return { ok: true, data: undefined };
+}
+
+// Settings > Time zone (owner). Every page shows dates in it, so the whole workspace is drawn again.
+export async function updateTimeZone(_prev: ActionResult | null, form: FormData): Promise<ActionResult> {
+  const parsed = timeZoneSchema.safeParse({ workspaceId: form.get("workspaceId"), timeZone: form.get("timeZone") });
+  if (!parsed.success) return { ok: false, error: "Pick a time zone from the list." };
+  const { workspaceId, timeZone } = parsed.data;
+
+  try {
+    const owner = await requireOwner(workspaceId);
+    await limitWrites(owner.userId);
+    if (!(await changeTimeZone(owner, timeZone))) return { ok: false, error: "Coppice doesn't know that time zone. Pick another one nearby." };
+  } catch (e) {
+    return failure(e, "updateTimeZone");
+  }
+  revalidatePath(`/${workspaceId}`, "layout");
   return { ok: true, data: undefined };
 }
 
@@ -258,8 +280,8 @@ export async function renameWorkspace(_prev: ActionResult | null, form: FormData
   return { ok: true, data: undefined };
 }
 
-// Settings > Workspace > Danger zone (owner): delete the workspace and everything in it, once the
-// owner has typed its name. Then off to the workspace list.
+// Settings > Workspace > Danger zone (owner): delete the workspace, once the owner has typed its
+// name. Then off to the workspace list, which offers to restore it (?list=1 keeps the list open).
 export async function deleteWorkspace(_prev: ActionResult | null, form: FormData): Promise<ActionResult> {
   const parsed = deleteWorkspaceSchema.safeParse({ workspaceId: form.get("workspaceId"), confirmName: form.get("confirmName") });
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message };
@@ -274,5 +296,5 @@ export async function deleteWorkspace(_prev: ActionResult | null, form: FormData
     return failure(e, "deleteWorkspace");
   }
   revalidatePath("/workspaces");
-  redirect("/workspaces");
+  redirect("/workspaces?list=1");
 }

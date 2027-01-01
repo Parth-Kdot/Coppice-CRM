@@ -1,7 +1,7 @@
 import { afterAll, afterEach, beforeEach, describe, expect, it, test, vi } from "vitest";
 import { claimCompany as claimAction, forceRelease as forceReleaseAction, logOutreach as logAction, moveStage as moveAction, releaseClaim as releaseAction, setFollowUp as setFollowUpAction } from "@/app/(app)/[workspaceId]/companies/actions";
 import { FOLLOW_UP_RANGE_MESSAGE } from "@/lib/claims";
-import { addDays } from "@/lib/dates";
+import { addDays, DEFAULT_TIME_ZONE } from "@/lib/dates";
 import { prisma, withTenant } from "@/lib/db";
 import { askCopilot, previewMove, type CardInput } from "@/lib/copilot";
 import { companyCard } from "@/lib/copilot/cards";
@@ -167,8 +167,8 @@ describe("a card says exactly what will happen, and whether it can", () => {
 
   it("claimTaken and stageHeld are the app's words", () => {
     // The wordings the cards share with lib/claims.ts (tests/copilot-moves.test.ts checks them against the real actions).
-    expect(claimTaken("Sam", new Date("2026-11-20T12:00:00Z"))).toBe("Sam claimed this first. It's theirs until Nov 20.");
-    expect(stageHeld("Sam", new Date("2026-11-20T12:00:00Z"))).toBe("Sam has claimed this company until Nov 20. Ask them, or an owner.");
+    expect(claimTaken("Sam", new Date("2026-11-20T12:00:00Z"), DEFAULT_TIME_ZONE)).toBe("Sam claimed this first. It's theirs until Nov 20.");
+    expect(stageHeld("Sam", new Date("2026-11-20T12:00:00Z"), DEFAULT_TIME_ZONE)).toBe("Sam has claimed this company until Nov 20. Ask them, or an owner.");
   });
 });
 

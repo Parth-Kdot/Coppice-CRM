@@ -36,7 +36,7 @@ export default async function AskPage({ params }: PageProps<"/[workspaceId]/ask"
     );
   }
 
-  const [opened, today] = await Promise.all([openThread(member), dbToday()]);
+  const [opened, today] = await Promise.all([openThread(member), dbToday(workspaceId)]);
   return (
     <AskScreen
       workspaceId={workspaceId}

@@ -10,7 +10,7 @@
 
 import type { Membership } from "@/lib/authz";
 import { dbNow, dbToday } from "@/lib/claims";
-import { localMidnight } from "@/lib/dates";
+import { datesOf } from "@/lib/workspace-row";
 import { withTenant } from "@/lib/db";
 import { domainKey, nameKey } from "@/lib/duplicates";
 import { filterNarrative } from "@/lib/scorecard/explain";
@@ -144,9 +144,10 @@ export async function addFixtures(owner: Membership): Promise<void> {
 
   // The Monday brief: the week's numbers counted by the app's own code, and the words of the
   // prompt's own example sentences, put through the same checks a model's reply goes through.
-  const today = await dbToday();
+  const today = await dbToday(workspaceId);
+  const dates = await datesOf(workspaceId);
   const weekStart = weekStartOf(today);
-  const counts = await readWeeklyCounts(owner, weekStart, weekRanges(weekStart), { now, todayStart: localMidnight(today) });
+  const counts = await readWeeklyCounts(owner, weekStart, weekRanges(weekStart, dates), { now, todayStart: dates.localMidnight(today) });
   const verdict = await verdictFacts(owner);
   const table = { facts: [...countFacts(counts), ...verdict.facts], names: verdict.names };
   const lead = <T extends { text: string | null }>(segments: T[]) => segments.map((s, i) => (i === 0 && s.text !== null ? { ...s, text: ` ${s.text}` } : s));

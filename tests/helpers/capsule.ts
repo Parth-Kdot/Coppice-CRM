@@ -11,7 +11,7 @@ export const OWNER: Membership = { userId: "ownerA", workspaceId: "a", role: "ow
 export const OFFICER: Membership = { userId: "officerA", workspaceId: "a", role: "member" };
 export const OTHER_OWNER: Membership = { userId: "ownerB", workspaceId: "b", role: "owner" };
 
-export const lastYear = async () => boardYearOf(await dbToday()) - 1;
+export const lastYear = async () => boardYearOf(await dbToday("a")) - 1;
 
 // A moment in the board year starting in `year`: months 7 to 12 fall in `year`, 1 to 6 in the next.
 export const inYear = (year: number, month: number, day: number, hour = 17) => new Date(Date.UTC(month >= 7 ? year : year + 1, month - 1, day, hour));

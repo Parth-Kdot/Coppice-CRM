@@ -1,5 +1,6 @@
 import { AuthzError, requireOwner } from "@/lib/authz";
-import { dayString } from "@/lib/dates";
+import { dbNow } from "@/lib/claims";
+import { datesIn } from "@/lib/dates";
 import { exportCsv } from "@/lib/export";
 import { exportSchema } from "@/lib/validation";
 import { workspaceRow } from "@/lib/workspaces";
@@ -39,14 +40,14 @@ export async function GET(request: Request, ctx: RouteContext<"/api/workspaces/[
     });
   }
 
-  const { name } = await workspaceRow(workspaceId);
+  const { name, timeZone } = await workspaceRow(workspaceId);
   // Letters and digits only, since this goes into a header.
   const slug = name.normalize("NFKD").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "workspace";
   return new Response(exportCsv(owner, what), {
     headers: {
       ...NO_STORE,
       "Content-Type": "text/csv; charset=utf-8",
-      "Content-Disposition": `attachment; filename="${slug}-${what}-${dayString(new Date())}.csv"`,
+      "Content-Disposition": `attachment; filename="${slug}-${what}-${datesIn(timeZone).dayString(await dbNow())}.csv"`,
       "X-Content-Type-Options": "nosniff",
     },
   });

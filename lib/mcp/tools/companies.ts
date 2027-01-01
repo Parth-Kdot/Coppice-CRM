@@ -6,7 +6,6 @@ import { restoreVersion } from "@/lib/restore-version";
 import { archiveCompany, createCompany, getCompanyPage, unarchiveCompany, updateCompany, type CompanyFields, type SaveResult } from "@/lib/companies";
 import { listDuplicateReview, markSeparate, resolveAsDuplicate } from "@/lib/company-pairs";
 import { filterClauses } from "@/lib/copilot/query";
-import { dayString } from "@/lib/dates";
 import { withTenant } from "@/lib/db";
 import { recentDrafts } from "@/lib/drafts";
 import { COMPANY_ARCHIVED, notFoundMessage } from "@/lib/messages";
@@ -80,9 +79,9 @@ export async function listCompanies(principal: McpPrincipal, args: z.infer<typeo
   if (offset === null) return fail(BAD_CURSOR);
   const gate = await openWorkspace(principal, args.workspaceId, "read");
   if (gate.refused) return gate.refused;
-  const { member } = gate;
+  const { member, dates } = gate;
   const now = await dbNow();
-  const today = await dbToday();
+  const today = await dbToday(member.workspaceId);
   const contains = args.query ? ({ contains: literal(args.query), mode: "insensitive" } as const) : null;
   const status = args.status ?? "active";
   // The single stage field and the list of stages are one union.
@@ -104,6 +103,7 @@ export async function listCompanies(principal: McpPrincipal, args: z.infer<typeo
         member,
         now,
         today,
+        dates,
       ),
     ],
   };
@@ -135,7 +135,7 @@ export async function listCompanies(principal: McpPrincipal, args: z.infer<typeo
       website: untrusted(c.website),
       stage: c.stage,
       archived: c.archivedAt !== null,
-      ...followUpFields(c.nextFollowUpAt),
+      ...followUpFields(c.nextFollowUpAt, dates),
       claim: claimInfo(c, now, member.userId),
     })),
     ...moreFields(rows.length > MCP_LIST_LIMIT, offset, MCP_LIST_LIMIT, "Search with query or add filters to narrow it down."),
@@ -145,7 +145,7 @@ export async function listCompanies(principal: McpPrincipal, args: z.infer<typeo
 export async function getCompany(principal: McpPrincipal, args: z.infer<typeof mcpCompanySchema>): Promise<ToolResult> {
   const gate = await openWorkspace(principal, args.workspaceId, "read");
   if (gate.refused) return gate.refused;
-  const { member } = gate;
+  const { member, dates } = gate;
   const now = await dbNow();
   const page = await getCompanyPage(member, args.companyId);
   if (!page) return fail(notFoundMessage("Company"));
@@ -167,7 +167,7 @@ export async function getCompany(principal: McpPrincipal, args: z.infer<typeof m
       archived: c.archivedAt !== null,
       archivedAt: iso(c.archivedAt),
       lastContactedAt: iso(c.lastContactedAt),
-      ...followUpFields(c.nextFollowUpAt),
+      ...followUpFields(c.nextFollowUpAt, dates),
       claim: claimInfo(c, now, member.userId),
       claimedVia: live ? c.claimedVia : null,
     },
@@ -184,12 +184,12 @@ export async function getCompany(principal: McpPrincipal, args: z.infer<typeof m
       aiDrafted: o.aiDraftId !== null,
     })),
     stageChanges: c.stageChanges.map((s) => ({ changedAt: iso(s.changedAt), from: s.fromStage, to: s.toStage, by: untrusted(s.changedBy.name), via: s.via })),
-    // Moves of the next follow-up date, newest first. from and to are calendar days in West
-    // Lafayette ("2026-12-04"), the same form set_follow_up takes; from is null for a first date.
+    // Moves of the next follow-up date, newest first. from and to are calendar days in the
+    // workspace's time zone ("2026-12-04"), the same form set_follow_up takes; from is null for a first date.
     followUpChanges: c.followUpChanges.map((f) => ({
       changedAt: iso(f.changedAt),
-      from: f.fromAt ? dayString(f.fromAt) : null,
-      to: dayString(f.toAt),
+      from: f.fromAt ? dates.followUpDay(f.fromAt) : null,
+      to: dates.followUpDay(f.toAt),
       by: untrusted(f.changedBy.name),
       via: f.via,
     })),
@@ -252,13 +252,13 @@ export async function getFollowUpQueue(principal: McpPrincipal, args: z.infer<ty
   if (offset === null) return fail(BAD_CURSOR);
   const gate = await openWorkspace(principal, args.workspaceId, "read");
   if (gate.refused) return gate.refused;
-  const { member } = gate;
+  const { member, dates } = gate;
   const queue = await getQueue(member, { mine: args.onlyMine ?? false, never: args.includeNeverContacted ?? false, all: null }, undefined, offset);
   const row = (c: QueueRow) => ({
     id: c.id,
     name: untrusted(c.name),
     stage: c.stage,
-    ...followUpFields(c.nextFollowUpAt),
+    ...followUpFields(c.nextFollowUpAt, dates),
     claim: claimInfo(c, queue.now, member.userId),
     lastNote: untrusted(c.lastNote),
   });
@@ -268,7 +268,7 @@ export async function getFollowUpQueue(principal: McpPrincipal, args: z.infer<ty
   const needsOwner = offset === 0 && !args.onlyMine ? await getNeedsOwner(member, queue.now, MCP_LIST_LIMIT) : null;
   return ok({
     now: iso(queue.now),
-    today: dayString(queue.now),
+    today: dates.dayString(queue.now),
     due: queue.due.map(row),
     dueCount: queue.dueCount,
     neverContacted: queue.never?.map(row),
@@ -276,7 +276,7 @@ export async function getFollowUpQueue(principal: McpPrincipal, args: z.infer<ty
     yoursNotDue: queue.yoursNotDue,
     ...(needsOwner
       ? {
-          needsAnOwner: needsOwner.rows.map((c) => ({ id: c.id, name: untrusted(c.name), stage: c.stage, ...followUpFields(c.nextFollowUpAt) })),
+          needsAnOwner: needsOwner.rows.map((c) => ({ id: c.id, name: untrusted(c.name), stage: c.stage, ...followUpFields(c.nextFollowUpAt, dates) })),
           needsAnOwnerCount: needsOwner.count,
           needsAnOwnerNote: "Replied or In conversation companies nobody holds and that aren't due yet. Someone should claim them so the conversation isn't dropped.",
         }
@@ -290,7 +290,7 @@ export async function listMyClaims(principal: McpPrincipal, args: z.infer<typeof
   if (offset === null) return fail(BAD_CURSOR);
   const gate = await openWorkspace(principal, args.workspaceId, "read");
   if (gate.refused) return gate.refused;
-  const { member } = gate;
+  const { member, dates } = gate;
   const now = await dbNow();
   const rows = await withTenant(member, (tx) =>
     tx.company.findMany({
@@ -304,7 +304,7 @@ export async function listMyClaims(principal: McpPrincipal, args: z.infer<typeof
   return ok({
     claims: rows
       .slice(0, MCP_LIST_LIMIT)
-      .map((c) => ({ id: c.id, name: untrusted(c.name), stage: c.stage, heldUntil: iso(c.claimExpiresAt), ...followUpFields(c.nextFollowUpAt) })),
+      .map((c) => ({ id: c.id, name: untrusted(c.name), stage: c.stage, heldUntil: iso(c.claimExpiresAt), ...followUpFields(c.nextFollowUpAt, dates) })),
     ...moreFields(rows.length > MCP_LIST_LIMIT, offset, MCP_LIST_LIMIT, "Claims are listed by company name."),
   });
 }
@@ -332,7 +332,7 @@ export async function claimCompanyTool(principal: McpPrincipal, args: z.infer<ty
 export async function logOutreachTool(principal: McpPrincipal, args: z.infer<typeof mcpLogOutreachSchema>): Promise<ToolResult> {
   const gate = await openWorkspace(principal, args.workspaceId, "action");
   if (gate.refused) return gate.refused;
-  const { member } = gate;
+  const { member, dates } = gate;
   // A retry with the same clientKey is answered with the entry already logged and writes nothing,
   // so it leaves no second activity row either. Looked up before the call to tell the two apart.
   const replay = args.clientKey
@@ -366,7 +366,7 @@ export async function logOutreachTool(principal: McpPrincipal, args: z.infer<typ
       note: "This clientKey was already logged, so nothing new was saved. These are the saved values.",
       channel: replay.channel,
       sentAt: iso(replay.sentAt),
-      ...followUpFields(replay.company.nextFollowUpAt),
+      ...followUpFields(replay.company.nextFollowUpAt, dates),
     });
   }
   return ok({ logged: true, outreachId: result.data.outreachId, followUpOn: args.followUpOn });
@@ -617,12 +617,12 @@ export async function unmarkReplyTool(principal: McpPrincipal, args: z.infer<typ
 export async function setFollowUpTool(principal: McpPrincipal, args: z.infer<typeof mcpSetFollowUpSchema>): Promise<ToolResult> {
   const gate = await openWorkspace(principal, args.workspaceId, "action");
   if (gate.refused) return gate.refused;
-  const { member } = gate;
+  const { member, dates } = gate;
   // setFollowUp records the move as via ASSISTANT in the company's follow-up history; the activity
   // row lists it in Settings with the assistant's name.
   const result = await setFollowUp(member, args.companyId, args.followUpOn, "ASSISTANT");
   return fromResult(result, async (data) => {
     await recordActivity(principal, member, { tool: "set_follow_up", action: "follow_up_set", companyId: args.companyId });
-    return ok({ followUpOn: args.followUpOn, ...followUpFields(data.nextFollowUpAt) });
+    return ok({ followUpOn: args.followUpOn, ...followUpFields(data.nextFollowUpAt, dates) });
   });
 }

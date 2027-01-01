@@ -1,4 +1,4 @@
-import { dayString } from "@/lib/dates";
+import { datesIn } from "@/lib/dates";
 import { maskPhones } from "@/lib/ai/phones";
 import { promptSafe } from "@/lib/ai/text";
 import { plantedInstruction } from "@/lib/smart-import/check";
@@ -83,7 +83,8 @@ const attr = (text: string) => maskedNote(text).replace(/"/g, "'").slice(0, 120)
 export const promptName = (name: string) => (plantedInstruction(name) ? "Company" : attr(name));
 
 // The notes as the prompt shows them.
-export function companiesXml(companies: readonly PromptCompany[]): string {
+export function companiesXml(companies: readonly PromptCompany[], timeZone: string): string {
+  const { dayString } = datesIn(timeZone);
   return companies
     .map((c) => {
       const notes = c.notes

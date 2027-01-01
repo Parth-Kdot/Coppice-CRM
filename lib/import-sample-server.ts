@@ -3,9 +3,10 @@ import { claimCompany, dbToday } from "@/lib/claims";
 import { archiveCompany } from "@/lib/companies";
 import { withTenant, type Tenant } from "@/lib/db";
 import { runImport, type ImportResult, type RowExtras } from "@/lib/csv";
-import { addDays, localMidnight } from "@/lib/dates";
+import { addDays } from "@/lib/dates";
 import { LEGACY_SAMPLE_NOTE, SAMPLE_CSV, SAMPLE_NAMES, SAMPLE_NOTE, SAMPLE_UNDER_WAY } from "@/lib/import-sample";
 import type { ActionResult, ImportMapping } from "@/lib/validation";
+import { datesOf } from "@/lib/workspace-row";
 
 // The sample sheet's companies still on the board (lib/import-sample.ts): a name from the sheet
 // and notes that still end with its sample marker (or, imported before that, start with the old
@@ -32,7 +33,8 @@ export async function onlySamples(tenant: Tenant): Promise<boolean> {
 // (SAMPLE_UNDER_WAY): their stage and dates go in with the import, and each is then claimed for the
 // importer the same way the Claim button does it.
 export async function importSamples(tenant: Tenant, mapping: ImportMapping, skip: number[], seen: string[]): Promise<ActionResult<ImportResult>> {
-  const today = await dbToday();
+  const today = await dbToday(tenant.workspaceId);
+  const { localMidnight } = await datesOf(tenant.workspaceId);
   const underWay = new Map(SAMPLE_UNDER_WAY.map((s) => [s.name, s]));
   const names: string[] = [];
   const result = await runImport(tenant, SAMPLE_CSV, mapping, skip, seen, async (_tx, rows) => {

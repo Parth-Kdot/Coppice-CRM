@@ -5,6 +5,7 @@ import { ActionForm } from "@/components/action-form";
 import { SignOutButton } from "@/components/auth-buttons";
 import { DeleteAccountForm } from "@/components/ledger/delete-account";
 import { Disclosure } from "@/components/ledger/disclosure";
+import { BrowserZoneField } from "@/components/ledger/time-zone-field";
 import { LogoMark } from "@/components/brand/logo";
 import { soleOwnerMessage, soleOwnerOf } from "@/lib/account";
 import { requireUser, roleLabel, type Role } from "@/lib/authz";
@@ -13,8 +14,8 @@ import { prisma } from "@/lib/db";
 import { WORKSPACE_NAME_MAX, WORKSPACES_SHOWN } from "@/lib/limits";
 import { toRole } from "@/lib/roles";
 import { createRefusal } from "@/lib/workspace-rules";
-import { listMyWorkspaces } from "@/lib/workspaces";
-import { acceptInvitation, createWorkspace } from "./actions";
+import { listMyWorkspaces, listRestorable } from "@/lib/workspaces";
+import { acceptInvitation, createWorkspace, restoreWorkspace } from "./actions";
 import "@/components/ledger/ledger.css";
 import "@/components/ledger/auth.css";
 import "./welcome.css";
@@ -48,7 +49,7 @@ export default async function WorkspacesPage({ searchParams }: { searchParams: P
   // listed or searchable, and there is no form to look up other emails.
   const invitations = user.emailVerified
     ? await prisma.invitation.findMany({
-        where: { email: user.email.toLowerCase(), status: "pending", expiresAt: { gt: new Date() } },
+        where: { email: user.email.toLowerCase(), status: "pending", expiresAt: { gt: new Date() }, workspace: { deletedAt: null } },
         select: { id: true, role: true, workspace: { select: { name: true } }, user: { select: { name: true } } },
         orderBy: { createdAt: "desc" },
       })
@@ -60,7 +61,8 @@ export default async function WorkspacesPage({ searchParams }: { searchParams: P
   const createBlocked = await createRefusal(user);
   const canCreate = createBlocked === null;
   const soleOwned = await soleOwnerOf(user.id);
-  const nothingHere = memberships.length === 0 && invitations.length === 0;
+  const restorable = await listRestorable(user.id);
+  const nothingHere = memberships.length === 0 && invitations.length === 0 && restorable.length === 0;
 
   const createForm = (
     <div className="lg-createform">
@@ -69,6 +71,7 @@ export default async function WorkspacesPage({ searchParams }: { searchParams: P
           <span className="lg-label">Club or team name</span>
           <input name="name" required minLength={2} maxLength={WORKSPACE_NAME_MAX} placeholder="e.g. Riverbend Robotics Club" className="lg-input" autoComplete="off" />
         </label>
+        <BrowserZoneField />
       </ActionForm>
     </div>
   );
@@ -120,6 +123,31 @@ export default async function WorkspacesPage({ searchParams }: { searchParams: P
           </>
         )}
 
+        {restorable.length > 0 && (
+          <section className="lg-wssect" data-part="deleted" aria-labelledby="ws-deleted">
+            <h2 id="ws-deleted" className="lg-h2">
+              Deleted workspaces
+            </h2>
+            <ul className="lg-invites">
+              {restorable.map((w) => (
+                <li key={w.id}>
+                  <div className="lg-invites-text">
+                    <p className="lg-wrap-any">
+                      <strong>{w.name}</strong>
+                    </p>
+                    <p className="lg-hint">
+                      Deleted {w.deletedOn}. After {w.until} it is gone for good, with everything in it.
+                    </p>
+                  </div>
+                  <ActionForm action={restoreWorkspace} submitLabel="Restore" submitAriaLabel={`Restore ${w.name}`}>
+                    <input type="hidden" name="workspaceId" value={w.id} />
+                  </ActionForm>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
         {invitations.length > 0 && (
           <section className="lg-wssect" aria-labelledby="ws-invites">
             <h2 id="ws-invites" className="lg-h2">
@@ -162,6 +190,7 @@ export default async function WorkspacesPage({ searchParams }: { searchParams: P
                       <span className="lg-label">Club or team name</span>
                       <input name="name" autoFocus required minLength={2} maxLength={WORKSPACE_NAME_MAX} placeholder="e.g. Riverbend Robotics Club" className="lg-input" autoComplete="off" />
                     </label>
+                    <BrowserZoneField />
                   </ActionForm>
                   <p className="lg-hint lg-welcome-after">
                     You&apos;ll be its Owner. Next you bring in your sponsor list (or try it with sample companies) and invite your officers.
@@ -216,7 +245,7 @@ export default async function WorkspacesPage({ searchParams }: { searchParams: P
         {!isDemoEmail(user.email) && (
           <div className="lg-wssect" data-part="account">
             <Disclosure variant="inline" summary="Delete my account">
-              <DeleteAccountForm blocked={soleOwned.length > 0 ? soleOwnerMessage(soleOwned) : null} />
+              <DeleteAccountForm waiting={restorable.length > 0} blocked={soleOwned.length > 0 ? soleOwnerMessage(soleOwned) : null} />
             </Disclosure>
           </div>
         )}
