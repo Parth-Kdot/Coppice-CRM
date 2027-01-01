@@ -980,40 +980,24 @@ html.lenis body {
   margin-top: clamp(40px, 5vw, 64px);
   padding-top: clamp(28px, 3vw, 40px);
   border-top: 1.5px dotted var(--moss-2);
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  column-gap: 24px;
+}
+.ld-philo > .ld-eyebrow {
+  grid-column: 1 / -1;
+  margin-bottom: 10px;
 }
 .ld-philo-title {
-  margin-top: 10px;
-  max-width: 18em;
+  grid-column: 1 / span 6;
 }
-.ld-philo-tenets {
-  list-style: none;
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 40px;
-  margin-top: clamp(24px, 3vw, 36px);
-}
-.ld-philo-num {
+.ld-philo-title span {
   display: block;
-  margin-bottom: 14px;
-  color: var(--moss);
-  font-size: var(--fs-2);
-  font-weight: 600;
-  letter-spacing: 0.12em;
 }
-.ld-philo-tenets .ld-h3 {
-  text-wrap: pretty;
-}
-.ld-philo-tenets p {
-  margin-top: 12px;
+.ld-philo-body {
+  grid-column: 8 / -1;
   color: var(--ink-2);
-  font-size: var(--fs-2);
   text-wrap: pretty;
-}
-.ld-philo-tenets li.is-in:nth-child(2) {
-  transition-delay: 140ms;
-}
-.ld-philo-tenets li.is-in:nth-child(3) {
-  transition-delay: 280ms;
 }
 @media (max-width: 960px) {
   .ld-agents-copy,
@@ -1027,9 +1011,12 @@ html.lenis body {
   .ld-philo {
     margin-top: 40px;
   }
-  .ld-philo-tenets {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 28px;
+  .ld-philo-title,
+  .ld-philo-body {
+    grid-column: 1 / -1;
+  }
+  .ld-philo-body {
+    margin-top: 12px;
   }
 }
 @media (max-width: 520px) {
@@ -1217,6 +1204,13 @@ html.lenis body {
   }
 }
 @media (max-width: 600px) {
+  /* One column: the paragraph sits right under its own card. */
+  .ld-entry-long b {
+    display: none;
+  }
+  .ld-entry-long {
+    padding-inline: 14px;
+  }
   .ld-index {
     grid-template-columns: minmax(0, 1fr);
   }

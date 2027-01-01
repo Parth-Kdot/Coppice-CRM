@@ -183,7 +183,7 @@ export const SEASONS = {
 export const SCREENS = {
   eyebrow: "The app",
   headline: "What your officers open",
-  sub: "Screenshots from the demo workspace of Northfield Motorsport, a made-up club that builds an electric race car. Open your own copy, no sign-up.",
+  sub: "Screenshots from the demo workspace of a made-up race car club. Open your own copy, no sign-up.",
   board: {
     title: "The board",
     body: "Every company in six stages, with who holds it and when it is due on the card.",
@@ -255,21 +255,8 @@ export const AGENTS = {
 
 export const PHILOSOPHY = {
   eyebrow: "Our design philosophy",
-  headline: "Agents can help. People stay in charge.",
-  tenets: [
-    {
-      line: "Agent work is marked",
-      body: "Claims, outreach and stage moves an agent makes are stamped via agent, and every change is listed in Settings. Members, roles and the AI budget stay with people.",
-    },
-    {
-      line: "Numbers come from your workspace",
-      body: "In Ask Coppice, the Monday brief and the stats explainer, every count, date and company is read from your own records. The AI only writes the sentence around them.",
-    },
-    {
-      line: "AI proposes. A person commits.",
-      body: "Drafts and suggestions wait for your yes. AI features stay off until an owner switches them on, and each member picks read only or read and change for their agent.",
-    },
-  ],
+  headline: ["AI proposes.", "A person commits."],
+  body: "Drafts and suggestions wait for your yes. What an agent changes is stamped via agent and listed in Settings, and each member picks read only or read and change for their agent. Members, roles and the AI budget stay with people.",
 };
 
 export const FEATURES = {
@@ -398,7 +385,7 @@ export const TRUST = {
   items: [
     { title: "We left out the send button on purpose.", body: "A draft opens in your own Gmail or Outlook compose window, and you press Send from your own address. Coppice never connects to your inbox." },
     { title: "Nothing is merged for you.", body: "Look-alike companies are flagged and shown together. Nothing is merged, blocked or deleted until a person decides what to do with the group." },
-    { title: "Coppice's AI never edits your data.", body: "Coppice's own AI drafts text and lists facts from a packet, and a fact reaches a draft only after an owner verifies it. A stage, a claim, a follow-up date or a log entry changes only when a member does it, in the app or through an agent they connected and allowed to make changes." },
+    { title: "Coppice's AI never edits your data.", body: "Coppice's own AI drafts text and lists facts from a packet. A stage, a claim, a follow-up date or a log entry changes only when a member does it, in the app or through an agent they allowed to make changes." },
     { title: "One team cannot see another.", body: "Every workspace is separated inside the database, using row-level security in Postgres, so one team's companies, notes and members are not visible to another team's accounts." },
   ],
   comingTitle: "Coming next",

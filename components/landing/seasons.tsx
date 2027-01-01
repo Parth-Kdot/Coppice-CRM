@@ -9,7 +9,7 @@ import { SEASON_PROGRESS, buildSeasonsTimeline, seasonAt } from "./seasons-timel
 import "./seasons.css";
 
 // How it works, as one scene that stays put while the page scrolls past it (wide screens only; a phone
-// or a tablet gets the static page), scrubbed by the scroll position. The section is four fifths of a
+// or a tablet gets the static page), scrubbed by the scroll position. The section is seven tenths of a
 // screen taller per season than the scene, and the scene is position: sticky inside it (seasons.css),
 // so holding it still never shifts the layout.
 // Four seasons of a board, told with the demo club's companies and officers (Northfield Motorsport),

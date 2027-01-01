@@ -581,6 +581,10 @@
   }
 }
 @media (max-width: 560px) {
+  /* A phone has the same stump at the top and the bottom of the page, so the steps go without it. */
+  .ld-seasons:not([data-motion="on"]) .ld-scene-wrap {
+    display: none;
+  }
   .ld-seasons:not([data-motion="on"]) .ld-captions {
     grid-template-columns: minmax(0, 1fr);
     gap: 0;
@@ -604,10 +608,10 @@
   opacity: 0;
 }
 
-/* With motion: one screen that stays put while the section scrolls past it, four fifths of a screen
+/* With motion: one screen that stays put while the section scrolls past it, seven tenths of a screen
    for each of the four seasons (seasons-timeline.ts). The captions cross-fade in place. */
 .ld-seasons[data-motion="on"] {
-  height: 420svh;
+  height: 380svh;
 }
 .ld-seasons[data-motion="on"] .ld-seasons-hold {
   position: sticky;

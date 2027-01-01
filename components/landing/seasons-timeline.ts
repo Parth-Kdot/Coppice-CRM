@@ -2,7 +2,7 @@ import type { gsap } from "gsap";
 import { CUT_Y } from "./seasons-scene";
 
 // The timeline of the pinned How it works scene, in units. Each of the four seasons gets SEASON
-// units and the same share of the scroll, four fifths of a screen (seasons.css sets the distance):
+// units and the same share of the scroll, seven tenths of a screen (seasons.css sets the distance):
 // long enough to read its caption while its three beats play, and a flick of the wheel never skips one.
 export const SEASON = 1.6;
 export const TOTAL = 4 * SEASON;
@@ -80,8 +80,8 @@ export function buildSeasonsTimeline(el: HTMLElement, g: Gsap) {
   pick(looks[1]?.querySelector(".ld-pick[data-on='true']"), at(A, 1.26));
   tl.fromTo(q(".ld-look-row .ld-pen"), { scaleX: 0, transformOrigin: "0% 50%" }, { scaleX: 1, duration: 0.08, ease: "power2.out" }, at(A, 1.28));
   beat(A, 2, at(A, 1.34));
-  tl.fromTo(q(".ld-import-card"), { opacity: 0, y: 12 }, { opacity: 1, y: 0, duration: 0.14, ease: "power2.out" }, at(A, 1.36));
-  draw(one(".ld-import-tick path"), at(A, 1.44));
+  tl.fromTo(q(".ld-import-card"), { opacity: 0, y: 12 }, { opacity: 1, y: 0, duration: 0.14, ease: "power2.out" }, at(A, 1.28));
+  draw(one(".ld-import-tick path"), at(A, 1.34));
   tl.to(pane(0), { opacity: 0, duration: 0.1 }, at(A, 1.52));
 
   // ---- Winter, Claim. Names hang from the stems, the ticket's Claim button becomes the solid chip as
