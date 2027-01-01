@@ -195,6 +195,8 @@ type Rows = {
 export function demoRows(workspaceId: string, people: Record<DemoPerson, string>, today: number): Rows {
   // A list day and a time of day, moved.
   const at = (day: string, minutes: number) => new Date(Date.parse(`${day}T00:00:00Z`) - ANCHOR_DAY + today + minutes * 60_000);
+  // A follow-up is due all day, so it is stored as the midnight its day starts at, like everywhere else.
+  const dueOn = (day: string) => datesIn(DEFAULT_TIME_ZONE).localMidnight(at(day, 0).toISOString().slice(0, 10));
   const workspaceCreatedAt = at("2025-08-25", 15 * 60);
 
   const templateIds = {} as Record<DemoTemplateKey, string>;
@@ -293,7 +295,7 @@ export function demoRows(workspaceId: string, people: Record<DemoPerson, string>
       domainKey: domainKey(`https://${sponsor.website}`),
       stage: sponsor.stage,
       lastContactedAt: last,
-      nextFollowUpAt: sponsor.followUp ? at(sponsor.followUp, 15 * 60) : null,
+      nextFollowUpAt: sponsor.followUp ? dueOn(sponsor.followUp) : null,
       createdAt,
     });
     for (const contact of sponsor.contacts) contacts.push({ workspaceId, companyId, name: contact.name, title: contact.title, email: contact.email, createdAt });
