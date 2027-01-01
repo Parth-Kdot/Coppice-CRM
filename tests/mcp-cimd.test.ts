@@ -1782,7 +1782,7 @@ describe("the fetch budgets, as counters", () => {
     for (let i = 0; i < NEW_CLIENT_FETCHES_PER_MINUTE; i++) expect(await take(doc(i))).toBe(true);
     const error = await refusal(doc(99));
     expect(error.statusCode).toBe(429);
-    expect(error.body).toEqual({ error: "temporarily_unavailable", error_description: "too many new assistants are connecting, try again in a minute" });
+    expect(error.body).toEqual({ error: "temporarily_unavailable", error_description: "too many new agents are connecting, try again in a minute" });
     expect(error.headers).toEqual({ "Retry-After": "60" });
     await refusal(doc(98));
     expect(cimdBudgetSnapshot(now())).toEqual({ newClients: 30, connected: 0, failingConnected: 0, marked: 0 });
@@ -1791,7 +1791,7 @@ describe("the fetch budgets, as counters", () => {
   it("allows 5 a minute for one site inside those 30, and another site is not held back", async () => {
     for (let i = 0; i < NEW_CLIENT_FETCHES_PER_SITE_PER_MINUTE; i++) expect(await take(doc(1, i))).toBe(true);
     const error = await refusal(doc(1, 5));
-    expect(error.body.error_description).toBe("too many new assistants are connecting, try again in a minute");
+    expect(error.body.error_description).toBe("too many new agents are connecting, try again in a minute");
     expect(await take(doc(2))).toBe(true);
     // The refusal took no slot: the 30 still hold 24 more for other sites.
     expect(cimdBudgetSnapshot(now()).newClients).toBe(6);
@@ -1821,7 +1821,7 @@ describe("the fetch budgets, as counters", () => {
     allowed.add(doc(500));
     const error = await refusal(doc(500));
     expect(error.statusCode).toBe(429);
-    expect(error.body.error_description).toBe("too many assistants are refreshing, try again in a minute");
+    expect(error.body.error_description).toBe("too many agents are refreshing, try again in a minute");
     expect(error.headers).toEqual({ "Retry-After": "60" });
   });
 
@@ -2661,7 +2661,7 @@ const tokenRequest = (clientId: string, refreshToken: string) =>
   });
 
 describe("at most 10 assistants that came from a metadata document, for one account", () => {
-  const SENTENCE = "You have connected 10 assistants this way. Disconnect one in Settings first.";
+  const SENTENCE = "You have connected 10 agents this way. Disconnect one in Settings first.";
   // The consent step as a browser sends it, with the status and body kept.
   const consentResponse = (location: URL, headers: Headers, accept = true) =>
     auth.handler(
@@ -3013,11 +3013,11 @@ describe("at most 10 assistants that came from a metadata document, for one acco
   });
 
   it("shows the busy text for a 429, the sentence for the cap, and the expired text for anything else", () => {
-    expect(consentRefusalText({ status: 429, error: "temporarily_unavailable" })).toBe("Coppice is busy connecting assistants right now. Wait a minute, then try again.");
+    expect(consentRefusalText({ status: 429, error: "temporarily_unavailable" })).toBe("Coppice is busy connecting agents right now. Wait a minute, then try again.");
     expect(consentRefusalText({ status: 400, error: "invalid_request", error_description: SENTENCE })).toBe(SENTENCE);
-    expect(consentRefusalText({ status: 400, error: "invalid_request", error_description: "Scope not originally requested" })).toBe("This request has expired. Go back to your assistant and connect again.");
-    expect(consentRefusalText({ status: 400, error: "invalid_signature" })).toBe("This request has expired. Go back to your assistant and connect again.");
-    expect(consentRefusalText(null)).toBe("This request has expired. Go back to your assistant and connect again.");
+    expect(consentRefusalText({ status: 400, error: "invalid_request", error_description: "Scope not originally requested" })).toBe("This request has expired. Go back to your agent and connect again.");
+    expect(consentRefusalText({ status: 400, error: "invalid_signature" })).toBe("This request has expired. Go back to your agent and connect again.");
+    expect(consentRefusalText(null)).toBe("This request has expired. Go back to your agent and connect again.");
   });
 });
 
@@ -3041,7 +3041,7 @@ describe("the wait after a refused or failed fetch", () => {
     const refused = await POST(tokenRequest(good, connected.refreshToken));
     expect(refused.status).toBe(429);
     expect(refused.headers.get("retry-after")).toBe("60");
-    expect((await refused.json()).error_description).toBe("too many assistants are refreshing, try again in a minute");
+    expect((await refused.json()).error_description).toBe("too many agents are refreshing, try again in a minute");
 
     // The budget empties at once. The plugin still keeps the id out for a minute.
     resetCimdBudgets();
@@ -3117,7 +3117,7 @@ describe("the wait after a refused or failed fetch", () => {
     vi.setSystemTime(Date.now() + (CACHE_FLOOR_SECONDS + 1) * 1000);
     await fill(false, NEW_CLIENT_FETCHES_PER_MINUTE);
     const busy = await page();
-    expect(busy).toContain("Coppice is busy connecting assistants right now. Wait a minute, then reload this page.");
+    expect(busy).toContain("Coppice is busy connecting agents right now. Wait a minute, then reload this page.");
     expect(busy).not.toContain("This link has expired");
     expect(busy).not.toContain("Allow");
   });

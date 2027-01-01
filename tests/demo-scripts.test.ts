@@ -285,7 +285,7 @@ describe("scripted AI in the demo workspace", () => {
   it("shortens a note that lists what a company gave, and keeps the note as the quote", () => {
     const note = { id: "n1", kind: "company", companyId: "c", companyName: "Tessellate Data", text: "Committed $2,000 in cloud credits for the telemetry dashboards. Answers fastest on LinkedIn." } as SentNote;
     const read = scriptedCards([{ key: "c1", companyId: "c", name: "Tessellate Data", notes: [note] }], new Map([[note.id, note]]));
-    expect(read.companies[0].bullets!.map((b) => [b?.text, b?.quote])).toEqual([
+    expect(read.companies[0]!.bullets!.map((b) => [b?.text, b?.quote])).toEqual([
       ["They committed $2,000 in cloud credits.", "Committed $2,000 in cloud credits for the telemetry dashboards."],
       ["Answers fastest on LinkedIn.", "Answers fastest on LinkedIn."],
     ]);

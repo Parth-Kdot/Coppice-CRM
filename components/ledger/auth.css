@@ -431,7 +431,7 @@
   }
 }
 
-/* ---------- Connecting an AI assistant (app/(auth)/oauth): sign-in and consent ---------- */
+/* ---------- Connecting an agent (app/(auth)/oauth): sign-in and consent ---------- */
 @layer components {
   .lg-consent-title {
     max-width: 20ch;
@@ -484,7 +484,7 @@
     margin-bottom: 10px;
   }
   .lg-consent-list dt {
-    font-family: var(--font-mono), monospace;
+    font-family: var(--font-mono, monospace);
     color: var(--ink-2);
   }
   .lg-consent-acts {

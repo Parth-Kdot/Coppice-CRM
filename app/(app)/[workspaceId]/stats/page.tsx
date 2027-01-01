@@ -11,6 +11,7 @@ import { TemplateLab } from "@/components/ledger/lab/lab-section";
 import { TryVariantMenu } from "@/components/ledger/lab/variant-menu";
 import { CompareTable, RULES_NOTE, TemplatesTable } from "@/components/ledger/stats-blocks";
 import { isConfigured } from "@/lib/ai/client";
+import { isDemoWorkspace } from "@/lib/demo/create";
 import { creditsUsedUp } from "@/lib/ai/messages";
 import { aiUsage } from "@/lib/ai/run";
 import { requireMembershipOr404 } from "@/lib/authz";
@@ -232,7 +233,7 @@ export default async function StatsPage({ params, searchParams }: PageProps<"/[w
         <ExplainPanel
           workspaceId={workspaceId}
           paragraphs={explained.narrative?.paragraphs ?? null}
-          written={explained.narrative ? `Written by AI on ${day(explained.narrative.createdAt)}, asked for by ${explained.narrative.createdByName}` : null}
+          written={explained.narrative ? `${(await isDemoWorkspace(workspaceId)) ? "Sample text from" : "Written by AI on"} ${day(explained.narrative.createdAt)}, asked for by ${explained.narrative.createdByName}` : null}
           changed={explained.changed}
           dropped={explained.narrative?.dropped ?? 0}
           canAsk={aiOn}
