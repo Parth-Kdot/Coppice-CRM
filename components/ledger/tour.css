@@ -116,14 +116,14 @@
   .lg-tour-welcome::backdrop {
     background: rgb(31 27 20 / 0.35);
   }
-  /* A long club name takes two lines at most. */
+  /* A long club name is never cut: this is the one place the product greets people by it. */
   .lg-tour-welcome .lg-tour-title {
     display: -webkit-box;
     overflow: hidden;
     -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-    line-clamp: 2;
-    overflow-wrap: anywhere;
+    -webkit-line-clamp: 5;
+    line-clamp: 5;
+    overflow-wrap: break-word;
     font-size: var(--fs-5);
   }
 

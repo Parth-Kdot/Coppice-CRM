@@ -99,7 +99,10 @@ export const Slip = memo(function Slip({ workspaceId, card, flashing, menuOpen, 
       onDragStart={(event) => event.preventDefault()}
     >
       <HoverLink href={`/${workspaceId}/companies/${card.id}`} draggable={false} className="lg-slip-link" data-slip-link title={card.name}>
-        <span className="lg-slip-name">{card.name}</span>
+        <span className="lg-slip-top">
+          {card.sample && <SampleTag />}
+          <span className="lg-slip-name">{card.name}</span>
+        </span>
         <span className="lg-slip-due">
           {due && (
             <span className="lg-od" data-level={due.level} title={due.full}>
@@ -116,7 +119,6 @@ export const Slip = memo(function Slip({ workspaceId, card, flashing, menuOpen, 
               {card.industry}
             </span>
           )}
-          {card.sample && <SampleTag />}
           {card.duplicate && <DuplicateTag workspaceId={workspaceId} plain />}
           {card.justMoved && (
             <span className="lg-slip-moved" title="Just moved here. It shows at the top until the board reloads.">

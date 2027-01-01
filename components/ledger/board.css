@@ -557,6 +557,13 @@
     font-size: var(--fs-3);
     line-height: 1.2;
   }
+  /* A made-up company says so above its name, where nothing on the slip covers it. */
+  .lg-slip-top {
+    min-width: 0;
+  }
+  .lg-slip-top > .lg-sampletag-co {
+    margin: 0 0 3px;
+  }
   /* No second line (no follow-up, no industry, nobody holding it): the name may use three. */
   .lg-slipcard:not(:has(.lg-claimchip:not([data-kind="free"]))) .lg-slip-link:has(> .lg-slip-due:empty) .lg-slip-name {
     -webkit-line-clamp: 3;

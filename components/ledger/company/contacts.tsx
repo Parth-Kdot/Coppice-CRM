@@ -75,12 +75,12 @@ function ContactRow({
           {isEmailName(contact) ? (
             <span className="lg-muted">No name yet</span>
           ) : (
-            <strong className="lg-trunc" title={contact.name}>
+            <strong className="lg-wrap-any">
               {contact.name}
             </strong>
           )}
           {contact.title && (
-            <span className="lg-trunc lg-muted" title={contact.title}>
+            <span className="lg-wrap-any lg-muted">
               {contact.title}
             </span>
           )}
