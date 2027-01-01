@@ -55,7 +55,7 @@ export function ImportSummary({
     const el = bar.current;
     const host = el?.closest<HTMLElement>(".lg-importer");
     if (!el || !host) return;
-    const measure = () => host.style.setProperty("--importbar-room", `${Math.ceil(el.getBoundingClientRect().height) + 12}px`);
+    const measure = () => host.style.setProperty("--importbar-room", getComputedStyle(el).position === "sticky" ? `${Math.ceil(el.getBoundingClientRect().height) + 12}px` : "12px");
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(el);

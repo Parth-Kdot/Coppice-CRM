@@ -327,6 +327,19 @@
     background: var(--sheet);
     font-size: var(--fs-2);
   }
+  .lg-setup-done {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px 16px;
+  }
+  .lg-setup-done svg {
+    display: inline-block;
+    margin-right: 4px;
+    color: var(--moss);
+    vertical-align: -3px;
+  }
   .lg-setup-head {
     display: flex;
     align-items: center;

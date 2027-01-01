@@ -107,7 +107,7 @@ export function FirstRun({ workspaceId, owner, invited, toured = false, ai }: { 
     {
       n: 1,
       title: "Add your companies",
-      body: "Import the sponsor list you already keep, as a .csv from Sheets or Excel, or start with one. Possible duplicates wait for you to decide.",
+      body: "Import the sponsor list you already keep: upload a .csv, or paste the cells from Sheets or Excel. Or start with one company. Possible duplicates wait for you to decide.",
       actions: [
         { href: `${base}/import`, label: "Import your sheet", tour: "firstrun-import", primary: true },
         { href: `${base}/companies/new`, label: "Add one by hand", tour: "firstrun-add" },

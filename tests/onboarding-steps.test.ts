@@ -236,7 +236,7 @@ describe("aiSteps", () => {
   });
 });
 
-describe("connect your agents and the principles", () => {
+describe("connect your agents and the done card", () => {
   it("every member, officer or owner, gets the Connect your agents card last, in Settings, about what an agent does", () => {
     for (const role of ["member", "owner"] as const) {
       const steps = basicsSteps({ role, empty: false, basicsRole: null });
@@ -248,12 +248,10 @@ describe("connect your agents and the principles", () => {
     }
   });
 
-  it("the basics' done card closes on the three principles, word for word", () => {
+  it("no card is a slogan: the basics' done card goes straight to what to do next", () => {
     const done = basicsSteps({ role: "member", empty: false, basicsRole: null }).at(-1)!;
-    expect(done.principles).toEqual({
-      title: "Built for agents. Answerable to people.",
-      lines: ["Every door a person has, an agent has too.", "The model writes the words. Code writes the facts.", "AI proposes. A person commits."],
-    });
+    expect(done.tryNext?.length).toBeGreaterThan(0);
+    expect(JSON.stringify(done)).not.toMatch(/Built for agents|Answerable to people|AI proposes/);
   });
 
   it("the tips match the workspace: demo connecting is off, and search only points at Ask Coppice when AI works", () => {
@@ -472,9 +470,8 @@ describe("Show me", () => {
     expect(by(ai, "mcp").body).not.toMatch(/demo/);
   });
 
-  it("the basics end on \"You're ready.\" back on the queue, with the principles and real things to try next", () => {
+  it("the basics end on \"You're ready.\" back on the queue, with real things to try next", () => {
     expect(basics.at(-1)).toMatchObject({ kind: "done", title: "You're ready.", route: "queue" });
-    expect(basics.at(-1)?.principles?.lines).toHaveLength(3);
     expect(basics.at(-1)?.tryNext?.map((t) => t.to)).toEqual(["fresh", "draft", "ask"]);
     // A demo copy also offers a workspace of your own; with AI off, nothing AI is offered.
     expect(basicsSteps({ role: "member", empty: false, basicsRole: null, demo: true }).at(-1)?.tryNext?.at(-1)).toEqual({ label: "Make your own workspace", to: "signin" });

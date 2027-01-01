@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
+import { useConfirm } from "@/components/ledger/providers";
 import { ErrorLine } from "@/components/ledger/shared";
 import { plural } from "@/lib/format";
 import type { ActionResult } from "@/lib/validation";
@@ -12,10 +13,16 @@ import type { ActionResult } from "@/lib/validation";
 export function RemoveSamples({
   workspaceId,
   remove,
+  count,
+  label,
   className = "lg-btn lg-btn-sm",
 }: {
   workspaceId: string;
   remove: (workspaceId: string) => Promise<ActionResult<{ archived: number; kept: number }>>;
+  // How many are left, for the question asked first.
+  count: number;
+  // The button's words, when the line beside it already says what goes.
+  label?: string;
   className?: string;
 }) {
   const router = useRouter();
@@ -23,6 +30,11 @@ export function RemoveSamples({
   const [said, setSaid] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  const confirm = useConfirm();
+  const ask = async () => {
+    const what = plural(count, "sample company", "sample companies");
+    if (await confirm({ message: `Archive ${what}? ${count === 1 ? "It leaves" : "They leave"} the board and queue for everyone. Your own companies stay.`, confirmLabel: "Archive", danger: true })) run();
+  };
   const run = () =>
     start(async () => {
       setError(null);
@@ -55,8 +67,8 @@ export function RemoveSamples({
   }
   return (
     <div className="lg-removesamples">
-      <button type="button" className={className} disabled={pending} onClick={run}>
-        {pending ? "Removing..." : "Remove the sample companies"}
+      <button type="button" className={className} disabled={pending} onClick={ask}>
+        {pending ? "Removing..." : label ? label : count === 1 ? "Remove the sample company" : `Remove the ${count} sample companies`}
       </button>
       <ErrorLine>{error}</ErrorLine>
     </div>

@@ -1307,28 +1307,10 @@ export function Tour(props: TourProps) {
           {step.title}
         </h2>
       )}
-      {!(step.kind === "done" && step.principles) && (
-        <p id={bodyId} className="lg-tour-body" data-claimed={justClaimed ? "" : undefined}>
-          {justClaimed && <Tick size={14} className="lg-tour-claimed-tick" />}
-          {body}
-        </p>
-      )}
-      {step.kind === "done" && step.principles && (
-        // The basics end on the idea the features come from, as three numbered lines at reading
-        // size: the content of the card. What to do next follows in a smaller line.
-        <div className="lg-tour-principles" id={bodyId}>
-          <p className="lg-tour-principles-title">{step.principles.title}</p>
-          <ol>
-            {step.principles.lines.map((line, i) => (
-              <li key={line}>
-                <span aria-hidden="true">{String(i + 1).padStart(2, "0")}</span>
-                {line}
-              </li>
-            ))}
-          </ol>
-          <p className="lg-tour-next">{body}</p>
-        </div>
-      )}
+      <p id={bodyId} className="lg-tour-body" data-claimed={justClaimed ? "" : undefined}>
+        {justClaimed && <Tick size={14} className="lg-tour-claimed-tick" />}
+        {body}
+      </p>
       {step.kind === "done" && step.tryNext && step.tryNext.length > 0 && (
         // Concrete things to try next, each one click from here.
         <div className="lg-tour-try">

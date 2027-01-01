@@ -1,7 +1,7 @@
 import { Fragment } from "react";
 import { ImportChoice } from "@/components/importer/choice";
 import { ExternalIcon, WarningIcon } from "@/components/ledger/icons";
-import type { ExistingMatch } from "@/lib/csv";
+import type { ExistingMatch, RowDetail } from "@/lib/csv";
 import { nameIn, type ReviewGroup } from "@/lib/import-review";
 import type { Quote } from "@/lib/smart-import";
 
@@ -51,12 +51,29 @@ function DoNotContactLine({ quote }: { quote: Quote }) {
   );
 }
 
+// The rest of what the row says, so two look-alikes can be told apart: its status, contact and notes.
+function Says({ detail }: { detail: RowDetail }) {
+  const lines = ([["Status", detail.status], ["Contact", detail.contact], ["Notes", detail.notes]] as const).filter(([, value]) => value);
+  if (lines.length === 0) return null;
+  return (
+    <dl className="lg-dupsays" data-warn={detail.doNotContact || undefined}>
+      {lines.map(([label, value]) => (
+        <div key={label}>
+          <dt>{label}</dt>
+          <dd className="lg-wrap-any">{value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
 export function RowCard({
   group,
   entry,
   skipped,
   choose,
   dnc,
+  detail,
   withSwitch,
 }: {
   group: ReviewGroup;
@@ -64,6 +81,7 @@ export function RowCard({
   skipped: boolean;
   choose: (row: number, skip: boolean) => void;
   dnc: Quote | undefined;
+  detail: RowDetail | undefined;
   withSwitch: boolean;
 }) {
   const { row } = entry;
@@ -84,6 +102,7 @@ export function RowCard({
       <p className="lg-dupsite">
         <Site url={entry.website} />
       </p>
+      {detail && <Says detail={detail} />}
       {dnc && <DoNotContactLine quote={dnc} />}
       {withSwitch && (
         <ImportChoice

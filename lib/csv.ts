@@ -5,6 +5,7 @@ import type { ContactFields, CompanyFields } from "@/lib/companies";
 import { advisoryXactLock, withTenant, type Tenant } from "@/lib/db";
 import { blankRow, findHeaderRow } from "@/lib/csv-header";
 import { findContained, loadSavedNames, type NameLookalike } from "@/lib/csv-contained";
+import { mergeGroups, previewSources } from "@/lib/import-review";
 import { sheetRows } from "@/lib/csv-rows";
 import { findDoNotContact, LOOSE_STATUS_HEADER, STATUS_HEADER, STATUS_VALUES_MAX, statusKey, statusValues, type StatusValue } from "@/lib/import-stage";
 import { COMPANY_LIMITS, type ImportField } from "@/lib/limits";
@@ -734,16 +735,19 @@ function unreadStatuses(rows: CheckedRow[]): string | null {
   return `Choose a stage for every status first. Coppice couldn't read ${shown}${values.length > 5 ? ` and ${values.length - 5} more` : ""}.`;
 }
 
+const reviewSources = (rows: CheckedRow[], groups: DuplicateGroup[], contained: NameLookalike[]) =>
+  previewSources({ groups, contained, labels: rows.map((r) => ({ row: r.row, name: r.company.name, website: r.company.website ?? null })) });
+
 // A do-not-contact row skipped as a duplicate is never lost with it: what it says goes into the notes
 // of the rows kept from its group, and one of those that would still be open to claim is Declined.
-function carryDoNotContact(rows: CheckedRow[], groups: DuplicateGroup[], skipped: ReadonlySet<number>): CheckedRow[] {
+function carryDoNotContact(rows: CheckedRow[], groups: { rows: { row: number }[] }[], skipped: ReadonlySet<number>): CheckedRow[] {
   const byRow = new Map(rows.map((r) => [r.row, r]));
   const carried = new Map<number, { lines: string[]; decline: boolean }>();
   for (const g of groups) {
-    const left = g.rows.flatMap((row) => (skipped.has(row) && byRow.get(row)?.doNotContact ? [byRow.get(row) as CheckedRow] : []));
+    const left = g.rows.flatMap(({ row }) => (skipped.has(row) && byRow.get(row)?.doNotContact ? [byRow.get(row) as CheckedRow] : []));
     if (left.length === 0) continue;
     const lines = left.map((r) => `Row ${r.row} of the sheet, skipped as a duplicate, says: ${r.doNotContact}`);
-    for (const row of g.rows) if (!skipped.has(row)) carried.set(row, { lines, decline: left.some((r) => r.stage === "DECLINED") });
+    for (const { row } of g.rows) if (!skipped.has(row)) carried.set(row, { lines, decline: left.some((r) => r.stage === "DECLINED") });
   }
   return rows.flatMap((r) => {
     if (skipped.has(r.row)) return [];
@@ -808,7 +812,10 @@ export async function runImport(
       return { ok: false, error: "A company that looks like rows in this file was added since your preview. Review the duplicates again." };
     }
 
-    const toImport = carryDoNotContact(valid, groups, skipped);
+    // Grouped the way the review showed them. Every saved name is only loaded when a do-not-contact row is skipped.
+    const warned = valid.some((r) => r.doNotContact && skipped.has(r.row));
+    const reviewed = warned ? mergeGroups(reviewSources(valid, groups, findContained(valid, await loadSavedNames(tx, tenant.workspaceId)))) : [];
+    const toImport = carryDoNotContact(valid, reviewed, skipped);
     const undecided = unreadStatuses(toImport);
     if (undecided) return { ok: false, error: undecided };
     if (closedUnconfirmed(toImport, mapping)) return { ok: false, error: CLOSED_UNCONFIRMED };

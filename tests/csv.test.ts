@@ -411,7 +411,7 @@ describe("import actions", () => {
   test.for([
     [{ file: "not a file" }, "Choose a .csv file."],
     [{ file: file("") }, "Choose a .csv file."],
-    [{ file: file("Name\nAcme", "sponsors.xlsx") }, "Choose a .csv file. In Google Sheets: File, Download, Comma-separated values."],
+    [{ file: file("Name\nAcme", "sponsors.xlsx") }, "Choose a .csv file, or copy the cells in your sheet and paste them here instead. To get a .csv: in Google Sheets, File, Download, Comma-separated values. In Excel, File, Save a Copy, CSV UTF-8."],
     [{ file: file("x".repeat(3 * 1024 * 1024 + 1)) }, "The file is over 3 MB. Split it into smaller files."],
     [{ mapping: "{not json" }, "Choose a column for each field."],
     [{ mapping: JSON.stringify({ ...MAPPING, name: 0, notes: 0 }) }, "Each column can only fill one field."],

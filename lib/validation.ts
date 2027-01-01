@@ -82,7 +82,7 @@ const hasStorableText = (v: string | null) => hasNoNul(v) && (v === null || v.is
 const workspaceName = z
   .string()
   .trim()
-  .min(2, "Name must be at least 2 characters.")
+  .min(2, "Club or team name needs at least 2 characters.")
   .max(WORKSPACE_NAME_MAX, `Keep the name to ${WORKSPACE_NAME_MAX} characters or fewer.`)
   .refine(hasNoNul, NUL_MESSAGE);
 

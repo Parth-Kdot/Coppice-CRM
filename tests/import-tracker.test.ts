@@ -103,6 +103,17 @@ describe("statuses and do-not-contact rows", () => {
     expect(ok(await runImport(OWNER, text, { ...p.mapping, closedConfirmed: true }, [3], p.seen)).stages).toEqual({ DECLINED: 1 });
   });
 
+  it("carries it between names where one is inside the other too", async () => {
+    const text = "Company,Notes\nAvum,nice people\nAvum Space,do not contact\n";
+    const p = ok(await previewImport(OWNER, text, null));
+    expect(p.contained).toHaveLength(1);
+    await runImport(OWNER, text, { ...p.mapping, closedConfirmed: true }, [3], p.seen);
+    expect(await withTenant(OWNER, (tx) => tx.company.findFirst({ where: { workspaceId: "a", name: "Avum" }, select: { stage: true, notes: true } }))).toEqual({
+      stage: "DECLINED",
+      notes: "nice people\nRow 3 of the sheet, skipped as a duplicate, says: Notes: do not contact",
+    });
+  });
+
   test.for([[undefined, "DECLINED"], [true, "NOT_CONTACTED"]] as const)("keepDoNotContact %s imports them as %s", async ([keepDoNotContact, stage]) => {
     const text = "Company,Notes\nTessellate,never call them again\n";
     const p = ok(await previewImport(OWNER, text, null));

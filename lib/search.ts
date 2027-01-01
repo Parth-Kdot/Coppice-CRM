@@ -2,6 +2,7 @@ import type { Stage } from "@/generated/prisma/enums";
 import { literal } from "@/lib/board";
 import { dbNow } from "@/lib/claims";
 import { withTenant, type Tenant } from "@/lib/db";
+import { isSampleCompany } from "@/lib/import-sample";
 import { datesOf } from "@/lib/workspace-row";
 
 // The command palette's company search. A read only: it finds active companies of the workspace
@@ -19,6 +20,8 @@ export type FoundCompany = {
   name: string;
   stage: Stage;
   industry: string | null;
+  // From the sample sheet.
+  sample: boolean;
   // Which field matched, in words: "name", "website", "industry", or "contact" (a contact's name or email).
   matchedOn: "name" | "website" | "industry" | "contact";
   // Whole days the follow-up is overdue (negative when it is still ahead), counted from the
@@ -32,7 +35,7 @@ const LIMIT = 8;
 
 export async function searchCompanies(tenant: Tenant, text: string): Promise<FoundCompany[]> {
   const contains = { contains: literal(text), mode: "insensitive" } as const;
-  const select = { id: true, name: true, stage: true, industry: true, website: true, nextFollowUpAt: true } as const;
+  const select = { id: true, name: true, stage: true, industry: true, website: true, notes: true, nextFollowUpAt: true } as const;
   const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name, "en", { numeric: true, sensitivity: "base" });
   const needle = text.toLowerCase();
   const found: FoundCompany[] = [];
@@ -64,6 +67,7 @@ export async function searchCompanies(tenant: Tenant, text: string): Promise<Fou
           name: row.name,
           stage: row.stage,
           industry: row.industry,
+          sample: isSampleCompany(row),
           matchedOn,
           days: row.nextFollowUpAt ? daysBetween(row.nextFollowUpAt, now) : null,
           dueOn: row.nextFollowUpAt ? dayMaybeYear(row.nextFollowUpAt, now) : null,

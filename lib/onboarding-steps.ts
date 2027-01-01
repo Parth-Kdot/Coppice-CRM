@@ -7,8 +7,7 @@
 //                     welcome, queue, claim, log with a follow-up, board, add or import, search,
 //                     (owners) invite, connect your agents, done. Officers get 9 cards, owners 10; a
 //                     demo copy leaves out the invite card, since invites are off there. The done card
-//                     goes back to the queue and closes on the design philosophy (PRINCIPLES) and a few
-//                     concrete things to try next. An officer who finished them and is now an owner
+//                     goes back to the queue and closes on a few concrete things to try next. An officer who finished them and is now an owner
 //                     gets only the invite card.
 //   aiSteps(ctx)      The optional AI tour, offered after the basics when AI works here (otherwise
 //                     in Settings once an owner switches AI on, and always in the account menu), grouped by page so it moves as
@@ -124,17 +123,9 @@ export type TourStep = {
   open?: string;
   // A link inside the card, for a card that sends you somewhere else (AI off: Settings).
   link?: { route: TourRoute; label: string };
-  // A done card's short closing list: the ideas Coppice is built on (PRINCIPLES).
-  principles?: { title: string; lines: readonly string[] };
   // A done card's concrete next things to try.
   tryNext?: TryNext[];
 };
-
-// The design philosophy, as the basics' done card states it: the one idea the features come from.
-export const PRINCIPLES = {
-  title: "Built for agents. Answerable to people.",
-  lines: ["Every door a person has, an agent has too.", "The model writes the words. Code writes the facts.", "AI proposes. A person commits."],
-} as const;
 
 // Connect your agents: for everyone, the last card before the done card. It shows what an agent
 // does here rather than the connect steps: the ring goes round the example chat ("Then just ask"),
@@ -218,7 +209,7 @@ const inviteStep: TourStep = {
   key: "invite",
   kind: "coach",
   title: "Invite your officers",
-  body: "Invite your officers by their Google email, then send them the copied invite message.",
+  body: "Invite your officers by their Google email, then press Copy invite message and send it to them.",
   route: "settings",
   anchors: ["invite", "settings-members", '[aria-labelledby="set-invites"]', '[aria-labelledby="set-members"]'],
   demo: "invite",
@@ -373,7 +364,6 @@ export function basicsSteps({ role, empty, basicsRole, claimWindowDays = 14, aiC
     // Back on the queue, where the work is, with something concrete to try.
     route: "queue",
     anchors: [],
-    principles: PRINCIPLES,
     tryNext: empty
       ? [{ label: "Add one company by hand", to: "new" as const }, ...(demo ? [{ label: "Make your own workspace", to: "signin" as const }] : [])]
       : [

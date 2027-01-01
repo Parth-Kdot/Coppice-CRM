@@ -226,7 +226,7 @@ export function ImportDone({
           </div>
         ))}
       </dl>
-      {result.sample && added > 0 && removeSamples && <SampleNote workspaceId={workspaceId} remove={removeSamples} />}
+      {result.sample && added > 0 && removeSamples && <SampleNote count={added} workspaceId={workspaceId} remove={removeSamples} />}
       <div className="lg-resultlists">
         <NameList title="Imported" names={result.imported} repeated={repeated} />
         <NameList title="Skipped" names={result.skipped} repeated={repeated} />
@@ -256,13 +256,13 @@ export function ImportDone({
 }
 
 // After the sample sheet: say plainly these are made up, and offer to take them off again.
-function SampleNote({ workspaceId, remove }: { workspaceId: string; remove: (workspaceId: string) => Promise<ActionResult<{ archived: number; kept: number }>> }) {
+function SampleNote({ workspaceId, count, remove }: { workspaceId: string; count: number; remove: (workspaceId: string) => Promise<ActionResult<{ archived: number; kept: number }>> }) {
   return (
     <div className="lg-importdone-sample">
       <p>
-        These are <strong>sample companies</strong>, made up so you can see how Coppice works. Each one&apos;s notes say so. Claim one, log an email, try the board.
+        These are <strong>sample companies</strong>, made up so you can see how Coppice works. Each one is marked Sample. Claim one, log an email, try the board.
       </p>
-      <RemoveSamples workspaceId={workspaceId} remove={remove} />
+      <RemoveSamples workspaceId={workspaceId} remove={remove} count={count} />
     </div>
   );
 }

@@ -8,6 +8,7 @@ import { STAGE_LABELS } from "@/lib/stages";
 import type { ActionResult } from "@/lib/validation";
 import { ClaimChip, type ClaimView } from "./claim-chip";
 import { DuplicateTag } from "./duplicate-tag";
+import { SampleTag } from "./sample-tag";
 import { HoverLink } from "./hover-link";
 import { HourglassIcon, MoreIcon, StageGlyph, WarningIcon } from "./icons";
 import { isLongOverdue, overdueLevel, overdueText, shortDue } from "./overdue";
@@ -42,6 +43,8 @@ export type BoardCardData = {
   justMoved?: boolean;
   // In an open look-alike pair: a small "Possible duplicate" tag on the second line.
   duplicate?: boolean;
+  // From the sample sheet.
+  sample?: boolean;
 };
 
 const CLAIMING: ClaimView = { state: "mine", holderName: null, until: null };
@@ -113,6 +116,7 @@ export const Slip = memo(function Slip({ workspaceId, card, flashing, menuOpen, 
               {card.industry}
             </span>
           )}
+          {card.sample && <SampleTag />}
           {card.duplicate && <DuplicateTag workspaceId={workspaceId} plain />}
           {card.justMoved && (
             <span className="lg-slip-moved" title="Just moved here. It shows at the top until the board reloads.">

@@ -3,6 +3,7 @@ import { WEEKLY_BRIEF_PRIVACY } from "@/lib/weekly-brief/privacy";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ActionForm } from "@/components/action-form";
+import { RemoveSamples } from "@/components/importer/remove-samples";
 import { DemoAiNote } from "@/components/ledger/demo-note";
 import { AssistantActivityList } from "@/components/ledger/assistant-activity";
 import { ConnectAgents } from "@/components/ledger/connect-agents";
@@ -30,6 +31,7 @@ import { describeAiFailures, describeAiUsage, NOT_COUNTED_NOTE } from "@/lib/ai/
 import { requireMembershipOr404, roleLabel } from "@/lib/authz";
 import { datesIn } from "@/lib/dates";
 import { prisma } from "@/lib/db";
+import { liveSampleCompanies } from "@/lib/import-sample-server";
 import { verifiedFacts } from "@/lib/facts";
 import { getProgress } from "@/lib/onboarding";
 import { AI_LIMIT_MAX, CLAIM_WINDOW_MAX_DAYS, CLAIM_WINDOW_MIN_DAYS, WORKSPACE_NAME_MAX } from "@/lib/limits";
@@ -60,6 +62,7 @@ import { addResearchSource, archiveResearchSource, renameResearchSource, setRese
 import "@/components/ledger/pages.css";
 import "@/components/ledger/settings.css";
 import { EmailText } from "@/components/ledger/email-text";
+import { removeSampleCompanies } from "../import/actions";
 import { pageTitle } from "../page-title";
 
 export async function generateMetadata({ params }: PageProps<"/[workspaceId]/settings">): Promise<Metadata> {
@@ -162,7 +165,7 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
   const state = aiState(ai.enabled);
   // A try-it copy says plainly that AI is off there, so it never reads as a broken product.
   // The workspaces that keep this person from deleting their account, if any.
-  const [inDemo, soleOwned] = await Promise.all([isDemoWorkspace(workspaceId), soleOwnerOf(me.userId)]);
+  const [inDemo, soleOwned, samples] = await Promise.all([isDemoWorkspace(workspaceId), soleOwnerOf(me.userId), isOwner ? liveSampleCompanies(me).then((found) => found.length) : 0]);
   const demo = state === "unavailable" && inDemo;
   const aiOn = state === "on";
   // The owner's feature switches (lib/features.ts). Research pages only feed the brief and Scout,
@@ -220,6 +223,13 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
         />
         {isOwner && (
           <>
+            {/* Officers should meet the club's own companies, not the practice ones. */}
+            {samples > 0 && !inDemo && (
+              <div className="lg-set-samples" role="note">
+                <p>{samples === 1 ? "1 sample company is" : `${samples} sample companies are`} still on the board. Remove {samples === 1 ? "it" : "them"} before your officers arrive?</p>
+                <RemoveSamples workspaceId={workspaceId} remove={removeSampleCompanies} count={samples} label={`Remove ${samples === 1 ? "it" : "them"}`} />
+              </div>
+            )}
             <InviteForm workspaceId={workspaceId} workspaceName={workspace.name} action={inviteMember} demo={inDemo} />
             {invitations.length > 0 && (
               <div className="lg-set-invites">

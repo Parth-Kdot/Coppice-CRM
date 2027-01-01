@@ -203,6 +203,8 @@ export function ActionForm({
   // when the form that sent it is gone by then (a fact that moved to the other list, a deleted row).
   const [state, formAction, pending] = useActionState(
     async (prev: ActionResult | null, data: FormData) => {
+      // Sent again: the earlier refusal is answered, so it is never "lost" when this one leaves the page.
+      refused.current = null;
       const result = await action(prev, data);
       refused.current = result.ok || quietError ? null : { error: result.error, at: performance.now() };
       if (refused.current && gone.current) lost(refused.current.error);

@@ -19,6 +19,7 @@ import type { FoundCompany } from "@/lib/search";
 import { STAGE_LABELS, TERMINAL_STAGES } from "@/lib/stages";
 import { AiDraftIcon, BoardIcon, CapsuleIcon, FactsIcon, ImportIcon, PlusIcon, QueueIcon, SearchIcon, SettingsIcon, SproutIcon, StageGlyph, StatsIcon, UserIcon } from "./icons";
 import { asksQuestion } from "./ask/question";
+import { SampleTag } from "./sample-tag";
 import { OverdueMark } from "./overdue";
 
 // The command palette: an index card on paper with ruled lines. Results are grouped under two
@@ -441,7 +442,10 @@ function CommandPalette({ workspaceId, askOn, scoutOn, demo, onClose, onNavigate
                     <span className="lg-pal-main">
                       {item.kind === "company" ? (
                         <>
-                          <span className="lg-pal-title">{item.company.name}</span>
+                          <span className="lg-pal-title">
+                            {item.company.name}
+                            {item.company.sample && <SampleTag />}
+                          </span>
                           <span className="lg-pal-sub">
                             {STAGE_LABELS[item.company.stage]}
                             {item.company.matchedOn === "name" ? "" : `, matched on ${item.company.matchedOn === "contact" ? "a contact" : item.company.matchedOn}`}

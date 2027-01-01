@@ -251,6 +251,25 @@
     padding: 0 3px;
     color: var(--ink-2);
   }
+  /* A made-up company from the sample sheet. */
+  .lg-sampletag-co {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    min-height: 18px;
+    margin-left: 8px;
+    padding: 0 6px;
+    border: 1px solid var(--edge);
+    border-radius: 3px;
+    background: var(--paper);
+    color: var(--ink-2);
+    font-size: 0.75rem;
+    font-style: normal;
+    font-weight: 600;
+    line-height: 1.3;
+    white-space: nowrap;
+    vertical-align: middle;
+  }
   a.lg-duptag:hover {
     border-style: solid;
     color: var(--ink);
