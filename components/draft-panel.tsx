@@ -1,14 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { type Ref, useActionState, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { type Ref, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { AiRefusal } from "@/components/ledger/ai-refusal";
+import { AiWait, useStoppable, type WaitStep } from "@/components/ledger/ai-wait";
+import { DemoAiNote } from "@/components/ledger/demo-note";
 import { AiDraftIcon, CheckIcon, CopyLinkIcon, ExternalIcon } from "@/components/ledger/icons";
 import { ChipGroup, type ChipOption } from "@/components/ledger/chips";
 import { ClaimCheck } from "@/components/ledger/draft-check";
 import { ExperimentLine } from "@/components/ledger/lab/experiment-line";
 import { LogOutreachForm } from "@/components/ledger/log-form";
 import { focusSoon } from "@/components/ledger/focus";
-import { QuillWait } from "@/components/ledger/marks";
 import { useNotify } from "@/components/ledger/providers";
 import { ErrorLine } from "@/components/ledger/shared";
 import type { DraftKind } from "@/generated/prisma/enums";
@@ -16,6 +18,7 @@ import type { DraftCheck } from "@/lib/claim-check";
 import type { RuleContext } from "@/lib/claim-rules";
 import { composeLinks } from "@/lib/compose-links";
 import type { DraftView } from "@/lib/drafts";
+import { creditsUsedUp } from "@/lib/ai/messages";
 import type { TemplateOption } from "@/lib/templates";
 import { DRAFT_NOTE_MAX } from "@/lib/limits";
 import type { ActionResult } from "@/lib/validation";
@@ -61,11 +64,11 @@ export function DraftPanel(props: Props) {
   // page's heading rather than falling to the page itself.
   // Only right after the click (the refresh comes within seconds), not when leaving the page later.
   const lastFailure = useRef<{ error: string; note: string; at: number } | null>(null);
-  const [state, draftAction, pending] = useActionState(async (prev: ActionResult<DraftView[]> | null, form: FormData) => {
+  const { state, pending, stopped, start, stop } = useStoppable<DraftView[]>(async (prev, form) => {
     const result = await props.actions.draft(prev, form);
     lastFailure.current = result.ok ? null : { error: result.error, note: String(form.get("note") ?? "").trim(), at: Date.now() };
     return result;
-  }, null);
+  });
   useEffect(
     () => () => {
       const failed = lastFailure.current;
@@ -83,6 +86,7 @@ export function DraftPanel(props: Props) {
     if (!state || document.activeElement !== document.body) return;
     focusSoon(state.ok ? () => letters.current?.querySelector<HTMLElement>("h3") ?? null : draftButton.current);
   }, [state]);
+  const checks = useNewChecks(props.workspaceId, state?.ok ? state.data : null);
   // A first draft claims the company, and the refresh that brings the letters also adds the Log
   // outreach card above this panel, which would push it down the page. So while drafting, the
   // panel's place on screen is noted (again on every scroll), and when the answer lands the page
@@ -110,7 +114,10 @@ export function DraftPanel(props: Props) {
     const moved = section.current.getBoundingClientRect().top - before;
     if (Math.abs(moved) >= 1) window.scrollBy(0, moved);
   }, [state]);
-  const drafts = state?.ok ? state.data : props.initialDrafts;
+  // The newest drafts there are: the last click's, or ones the page brought since (a click you
+  // stopped waiting for can still finish).
+  const onPage = props.initialDrafts;
+  const drafts = state?.ok && !(onPage.length > 0 && onPage[0].createdAt > state.data[0].createdAt) ? state.data : onPage;
   const [kind, setKind] = useState<DraftKind>(props.hasOutreach ? "FOLLOW_UP" : "FIRST_TOUCH");
   // The template picked in "Base it on" (nothing at first), so the running experiment's "Use it" can pick one.
   const [baseOn, setBaseOn] = useState("");
@@ -130,12 +137,20 @@ export function DraftPanel(props: Props) {
           Draft an email
         </h2>
         <p className="lg-hint">
-          Two drafts built only from verified facts, opened in your own mail. Uses 2 of your workspace&apos;s AI credits ({props.usage.used} of{" "}
-          {props.usage.limit} used this month).
+          Two drafts built only from verified facts, opened in your own mail. Uses 2 of your workspace&apos;s AI credits: one to write them, one to fact-check
+          them ({props.usage.used} of {props.usage.limit} used in the last 30 days).
         </p>
+        <DemoAiNote />
       </div>
 
-      <form action={draftAction} className="lg-draftform">
+      {/* Sent by hand, so what was typed stays in the form for the next try. */}
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          void start(new FormData(e.currentTarget));
+        }}
+        className="lg-draftform"
+      >
         <input type="hidden" name="workspaceId" value={props.workspaceId} />
         <input type="hidden" name="companyId" value={props.companyId} />
         <div className="lg-draftside">
@@ -182,7 +197,7 @@ export function DraftPanel(props: Props) {
             className="lg-textarea"
             rows={3}
             maxLength={DRAFT_NOTE_MAX}
-            placeholder="Optional: what to emphasize. No names or emails; this goes to Google's AI."
+            placeholder="Optional: what to emphasize. No names or emails; this goes to an AI provider (see Settings)."
           />
         </div>
         <div className="lg-draftgo">
@@ -215,42 +230,73 @@ export function DraftPanel(props: Props) {
         )}
         {limitReached && (
           <div className="lg-draftlimit">
-            <ErrorLine>
-              This workspace has used its {props.usage.limit} AI credits for the last 30 days. An owner can raise the limit in{" "}
-              <Link href={`/${props.workspaceId}/settings`} className="lg-link">
-                Settings
-              </Link>
-              .
-            </ErrorLine>
+            <AiRefusal workspaceId={props.workspaceId}>{creditsUsedUp(props.usage.used, props.usage.limit)}</AiRefusal>
           </div>
         )}
         {/* A refusal for the limit a line above already states isn't said twice. */}
-        {state && !state.ok && !(limitReached && /AI (?:calls|credits) for the last/.test(state.error)) && !(dailyReached && /drafts in the last 24 hours/.test(state.error)) && (
+        {state && !state.ok && !pending && !(limitReached && state.error.startsWith("AI credits are used up")) && !(dailyReached && /drafts in the last 24 hours/.test(state.error)) && (
           <div className="lg-draftlimit">
-            <ErrorLine>{state.error}</ErrorLine>
+            <AiRefusal workspaceId={props.workspaceId}>{state.error}</AiRefusal>
           </div>
+        )}
+        {stopped && (
+          <p className="lg-hint lg-draftlimit" role="status">
+            You can carry on. If the drafts still get written, they appear here, and the company is yours either way.
+          </p>
         )}
       </form>
 
-      <DraftLetters {...props} pending={pending} drafts={drafts} lettersRef={letters} />
+      <DraftLetters {...props} pending={pending} drafts={drafts} checks={checks} onStop={stop} lettersRef={letters} />
     </section>
   );
 }
 
-const WAIT_LABEL = "Writing two drafts. This usually takes under a minute.";
+// The DRAFT route in lib/ai/client.ts: 20 seconds for the first model, then others, a minute in all.
+const WAIT: readonly WaitStep[] = [
+  { from: 0, say: "Writing two drafts. This usually takes 10 to 20 seconds." },
+  { from: 21, say: "Still writing. The first AI model was slow, so Coppice is trying another." },
+  { from: 45, say: "Still waiting. Coppice gives up after a minute, and a try that gets no answer uses no credit." },
+];
 
-type LettersProps = Props & { pending: boolean; drafts: DraftView[]; lettersRef?: Ref<HTMLDivElement> };
+// The fact check of the drafts a click just brought, asked for once they are on screen. null while it
+// runs; a draft with no entry was never asked about (it came with the page).
+type NewChecks = Record<string, DraftCheck | null>;
+
+function useNewChecks(workspaceId: string, drafts: DraftView[] | null): NewChecks {
+  const [checks, setChecks] = useState<NewChecks>({});
+  const asked = useRef<DraftView[] | null>(null);
+  useEffect(() => {
+    if (!drafts || asked.current === drafts) return;
+    asked.current = drafts;
+    const draftIds = drafts.map((d) => d.id);
+    const settle = (found: Record<string, DraftCheck>) =>
+      setChecks(Object.fromEntries(drafts.map((d) => [d.id, found[d.id] ?? { subject: d.subject, body: d.body, ai: [], error: "Coppice couldn't reach the server." }])));
+    setChecks(Object.fromEntries(draftIds.map((id) => [id, null])));
+    fetch(`/api/workspaces/${encodeURIComponent(workspaceId)}/draft-check`, {
+      method: "POST",
+      redirect: "manual",
+      credentials: "same-origin",
+      headers: { "content-type": "application/json", accept: "application/json" },
+      body: JSON.stringify({ draftIds }),
+    })
+      .then(async (response) => settle(response.ok ? ((await response.json()) as { checks: Record<string, DraftCheck> }).checks : {}))
+      .catch(() => settle({}));
+  }, [drafts, workspaceId]);
+  return checks;
+}
+
+type LettersProps = Props & { pending: boolean; drafts: DraftView[]; checks?: NewChecks; onStop?: () => void; lettersRef?: Ref<HTMLDivElement> };
 
 // The letters area under the form, drawn so nothing on the page moves when the two drafts arrive.
 // The wait line has a slot above the letters whose height is kept even when the line is gone, so
 // showing or hiding it moves nothing. With no letters yet, a Draft click puts two placeholder
 // cards where the letters will land, sized like real ones in company.css. With earlier letters on
 // screen, they stay readable and copyable while the new ones are written.
-export function DraftLetters({ pending, drafts, lettersRef, ...props }: LettersProps) {
+export function DraftLetters({ pending, drafts, checks = {}, onStop, lettersRef, ...props }: LettersProps) {
   if (drafts.length === 0 && !pending) return null;
   return (
     <>
-      <div className="lg-letters-slot">{pending && <QuillWait label={WAIT_LABEL} />}</div>
+      <div className="lg-letters-slot">{pending && <AiWait steps={WAIT} onStop={onStop} />}</div>
       <div className="lg-letters" ref={lettersRef}>
         {drafts.length === 0 ? (
           <>
@@ -258,16 +304,21 @@ export function DraftLetters({ pending, drafts, lettersRef, ...props }: LettersP
             <div className="lg-letter lg-letter-wait" aria-hidden="true" />
           </>
         ) : (
-          drafts.map((draft, i) => <DraftCard key={draft.id} draft={draft} index={i} {...props} />)
+          drafts.map((draft, i) => <DraftCard key={draft.id} draft={draft} check={checks[draft.id] ?? draft.check} checking={checks[draft.id] === null} index={i} {...props} />)
         )}
       </div>
     </>
   );
 }
 
-type CardProps = Props & { draft: DraftView; index: number };
+type CardProps = Props & { draft: DraftView; check: DraftCheck | null; checking: boolean; index: number };
 
-function DraftCard({ draft, index, ...props }: CardProps) {
+// About how many characters fit on one line of the body box, to give it as many rows as the email
+// has lines (a browser with field-sizing fits it exactly, company.css).
+const LINE = 62;
+const rowsFor = (body: string) => Math.min(24, 1 + body.split("\n").reduce((n, line) => n + Math.max(1, Math.ceil(line.length / LINE)), 0));
+
+function DraftCard({ draft, check, checking, index, ...props }: CardProps) {
   const id = useId();
   const n = index + 1;
   const [subject, setSubject] = useState(draft.subject);
@@ -305,7 +356,7 @@ function DraftCard({ draft, index, ...props }: CardProps) {
         <label className="lg-label" htmlFor={`${id}-body`}>
           Draft {n} body
         </label>
-        <textarea id={`${id}-body`} className="lg-textarea lg-letter-bodybox" rows={13} value={body} onChange={(e) => setBody(e.target.value)} />
+        <textarea id={`${id}-body`} className="lg-textarea lg-letter-bodybox" rows={rowsFor(draft.body)} value={body} onChange={(e) => setBody(e.target.value)} />
         <p className="lg-hint mt-1">Read it through and fix anything before you send it.</p>
       </div>
 
@@ -341,7 +392,7 @@ function DraftCard({ draft, index, ...props }: CardProps) {
         </p>
       </div>
 
-      <ClaimCheck draftId={draft.id} subject={subject} body={body} initial={draft.check} n={n} {...props} />
+      <ClaimCheck draftId={draft.id} subject={subject} body={body} initial={check} running={checking} n={n} {...props} />
 
       <details className="lg-sent" onToggle={(e) => setSentOpen(e.currentTarget.open)}>
         <summary>

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { useInDemo } from "@/components/ledger/demo-note";
 import { Disclosure } from "@/components/ledger/disclosure";
 import { FactChip } from "@/components/ledger/lab/explain-panel";
 import type { WeeklyBriefView } from "@/lib/weekly-brief";
@@ -22,6 +23,7 @@ type Props = { workspaceId: string; initial: WeeklyBriefView; defaultOpen: boole
 type Asked = "no" | "done" | "failed";
 
 export function WeeklyBrief({ workspaceId, initial, defaultOpen }: Props) {
+  const demo = useInDemo();
   const [view, setView] = useState(initial);
   // The state last remembered; a toggle event for the state it already has (a browser fires one for
   // a <details> drawn open) is not a choice.
@@ -99,8 +101,8 @@ export function WeeklyBrief({ workspaceId, initial, defaultOpen }: Props) {
             )}
             <div className="lg-wbrief-foot">
               <p className="lg-hint lg-wbrief-meta">
-                {view.writtenAt && <>Written {view.writtenAt}. </>}
-                These numbers come straight from your log.
+                {view.writtenAt && <>{demo ? "Sample text, written" : "Written by AI"} {view.writtenAt}. </>}
+                The numbers come straight from your log.
                 {view.dropped > 0 && <> {view.dropped === 1 ? "1 sentence was left out by the checks." : `${view.dropped} sentences were left out by the checks.`}</>}
               </p>
               <Disclosure summary="The numbers" variant="inline" className="lg-wbrief-numbers">

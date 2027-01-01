@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback } from "react";
+import { AiWait, type WaitStep } from "@/components/ledger/ai-wait";
 import { ErrorLine } from "@/components/ledger/shared";
 import { FailedLine, FilterChips, GuideSections, StatsLines, SuggestedQuestions } from "./answer-parts";
 import { CardList } from "./cards";
@@ -15,6 +16,13 @@ import { useCardRunner } from "./use-card-runner";
 // sentence and its chips, with "Show again" to read it fresh. Nothing here asks the AI anything.
 // The starter questions stay under the thread, by the question box (ask-screen.tsx).
 
+// One model with 30 seconds (COPILOT in lib/ai/client.ts). Most answers land well before the first
+// line would be read, so it stays short.
+const WAIT: readonly WaitStep[] = [
+  { from: 0, say: "Working on it." },
+  { from: 8, say: "Still working. The AI is slow right now, and Coppice gives up at 30 seconds." },
+];
+
 export function Turn({
   entry,
   workspaceId,
@@ -22,6 +30,7 @@ export function Turn({
   busy,
   onShowAgain,
   onRemoveChip,
+  onStop,
   onRetry,
   onCardLeft,
   onChanged,
@@ -33,6 +42,8 @@ export function Turn({
   busy: boolean;
   onShowAgain: (entry: Entry) => void;
   onRemoveChip: (entry: Entry, key: FilterChip["key"]) => void;
+  // Lets go of a question that is still waiting for its answer.
+  onStop: () => void;
   onRetry: (entry: Entry) => void;
   onCardLeft: (entry: Entry, card: ActionCard) => void;
   onChanged: (entry: Entry) => void;
@@ -52,19 +63,17 @@ export function Turn({
       </h2>
 
       {entry.status === "pending" && (
-        <div className="lg-askwait" role="status">
-          <span className="lg-sr">Working on it.</span>
-          <span className="lg-askwait-bar" aria-hidden="true" />
-        </div>
+        <AiWait steps={WAIT} onStop={onStop} />
       )}
 
       {entry.status === "failed" && entry.error && (
-        <FailedLine message={entry.error} retryable={entry.retryable} rateLimited={entry.rateLimited} busy={busy} onRetry={() => onRetry(entry)} />
+        <FailedLine workspaceId={workspaceId} message={entry.error} retryable={entry.retryable} rateLimited={entry.rateLimited} busy={busy} onRetry={() => onRetry(entry)} />
       )}
 
       {entry.status === "answered" && (
         <div className="lg-askans">
-          <p className="lg-askreply">{entry.reply}</p>
+          {/* A plan opens with its own line, which already says what it is. */}
+          {!(answer?.view === "plan" && answer.summary) && <p className="lg-askreply">{entry.reply}</p>}
           {answer?.notes.map((note) => (
             <p key={note} className="lg-hint">
               {note}
@@ -83,7 +92,7 @@ export function Turn({
               )}
               {answer.view === "plan" && (
                 <>
-                  {answer.summary && <p className="lg-asksummary">{answer.summary}</p>}
+                  {answer.summary && <p className="lg-askreply">{answer.summary}</p>}
                   <RowList rows={answer.rows} label="Your plan" workspaceId={workspaceId} today={today} onChanged={changed} />
                 </>
               )}
