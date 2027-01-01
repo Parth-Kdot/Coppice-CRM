@@ -280,9 +280,9 @@ Set these in Vercel (names only):
 - `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
 - `WORKSPACE_CREATOR_EMAILS`: comma-separated addresses that skip the limits of two owned workspaces and one workspace with AI on.
 - `GEMINI_API_KEY` and `GROQ_API_KEY` (both optional).
-- `CRON_SECRET` (optional): if set, only Vercel Cron, which sends it, may run the daily cleanup described below.
+- `CRON_SECRET`: any long random text. Vercel Cron sends it, and in production the daily cleanup described below refuses to run until it is set.
 
-Vercel runs one cron a day (`vercel.json`): `/api/cron/purge-previous-versions` deletes previous versions older than an hour. It needs no secret, because it can delete nothing else. If a run fails, the next edit, company page view or run catches up. Database backups can keep a deleted value for their retention period.
+Vercel runs one cron a day (`vercel.json`): `/api/cron/purge-previous-versions` deletes what has already expired (`lib/cleanup.ts`): previous versions older than an hour, demo copies past their time, sign-ins that ran out more than a day ago, and assistants that registered more than seven days ago and that nobody allowed. If a run fails, ordinary use or the next run catches up. Database backups can keep a deleted value for their retention period.
 
 `DIRECT_URL` and `SEED_OWNER_EMAIL` are local only. The `app_user` role is created by the migrations without a password, and its password is set by hand in Supabase. The seed and `db:setup` refuse to run against anything that is not localhost. Preview builds that lack secrets get placeholders from `scripts/build-with-preview-fallbacks.sh`, which let the build finish but cannot sign anyone in.
 
