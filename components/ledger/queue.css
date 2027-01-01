@@ -50,6 +50,10 @@
   #yours .lg-qhint {
     padding-left: 26px;
   }
+  /* Only other people's follow-ups are due: one line in place of a count this person can't act on. */
+  .lg-qothers {
+    margin: 4px 0 12px;
+  }
   /* "See the board" wraps as one piece, never "See the / board". */
   .lg-qhint .lg-link {
     white-space: nowrap;
@@ -189,11 +193,6 @@
     flex: 1 1 420px;
     min-width: 0;
     max-width: 640px;
-  }
-  .lg-qlog-close {
-    position: absolute;
-    right: 14px;
-    bottom: 14px;
   }
   .lg-qtime {
     min-width: 0;
@@ -611,10 +610,6 @@
     }
     .lg-qlater-due {
       grid-area: due;
-    }
-    .lg-qlog-close {
-      right: 4px;
-      bottom: 12px;
     }
     .lg-firstrun-step {
       grid-template-columns: 32px minmax(0, 1fr);

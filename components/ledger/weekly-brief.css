@@ -16,6 +16,10 @@
     min-height: 40px;
     font-size: var(--fs-3);
   }
+  /* About the height of the counted lines, so the list below hardly moves when they arrive. */
+  .lg-wbrief-wait {
+    min-height: 124px;
+  }
   .lg-wbrief-body {
     display: grid;
     gap: 6px;

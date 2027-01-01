@@ -1,5 +1,6 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { failure } from "@/lib/action-failure";
 import { requireMembership } from "@/lib/authz";
 import { askCopilot, previewMove, rerunTurn, runStarter, startThread, withoutChip, type ActionCard, type CopilotAnswer, type CopilotResult } from "@/lib/copilot";
@@ -15,13 +16,21 @@ import { askCopilotSchema, copilotChipSchema, copilotMoveSchema, copilotStarterS
 const BAD_INPUT = "Something was wrong with that request. Reload the page and try again.";
 const refused = (error: string): CopilotResult => ({ ok: false, error, retryable: false, rateLimited: false, threadId: null, turnId: null });
 
+// The conversation is stored, and the browser may have kept this page from before the question
+// (next.config.ts staleTimes): drop that copy, so coming back shows the latest answer.
+async function saved<T>(workspaceId: string, work: Promise<T>): Promise<T> {
+  const result = await work;
+  revalidatePath(`/${workspaceId}/ask`);
+  return result;
+}
+
 export async function askQuestion(input: unknown): Promise<CopilotResult> {
   const parsed = askCopilotSchema.safeParse(input);
   if (!parsed.success) return refused(parsed.error.issues[0]?.message ?? BAD_INPUT);
   const { workspaceId, ...ask } = parsed.data;
   try {
     const member = await requireMembership(workspaceId);
-    return await askCopilot(member, ask);
+    return await saved(workspaceId, askCopilot(member, ask));
   } catch (e) {
     return refused(failure(e, "askQuestion").error);
   }
@@ -33,7 +42,7 @@ export async function chooseStarter(input: unknown): Promise<ActionResult<Copilo
   const { workspaceId, ...pick } = parsed.data;
   try {
     const member = await requireMembership(workspaceId);
-    return await runStarter(member, pick);
+    return await saved(workspaceId, runStarter(member, pick));
   } catch (e) {
     return failure(e, "chooseStarter");
   }
@@ -45,7 +54,7 @@ export async function showAgain(input: unknown): Promise<ActionResult<CopilotAns
   if (!parsed.success) return { ok: false, error: BAD_INPUT };
   try {
     const member = await requireMembership(parsed.data.workspaceId);
-    return await rerunTurn(member, parsed.data.turnId, parsed.data.filter);
+    return await saved(parsed.data.workspaceId, rerunTurn(member, parsed.data.turnId, parsed.data.filter));
   } catch (e) {
     return failure(e, "showAgain");
   }
@@ -58,7 +67,7 @@ export async function removeChip(input: unknown): Promise<ActionResult<CopilotAn
   const { workspaceId, turnId, filter, remove } = parsed.data;
   try {
     const member = await requireMembership(workspaceId);
-    return await rerunTurn(member, turnId, withoutChip(filter, remove));
+    return await saved(workspaceId, rerunTurn(member, turnId, withoutChip(filter, remove)));
   } catch (e) {
     return failure(e, "removeChip");
   }
@@ -70,7 +79,7 @@ export async function startConversation(workspaceId: string): Promise<ActionResu
   if (!parsed.success) return { ok: false, error: BAD_INPUT };
   try {
     const member = await requireMembership(parsed.data);
-    return await startThread(member);
+    return await saved(parsed.data, startThread(member));
   } catch (e) {
     return failure(e, "startConversation");
   }

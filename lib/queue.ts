@@ -130,7 +130,7 @@ export type QueueHome = {
   freshCount: number;
   // Companies you hold whose follow-up is not due yet (or has no date), so the home screen can say so.
   yoursNotDue: number;
-  // The first of them, most recently claimed first, so a new claim is easy to find.
+  // The first of them: no date yet (the latest claim first, so a new one is easy to find), then the soonest date.
   yoursNotDueRows: NotDueRow[];
   // Replied or In conversation companies nobody holds, not due yet (needsOwnerWhere), and the first of them.
   needsOwner: number;
@@ -166,13 +166,13 @@ export async function getQueueHome(tenant: Tenant, options: { upto?: number | nu
 
     const freshCount = await tx.company.count({ where: freeFreshWhere(tenant, now) });
     const yoursNotDue = await tx.company.count({ where: yoursNotDueWhere(tenant, now) });
-    // A claim's end moves forward with each claim and log, so the latest claim sorts first.
+    // No date yet first (a company just claimed, which needs one), then the soonest date.
     const yoursNotDueRows =
       yoursNotDue > 0
         ? await tx.company.findMany({
             where: yoursNotDueWhere(tenant, now),
             select: { id: true, name: true, stage: true, nextFollowUpAt: true },
-            orderBy: [latestClaimFirst, { name: "asc" }, { id: "asc" }],
+            orderBy: [{ nextFollowUpAt: { sort: "asc", nulls: "first" } }, latestClaimFirst, { name: "asc" }, { id: "asc" }],
             take: NOT_DUE_SHOWN,
           })
         : [];

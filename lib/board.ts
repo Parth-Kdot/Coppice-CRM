@@ -9,11 +9,14 @@ import type { BoardFilters } from "@/lib/validation";
 // three small extras (the unfiltered total when a filter is on, a just-moved company, the archived
 // page). Cards select only what they show. Runs inside withTenant, so row-level security applies.
 
-// Each column shows this many cards, then "Show 50 more" (COLUMN_STEP) up to COLUMN_CAP. Past the
+// Each column shows this many cards (more than a tall screen holds), then grows to 50 and by 50s
+// (COLUMN_STEP) up to COLUMN_CAP. Past the
 // cap, search or the industry filter narrows the board instead.
-export const COLUMN_SIZE = 50;
+export const COLUMN_SIZE = 25;
 export const COLUMN_STEP = 50;
 export const COLUMN_CAP = 200;
+// The size after this one: 25, 50, 100, 150, 200.
+export const nextColumnSize = (shown: number) => Math.min(COLUMN_CAP, (Math.floor(shown / COLUMN_STEP) + 1) * COLUMN_STEP);
 // The archived sheet pages the same way.
 export const ARCHIVED_PAGE = 50;
 // The size of the workspace the board's load test seeds: as many companies as one CSV import can add.

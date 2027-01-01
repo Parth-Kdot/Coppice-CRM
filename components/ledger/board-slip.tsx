@@ -1,13 +1,14 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { memo, useActionState, useEffect, useState, type PointerEvent } from "react";
+import { memo, useActionState, useEffect, useOptimistic, useState, type PointerEvent } from "react";
 import { claimCompany } from "@/app/(app)/[workspaceId]/companies/actions";
 import type { Stage } from "@/generated/prisma/enums";
 import { STAGE_LABELS } from "@/lib/stages";
+import type { ActionResult } from "@/lib/validation";
 import { ClaimChip, type ClaimView } from "./claim-chip";
 import { DuplicateTag } from "./duplicate-tag";
+import { HoverLink } from "./hover-link";
 import { HourglassIcon, MoreIcon, StageGlyph, WarningIcon } from "./icons";
 import { isLongOverdue, overdueLevel, overdueText, shortDue } from "./overdue";
 import { useNotify } from "./providers";
@@ -43,6 +44,8 @@ export type BoardCardData = {
   duplicate?: boolean;
 };
 
+const CLAIMING: ClaimView = { state: "mine", holderName: null, until: null };
+
 type Props = {
   workspaceId: string;
   card: BoardCardData;
@@ -58,11 +61,17 @@ type Props = {
 };
 
 export const Slip = memo(function Slip({ workspaceId, card, flashing, menuOpen, locked, error: boardError, onDismissError, onOpenMenu, onPointerDown }: Props) {
-  const [state, formAction, pending] = useActionState(claimCompany, null);
+  // The slip says "You" as soon as Claim is pressed. The server decides: if someone else got there
+  // first, it goes back and says who.
+  const [claiming, showClaiming] = useOptimistic(false);
+  const [state, formAction, pending] = useActionState(async (prev: ActionResult | null, form: FormData) => {
+    showClaiming(true);
+    return claimCompany(prev, form);
+  }, null);
   const [dismissed, setDismissed] = useState<unknown>(null);
   const notify = useNotify();
   const stageLabel = STAGE_LABELS[card.stage];
-  const free = !card.closed && (card.claim.state === "free" || card.claim.state === "expired");
+  const free = !card.closed && !claiming && (card.claim.state === "free" || card.claim.state === "expired");
 
   const router = useRouter();
   useEffect(() => {
@@ -86,7 +95,7 @@ export const Slip = memo(function Slip({ workspaceId, card, flashing, menuOpen, 
       onPointerDown={(event) => onPointerDown(event, card.id, card.stage)}
       onDragStart={(event) => event.preventDefault()}
     >
-      <Link href={`/${workspaceId}/companies/${card.id}`} draggable={false} className="lg-slip-link" data-slip-link title={card.name}>
+      <HoverLink href={`/${workspaceId}/companies/${card.id}`} draggable={false} className="lg-slip-link" data-slip-link title={card.name}>
         <span className="lg-slip-name">{card.name}</span>
         <span className="lg-slip-due">
           {due && (
@@ -111,7 +120,7 @@ export const Slip = memo(function Slip({ workspaceId, card, flashing, menuOpen, 
             </span>
           )}
         </span>
-      </Link>
+      </HoverLink>
       <button
         type="button"
         className="lg-slip-move"
@@ -154,7 +163,7 @@ export const Slip = memo(function Slip({ workspaceId, card, flashing, menuOpen, 
             </span>
           </form>
         ) : (
-          !card.closed && card.claim.state !== "free" && <ClaimChip claim={card.claim} companyName={card.name} compact />
+          !card.closed && (claiming || card.claim.state !== "free") && <ClaimChip claim={claiming ? CLAIMING : card.claim} companyName={card.name} compact />
         )}
       </span>
       {error && (

@@ -26,7 +26,7 @@ import { MoreLink } from "./show-more";
 import "./board.css";
 
 // The board. It fits the viewport: five ruled columns side by side (the last one holds Committed over
-// Declined), each scrolling on its own and showing 50 slips, then "Show 50 more" up to 200. Each
+// Declined), each scrolling on its own and showing 25 slips, then more on request up to 200. Each
 // column head shows its glyph, the stage's name and its count; pressing one shows only that stage (press it again to clear). Slips move
 // three ways: drag one onto another stage, its stage glyph button (the slip's menu: Move to, Claim,
 // Release), or m while it has focus. All three call the real stage action; a refusal is written in
@@ -535,7 +535,7 @@ export function BoardView(props: Props) {
             {/* A search or filter says once, above the board, which stages have no matches. */}
             {col.cards.length === 0 && !filtered && <p className="lg-colempty">Nothing here.</p>}
             <div className="lg-colmore">
-              <MoreLink href={col.moreHref} shown={col.shown} total={col.count} />
+              <MoreLink href={col.moreHref} shown={col.shown} total={col.count} step={col.shown < 50 ? 50 - col.shown : 50} />
             </div>
           </div>
         )}
