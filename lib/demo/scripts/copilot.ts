@@ -1,5 +1,5 @@
 import type { Stage } from "@/generated/prisma/enums";
-import { DEFAULT_FILTER, PLAN_MINUTES } from "@/lib/copilot/intent";
+import { CANT_CHANGE, DEFAULT_FILTER, isChangeRequest, PLAN_MINUTES } from "@/lib/copilot/intent";
 import type { CopilotFilter, CopilotIntent } from "@/lib/validation";
 
 // The try-it workspace's Ask Coppice (lib/copilot). Pure: the question is matched against plain
@@ -128,6 +128,15 @@ export function scriptedCopilot(input: CopilotScriptInput): CopilotIntent {
   if (/^(?:how|what|why|can|when|where|who can|is it)\b/.test(q) && !/^(?:how many|what companies|which|who)\b/.test(q) && !/^what (?:does|is|has) [a-z]+ (?:have|hold|got)/.test(q) && !named && !anyNamed) {
     const topics = GUIDE_WORDS.filter(([id, words]) => input.guideIds.includes(id) && words.test(q)).map(([id]) => id).slice(0, 2);
     if (topics.length > 0 && !/\b(?:expir|run(?:ning)? out|ending|end soon|lapse)/.test(q)) return intent({ view: "guide", reply: "Here is what the guide says about that.", guideTopics: topics });
+  }
+
+  // Ask the demo to change something and it says so (lib/copilot/intent.ts answerChange opens the company
+  // when the question names one), never a list that reads as if it had been done.
+  if (isChangeRequest(q)) return intent({ view: "none", reply: CANT_CHANGE });
+
+  // Who is due a follow-up this week is a list, where "today" is a plan (below).
+  if (/\bfollow(?:-| )?ups?\b/.test(q) && /\b(?:this week|due)\b/.test(q) && !named && !anyNamed) {
+    return intent({ view: "companies", filter: { ...DEFAULT_FILTER, due: /overdue/.test(q) ? "overdue" : "due_this_week" } });
   }
 
   // What to do now: a plan for a stretch of time. "Who should I email today" is the same question.

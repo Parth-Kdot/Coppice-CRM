@@ -16,7 +16,7 @@ import {
   startThread,
   type CopilotAnswer,
 } from "@/lib/copilot";
-import { CODE_REPLIES, DEFAULT_FILTER } from "@/lib/copilot/intent";
+import { CANT_CHANGE, CODE_REPLIES, DEFAULT_FILTER } from "@/lib/copilot/intent";
 import { KEEP_DAYS, readThread, readTurn } from "@/lib/copilot/memory";
 import type { CopilotFilter, CopilotIntent } from "@/lib/validation";
 import { answer, calls, fakeGemini, reply } from "./helpers/gemini";
@@ -235,7 +235,7 @@ describe("the model's answer is checked by code", () => {
     const first = ok(await askCopilot(OFFICER, { threadId: null, question: "Who's overdue?" }));
     const second = ok(await askCopilot(OFFICER, { threadId: first.threadId, question: "claim the first two" }));
     expect(second.cards.map((c) => c.companyId)).toEqual([p.id.globex]);
-    expect(second.notes).toEqual(["Some suggested actions were left out because they didn't pass Coppice's checks."]);
+    expect(second.notes).toEqual(["Some of the changes you asked for can't be made from here. Open the company to make them."]);
     expect(JSON.stringify(second)).not.toContain("Acme B");
   });
 
@@ -243,7 +243,9 @@ describe("the model's answer is checked by code", () => {
     fakeGemini(groqAnswer(intent({ view: "none", reply: "Done.", actions: [{ type: "CLAIM", companyIds: [p.id.acme], stage: null, followUpOn: null }] })));
     const result = ok(await askCopilot(OFFICER, { threadId: null, question: "claim Acme" }));
     expect(result.cards).toEqual([]);
-    expect(result.notes).toHaveLength(1);
+    // "Acme" alone isn't the company's whole name, so Ask says where to make the change and opens nothing.
+    expect(result.reply).toBe(CANT_CHANGE);
+    expect(result.notes).toEqual([]);
   });
 
   it("turns a reply with a number the person didn't ask about into a code-built sentence", async () => {

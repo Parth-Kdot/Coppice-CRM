@@ -217,3 +217,12 @@ export async function lookupCompany(member: Membership, name: string): Promise<N
 }
 
 export { ROW as ROW_SELECT };
+
+// The company a question names by its full name (the longest, so "Acme Labs" wins over "Acme"), or null.
+export async function companyNamedIn(member: Membership, question: string): Promise<string | null> {
+  const rows = await withTenant(member, (tx) => tx.company.findMany({ where: { workspaceId: member.workspaceId, archivedAt: null }, select: { name: true } }));
+  const words = (text: string) => ` ${text.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean).join(" ")} `;
+  const asked = words(question);
+  const named = rows.map((r) => r.name).filter((name) => words(name).trim().length >= 3 && asked.includes(words(name)));
+  return named.sort((a, b) => b.length - a.length)[0] ?? null;
+}

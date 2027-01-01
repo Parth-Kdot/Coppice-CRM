@@ -156,13 +156,13 @@ describe("stage confirmations", () => {
 });
 
 describe("nextBestMove", () => {
-  it("logs for a company you hold, claims one nobody holds, and shows a disabled claim under someone else's", () => {
+  it("logs for a company you hold, claims one nobody holds, and offers nothing on someone else's", () => {
     expect(nextBestMove(heldBy(OFFICER, true), OFFICER, NOW)).toMatchObject({ type: "LOG", label: "Log outreach", legal: true });
     expect(nextBestMove(heldBy(OFFICER, false), OFFICER, NOW)).toMatchObject({ type: "LOG", legal: true });
     expect(nextBestMove(state(), OFFICER, NOW)).toMatchObject({ type: "CLAIM", label: "Claim", legal: true });
     expect(nextBestMove(heldByOther(false), OFFICER, NOW)).toMatchObject({ type: "CLAIM", legal: true });
     for (const actor of [OFFICER, OWNER]) {
-      expect(nextBestMove(heldByOther(true), actor, NOW)).toMatchObject({ type: "CLAIM", legal: false, reason: "Sam claimed this first. It's theirs until Nov 20." });
+      expect(nextBestMove(heldByOther(true), actor, NOW)).toBeNull();
     }
   });
 

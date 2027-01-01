@@ -1,6 +1,9 @@
 import { describe, expect, it, test } from "vitest";
 import { toGroqSchema } from "@/lib/ai/schema";
 import {
+  answerChange,
+  CANT_CHANGE,
+  CHANGE_BELOW,
   checkFilter,
   checkIntent,
   CODE_REPLIES,
@@ -166,11 +169,30 @@ describe("company ids and names", () => {
   });
 });
 
+describe("a request to change something", () => {
+  const none = () => checkIntent(intent({ view: "none", reply: "I can't do that.", actions: [action({ companyIds: ["invented"] })] }), ctx());
+
+  it("is told Ask can't make the change, with no internal note", () => {
+    expect(answerChange(none(), "please delete the declined ones", null)).toMatchObject({ notes: [], intent: { view: "none", reply: CANT_CHANGE } });
+  });
+
+  it("opens the company it names", () => {
+    expect(answerChange(none(), "Mark Acme as committed", "Acme").intent).toMatchObject({ view: "company", company: { id: null, name: "Acme" }, reply: CHANGE_BELOW });
+  });
+
+  it("leaves a real answer and a plain question alone", () => {
+    const list = checkIntent(intent({ view: "companies" }), ctx());
+    expect(answerChange(list, "claim the first two", "Acme")).toBe(list);
+    const plain = none();
+    expect(answerChange(plain, "who marked Acme as committed", "Acme")).toBe(plain);
+  });
+});
+
 describe("actions", () => {
   it("drops an invented id, keeps the known ones in the same action, and says so", () => {
     const checked = checkIntent(intent({ actions: [action({ companyIds: ["co-1", "invented", "co-2"] })] }), ctx());
     expect(checked.intent.actions).toEqual([action({ companyIds: ["co-1", "co-2"] })]);
-    expect(checked.notes).toEqual(["Some suggested actions were left out because they didn't pass Coppice's checks."]);
+    expect(checked.notes).toEqual(["Some of the changes you asked for can't be made from here. Open the company to make them."]);
   });
 
   it("drops an action none of whose ids were shown", () => {

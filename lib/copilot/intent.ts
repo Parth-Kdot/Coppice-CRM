@@ -72,7 +72,25 @@ export const CODE_REPLIES: Record<StoredIntent["view"], string> = {
 };
 
 const NOTE_INDUSTRY = "Coppice couldn't match that industry, so the list isn't filtered by it.";
-const NOTE_ACTIONS = "Some suggested actions were left out because they didn't pass Coppice's checks.";
+const NOTE_ACTIONS = "Some of the changes you asked for can't be made from here. Open the company to make them.";
+
+// A request to change something ("mark Acme as committed", "delete all declined companies"). Ask
+// proposes some changes as cards for companies it just showed; one that ends with nothing to show
+// is told so, and where to make it, not that the log has no answer.
+const CHANGE_REQUEST = /^\W*(?:(?:please|can you|could you|would you|will you)\s+)*(?:delete|remove|archive|unarchive|mark|move|change|set|update|rename|claim|release|log|edit|merge|reopen|assign)\b/i;
+export const isChangeRequest = (question: string) => CHANGE_REQUEST.test(question);
+export const CANT_CHANGE = "Ask can't make that change. Open the company to change it there.";
+export const CHANGE_BELOW = "Ask can't make that change by itself. Here is the company, with what you can do on it.";
+
+// The same answer for a change request that came back with nothing to show: the company the question
+// names, when Coppice found one, and otherwise a plain reply that says what Ask can't do.
+export function answerChange(checked: Checked, question: string, company: string | null): Checked {
+  if (checked.intent.view !== "none" || checked.intent.actions.length > 0 || !isChangeRequest(question)) return checked;
+  const intent: StoredIntent = company
+    ? { ...checked.intent, view: "company", reply: CHANGE_BELOW, company: { id: null, name: company } }
+    : { ...checked.intent, reply: CANT_CHANGE };
+  return { ...checked, intent, notes: [] };
+}
 
 // ----- The reply sentence -----
 
