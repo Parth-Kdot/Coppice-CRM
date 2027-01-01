@@ -145,12 +145,14 @@ const dayAfter = (days: number) => {
 
 // What the import did, in the words of the queue, one short line for each thing that happened: who
 // comes back when, what's fresh to claim, and what's already settled.
-export function whatHappened(stages: Partial<Record<Stage, number>>, followUpDays: number | undefined): string[] {
+export function whatHappened(stages: Partial<Record<Stage, number>>, followUpDays: number | undefined, sample = false): string[] {
   const n = (s: Stage) => stages[s] ?? 0;
   const open = n("CONTACTED") + n("REPLIED") + n("IN_CONVERSATION");
   const [committed, declined] = [n("COMMITTED"), n("DECLINED")];
   const lines: string[] = [];
-  if (open > 0) {
+  // The sample sheet's three under way are claimed and due already (lib/import-sample-server.ts).
+  if (open > 0 && sample) lines.push(`${plural(open, "is", "are")} claimed by you with a follow-up due, so your queue has something in it.`);
+  else if (open > 0) {
     lines.push(
       followUpDays && followUpDays > 0
         ? `${formatCount(open)} you already emailed ${open === 1 ? "comes" : "come"} back to your queue on ${dayAfter(followUpDays)}.`
@@ -191,7 +193,7 @@ export function ImportDone({
   const repeated = new Set([...count].filter(([, n]) => n > 1).map(([key]) => key));
 
   const added = result.data.imported;
-  const summary = result.stages ? whatHappened(result.stages, result.followUpDays) : [];
+  const summary = result.stages ? whatHappened(result.stages, result.followUpDays, result.sample) : [];
   // Zero tiles say nothing, so only the counts that happened are shown; Imported always is.
   const tiles = [
     { key: "imported", label: "Imported", value: result.data.imported, tone: "ok" as const, always: true },

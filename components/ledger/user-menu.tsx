@@ -30,7 +30,7 @@ function roleLine(me: Me): string | null {
   return me.roleLabel;
 }
 
-export function UserMenu({ me, placement, extraItems }: { me: Me; placement: "spine" | "header"; extraItems?: ReactNode }) {
+export function UserMenu({ me, placement, showSwitch, extraItems }: { me: Me; placement: "spine" | "header"; showSwitch?: boolean; extraItems?: ReactNode }) {
   const [open, setOpen] = useState(false);
   const wrap = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
@@ -112,7 +112,7 @@ export function UserMenu({ me, placement, extraItems }: { me: Me; placement: "sp
       </button>
       {open && (
         <div id={`${id}-menu`} className={`lg-menu ${placement === "spine" ? "lg-menu-spine" : "lg-menu-header"}`} onKeyDown={onMenuKey}>
-          <UserMenuPanel me={me} onClose={() => setOpen(false)} extraItems={extraItems} />
+          <UserMenuPanel me={me} showSwitch={showSwitch} onClose={() => setOpen(false)} extraItems={extraItems} />
         </div>
       )}
     </div>

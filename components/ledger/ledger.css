@@ -866,6 +866,7 @@
     background: var(--sheet);
     border: 1px solid var(--edge);
     border-radius: 2px;
+    box-shadow: 0 12px 26px rgb(31 27 20 / 0.22);
     color: var(--ink);
     font-size: var(--fs-2);
     font-weight: 500;

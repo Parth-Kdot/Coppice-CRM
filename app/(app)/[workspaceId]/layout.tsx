@@ -9,6 +9,7 @@ import { isConfigured } from "@/lib/ai/client";
 import { roleLabel } from "@/lib/authz";
 import { DEMO_TTL_MS, isDemoWorkspace } from "@/lib/demo/create";
 import { features } from "@/lib/features";
+import { onlySamples } from "@/lib/import-sample-server";
 import { basicsDoneElsewhere, complete, getProgress } from "@/lib/onboarding";
 import { basicsPending } from "@/lib/onboarding-steps";
 import { loadWorkspace } from "./load-workspace";
@@ -51,6 +52,10 @@ export default async function WorkspaceLayout({ children, params }: LayoutProps<
   const demo = await isDemoWorkspace(workspaceId);
   const demoMinutes = Math.round(DEMO_TTL_MS / 60_000);
   const demoLifetime = demoMinutes % 60 === 0 ? `${demoMinutes / 60} hours` : `${demoMinutes} minutes`;
+  // Only asked while the intro tour is due: its last card then points an owner at their own list.
+  const tourDue = basicsPending(basicsDone ? { basicsDoneAt: true, basicsRole } : progress, membership.role);
+  const samplesOnly = tourDue && !demo && membership.role === "owner" && counts.companies > 0 && (await onlySamples(membership));
+
   return (
     <WorkspaceShell
       workspaceId={workspaceId}
@@ -70,7 +75,8 @@ export default async function WorkspaceLayout({ children, params }: LayoutProps<
         <Suspense fallback={null}>
           <NavProgress />
           <TourGate
-            pending={basicsPending(basicsDone ? { basicsDoneAt: true, basicsRole } : progress, membership.role)}
+            pending={tourDue}
+            samplesOnly={samplesOnly}
             workspaceId={workspaceId}
             workspaceName={workspace.name}
             demoLifetime={demo ? demoLifetime : undefined}

@@ -78,6 +78,8 @@ export type TourProps = {
   // The Who to contact brief is shown (lib/features.ts); off leaves its card out of the AI tour.
   researchOn?: boolean;
   claimWindowDays: number;
+  // Every company here came from the sample sheet.
+  samplesOnly?: boolean;
   progress: TourProgress;
   // The basics were due at the first full page load: open them (or the pill) by themselves.
   autoStart: boolean;
@@ -117,6 +119,9 @@ export function Tour(props: TourProps) {
   const titleId = useId();
   const bodyId = useId();
 
+  // The welcome in an empty workspace: loading the sample companies so the tour has real rows.
+  const [samples, setSamples] = useState<{ state: "idle" | "loading" | "waiting" } | { state: "error"; error: string }>({ state: "idle" });
+  const samplesOnly = !!props.samplesOnly || samples.state === "waiting";
   const [progress, setProgress] = useState<TourProgress>(props.progress);
   const [autoStart] = useState(props.autoStart);
   const upgrade = progress.basicsDone && progress.basicsRole === "member" && role === "owner";
@@ -126,8 +131,8 @@ export function Tour(props: TourProps) {
   );
   const aiCards = aiList.filter((s) => s.kind === "coach").length;
   const basicsList = useMemo(
-    () => basicsSteps({ role, empty, basicsRole: progress.basicsDone ? progress.basicsRole : null, claimWindowDays, aiCards, aiConfigured, aiOn, demo: !!demoLifetime }),
-    [role, empty, progress.basicsDone, progress.basicsRole, claimWindowDays, aiCards, aiConfigured, aiOn, demoLifetime],
+    () => basicsSteps({ role, empty, basicsRole: progress.basicsDone ? progress.basicsRole : null, claimWindowDays, aiCards, aiConfigured, aiOn, demo: !!demoLifetime, samplesOnly }),
+    [samplesOnly, role, empty, progress.basicsDone, progress.basicsRole, claimWindowDays, aiCards, aiConfigured, aiOn, demoLifetime],
   );
 
   const [run, setRun] = useState<Run | null>(() =>
@@ -193,8 +198,6 @@ export function Tour(props: TourProps) {
   const [shown, setShown] = useState("");
   // Phone: the card whose one-line tip was opened.
   const [tipOpen, setTipOpen] = useState("");
-  // The welcome in an empty workspace: loading the sample companies so the tour has real rows.
-  const [samples, setSamples] = useState<{ state: "idle" | "loading" | "waiting" } | { state: "error"; error: string }>({ state: "idle" });
   // A preview card's Show me: the drawing of what pressing the button gives you plays in the card
   // (a new run number replays it).
   const [preview, setPreview] = useState<{ key: string; run: number } | null>(null);
@@ -202,6 +205,8 @@ export function Tour(props: TourProps) {
   const [claimed, setClaimed] = useState<{ key: string; name: string; until: string } | null>(null);
   // While a claim settles, the tour doesn't scroll, and the page keeps its place.
   const holdScroll = useRef("");
+  // The card that stopped waiting for its page or its control (see `waiting` below).
+  const [waited, setWaited] = useState("");
   // The card whose title last took focus (a card that waited for its page takes it again on arrival).
   const focusedKey = useRef("");
   // The ring drawn around the highlighted control (a fixed box over the page, so its spacing is the
@@ -235,12 +240,13 @@ export function Tour(props: TourProps) {
         const result = await saveTourProgress({ workspaceId, tour, step: at, event });
         if (!result.ok) notify(result.error, "error");
         // The account menu's "AI tour · recommended" dot goes once the AI tour is finished.
-        else if (tour === "ai" && event === "done") router.refresh();
+        // The first-run page stops offering the intro tour once it is taken.
+        else if (event === "done" && (tour === "ai" || empty)) router.refresh();
       } catch {
         notify("Could not save your place in the tour.", "error");
       }
     },
-    [workspaceId, notify, router],
+    [workspaceId, notify, router, empty],
   );
 
   const record = (tour: TourName, at: number, event: "step" | "done" | "later" | "hide" | "show") => {
@@ -276,6 +282,9 @@ export function Tour(props: TourProps) {
   const resume = () => {
     if (run?.offer) setRun({ ...run, offer: false, nav: nextNav() });
     if (run?.tour === "basics" && !run.replay && progress.basicsHidden) record("basics", index, "show");
+    // Resumed on another page than the card's: nothing is on its way, so the card shows at once with
+    // its "Go to" button instead of waiting for that page.
+    if (!run?.offer && step?.route && !onRoute(step.route)) setWaited(stepKey);
     setView("card");
   };
 
@@ -363,6 +372,8 @@ export function Tour(props: TourProps) {
     if (to === "signin") return goOn("/signin");
     if (to === "ask") return goOn(`${base}/ask`);
     if (to === "new") return goOn(`${base}/companies/new`);
+    if (to === "import") return goOn(`${base}/import`);
+    if (to === "invite") return goOn(`${base}/settings#set-members`);
     if (to === "draft") {
       let id = companyId;
       if (id === undefined) {
@@ -492,7 +503,6 @@ export function Tour(props: TourProps) {
   // it appears once, in its place, instead of showing a stand-in drawing and then jumping. It waits
   // up to 6 seconds for the page, then 1.2 more for the control once the page is there. A control
   // that never shows (no company to open, AI off) is drawn after that.
-  const [waited, setWaited] = useState("");
   const arrived = !!step && (!step.route || onRoute(step.route));
   useEffect(() => {
     if (view !== "card" || !step || step.kind !== "coach" || !step.route) return;
@@ -1180,6 +1190,9 @@ export function Tour(props: TourProps) {
     !!step.illustration &&
     !waiting &&
     (!anchor || (!!step.drawUnless && !anchor.matches(anchorSelector(step.drawUnless))));
+  // A tip that only explains what the demo leaves out is no turn of theirs to take.
+  const tip = phone && step.phoneTip ? step.phoneTip : step.tip;
+  const tipLead = step.tipIsNote ? null : shown === stepKey ? "Your turn. " : "Tip: ";
   // "Show me": the ring pulses, the control comes into view, and the card's demo plays on the real
   // page (tour-demo.ts), then puts everything back. Pressed while playing, it stops.
   const showMe = () => {
@@ -1235,7 +1248,7 @@ export function Tour(props: TourProps) {
       aria-keyshortcuts="Alt+T"
       className="lg-tour-card"
       data-kind={step.kind}
-      data-wait={waiting || undefined}
+      data-wait={(waiting && !demoing) || undefined}
       data-demo={demoing || undefined}
       data-tour-card=""
       onKeyDown={(event) => {
@@ -1365,13 +1378,13 @@ export function Tour(props: TourProps) {
             aria-expanded={tipOpen === stepKey}
             onClick={() => setTipOpen((open) => (open === stepKey ? "" : stepKey))}
           >
-            <span className="lg-tour-tip-lead">{shown === stepKey ? "Your turn. " : "Tip: "}</span>
-            {step.tip}
+            {tipLead && <span className="lg-tour-tip-lead">{tipLead}</span>}
+            {tip}
           </button>
         ) : (
           <p className="lg-tour-tip" data-fresh={shown === stepKey || undefined}>
-            <span className="lg-tour-tip-lead">{shown === stepKey ? "Your turn. " : "Tip: "}</span>
-            {step.tip}
+            {tipLead && <span className="lg-tour-tip-lead">{tipLead}</span>}
+            {tip}
           </p>
         )
       )}

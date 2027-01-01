@@ -7,7 +7,7 @@ import { refuseInDemo } from "@/lib/demo/create";
 import * as csv from "@/lib/csv";
 import { readCsvFile, readFile } from "@/lib/csv-file";
 import { SAMPLE_CSV, sampleFlagSchema } from "@/lib/import-sample";
-import { archiveSamples } from "@/lib/import-sample-server";
+import { archiveSamples, importSamples } from "@/lib/import-sample-server";
 import { previewImportSchema, runImportSchema, workspaceIdSchema, type ActionResult } from "@/lib/validation";
 
 // Both steps send the file itself; the server parses and checks it again every time (lib/csv.ts).
@@ -50,7 +50,7 @@ export async function runImport(_prev: ActionResult<csv.ImportResult> | null, fo
     if (!sample) await refuseInDemo(workspaceId);
     const text = sample ? ({ ok: true, data: SAMPLE_CSV } as const) : await readFile(form);
     if (!text.ok) return text;
-    const result = await csv.runImport({ userId, workspaceId }, text.data, mapping, skip, seen);
+    const result = sample ? await importSamples({ userId, workspaceId }, mapping, skip, seen) : await csv.runImport({ userId, workspaceId }, text.data, mapping, skip, seen);
     if (result.ok) {
       revalidatePath(`/${workspaceId}`);
       revalidatePath(`/${workspaceId}/board`);

@@ -320,6 +320,75 @@
     max-width: 70ch;
   }
 
+  /* An owner's setup steps above the queue (setup-strip.tsx), until both are done or hidden. */
+  .lg-setup {
+    margin: 4px 0 14px;
+    padding: 10px 14px 12px;
+    border: 1px solid var(--rule);
+    background: var(--sheet);
+    font-size: var(--fs-2);
+  }
+  .lg-setup-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .lg-setup-title {
+    font-weight: 600;
+  }
+  .lg-setup-title .lg-muted {
+    margin-left: 6px;
+    font-weight: 400;
+  }
+  .lg-setup-steps {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px 28px;
+    margin-top: 6px;
+    list-style: none;
+  }
+  .lg-setup-steps li {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 36px;
+  }
+  .lg-setup-n {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    border: 1.5px solid var(--ink-2);
+    border-radius: 50%;
+    font-size: var(--fs-1);
+  }
+  .lg-setup-steps li[data-done] .lg-setup-n {
+    border-color: var(--moss);
+    background: var(--moss);
+    color: var(--paper);
+  }
+  .lg-setup-steps li[data-done] .lg-setup-text {
+    color: var(--ink-2);
+  }
+  .lg-setup-text {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  .lg-setup-steps .lg-btn {
+    flex: none;
+  }
+  @media (max-width: 760px) {
+    .lg-setup-steps {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .lg-setup-steps .lg-btn {
+      min-height: 44px;
+    }
+  }
+
   /* ---------- The first-run panel (first-run.tsx) ---------- */
   /* The steps, and beside them on a wide screen (under them on a phone) the AI assistant and AI notes. */
   .lg-firstrun-wrap {
@@ -409,9 +478,13 @@
     padding: 14px 0;
     border-bottom: 1px solid var(--rule);
   }
-  /* One width for the three step buttons, so their left edges line up. */
-  .lg-firstrun-step > .lg-btn {
-    min-width: 150px;
+  /* One width for the step buttons, so their left edges line up. */
+  .lg-firstrun-acts {
+    display: grid;
+    gap: 8px;
+  }
+  .lg-firstrun-acts > .lg-btn {
+    min-width: 168px;
     justify-content: center;
     text-align: center;
   }
@@ -445,6 +518,10 @@
     padding-left: 0;
     color: var(--ink-2);
     font-size: var(--fs-2);
+  }
+  /* Already in the tour: no second way in. */
+  body:has([data-tour-card]) .lg-firstrun-tour {
+    display: none;
   }
   .lg-firstrun-tour a {
     display: inline-flex;
@@ -619,9 +696,11 @@
     .lg-firstrun-step {
       grid-template-columns: 32px minmax(0, 1fr);
     }
-    .lg-firstrun-step > .lg-btn {
+    .lg-firstrun-acts {
       grid-column: 2;
       justify-self: start;
+    }
+    .lg-firstrun-acts > .lg-btn {
       min-height: 44px;
     }
   }

@@ -5,9 +5,10 @@ import { AiDraftIcon, CheckIcon } from "./icons";
 // The queue of a workspace with no companies yet (its heading is the page's h1). An empty queue with zero tiles says nothing about
 // how to start, and you cannot log outreach before a company exists, so the whole queue gives way
 // to this panel until the first company arrives.
-//   Owner: three numbered steps that tick from real data: import a spreadsheet (the main button,
-//   with the sample sheet under it for someone with no sheet to hand), or add one company, then
-//   invite officers (ticks once a second member or a pending invitation exists).
+//   Owner: two numbered steps that tick from real data: add your companies (import a spreadsheet, the
+//   main button, or add one by hand, with the sample sheet under it for someone with no sheet to
+//   hand), then invite officers (ticks once a second member or a pending invitation exists). Once
+//   companies are in, what is left of them stays above the queue (setup-strip.tsx).
 //   Officer: the same two ways in (anyone can add companies), without the invite step.
 // Beside the steps (under them on a phone), two things worth knowing on day one: connecting your
 // agents over MCP (Settings, Connect your agents), and Coppice's own AI features, which are off
@@ -15,12 +16,13 @@ import { AiDraftIcon, CheckIcon } from "./icons";
 // The onboarding tour starts here (data-tour firstrun, firstrun-import, firstrun-add, firstrun-invite;
 // also firstrun-sample, firstrun-agents and firstrun-ai). A link under the steps offers it too.
 
-type Step = { n: number; title: string; body: string; href: string; action: string; done: boolean; primary?: boolean; tour: string };
+type StepAction = { href: string; label: string; tour: string; primary?: boolean };
+type Step = { n: number; title: string; body: string; actions: StepAction[]; done: boolean };
 export type FirstRunAi = "on" | "off" | "unavailable";
 
-export function FirstRun({ workspaceId, owner, invited, ai }: { workspaceId: string; owner: boolean; invited: boolean; ai: FirstRunAi }) {
+export function FirstRun({ workspaceId, owner, invited, toured = false, ai }: { workspaceId: string; owner: boolean; invited: boolean; toured?: boolean; ai: FirstRunAi }) {
   const base = `/${workspaceId}`;
-  const tour = (
+  const tour = toured ? null : (
     <p className="lg-firstrun-tour">
       New here? <Link href={`${base}?tour=basics`}>Take the 2-minute tour.</Link>
     </p>
@@ -104,25 +106,23 @@ export function FirstRun({ workspaceId, owner, invited, ai }: { workspaceId: str
   const steps: Step[] = [
     {
       n: 1,
-      title: "Import your spreadsheet",
-      body: "Bring in the sponsor list you already keep, as a .csv from Sheets or Excel. Possible duplicates wait for you to decide.",
-      href: `${base}/import`,
-      action: "Import",
+      title: "Add your companies",
+      body: "Import the sponsor list you already keep, as a .csv from Sheets or Excel, or start with one. Possible duplicates wait for you to decide.",
+      actions: [
+        { href: `${base}/import`, label: "Import your sheet", tour: "firstrun-import", primary: true },
+        { href: `${base}/companies/new`, label: "Add one by hand", tour: "firstrun-add" },
+      ],
       done: false,
-      primary: true,
-      tour: "firstrun-import",
     },
-    { n: 2, title: "Or add one company", body: "Start small and add the rest later.", href: `${base}/companies/new`, action: "Add a company", done: false, tour: "firstrun-add" },
     {
-      n: 3,
+      n: 2,
       title: "Invite officers",
       body: "They sign in with Google and claim companies, so nobody emails the same sponsor twice.",
-      href: `${base}/settings#set-members`,
-      action: "Invite",
+      actions: [{ href: `${base}/settings#set-members`, label: "Invite officers", tour: "firstrun-invite" }],
       done: invited,
-      tour: "firstrun-invite",
     },
   ];
+  const left = steps.filter((s) => !s.done).length;
 
   return (
     <div className="lg-firstrun-wrap">
@@ -131,7 +131,7 @@ export function FirstRun({ workspaceId, owner, invited, ai }: { workspaceId: str
           Get your sponsor list in
         </h1>
         <p className="lg-firstrun-lead">
-          Three steps and your officers can start claiming companies. Once companies are in, this page becomes your queue: the follow-ups that are due,
+          {left === 2 ? "Two steps" : "One step left"} and your officers can start claiming companies. Once companies are in, this page becomes your queue: the follow-ups that are due,
           and who holds each one.
         </p>
         <ol className="lg-firstrun-steps" data-tour="firstrun-steps">
@@ -148,10 +148,13 @@ export function FirstRun({ workspaceId, owner, invited, ai }: { workspaceId: str
                 <p className="lg-muted">{step.body}</p>
                 {step.n === 1 && sample}
               </div>
-              <Link href={step.href} className={`lg-btn ${step.primary ? "lg-btn-primary" : ""}`} data-tour={step.tour}>
-                {step.action}
-                {step.n === 3 && <span className="lg-sr"> officers</span>}
-              </Link>
+              <div className="lg-firstrun-acts">
+                {step.actions.map((action) => (
+                  <Link key={action.tour} href={action.href} className={`lg-btn ${action.primary ? "lg-btn-primary" : ""}`} data-tour={action.tour}>
+                    {action.label}
+                  </Link>
+                ))}
+              </div>
             </li>
           ))}
         </ol>

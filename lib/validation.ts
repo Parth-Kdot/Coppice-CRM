@@ -175,7 +175,9 @@ export const mcpSettingsSchema = z.object({
 });
 
 // Shape every server action returns (project convention).
-export type ActionResult<T = undefined> = { ok: true; data: T } | { ok: false; error: string };
+// `errors`: every problem when a form has more than one, so each shows under its own box; `error` is
+// always the first of them.
+export type ActionResult<T = undefined> = { ok: true; data: T } | { ok: false; error: string; errors?: string[] };
 
 // ----- Companies and contacts -----
 
