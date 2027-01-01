@@ -99,7 +99,7 @@ export function ExtraColumns({ view, disabled, apply }: { view: ImportPreview; d
               {open > 0 && (
                 <div className="lg-impfollow">
                   <p className="lg-maplabel" id="imp-follow">
-                    When should the {open.toLocaleString("en-US")} you already emailed come back to your queue?
+                    When should the companies you already emailed come back to your queue?
                   </p>
                   <LedgerMenu
                     block

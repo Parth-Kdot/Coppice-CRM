@@ -502,14 +502,15 @@ export function Tour(props: TourProps) {
   // A card whose control lives on a page waits, hidden, while that page and its control arrive, so
   // it appears once, in its place, instead of showing a stand-in drawing and then jumping. It waits
   // up to 6 seconds for the page, then 1.2 more for the control once the page is there. A control
-  // that never shows (no company to open, AI off) is drawn after that.
+  // that never shows (no company to open, AI off) is drawn after that. A page opened elsewhere in the
+  // middle of the tour has nothing on its way (nav 0), so the card shows there at once.
   const arrived = !!step && (!step.route || onRoute(step.route));
   useEffect(() => {
     if (view !== "card" || !step || step.kind !== "coach" || !step.route) return;
     const timer = window.setTimeout(() => setWaited(stepKey), arrived ? 1200 : 6000);
     return () => window.clearTimeout(timer);
   }, [view, step, stepKey, arrived]);
-  const waiting = view === "card" && step?.kind === "coach" && !!step.route && !anchor && !noCompany && waited !== stepKey;
+  const waiting = view === "card" && step?.kind === "coach" && !!step.route && (arrived || !!run?.nav) && !anchor && !noCompany && waited !== stepKey;
 
   // The claim card reacts to a real claim made while it is open: it says the company is yours and
   // until when, and the page stays where it was while the queue redraws around the claimed row.
