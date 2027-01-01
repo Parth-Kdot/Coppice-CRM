@@ -67,7 +67,7 @@ type Refusals = {
   takeFocus: (id: string) => boolean;
   // Today in the workspace's time zone ("2026-11-07"), from the database, for the rows' log form.
   today: string | null;
-  // Just after a claim the claimed row jumps up to "Yours" and every row below it shifts, which
+  // Just after a claim, won or lost, the row jumps to its new group and every row below it shifts, which
   // can put another company's Claim button under the pointer. For a moment the list's Claim
   // buttons ignore the pointer, so an impatient second click never claims the wrong company.
   settling: boolean;
@@ -84,7 +84,7 @@ const RefusalContext = createContext<Refusals>({
   settle: () => undefined,
 });
 
-// How long the Claim buttons ignore the pointer after a claim.
+// How long the Claim buttons ignore the pointer after a claim, won or lost.
 const SETTLE_MS = 450;
 
 export function QueueProvider({ today = null, children }: { today?: string | null; children: ReactNode }) {
@@ -122,9 +122,22 @@ export function QueueProvider({ today = null, children }: { today?: string | nul
 }
 
 // The refusal under a row. It takes focus when it appears where focus was lost (the Claim button
-// it replaced has left the page), so a keyboard user hears it and stays in the row.
+// it replaced has left the page), so a keyboard user hears it and stays in the row. The row can be
+// drawn again far down the page ("Claimed by others", off screen on a phone): the reason is then
+// written in the note lane too, where the person is looking.
 function RefusalNote({ id, error, onDismiss }: { id: string; error: string; onDismiss: () => void }) {
   const note = useRef<HTMLDivElement>(null);
+  const notify = useNotify();
+  const { settle } = useContext(RefusalContext);
+  const said = useRef(false);
+  useEffect(() => {
+    if (said.current || !note.current) return;
+    said.current = true;
+    // The row left its old place, so another company's Claim button may be under the pointer.
+    settle();
+    const { top, bottom } = note.current.getBoundingClientRect();
+    if (top < 0 || bottom > window.innerHeight) notify(error, "error");
+  }, [error, notify, settle]);
   useEffect(() => {
     const active = document.activeElement;
     if (!active || active === document.body) note.current?.focus({ preventScroll: true });

@@ -453,6 +453,8 @@ export function OpenFromHash() {
       for (let el: Element | null = target; el; el = el.parentElement) {
         if (el instanceof HTMLDetailsElement) el.open = true;
       }
+      // A section that folds its main part while it is switched off (Connect your agents).
+      target.querySelectorAll<HTMLDetailsElement>("details[data-open-from-hash]").forEach((el) => (el.open = true));
       // No smooth scroll: it would ignore reduced motion, and focusing scrolls the target into view.
       const summary = target instanceof HTMLDetailsElement ? target.querySelector("summary") : null;
       focusSoon(summary ?? target);

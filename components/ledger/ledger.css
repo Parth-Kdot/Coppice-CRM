@@ -845,10 +845,16 @@
     gap: 12px;
     padding: 18px 0;
   }
+  /* The drawing gives way, and the words wrap, so a phone never scrolls sideways. */
   .lg-quill-wait svg {
     flex: 1;
+    min-width: 0;
     height: 28px;
     color: var(--moss);
+  }
+  .lg-quill-wait span {
+    min-width: 0;
+    overflow-wrap: anywhere;
   }
   .lg-quill-wait path {
     stroke-dasharray: 1 2;

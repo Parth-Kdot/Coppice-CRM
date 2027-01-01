@@ -506,6 +506,7 @@
     font-weight: 600;
   }
   /* Agent access and activity, then How it works under the hood: two folded rows, one rule apart. */
+  .lg-agents-guide + .lg-agents-more,
   .lg-agents-accessdisc + .lg-agents-more {
     margin-top: 0;
   }
@@ -520,6 +521,9 @@
     gap: 24px 32px;
     align-items: start;
     margin-top: 18px;
+  }
+  .lg-agents-guide > .lg-agents-body {
+    margin: 10px 0 20px;
   }
   .lg-agents-steps {
     display: grid;

@@ -14,7 +14,7 @@ export const copilotCaseSchema = z.object({
   declinedAsked: z.boolean().default(false),
   expect: z
     .object({
-      view: z.enum(["companies", "company", "plan", "stats", "guide", "none"]),
+      view: z.enum(["companies", "company", "plan", "stats", "stages", "guide", "none"]),
       stages: z.array(stage).optional(),
       due: z.enum(["overdue", "due_this_week", "no_date", "any"]).optional(),
       claim: z.enum(["mine", "free", "held_by_others", "any"]).optional(),

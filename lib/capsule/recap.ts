@@ -1,8 +1,10 @@
 import { cache } from "react";
 import type { Channel, Stage } from "@/generated/prisma/enums";
 import { dbNow, heldBy } from "@/lib/claims";
-import { datesIn } from "@/lib/dates";
+import { LASTING_DAYS } from "@/lib/claim-support";
+import { DAY_MS, datesIn } from "@/lib/dates";
 import { withTenant, type Tenant } from "@/lib/db";
+import { ANSWERED_STAGES, STAGES } from "@/lib/stages";
 import { allOutreach } from "@/lib/stats";
 import { datesOf } from "@/lib/workspace-row";
 import { scorecard, tally, type OutreachRow, type TemplateInfo } from "@/lib/stats-math";
@@ -37,7 +39,7 @@ export type YearData = {
   now: Date;
   window: YearWindow;
   outreach: RecapOutreach[];
-  // This year's moves into Replied or Committed, plus companies added this year already at
+  // This year's moves into Replied or Committed that were not undone, plus companies added this year already at
   // Committed (changedById "" since nobody moved them).
   changes: RecapStageChange[];
   companies: Map<string, string>;
@@ -49,6 +51,18 @@ export type YearData = {
 };
 
 export const MOVES_READ: Stage[] = ["REPLIED", "COMMITTED"];
+
+// The moves that stand. A move into Replied or Committed followed within LASTING_DAYS by one back to an
+// earlier stage was a mistaken click undone ("Move back"), and the year doesn't count it. A later move
+// back is a company starting over for the next board, which takes nothing away from this year.
+type Move = { companyId: string; toStage: Stage; changedAt: Date };
+export function standingMoves<T extends Move>(moves: readonly T[], back: readonly Move[]): T[] {
+  const undoes = (b: Move, m: T) => {
+    const gap = b.changedAt.getTime() - m.changedAt.getTime();
+    return b.companyId === m.companyId && gap > 0 && gap < LASTING_DAYS * DAY_MS && STAGES.indexOf(b.toStage) < STAGES.indexOf(m.toStage);
+  };
+  return moves.filter((m) => !back.some((b) => undoes(b, m)));
+}
 // Conversations still going: the recap's last page counts them as what the next board picks up.
 export const OPEN_STAGES: Stage[] = ["REPLIED", "IN_CONVERSATION"];
 
@@ -63,10 +77,15 @@ const readYear = cache(async (userId: string, workspaceId: string, start: number
   const inYear = { gte: window.from, lt: window.to };
   // Two transactions, so they run side by side.
   const [outreach, data] = await Promise.all([allOutreach(userId, workspaceId), withTenant(tenant, async (tx) => {
-    const changes = await tx.stageChange.findMany({
+    const moves = await tx.stageChange.findMany({
       where: { workspaceId, toStage: { in: MOVES_READ }, changedAt: inYear },
       select: { companyId: true, changedById: true, toStage: true, changedAt: true },
     });
+    const back = await tx.stageChange.findMany({
+      where: { workspaceId, fromStage: { in: ANSWERED_STAGES }, toStage: { not: "DECLINED" }, changedAt: { gte: window.from, lt: new Date(window.to.getTime() + LASTING_DAYS * DAY_MS) } },
+      select: { companyId: true, toStage: true, changedAt: true },
+    });
+    const changes = standingMoves(moves, back);
     // Companies added this year already at Committed (an import of a tracker that had the yes
     // written down) have no move to read, yet the board shows them as Committed. They count from the
     // day they were added, with nobody as the mover, so the team's total matches the board and no

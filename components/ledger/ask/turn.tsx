@@ -97,7 +97,7 @@ export function Turn({
                 </>
               )}
               {answer.view === "company" && answer.company && <CompanyCard company={answer.company} workspaceId={workspaceId} today={today} onChanged={changed} />}
-              {answer.view === "stats" && answer.stats && <StatsLines stats={answer.stats} />}
+              {(answer.view === "stats" || answer.view === "stages") && answer.stats && <StatsLines stats={answer.stats} />}
               {answer.view === "guide" && <GuideSections sections={answer.guide} />}
               {answer.view === "none" && <SuggestedQuestions questions={answer.suggestions} onAsk={onAsk} busy={busy} />}
               <CardList cards={cards} applyAll={answer.applyAll && cards.length >= 2} runner={runner} workspaceId={workspaceId} today={today} />
