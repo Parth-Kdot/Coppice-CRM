@@ -1,10 +1,7 @@
-import { CAPSULE_PRIVACY } from "@/lib/capsule/limits";
-import { WEEKLY_BRIEF_PRIVACY } from "@/lib/weekly-brief/privacy";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ActionForm } from "@/components/action-form";
 import { RemoveSamples } from "@/components/importer/remove-samples";
-import { DemoAiNote } from "@/components/ledger/demo-note";
 import { AssistantActivityList } from "@/components/ledger/assistant-activity";
 import { ConnectAgents } from "@/components/ledger/connect-agents";
 import { DeleteAccountForm } from "@/components/ledger/delete-account";
@@ -26,9 +23,8 @@ import { demoDisplayEmail, isDemoEmail, isDemoWorkspace } from "@/lib/demo/creat
 import { soleOwnerMessage, soleOwnerOf } from "@/lib/account";
 import { factNumbers } from "@/lib/claim-rules";
 import { features } from "@/lib/features";
-import { AI_WINDOW_DAYS, aiUsageDetail } from "@/lib/ai/run";
+import { AI_WINDOW_DAYS, aiUsage } from "@/lib/ai/run";
 import { NEED_MORE_ANSWERS, needMoreState, type NeedMoreAnswer } from "@/lib/ai/need-more";
-import { describeAiFailures, describeAiUsage, NOT_COUNTED_NOTE } from "@/lib/ai/usage";
 import { requireMembershipOr404, roleLabel } from "@/lib/authz";
 import { datesIn } from "@/lib/dates";
 import { prisma } from "@/lib/db";
@@ -37,7 +33,7 @@ import { verifiedFacts } from "@/lib/facts";
 import { getProgress } from "@/lib/onboarding";
 import { AI_LIMIT_MAX, CLAIM_WINDOW_MAX_DAYS, CLAIM_WINDOW_MIN_DAYS, WORKSPACE_NAME_MAX } from "@/lib/limits";
 import { mcpResourceUrl } from "@/lib/mcp/config";
-import { ACTIVITY_SHOWN, listActivity } from "@/lib/mcp/activity-list";
+import { listActivity } from "@/lib/mcp/activity-list";
 import { accessLabel, listConnections } from "@/lib/mcp/connections";
 import { listSources } from "@/lib/research/sources";
 import { renderedAt } from "@/lib/rendered-at";
@@ -74,7 +70,7 @@ export async function generateMetadata({ params }: PageProps<"/[workspaceId]/set
 
 // What the workspace's AI switch does, in one line, then everything it turns on, said the same way
 // to owners and officers. Research briefs and Prospect Scout are listed only while they are shown.
-const AI_LEAD = "AI helps draft emails, read sheets and summarize your year. Nothing is sent while it's off.";
+const AI_LEAD = "Write emails, clean up messy sheets and get answers about your sponsors.";
 function aiFeatureList(flags: { SHOW_RESEARCH_BRIEF: boolean; SHOW_PROSPECT_SCOUT: boolean }): string[] {
   return [
     "Reading your sponsorship packet into a fact sheet",
@@ -108,8 +104,9 @@ const isolate = (name: string) => `\u2068${name}\u2069`;
 // The AI feature's state, in one place, so the summary, the body and the officer's line agree.
 type AiState = "on" | "off" | "unavailable";
 const AI_STATE_LABEL: Record<AiState, string> = { on: "On", off: "Off", unavailable: "Not available" };
-function aiState(enabled: boolean): AiState {
-  if (!isConfigured()) return "unavailable";
+function aiState(enabled: boolean, inDemo = false): AiState {
+  // The demo's AI answers from a script, so it needs no key.
+  if (!inDemo && !isConfigured()) return "unavailable";
   return enabled ? "on" : "off";
 }
 
@@ -153,7 +150,7 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
       : [],
     // Your own assistants only (lib/mcp/connections.ts).
     listConnections(me.userId),
-    aiUsageDetail(me),
+    aiUsage(me),
     listTemplates(me),
     isOwner ? listSources(me) : null,
     listActivity(me, { aiOn: isAiOn }),
@@ -165,14 +162,12 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
     getProgress(me),
     // Owners also get whether the workspace ran into an AI limit lately, for "Need more?".
     isOwner ? needMoreState(me) : null,
-    // A try-it copy says plainly that AI is off there, so it never reads as a broken product.
     isDemoWorkspace(workspaceId),
     // The workspaces that keep this person from deleting their account, if any.
     soleOwnerOf(me.userId),
     isOwner ? liveSampleCompanies(me).then((found) => found.length) : 0,
   ]);
-  const state = aiState(ai.enabled);
-  const demo = state === "unavailable" && inDemo;
+  const state = aiState(ai.enabled, inDemo);
   const aiOn = state === "on";
   // The owner's feature switches (lib/features.ts). Research pages only feed the brief and Scout,
   // so with both off their section is not shown (saved pages stay saved).
@@ -202,7 +197,7 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
   const ids = <input type="hidden" name="workspaceId" value={workspaceId} />;
   const atLimit = ai.used >= ai.limit;
   const claimLine = `Claims last ${workspace.claimWindowDays} ${workspace.claimWindowDays === 1 ? "day" : "days"}`;
-  const aiSummary = demo ? "Off in the demo" : state === "unavailable" ? AI_STATE_LABEL[state] : atLimit && state === "on" ? "On · credits used up for now" : `${AI_STATE_LABEL[state]} · ${ai.used} of ${ai.limit} credits`;
+  const aiSummary = state === "unavailable" ? AI_STATE_LABEL[state] : atLimit && state === "on" ? "On · credits used up for now" : `${AI_STATE_LABEL[state]} · ${ai.used} of ${ai.limit} credits`;
 
   return (
     <div className="lg-page-settings lg-settings">
@@ -296,8 +291,8 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
               description={
                 <p>
                   {workspace.mcpEnabled
-                    ? "Members can connect their own agent and work here as themselves. Turning it off blocks every one at once."
-                    : "Off, so a connection would be refused. Turn it on and the steps below work straight away."}
+                    ? "Members can connect their own agent. Turning it off blocks every one at once."
+                    : "Turn it on so your team can connect theirs."}
                 </p>
               }
               enabled={workspace.mcpEnabled}
@@ -318,31 +313,16 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
         accessHint={`Your connected agents (${connections.length === 0 ? "none yet" : connections.length}) and what agents changed`}
         access={
           <div className="lg-agents-access">
-            <Disclosure variant="inline" summary="What an agent can and cannot do">
-              <p className="max-w-[66ch]">
-                Members can connect their own agent (any that supports remote MCP servers) to read this workspace and, if they allow it, make
-                changes as them: companies, contacts, claims, outreach, follow-ups, stages, imports and, for owners, facts, templates,{" "}
-                {researchShown && "research pages, "}template experiments and the year-end handoff. It follows the same rules as the member. An agent cannot delete
-                contacts, facts or uploaded packets, and it cannot change members, roles, invitations, the claim window, the AI settings or this
-                switch. Claims, outreach, stage moves and follow-up dates are marked &quot;via agent&quot; in a company&apos;s history, and
-                every change is listed below. Lines about who is leaving show to owners only.
-              </p>
-            </Disclosure>
-            {/* One calm line on where read data goes; the full list waits behind the disclosure. */}
-            <p className="lg-mcp-privacy max-w-[66ch]">Whatever an agent reads here is also seen by the AI company behind it.</p>
-            <Disclosure variant="inline" summary="What an agent can read">
-              <p className="max-w-[66ch]">
-                Company names and notes, contact names, emails and titles, the values a change replaced in the last hour, outreach notes,
-                members&apos; names, facts, templates, stats and handoff cards. Owners&apos; agents also get members&apos; emails and unverified
-                facts. It goes to the AI company under that company&apos;s terms, and Coppice&apos;s own masking does not apply.
-              </p>
-            </Disclosure>
+            <ul className="lg-rules max-w-[66ch]">
+              <li>An agent can read your sponsors, log outreach and edit companies, as you.</li>
+              <li>It can&apos;t delete contacts or facts, or change members and settings.</li>
+            </ul>
+            <p className="lg-mcp-privacy max-w-[66ch]">Your agent&apos;s AI company sees what it reads, including contact names and emails.</p>
             <h3 className="lg-h3 mt-4" id="set-mcp-mine">
               Your connected agents
             </h3>
             <p className="lg-hint max-w-[66ch]">
-              Only you see this list. Removing Coppice inside your agent may not cut its access. Disconnect here to cut it right away, in every
-              workspace you are in. If an owner turns agents off, every one is blocked in this workspace until they are turned back on.
+              Disconnect here to cut access right away.
             </p>
             {connections.length === 0 ? (
               <p className="mt-2">None connected.</p>
@@ -392,10 +372,6 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
             <h3 className="lg-h3 mt-4" id="set-mcp-changes">
               What agents changed
             </h3>
-            <p className="lg-hint max-w-[66ch]">
-              Every member sees this list, with each agent&apos;s name. Lines about who is leaving show to owners only. It shows the last{" "}
-              {ACTIVITY_SHOWN} changes in this workspace, newest first.
-            </p>
             <AssistantActivityList items={activity} timeZone={workspace.timeZone} />
             {!isOwner && (
               <p className="mt-3">
@@ -408,18 +384,9 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
 
       <div className="lg-set-more">
         <Disclosure summary="AI features" count={aiSummary} data-tour="ai-usage" id="ai">
-          {/* Coppice's own AI, kept apart from the agents section above: different switch, different
-              credits, different data paths. */}
-          <p className="lg-set-aikind">
-            Coppice&apos;s own AI, built into the app. Separate from the agents you connect above, which never use these credits.
-          </p>
           <div className="mb-3">
-            <DemoAiNote>In the demo, AI output is a sample from a script and nothing is sent to an AI provider. The details below describe a real workspace.</DemoAiNote>
           </div>
-          {demo ? (
-            <p className="mb-3">AI drafting is switched off in the demo.</p>
-          ) : (
-            state === "unavailable" &&
+          {state === "unavailable" &&
             (isOwner ? (
               <p className="lg-error !mt-0 mb-3">
                 <WarningIcon size={16} />
@@ -427,8 +394,7 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
               </p>
             ) : (
               <p className="mb-3">AI isn&apos;t working on Coppice right now. Everything else works as usual.</p>
-            ))
-          )}
+            ))}
           {isOwner ? (
             <SettingSwitch
               title="AI for this workspace"
@@ -442,7 +408,7 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
                   : {
                       title: `Turn AI on for everyone in ${workspace.name}?`,
                       message:
-                        "Notes, packets and questions your team gives to AI features go to Google or Groq, and Google may use them to improve its products. This page lists everything that is sent.",
+                        "Notes, packets and questions your team gives to AI go to outside AI companies. One may use them to improve its products.",
                       confirmLabel: "Turn AI on",
                     }
               }
@@ -454,7 +420,7 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
                 <>
                   <p>{AI_LEAD}</p>
                   {state !== "unavailable" && <AiFeatures items={aiFeatureList(flags)} />}
-                  <p className="lg-hint">This applies to everyone in the workspace. You can have AI on in one workspace you own.</p>
+                  <p className="lg-hint">You can have AI on in one workspace you own.</p>
                 </>
               }
             />
@@ -474,20 +440,12 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
               </p>
               <Meter value={ai.used} max={ai.limit} full={atLimit} />
               {atLimit && <p className="lg-error">AI credits are used up for now. {isOwner ? "Raise the limit below." : "Ask an owner to raise the limit."}</p>}
-              {ai.breakdown.parts.length > 0 && (
-                <Disclosure variant="inline" summary="See what used them">
-                  <p className="lg-usage-detail">
-                    That is {describeAiUsage(ai.breakdown)} {describeAiFailures(ai.breakdown.failed)} {NOT_COUNTED_NOTE} Everyone in the workspace is
-                    counted. One Draft click uses two credits: one to write, one to check.
-                  </p>
-                </Disclosure>
-              )}
             </div>
           )}
           {needMore && state !== "unavailable" && ((atLimit && ai.limit > 0) || needMore.hitRecently) && (
             <div className="lg-set-note mt-3" data-need-more>
               <p>
-                <strong>Need more?</strong> Coppice&apos;s AI runs on free quotas that every club shares, which is why there are limits.
+                <strong>Would your club pay a few dollars a month for more AI?</strong>
               </p>
               {needMore.answer ? (
                 <p className="mt-1">
@@ -495,7 +453,6 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
                 </p>
               ) : (
                 <>
-                  <p className="mt-1">Would your club pay a few dollars a month for more AI credits?</p>
                   <div className="mt-2 flex flex-wrap items-center gap-2">
                     {NEED_MORE_ANSWERS.map((answer) => (
                       <ActionForm
@@ -511,7 +468,7 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
                       </ActionForm>
                     ))}
                   </div>
-                  <p className="lg-hint">This only records your answer. Nothing is charged, and no one will email you.</p>
+                  <p className="lg-hint">This won&apos;t charge you.</p>
                 </>
               )}
             </div>
@@ -536,105 +493,11 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
               </div>
             </ActionForm>
           )}
-          <div className="lg-set-privacy">
-            <h3 className="lg-h3 mt-4">What is sent to Google and Groq</h3>
-            <ul className="lg-privacy-sum">
-              <li>
-                Each AI feature sends only what it needs. Most go to Google&apos;s free Gemini tier, which may use it to improve Google&apos;s products;
-                Smart import&apos;s free text, Ask Coppice, the Monday brief and the Time Capsule go to Groq.
-              </li>
-              <li>
-                When Google&apos;s free daily quota runs out, a draft, a fact check, Smart import&apos;s column and duplicate steps,{" "}
-                {flags.SHOW_RESEARCH_BRIEF && "the writing step of a research brief, "}Explain these numbers and the Template Lab are sent to Groq
-                instead, with the same text. {researchShown ? "Packets, research pages and Scout pages never move to Groq." : "Packets never move to Groq."}
-              </li>
-              <li>Email addresses and phone numbers are masked first. A name in a note, a packet or a template can still reach them, so keep names out.</li>
-              <li>Nothing is sent while AI is off. Agents a member connects are separate and see more: read Agent access under Connect your agents.</li>
-            </ul>
-            <p className="lg-hint mt-2">
-              The same details are on the{" "}
-              <Link href="/privacy#every-detail-by-feature" className="lg-link">
-                privacy page
-              </Link>
-              .
-            </p>
-            <Disclosure variant="inline" summary="Every detail, by feature" className="lg-privacy-full">
-              <h4 className="lg-privacy-h">Drafts</h4>
-              <p className="max-w-[66ch]">
-                Drafts pitch emails from facts your workspace has verified. AI runs on Google&apos;s free Gemini tier, which may use what
-                it&apos;s sent to improve Google&apos;s products. Contact names are filled in after a draft comes back, and email addresses and
-                phone numbers in US or international (+) format are masked. A name in your packet, a note or an edited draft can still reach it, so leave those out. A
-                template you base a draft on is sent too, masked the same way, so keep names out of templates. A draft request carries
-                your verified facts, the company&apos;s name, industry, website and stage, the contact&apos;s job title and any note you add. For a
-                follow-up it also carries the date and channel of each of the last five earlier outreach entries, whether they replied and whether that reply was followed by a decline, and the
-                subject of its AI draft with the names put back to placeholders.
-                {" "}The fact check on a draft also sends{" "}
-                {flags.SHOW_RESEARCH_BRIEF
-                  ? "the research brief items someone accepted for that company (the brief's own text, written from public pages an owner approved, never the notes field itself)"
-                  : "anything someone accepted earlier from that company's public pages"}{" "}
-                and a summary of the company&apos;s history by board
-                year: how many outreach entries and replies, and the month of any move to Committed or Declined. Never note text, names or who did what.
-              </p>
-              {(flags.SHOW_RESEARCH_BRIEF || flags.SHOW_PROSPECT_SCOUT) && (
-                <>
-                  <h4 className="lg-privacy-h">Research and Scout</h4>
-                  <p className="max-w-[66ch]">
-                    {flags.SHOW_RESEARCH_BRIEF && (
-                      <>
-                        A &ldquo;Who to contact&rdquo; brief sends Gemini only the public text and addresses of the research pages an owner approved, with email
-                        addresses and phone numbers masked, plus the company&apos;s name and website and your verified facts that name a sponsorship tier or price,
-                        so the brief can suggest which tier to ask for; never your notes or contacts.
-                      </>
-                    )}
-                    {flags.SHOW_RESEARCH_BRIEF && flags.SHOW_PROSPECT_SCOUT && " "}
-                    {flags.SHOW_PROSPECT_SCOUT && (
-                      <>
-                        Prospect Scout sends Gemini only the public text of pages an owner marked for Scout, image descriptions included, with email
-                        addresses and phone numbers masked the same way, never your companies, notes or contacts.
-                      </>
-                    )}
-                  </p>
-                </>
-              )}
-              <h4 className="lg-privacy-h">Stats</h4>
-              <p className="max-w-[66ch]">
-                &ldquo;Explain these numbers&rdquo; on the stats page sends Gemini your template names and the numbers on that page (sends, replies and
-                rates), never a note, a company or a contact.
-              </p>
-              <h4 className="lg-privacy-h">Template Lab</h4>
-              <p className="max-w-[66ch]">
-                The Template Lab, which proposes one-change variants of a template, sends Gemini that
-                template&apos;s text, masked like a draft&apos;s, and up to 40 of your verified facts. A template with an email address or phone number in
-                it is not sent: take contact details out first. Check with AI on a template sends Gemini that template&apos;s text and your
-                verified facts. A template with an email address or phone number in it is not sent.
-              </p>
-              <h4 className="lg-privacy-h">Smart import</h4>
-              <p className="max-w-[66ch]">
-                Smart import, an option on the CSV importer, sends Gemini a sheet&apos;s headers only when they are plain spreadsheet words (like
-                &ldquo;Last contacted&rdquo;), and otherwise their shape (like &ldquo;2 words&rdquo;), the company names and industries from columns plainly
-                labeled as such (like &ldquo;Company&rdquo; or &ldquo;Industry&rdquo;), and, for up to 15 sample rows, only the shape of its other cells (like
-                &ldquo;6 words, has a date&rdquo;), not their words. To spot possible duplicates it also sends Gemini the sheet&apos;s company names and the names of the
-                companies already saved in this workspace, archived ones included, each cut before any note (&ldquo;Acme (ask Dana)&rdquo; is sent as
-                &ldquo;Acme&rdquo;) or left out if it is only a note; with more than 600 names in all, that check is skipped. Its free-text cells, which can include
-                names, go to Groq instead, with email addresses and phone numbers in US or international (+) format masked. Groq says it doesn&apos;t keep what it&apos;s sent by default, apart from logs it may hold for up to 30 days to
-                look into errors or abuse.
-              </p>
-              <h4 className="lg-privacy-h">Ask Coppice</h4>
-              <p className="max-w-[66ch]">
-                Ask Coppice sends Groq your question, your last few questions in that conversation, the names of companies it just showed you, and the industry names your workspace uses,
-                and Groq keeps them as described above. Notes, contacts and outreach history are not sent. Coppice looks up the answers in your workspace itself.
-              </p>
-              <h4 className="lg-privacy-h">Monday brief</h4>
-              <p className="max-w-[66ch]">{WEEKLY_BRIEF_PRIVACY}</p>
-              <h4 className="lg-privacy-h">Time Capsule</h4>
-              <p className="max-w-[66ch]">{CAPSULE_PRIVACY}</p>
-              <h4 className="lg-privacy-h">Agents</h4>
-              <p className="max-w-[66ch]">
-                An agent a member connects is separate (see Agent access under Connect your agents): what it reads, including contact names and emails, notes and the values a change replaced in the last hour,
-                facts, templates and stats, goes to the company behind it, and Coppice&apos;s masking does not apply.
-              </p>
-            </Disclosure>
-          </div>
+          <p className="lg-hint mt-4">
+            <Link href="/privacy" className="lg-link">
+              How we handle your data
+            </Link>
+          </p>
         </Disclosure>
 
         <TemplatesSection
@@ -651,7 +514,7 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
 
         {isOwner ? (
           <Disclosure summary="Claim window" count={claimLine} data-tour="settings-claim-window" id="claim-window">
-            <p className="lg-set-note">How long an officer holds a company after claiming it, before anyone else can take it.</p>
+            <p className="lg-set-note">How long a claim lasts. Only affects new claims.</p>
             <ActionForm
               action={updateClaimWindow}
               submitLabel="Save"
@@ -665,7 +528,6 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
               <Stepper name="days" label="Claim window in days" defaultValue={workspace.claimWindowDays} min={CLAIM_WINDOW_MIN_DAYS} max={CLAIM_WINDOW_MAX_DAYS} />
               <span>days</span>
             </ActionForm>
-            <p className="lg-hint mt-2">Claims already taken keep the expiry they were given.</p>
           </Disclosure>
         ) : (
           // Laid out like the rows around it: a lock where their chevron is (it doesn't open), the
@@ -679,11 +541,8 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
 
         {isOwner ? (
           <Disclosure summary="Time zone" count={zoneLabel(workspace.timeZone)} id="time-zone">
-            <p className="lg-set-note">
-              Which day counts as today, when a follow-up is due and every time shown, for the whole workspace and its agents.
-            </p>
+            <p className="lg-set-note">Used for every due date.</p>
             <TimeZoneForm workspaceId={workspaceId} value={workspace.timeZone} action={updateTimeZone} />
-            <p className="lg-hint mt-2">Follow-ups keep the day they were set for.</p>
           </Disclosure>
         ) : (
           <p className="lg-set-line" id="time-zone">
@@ -714,10 +573,7 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
 
         {isOwner && (
           <Disclosure summary="Export your data" count="CSV files" id="export">
-            <p className="lg-set-note">
-              Each file has everything in this workspace, archived companies included, and opens in Excel or Google Sheets. Contacts and notes are
-              people&apos;s details, so keep the files somewhere safe.
-            </p>
+            <p className="lg-set-note">These files have people&apos;s contact details. Keep them safe.</p>
             <ul className="lg-set-exports">
               {EXPORT_LINKS.map(({ what, label }) => (
                 <li key={what}>

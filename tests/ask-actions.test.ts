@@ -114,7 +114,7 @@ describe("a question, and what the screen does with the answer", () => {
   it("starts a conversation with a starter chip and keeps going in it", async () => {
     fakeGemini();
     const first = await officer(() => chooseStarter({ workspaceId: "a", threadId: null, starter: "claims" }));
-    expect(first.ok && first.data).toMatchObject({ question: "My claims", view: "companies" });
+    expect(first.ok && first.data).toMatchObject({ question: "My companies", view: "companies" });
     const threadId = first.ok ? first.data.threadId : "";
     const second = await officer(() => chooseStarter({ workspaceId: "a", threadId, starter: "how-claims-work" }));
     expect(second.ok && second.data.threadId).toBe(threadId);

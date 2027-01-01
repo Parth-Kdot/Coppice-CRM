@@ -21,7 +21,6 @@ function Standing({ label, line }: { label: "Best" | "Worst"; line: TemplateLine
   );
 }
 
-const days = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
 
 export function PlaybookView({ playbook }: { playbook: Playbook }) {
   const { best, worst, rated, byTouch, authorship, monthWithMostReplies, touchesBeforeReply, daysToReply } = playbook;
@@ -38,8 +37,7 @@ export function PlaybookView({ playbook }: { playbook: Playbook }) {
           <strong>Nothing for the playbook yet.</strong>
         </p>
         <p className="lg-muted">
-          It fills in from the year&apos;s outreach: which template gets replies, which touch usually works and how long a reply takes. A send counts once it is {MATURITY_DAYS} days old, and replies count once
-          they are marked on the outreach or the company moves to Replied.
+          As your team logs emails and replies, this fills in with what worked: the best email, the best month and how long a reply takes.
         </p>
       </div>
     );
@@ -70,9 +68,9 @@ export function PlaybookView({ playbook }: { playbook: Playbook }) {
       {touchRows.length > 0 && (
         <section aria-labelledby="pb-touch">
           <h3 id="pb-touch" className="lg-cap-pbh">
-            Reply rate by touch
+            Which attempt gets the reply
           </h3>
-          <CompareTable first="Touch" rows={touchRows.map((p) => ({ label: p.label, stat: p.stat }))} />
+          <CompareTable first="Attempt" rows={touchRows.map((p) => ({ label: p.label.replace(/ touch/, p.label.startsWith("3") ? "" : " attempt"), stat: p.stat }))} />
         </section>
       )}
 
@@ -103,12 +101,12 @@ export function PlaybookView({ playbook }: { playbook: Playbook }) {
               <dd>{monthWithMostReplies && month ? `${month}, ${plural(monthWithMostReplies.count, "reply", "replies")}` : "No replies marked yet"}</dd>
             </div>
             <div>
-              <dt>Usual touch that got the reply</dt>
-              <dd>{touchesBeforeReply ? `Number ${days(touchesBeforeReply.median)}, from ${plural(touchesBeforeReply.n, "company", "companies")}` : "Not enough yet"}</dd>
+              <dt>Attempt that usually gets the reply</dt>
+              <dd>{touchesBeforeReply ? `Number ${Math.round(touchesBeforeReply.median)}, from ${plural(touchesBeforeReply.n, "company", "companies")}` : "Not enough yet"}</dd>
             </div>
             <div>
               <dt>Usual days from first outreach to Replied</dt>
-              <dd>{daysToReply ? `${days(daysToReply.median)}, from ${plural(daysToReply.n, "company", "companies")}` : "Not enough yet"}</dd>
+              <dd>{daysToReply ? `About ${plural(Math.round(daysToReply.median), "day", "days")}, from ${plural(daysToReply.n, "company", "companies")}` : "Not enough yet"}</dd>
             </div>
           </dl>
         </section>

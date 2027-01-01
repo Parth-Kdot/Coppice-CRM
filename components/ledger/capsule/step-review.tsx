@@ -179,7 +179,7 @@ export function StepReview({ workspaceId, view, locked }: { workspaceId: string;
     <div>
       <h3 className="lg-cap-steph">Review</h3>
       <p className="lg-muted lg-cap-stepsub">
-        Approve the cards that are right, hide a bullet or a card that should not be handed on. Officers see only approved cards and bullets you left visible. Approving can&apos;t be undone, but you can still hide an approved card, and undo a hide, until you publish.
+        Approve what the next board should see. You can&apos;t un-approve, but you can hide a card until you publish.
       </p>
       <div className="lg-cap-actionrow">
         {!locked && counts.pending > 0 ? (

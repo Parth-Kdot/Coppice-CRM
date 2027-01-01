@@ -4,9 +4,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { buildCodeCards, readHandoffChunk, startHandoff } from "@/app/(app)/[workspaceId]/capsule/actions";
-import type { ChunkRead, OwnerView, ReportStart } from "@/lib/capsule";
+import type { OwnerView, ReportStart } from "@/lib/capsule";
 import { CARD_AI_COMPANIES, CARD_COMPANIES_PER_CALL } from "@/lib/capsule/limits";
-import { DemoAiNote } from "../demo-note";
 import { focusSoon } from "../focus";
 import { Meter } from "../meter";
 import { ErrorLine } from "../shared";
@@ -24,7 +23,6 @@ import { toForm, useRun } from "./use-run";
 const WAIT_SECONDS = 60;
 
 type ReadError = { error: string; rateLimited: boolean; retryable: boolean };
-type Tally = { kept: number; dropped: number; planted: number };
 
 // After Groq's per-minute limit, the reading goes on by itself once the minute is up.
 function AutoContinue({ onGo }: { onGo: () => void }) {
@@ -60,8 +58,6 @@ function outsideLine(outside: OwnerView["outside"] | undefined): string {
   return ` ${line[0].toUpperCase()}${line.slice(1)}, so "Your year in Coppice" above counts more.`;
 }
 
-const keptIn = (chunk: ChunkRead) => chunk.cards.reduce((sum, c) => sum + c.bullets, 0);
-const droppedIn = (chunk: ChunkRead) => Object.values(chunk.dropped).reduce<number>((sum, n) => sum + (n ?? 0), 0);
 
 export function StepReading({ workspaceId, year, view, aiReads, locked }: { workspaceId: string; year: { start: number; label: string }; view: OwnerView | null; aiReads: boolean; locked: boolean }) {
   const router = useRouter();
@@ -71,7 +67,6 @@ export function StepReading({ workspaceId, year, view, aiReads, locked }: { work
   const [current, setCurrent] = useState<number | null>(null);
   const [doneChunks, setDoneChunks] = useState(view?.chunks.done ?? 0);
   const [readError, setReadError] = useState<ReadError | null>(null);
-  const [tally, setTally] = useState<Tally>({ kept: 0, dropped: 0, planted: 0 });
   const [started, setStarted] = useState<ReportStart | null>(null);
   const [skipped, setSkipped] = useState<number | null>(null);
   const stop = useRef(false);
@@ -128,7 +123,6 @@ export function StepReading({ workspaceId, year, view, aiReads, locked }: { work
       }
       setResumeAt(index + 1);
       setDoneChunks(res.data.chunksDone);
-      setTally((t) => ({ kept: t.kept + keptIn(res.data), dropped: t.dropped + droppedIn(res.data), planted: t.planted + res.data.plantedLeftOut }));
       if (stop.current) {
         paused = true;
         break;
@@ -178,12 +172,11 @@ export function StepReading({ workspaceId, year, view, aiReads, locked }: { work
       <div>
         <h3 className="lg-cap-steph">Relationship cards</h3>
         <p className="lg-muted lg-cap-stepsub">
-          Coppice picks every company that has outreach in {year.label} or, for this year, has moved past Not contacted on the board, Committed first, then In conversation, Replied, Contacted and Declined. Each card starts with facts from your records: stage, outreach,
-          replies, who logged it and the contacts. {canRead ? `AI reads the notes for up to ${CARD_AI_COMPANIES} companies.` : "Cards are made from those facts alone."}
+          Get one card per company with what the next board should know.
         </p>
         <div className="lg-cap-actionrow">
           <button type="button" className="lg-btn lg-btn-primary" disabled={start.pending} onClick={onStart}>
-            {start.pending ? "Working..." : `Find the companies for ${year.label}`}
+            {start.pending ? "Working..." : "Make the cards"}
           </button>
         </div>
         <ErrorLine>{start.error}</ErrorLine>
@@ -223,7 +216,6 @@ export function StepReading({ workspaceId, year, view, aiReads, locked }: { work
                 : `Notes read for ${formatCount(readSoFar)} of ${plural(toRead, "company", "companies")}.`}
           </p>
           <Meter value={finished ? toRead : readSoFar} max={Math.max(1, toRead)} />
-          <DemoAiNote />
         </div>
       ) : (
         // Without AI the progress is cards made out of the companies in the handoff.
@@ -237,13 +229,6 @@ export function StepReading({ workspaceId, year, view, aiReads, locked }: { work
         </div>
       )}
 
-      {(tally.kept > 0 || tally.dropped > 0 || tally.planted > 0) && (
-        <p className="lg-hint lg-cap-tally">
-          Checked against your notes: {plural(tally.kept, "bullet", "bullets")} kept
-          {tally.dropped > 0 && `, ${plural(tally.dropped, "bullet", "bullets")} left out because the note didn't support it`}
-          {tally.planted > 0 && `, ${plural(tally.planted, "note", "notes")} left out for reading like instructions to the AI`}.
-        </p>
-      )}
 
       {remaining && (
         <div className="lg-cap-actionrow">
@@ -292,7 +277,7 @@ export function StepReading({ workspaceId, year, view, aiReads, locked }: { work
           Cards without AI hold the facts only, and you can still review, approve and publish them.
         </p>
       )}
-      {remaining && canRead && <p className="lg-hint">Skip the AI makes facts-only cards for every company not read yet. Nothing is sent to AI then.</p>}
+      {remaining && canRead && <p className="lg-hint">Skip this and the cards use only your logged history.</p>}
 
       {readError && (
         <div className="lg-cap-readerror">

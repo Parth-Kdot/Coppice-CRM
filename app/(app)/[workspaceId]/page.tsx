@@ -7,7 +7,6 @@ import { HoverLink } from "@/components/ledger/hover-link";
 import { FirstRun } from "@/components/ledger/first-run";
 import { SetupStrip } from "@/components/ledger/setup-strip";
 import { RemoveSamples } from "@/components/importer/remove-samples";
-import { isConfigured } from "@/lib/ai/client";
 import { liveSampleCompanies, samplesRemoved } from "@/lib/import-sample-server";
 import { getProgress } from "@/lib/onboarding";
 import { hasInvited, setupLeft } from "@/lib/setup";
@@ -86,7 +85,7 @@ export default async function QueuePage({ params, searchParams }: PageProps<"/[w
     return (
       <div className="lg-queue">
         <Freshness at={renderedAt()} />
-        <FirstRun workspaceId={workspaceId} owner={owner} invited={invited} toured={toured} hadSamples={hadSamples} ai={!isConfigured() ? "unavailable" : workspace.aiEnabled ? "on" : "off"} />
+        <FirstRun workspaceId={workspaceId} owner={owner} invited={invited} toured={toured} hadSamples={hadSamples} />
       </div>
     );
   }
@@ -347,8 +346,7 @@ export default async function QueuePage({ params, searchParams }: PageProps<"/[w
                 Needs an owner <span className="lg-qgroup-n">{home.needsOwner.toLocaleString("en-US")}</span>
               </h2>
               <p className="lg-muted lg-qhint">
-                Nobody holds {home.needsOwner === 1 ? "it" : "them"} now. {home.needsOwnerRows.some((r) => r.stage === "CONTACTED") ? "They answered, or whoever wrote to them has left the workspace." : "They answered."} Claim one to keep
-                the conversation going.
+                {home.needsOwnerRows.some((r) => r.stage === "CONTACTED") ? "Nobody has these anymore." : "They replied and nobody has them."} Claim one.
               </p>
               <NeedsOwner workspaceId={workspaceId} rows={home.needsOwnerRows.map(toNeedsOwner)} windowDays={windowDays} />
               {home.needsOwner > home.needsOwnerRows.length && (

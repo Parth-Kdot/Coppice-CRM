@@ -32,7 +32,7 @@ export default function OAuthSignInPage() {
         <p className="lg-hint max-w-[44ch]">If you didn&apos;t start this from your own agent, close this page.</p>
         <p className="lg-auth-back">
           <Link href="/" className="lg-link">
-            Back to the home page
+            Home
           </Link>
         </p>
       </main>

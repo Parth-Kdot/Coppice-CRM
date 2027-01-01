@@ -45,6 +45,7 @@ const props = {
   contacts: [],
   hasOutreach: false,
   factCount: 0,
+  held: false,
   usage: { used: 0, limit: 300 },
   daily: { used: 0, limit: 40 },
   initialDrafts: [],

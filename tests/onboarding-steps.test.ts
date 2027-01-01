@@ -72,7 +72,7 @@ describe("basicsSteps", () => {
 
   it("says what fits: a phone taps Search, the log card speaks to the claim banner, the done card counts the AI tour", () => {
     const steps = basicsSteps({ role: "member", empty: false, basicsRole: null, aiCards: 7 });
-    expect(steps.find((s) => s.key === "search")?.phoneBody).toBe("Tap Search to find any company from anywhere.");
+    expect(steps.find((s) => s.key === "search")?.phoneBody).toBe("Tap Search to find any company.");
     expect(steps.find((s) => s.key === "log")?.anchorBody).toMatchObject({ anchor: "company-claim", body: expect.stringMatching(/^Claim it, then log/) });
     expect(steps.at(-1)?.body).toBe("Recommended next: the AI tour, 7 short cards.");
   });
@@ -93,16 +93,16 @@ describe("basicsSteps", () => {
   it("an empty workspace says what the claim, log and board cards will show once companies are in", () => {
     const steps = basicsSteps({ role: "owner", empty: true, basicsRole: null, claimWindowDays: 14 });
     const by = (key: string) => steps.find((s) => s.key === key)!;
-    expect(by("claim").body).toMatch(/^Each company you add gets a Claim button\./);
-    expect(by("claim").body).toContain("A claim lasts 14 days.");
+    expect(by("claim").body).toMatch(/^Claim a company before you email it/);
+    expect(by("claim").body).toContain("yours for 14 days.");
     expect(by("log").body).toMatch(/will have a Log outreach form/);
-    expect(by("board").body).toMatch(/^Once companies are in/);
+    expect(by("queue").body).toMatch(/Once companies are in/);
     for (const step of steps) expect(step.body.length).toBeLessThanOrEqual(120);
   });
 
   test.each([1, 14, 60])("the claim card says how long a claim lasts (%i)", (days) => {
     const claim = basicsSteps({ role: "member", empty: false, basicsRole: null, claimWindowDays: days }).find((s) => s.key === "claim")!;
-    expect(claim.body).toContain(`A claim lasts ${days} ${days === 1 ? "day" : "days"}.`);
+    expect(claim.body).toContain(`yours for ${days} ${days === 1 ? "day" : "days"}.`);
   });
 
   it("every card is a short title and one plain sentence or two", () => {
@@ -116,9 +116,9 @@ describe("basicsSteps", () => {
 
 describe("aiSteps", () => {
   test.each<[string, AiContext, string[]]>([
-    ["AI on, owner", { role: "owner", aiConfigured: true, aiOn: true, mcpOn: true }, ["facts", "smart", "drafter", "checker", "research", "ask", "stats", "capsule", "mcp", "usage", "done"]],
-    ["AI on, officer", { role: "member", aiConfigured: true, aiOn: true, mcpOn: true }, ["facts", "smart", "drafter", "checker", "research", "ask", "stats", "mcp", "usage", "done"]],
-    ["AI on, research brief switched off", { role: "owner", aiConfigured: true, aiOn: true, mcpOn: true, researchOn: false }, ["facts", "smart", "drafter", "checker", "ask", "stats", "capsule", "mcp", "usage", "done"]],
+    ["AI on, owner", { role: "owner", aiConfigured: true, aiOn: true, mcpOn: true }, ["facts", "smart", "drafter", "checker", "research", "ask", "stats", "capsule", "mcp", "done"]],
+    ["AI on, officer", { role: "member", aiConfigured: true, aiOn: true, mcpOn: true }, ["facts", "smart", "drafter", "checker", "research", "ask", "stats", "mcp", "done"]],
+    ["AI on, research brief switched off", { role: "owner", aiConfigured: true, aiOn: true, mcpOn: true, researchOn: false }, ["facts", "smart", "drafter", "checker", "ask", "stats", "capsule", "mcp", "done"]],
     ["AI off for the workspace", { role: "owner", aiConfigured: true, aiOn: false, mcpOn: false }, ["facts", "ai-off", "capsule", "mcp", "done"]],
     ["AI not set up on the server", { role: "owner", aiConfigured: false, aiOn: true, mcpOn: false }, ["facts", "ai-off", "capsule", "mcp", "done"]],
     ["AI not set up, officer", { role: "member", aiConfigured: false, aiOn: false, mcpOn: false }, ["facts", "ai-off", "mcp", "done"]],
@@ -133,8 +133,9 @@ describe("aiSteps", () => {
     // The year's recap (Show me opens it), then the whole Hand off panel when the year is too new.
     expect(on.anchors).toEqual(["capsule-recap-card", "#handoff", "capsule-handoff"]);
     expect(on.spot).toEqual(["capsule-recap"]);
-    expect(on.body).toMatch(/AI reads notes into cards/);
-    expect(off.body).toMatch(/cards made from your facts/);
+    // The recap and the handoff both work without AI, so the card says the same thing either way.
+    expect(on.body).toMatch(/year back, then hand it to the next board/);
+    expect(off.body).toBe(on.body);
     for (const ai of [true, false]) expect(aiSteps({ role: "member", aiConfigured: true, aiOn: ai, mcpOn: false }).some((s) => s.key === "capsule")).toBe(false);
   });
 
@@ -170,8 +171,9 @@ describe("aiSteps", () => {
     const owner = aiSteps({ role: "owner", aiConfigured: true, aiOn: true, mcpOn: false })[0];
     const officer = aiSteps({ role: "member", aiConfigured: true, aiOn: true, mcpOn: false })[0];
     expect(owner.anchors[0]).toBe("facts-upload");
+    expect(owner.body).toMatch(/Upload your sponsor packet/);
     expect(officer.anchors).toEqual([]);
-    expect(officer.body).toMatch(/owners upload/);
+    expect(officer.body).toMatch(/an owner has approved/);
   });
 
   it("the Ask Coppice card points at the question box and is only in the tour when AI works", () => {
@@ -188,7 +190,7 @@ describe("aiSteps", () => {
 
   it("grouped by page: each page is visited once, and the done card stays on the last card's page", () => {
     const routes = aiSteps({ role: "owner", aiConfigured: true, aiOn: true, mcpOn: false }).map((s) => s.route);
-    expect(routes).toEqual(["facts", "import", "company", "company", "company", "ask", "stats", "capsule", "settings", "settings", null]);
+    expect(routes).toEqual(["facts", "import", "company", "company", "company", "ask", "stats", "capsule", "settings", null]);
     // The basics end back on the queue, where there is work to try, not on Settings.
     expect(basicsSteps({ role: "owner", empty: false, basicsRole: null }).at(-1)?.route).toBe("queue");
   });
@@ -205,7 +207,8 @@ describe("aiSteps", () => {
 
   it("with AI off, the owner's fact sheet card says to add facts by hand, not to upload a packet", () => {
     const off = aiSteps({ role: "owner", aiConfigured: true, aiOn: false, mcpOn: false })[0];
-    expect(off.body).toMatch(/Add facts by hand here; turn AI on to read a packet/);
+    expect(off.body).not.toMatch(/packet/);
+    expect(off.say).toMatch(/by hand/);
     expect(off.anchors[0]).toBe("facts-add");
   });
 
@@ -214,7 +217,7 @@ describe("aiSteps", () => {
       const card = aiSteps({ role, aiConfigured: true, aiOn: true, mcpOn: false }).find((s) => s.key === "stats")!;
       expect(card).toMatchObject({ kind: "coach", route: "stats", title: "Explain these numbers" });
       expect(card.anchors[0]).toBe("explain-stats");
-      expect(card.body).toMatch(/one AI credit/);
+      expect(card.body).toMatch(/what to try next/);
     }
   });
 
@@ -224,15 +227,13 @@ describe("aiSteps", () => {
     }
   });
 
-  it("the agent access and usage cards point at the owner's switch or inside their sections, so the section opens", () => {
+  it("the agent access card points at the owner's switch, or inside its section so the section opens", () => {
     const owner = aiSteps({ role: "owner", aiConfigured: true, aiOn: true, mcpOn: false });
     // An owner's card points at the agents switch at the top of Connect your agents, then the
     // access subsection if the switch isn't drawn.
     expect(owner.find((s) => s.key === "mcp")?.anchors).toEqual(["mcp-switch", ".lg-agents-access", "mcp"]);
     // Show me rests on the switch itself.
     expect(owner.find((s) => s.key === "mcp")?.spot).toEqual(['[data-tour="mcp-switch"] [role="switch"]']);
-    expect(owner.find((s) => s.key === "usage")?.anchors[0]).toBe(".lg-usage");
-    expect(owner.find((s) => s.key === "usage")?.body).toMatch(/last 30 days/);
   });
 });
 
@@ -244,7 +245,7 @@ describe("connect your agents and the done card", () => {
       expect(steps[at + 1].kind).toBe("done");
       // The ring goes round the example chat, not the switched-off connect box.
       expect(steps[at]).toMatchObject({ kind: "coach", route: "settings", anchors: [".lg-agents-example", "connect-agents"], demo: "agents" });
-      expect(steps[at].tip).toMatch(/custom connector/);
+      expect(steps[at].tip).toMatch(/add the address to your agent/i);
     }
   });
 
@@ -254,18 +255,14 @@ describe("connect your agents and the done card", () => {
     expect(JSON.stringify(done)).not.toMatch(/Built for agents|Answerable to people|AI proposes/);
   });
 
-  it("the tips match the workspace: demo connecting is off, and search only points at Ask Coppice when AI works", () => {
+  it("the tips match the workspace: none about connecting in the demo", () => {
     const find = (ctx: BasicsContext, key: string) => basicsSteps(ctx).find((s) => s.key === key)!;
     const base = { role: "member", empty: false, basicsRole: null } as const;
-    expect(find({ ...base, demo: true }, "agents").tip).toMatch(/off in the demo/);
-    expect(find({ ...base, demo: true }, "agents").tip).toMatch(/custom connector/);
+    expect(find({ ...base, demo: true }, "agents").tip).toBeUndefined();
     expect(find({ ...base, demo: false }, "agents").tip).not.toMatch(/demo/);
     // Agents start off: an owner is sent to the switch, an officer told an owner turns it on.
     expect(find({ ...base, role: "owner" }, "agents").tip).toMatch(/Switch on Allow agents/);
     expect(find(base, "agents").tip).toMatch(/an owner switches them on/);
-    expect(find({ ...base, aiConfigured: true, aiOn: true }, "search").tip).toMatch(/Ask Coppice/);
-    expect(find({ ...base, aiConfigured: true, aiOn: false }, "search").tip).not.toMatch(/Ask Coppice/);
-    expect(find({ ...base, aiConfigured: false, aiOn: true }, "search").tip).not.toMatch(/Ask Coppice/);
   });
 
   it("the AI tour's agent card is about access, and doesn't repeat the connecting steps", () => {
@@ -414,7 +411,7 @@ describe("Show me", () => {
   const ai = aiSteps({ role: "owner", aiConfigured: true, aiOn: true, mcpOn: true });
   const by = (steps: ReturnType<typeof basicsSteps>, key: string) => steps.find((s) => s.key === key)!;
 
-  it("every basics card with a control acts something out and leaves a tip to try", () => {
+  it("every basics card with a control acts something out, and a tip never says its body twice", () => {
     expect(Object.fromEntries(basics.filter((s) => s.kind === "coach").map((s) => [s.key, s.demo]))).toEqual({
       queue: "walk",
       claim: "claim",
@@ -425,13 +422,14 @@ describe("Show me", () => {
       invite: "invite",
       agents: "agents",
     });
-    for (const step of basics.filter((s) => s.kind === "coach")) expect(step.tip, step.key).toMatch(/\S/);
+    // Only the cards with something the body leaves out keep a tip.
+    expect(basics.filter((s) => s.tip).map((s) => s.key)).toEqual(["invite", "agents"]);
   });
 
   it("the claim card points at a Claim button in Fresh leads, and never swaps itself for a drawing there", () => {
     const claim = by(basics, "claim");
     expect(claim.spot?.[0]).toBe('#fresh [data-tour="queue-claim"]');
-    expect(claim.tip).toMatch(/^Press Claim/);
+    expect(claim.say).toMatch(/^Press Claim/);
   });
 
   it("the AI cards act on the real page; only what can't run there plays a drawing", () => {
@@ -446,7 +444,6 @@ describe("Show me", () => {
       stats: "explain",
       capsule: "recap",
       mcp: "mcp",
-      usage: undefined,
     });
     // Smart import drives the real importer with the sample sheet, so it draws nothing; the research
     // brief is off by default and is drawn in the card.
@@ -454,7 +451,7 @@ describe("Show me", () => {
     expect(by(ai, "smart").anchors).toContain("import-drop");
     expect(by(ai, "research").preview).toBeDefined();
     // Every card that may only rest on its button (a real workspace) has a caption for it.
-    for (const key of ["facts", "drafter", "stats", "capsule", "mcp", "usage"]) expect(by(ai, key).say, key).toMatch(/\S/);
+    for (const key of ["facts", "drafter", "stats", "capsule", "mcp"]) expect(by(ai, key).say, key).toMatch(/\S/);
     // The result a card makes is kept clear of the card.
     expect(by(ai, "drafter").keep).toContain(".lg-letter");
     expect(by(ai, "ask").keep).toContain(".lg-askturn:last-child");
@@ -494,13 +491,13 @@ describe("Show me", () => {
     expect(demo.map((s) => s.key)).not.toContain("smart");
     expect(ai.map((s) => s.key)).toContain("smart");
     expect(by(demo, "mcp").tipIsNote).toBe(true);
-    expect(by(basicsSteps({ role: "owner", empty: false, basicsRole: null, demo: true }), "agents").tipIsNote).toBe(true);
+    expect(by(basicsSteps({ role: "owner", empty: false, basicsRole: null, demo: true }), "agents").tip).toBeUndefined();
     expect(by(basics, "agents").tipIsNote).toBeUndefined();
   });
 
-  it("the search card's phone tip has no Enter key", () => {
-    expect(by(basics, "search").phoneTip).toMatch(/tap/);
-    expect(by(basics, "search").phoneTip).not.toMatch(/Enter/);
+  it("the search card's phone text names no key", () => {
+    expect(by(basics, "search").phoneBody).toMatch(/Tap/);
+    expect(by(basics, "search").phoneBody).not.toMatch(/Enter|Ctrl|\//);
   });
 
   it("no card ends the tour on something switched off in the demo", () => {
@@ -522,13 +519,10 @@ describe("Show me", () => {
     expect(ask.tip).toContain("Plan my 30 minutes");
   });
 
-  it("every AI tour card with a control has a tip, and the wording is credits, not calls", () => {
+  it("the AI tour never talks about calls or credits", () => {
     for (const step of ai.filter((s) => s.kind === "coach")) {
-      expect(step.tip, step.key).toMatch(/\S/);
-      expect(`${step.body} ${step.tip}`, step.key).not.toMatch(/\bcalls?\b/i);
+      expect(`${step.body} ${step.tip ?? ""}`, step.key).not.toMatch(/\b(calls?|credits?)\b/i);
     }
-    expect(by(ai, "usage").body).toMatch(/credit/);
-    expect(by(ai, "stats").body).toMatch(/one AI credit/);
   });
 
   it("an empty workspace's cards act nothing out on a page that has nothing to show", () => {

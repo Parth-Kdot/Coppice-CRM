@@ -196,7 +196,6 @@ export function InviteForm({ workspaceId, action, demo = false }: { workspaceId:
         {/* Its own row under the controls, so Role and Create invite line up with the email box. */}
         {demo ? (
           <div id={`${id}-help`} className="lg-inviteform-demo">
-            <p className="lg-hint">Invites are off in the demo, since nothing here is kept. In your own workspace you invite each officer here.</p>
             <Link href="/signin" className="lg-btn lg-btn-sm lg-btn-primary">
               Sign in with Google to start yours
             </Link>

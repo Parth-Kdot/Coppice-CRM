@@ -39,11 +39,7 @@ export default async function ImportPage({ params, searchParams }: PageProps<"/[
       <BackToList workspaceId={workspaceId} className="lg-back" icon={<ChevronLeftIcon size={18} />} />
       <PageHead
         title="Import companies"
-        sub={
-          demo
-            ? "In your own workspace you bring in the spreadsheet you already keep. Here, try it with a sample sheet."
-            : "Bring in the spreadsheet you already keep. Upload a .csv, or copy the cells in Sheets or Excel and paste them (up to 2,000 rows)."
-        }
+        sub={demo ? "Turn your spreadsheet into a board." : "Upload your sponsor spreadsheet, or paste it in."}
       />
       <CsvImporter workspaceId={workspaceId} preview={previewImport} run={runImport} smart={smart} demo={demo} startWithSample={startWithSample} removeSamples={removeSampleCompanies} />
     </div>

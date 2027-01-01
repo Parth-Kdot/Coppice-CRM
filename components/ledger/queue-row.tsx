@@ -591,7 +591,7 @@ export function FreshLeads({ workspaceId, count, drawnAt, defaultOpen = false, w
         <span className="lg-disc-count">{shownCount.toLocaleString("en-US")}</span>
       </button>
       <div id={panelId} className="lg-disc-body" hidden={!open}>
-        <p className="lg-muted lg-qhint">Never contacted, and nobody holds them yet. Claim one and it moves up to Yours.</p>
+        <p className="lg-muted lg-qhint">Nobody has contacted these yet. Claim one to start.</p>
         {listed !== null && listed.length > 0 && (
           <ul ref={list} className="lg-qlist" aria-label="Fresh leads">
             {listed.map((r) => (

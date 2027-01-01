@@ -54,17 +54,29 @@ describe("recapPages", () => {
     const pages = recapPages(recap());
     expect(pages.map((p) => p.key)).toEqual(["cover", "contacted", "busiest", "replies", "longest", "fastest", "channels", "template", "wins", "you", "next", "close"]);
     expect(pages[0]).toMatchObject({ kind: "cover", value: "2026-27", theme: "moss" });
-    expect(pages[0].line).toBe("30 companies contacted, 81 outreach entries and 5 sponsors this year. Here is how this board got there.");
+    expect(pages[0].line).toBe("30 companies contacted. 5 new sponsors. Here's how you did it.");
     expect(pages.at(-1)).toMatchObject({ kind: "close" });
-    for (const p of pages.filter((p) => p.kind === "figure" && !["template", "fastest", "next", "replies"].includes(p.key))) expect(p.line, p.key).toMatch(/this year/);
+    for (const p of pages.filter((p) => p.kind === "figure" && !["template", "fastest", "next", "replies", "busiest", "longest"].includes(p.key))) expect(p.line, p.key).toMatch(/this year/);
     expect(pages.find((p) => p.key === "contacted")).toMatchObject({ value: "30", line: "companies heard from this board this year.", viz: { type: "steps", steps: [{ label: "Reached out to", value: 30 }, { label: "Wrote back", value: 9 }, { label: "Became sponsors", value: 5 }] } });
     expect(pages.find((p) => p.key === "busiest")).toMatchObject({ value: "October", word: true, note: "Most of it went out on Tuesdays." });
     expect(pages.find((p) => p.key === "replies")).toMatchObject({ value: "30%", line: "of the companies contacted this year replied: 9 of 30.", viz: { type: "ring", pct: 30 } });
     expect(pages.find((p) => p.key === "fastest")).toMatchObject({ value: "25 hours" });
-    expect(pages.find((p) => p.key === "template")).toMatchObject({ value: "35%", note: "9 replies from 26 counted sends this board year. Stats shows all time, so its rate for this template can differ." });
+    expect(pages.find((p) => p.key === "template")).toMatchObject({ value: "35%", note: "9 replies from 26 emails this year." });
     expect(pages.find((p) => p.key === "channels")).toMatchObject({ value: "Email", line: "carried 86% of the outreach this year." });
-    expect(pages.find((p) => p.key === "you")?.line).toBe("outreach entries were logged by you this year, 25% of the team's.");
+    expect(pages.find((p) => p.key === "you")?.line).toBe("times you reached out this year, 25% of the team's total.");
     expect(pages.find((p) => p.key === "next")).toMatchObject({ value: "7" });
+  });
+
+  it("never names one winner when companies or months are level", () => {
+    const story = { topThreads: [{ companyId: "a", name: "Atlas", count: 6 }, { companyId: "b", name: "Birch", count: 6 }, { companyId: "c", name: "Cedar", count: 4 }] };
+    const level = recapPages(recap({ longestThread: { companyId: "a", name: "Atlas", count: 6 } }, {}, false, story));
+    expect(level.find((p) => p.key === "longest")?.line).toBe("times each. Atlas and Birch heard from you the most.");
+    const one = recapPages(recap({ longestThread: { companyId: "a", name: "Atlas", count: 6 } }, {}, false, { topThreads: [story.topThreads[0], story.topThreads[2]] }));
+    expect(one.find((p) => p.key === "longest")?.line).toBe("times. You contacted Atlas more than anyone else.");
+
+    const busiest = (months: { month: number; count: number }[]) => recapPages(recap({ busiestMonth: { month: 9, count: 40 } }, {}, false, { months })).find((p) => p.key === "busiest")?.line;
+    expect(busiest([{ month: 9, count: 40 }, { month: 10, count: 12 }])).toMatch(/your most in any month\.$/);
+    expect(busiest([{ month: 9, count: 40 }, { month: 10, count: 40 }])).not.toMatch(/most/);
   });
 
   it("gives channel shares that add to 100", () => {
@@ -111,7 +123,6 @@ describe("recapPages", () => {
       recap({ companiesContacted: 1, outreachLogged: 24, repliesMarked: 0, companiesCommitted: 0 }, { holding: 1, committed: 0, outreachLogged: 24 }, false, { open: 1, people: 1, companiesReplied: 0, replyRate: 0, wins: [] }),
     );
     expect(pages.find((p) => p.key === "contacted")?.line).toBe("company heard from this board this year.");
-    expect(pages.find((p) => p.key === "contacted")?.note).toMatch(/^24 outreach entries from 1 person\./);
     // No reply and no yes: no 0% ring and no empty roll of honour.
     expect(pages.some((p) => p.key === "replies" || p.key === "wins")).toBe(false);
     expect(pages.find((p) => p.key === "next")?.line).toMatch(/^conversation is still open/);
@@ -129,7 +140,7 @@ describe("recapPages", () => {
     const pages = recapPages(recap({ companiesContacted: 3, outreachLogged: 7 }));
     expect(pages).toHaveLength(1);
     expect(pages[0]).toMatchObject({ key: "filling", kind: "empty", value: "Your year fills in as you log" });
-    expect(pages[0].line).toBe("7 outreach entries so far. Once the team has logged 20, this turns into story cards about the year.");
+    expect(pages[0].line).toBe("7 emails and calls so far. Log 20 and your story starts here.");
     expect(recapPages(recap({ outreachLogged: 20 })).length).toBeGreaterThan(1);
   });
 

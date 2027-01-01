@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { FEATURES, TRUST } from "@/components/landing/copy";
+import { AGENTS, PHILOSOPHY, TRUST } from "@/components/landing/copy";
 import { GUIDE } from "@/lib/copilot/guide";
 import { READ_SCOPE, scopeLabel, scopeSummary, WRITE_SCOPE } from "@/lib/mcp/config";
 import { MCP_LIMITS } from "@/lib/mcp/rate-limit";
@@ -34,10 +34,10 @@ const settingsSource = words("app/(app)/[workspaceId]/settings/page.tsx", '<div 
 const consentSource = words("app/(auth)/oauth/consent/page.tsx", 'className="lg-consent-note"', "</Disclosure>");
 const agentsGuide = GUIDE.find((t) => t.id === "assistants")!.body.join(" ");
 const agentsReadme = readme.slice(readme.indexOf("### Agents"), readme.indexOf("###", readme.indexOf("### Agents") + 5));
-const featureCard = FEATURES.items.find((i) => i.icon === "assistants")!;
+const landingAgents = `${AGENTS.body} ${PHILOSOPHY.body}`;
 // The trust line about Coppice's own AI. It mentions agents in passing and leaves the details
-// (where changes are listed, who sees the leaving lines) to the feature card above it.
-const trustLine = TRUST.items.find((i) => i.title.startsWith("Coppice's AI never edits your data"))!.body;
+// (where changes are listed) to the agents section above it.
+const trustLine = TRUST.items.find((i) => i.title === "Let its AI edit your data.")!.body;
 
 const sentences: [string, string][] = [
   ["read scope label", scopeLabel(READ_SCOPE)!],
@@ -45,7 +45,7 @@ const sentences: [string, string][] = [
   ["read-only message", READ_ONLY],
   ["guide topic", agentsGuide],
   ["README section", agentsReadme],
-  ["landing feature card", `${featureCard.short} ${featureCard.detail}`],
+  ["landing agents section", landingAgents],
   ["landing trust line", trustLine],
   ["Settings section", settingsSource],
   ["consent page", consentSource],
@@ -73,15 +73,14 @@ describe("what people are told about agents", () => {
   it("says where every change is listed, in each place that describes what agents do", () => {
     for (const [name, text] of [
       ["consent page", consentSource],
-      ["Settings section", settingsSource],
       ["README section", agentsReadme],
-      ["landing feature card", featureCard.detail],
+      ["landing agents section", landingAgents],
       ["guide topic", agentsGuide],
     ] as const) {
       expect(text, name).toMatch(/listed (below|in Settings|for the whole)/);
     }
-    expect(settingsSource).toContain("Every member sees this list, with each agent&apos;s name.");
-    expect(settingsSource).toContain("Only you see this list.");
+    // Settings is where the list is: it has the heading and the list itself.
+    expect(settingsSource).toContain("What agents changed");
     expect(readme).toContain("the list of what agents changed");
   });
 
@@ -89,14 +88,11 @@ describe("what people are told about agents", () => {
     for (const [name, text] of [
       ["write scope label", scopeLabel(WRITE_SCOPE)!],
       ["consent page", consentSource],
-      ["Settings section", settingsSource],
       ["README section", agentsReadme],
-      ["landing feature card", featureCard.detail],
       ["guide topic", agentsGuide],
     ] as const) {
       expect(text, name).toMatch(/lines about who is leaving show to owners only/i);
     }
-    expect(settingsSource).toContain("Every member sees this list, with each agent&apos;s name. Lines about who is leaving show to owners only.");
   });
 
   it("says via agent only of claims, outreach and stage moves", () => {
@@ -108,10 +104,10 @@ describe("what people are told about agents", () => {
   });
 
   it("keeps what an agent cannot do true in Settings, the README and the guide", () => {
-    for (const text of [settingsSource, agentsReadme]) {
-      expect(text).toMatch(/cannot (change members|invite)/);
-      expect(text).toMatch(/cannot\s+delete\s+contacts, facts or uploaded packets/);
-    }
+    expect(agentsReadme).toMatch(/cannot (change members|invite)/);
+    expect(agentsReadme).toMatch(/cannot\s+delete\s+contacts, facts or uploaded packets/);
+    expect(settingsSource).toContain("It can&apos;t delete contacts or facts, or change members and settings.");
+    expect(settingsSource).toContain("Your agent&apos;s AI company sees what it reads, including contact names and emails.");
     expect(agentsGuide).toContain("It cannot delete contacts, facts or uploaded packets.");
     expect(agentsGuide).toContain("It cannot change members, roles, invitations, the claim window, the AI settings or the agents switch.");
     // The README names what really asks first.
@@ -127,7 +123,7 @@ describe("what people are told about agents", () => {
     expect(scopeLabel(READ_SCOPE)!).toContain("the values a change replaced in the last hour");
     expect(agentsReadme).toContain("the values a change replaced in the last hour");
     expect(consentSource).toContain("the values a change replaced in the last hour");
-    expect(settingsSource).toContain("the values a change replaced in the last hour");
+    expect(TRUST.privacy.find((i) => i.title === "Agents you connect")!.body).toContain("the values a change replaced in the last hour");
   });
 
   it("the landing privacy item about previous versions is honest: Coppice's own AI never reads them, an agent can", () => {

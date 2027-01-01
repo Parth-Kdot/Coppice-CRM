@@ -47,7 +47,7 @@ export function StepLeaving({ workspaceId, members }: { workspaceId: string; mem
   return (
     <div>
       <h3 className="lg-cap-steph">Who is leaving</h3>
-      <p className="lg-muted lg-cap-stepsub">Tick who is leaving. This only marks them here; nobody is removed.</p>
+      <p className="lg-muted lg-cap-stepsub">Tick who&apos;s leaving. Nobody gets removed.</p>
       <ul className="lg-cap-people">
         {shown.map((m) => (
           <li key={m.userId}>

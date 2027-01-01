@@ -46,7 +46,7 @@ export const ARCHIVE_UNCLEAR = "The notes don't answer that clearly.";
 // (lib/claims.ts logOutreach).
 export const RECONTACT_MAX_DAYS = 365;
 
-// What Settings and the landing page say about what reaches Groq for this feature, to be used
-// where the privacy wording lives (components/landing/copy.ts, the Settings page).
+// What the Privacy page says this feature sends (TRUST.privacy in components/landing/copy.ts). The
+// providers are named once, on that page, so no name here.
 export const CAPSULE_PRIVACY =
-  "The Time Capsule's relationship cards and Ask the Archive send Groq your companies' names and their notes and outreach notes, each with its date (cards also send the channel), and Ask the Archive sends the question you type. Notes and questions can include people's names. Email addresses and phone numbers are masked before anything is sent. Groq says it doesn't keep what it's sent by default, apart from logs it may hold for up to 30 days to look into errors or abuse. The recap and the playbook use no AI.";
+  "The Time Capsule's relationship cards and Ask past boards send your companies' names and their notes and outreach notes, each with its date (cards also send the channel), and Ask past boards sends the question you type. Notes and questions can include people's names. Email addresses and phone numbers are masked before anything is sent. The recap and the playbook use no AI.";

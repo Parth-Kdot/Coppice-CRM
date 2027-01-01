@@ -470,29 +470,14 @@ export async function runDemo({ step, anchor, from, signal, reduced, live }: Dem
         await wait(2000, signal);
       }
     } else if (demo === "agents") {
-      // What an agent does here: the example chat, then the deeper part, opened for a moment.
+      // What an agent does here: the example chat.
       const scrolled = window.scrollY;
       // Back to the section at the end, where the card's ring is.
       undo.push(() => window.scrollTo({ top: scrolled, behavior: smooth() }));
       const ask = firstVisible([".lg-agents-ask"]);
       const reply = firstVisible([".lg-agents-reply"]);
-      if (ask) await rest(ask, "Ask in plain words", 1500);
+      if (ask) await rest(ask, "Ask anything about your sponsors", 1500);
       if (reply) await rest(reply, "It answers from your queue", 1900);
-      hand.say(null);
-      const more = document.querySelector<HTMLDetailsElement>("details[data-tour='agents-more']");
-      const summary = more?.querySelector<HTMLElement>("summary");
-      if (more && summary) {
-        const wasOpen = more.open;
-        await point(summary, true);
-        more.open = true;
-        if (!wasOpen) undo.push(() => (more.open = false));
-        await wait(450, signal);
-        const facts = [...more.querySelectorAll<HTMLElement>(".lg-agents-fact")].filter(visible);
-        const guard = facts.find((f) => /guardrails/i.test(text(f.querySelector("h3")))) ?? facts.at(-1);
-        const codeMode = facts.find((f) => /code mode/i.test(text(f.querySelector("h3"))));
-        if (codeMode) await show(codeMode.querySelector<HTMLElement>("h3") ?? codeMode, "Two tools instead of 54", 1800);
-        if (guard) await show(guard.querySelector<HTMLElement>("h3") ?? guard, "It can do what you can, nothing more", 2200);
-      }
     } else if (demo === "facts") {
       const row = firstVisible([".lg-facts-list > li"]);
       if (row) await rest(row, "Verified: drafts may use it", 1800);
@@ -548,12 +533,12 @@ export async function runDemo({ step, anchor, from, signal, reduced, live }: Dem
           await point(run, true);
           run.click();
           hand.say("Reads it against your verified facts");
-          await until(() => !checkBox!.querySelector(".lg-cc-actions button[type='submit']") || checkBox!.querySelector(".lg-preview .lg-flag"), 20000, signal);
+          await until(() => !checkBox!.querySelector(".lg-cc-actions button[type='submit']") || checkBox!.querySelector(".lg-flag"), 20000, signal);
           hand.say(null);
         }
       }
       const art = card?.querySelector<HTMLElement>('.lg-tour-art[data-art="check"]') ?? null;
-      const flag = (checkBox && (checkBox.querySelector<HTMLElement>(".lg-preview .lg-flag") ?? firstVisible(["mark", "li"], checkBox))) ?? art?.querySelector<HTMLElement>(".lg-tour-art-flag") ?? null;
+      const flag = (checkBox && (checkBox.querySelector<HTMLElement>(".lg-flag") ?? firstVisible(["mark", "li"], checkBox))) ?? art?.querySelector<HTMLElement>(".lg-tour-art-flag") ?? null;
       if (flag && checkBox) {
         const finding = checkBox.querySelector<HTMLElement>(".lg-cc-part li");
         if (finding) await show(finding, "What it found, and why", 2000);

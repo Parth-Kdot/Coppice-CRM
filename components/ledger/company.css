@@ -937,24 +937,10 @@
   .lg-ticket-text .lg-via {
     vertical-align: 3px;
   }
-  /* The log form's place on a company nobody holds: greyed stand-ins for its fields. */
-  .lg-loglocked-fields {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px;
-    margin: 4px 0 10px;
-  }
-  .lg-loglocked-fields > span {
-    padding: 8px 10px;
-    border: 1px dashed var(--rule);
-    border-radius: 3px;
-    color: var(--ink-2);
-    opacity: 0.7;
-    font-size: var(--fs-2);
-  }
-  .lg-loglocked-fields > .lg-loglocked-wide {
-    grid-column: 1 / -1;
-    min-height: 64px;
+  /* A company nobody holds: claiming is the one thing to do here, so the button takes the full width. */
+  .lg-ticket:is([data-kind="free"], [data-kind="unclaimed"], [data-kind="expired"], [data-kind="expired-mine"]) :is(form, .lg-btn) {
+    flex: 1 1 100%;
+    width: 100%;
   }
   /* "13 days left" under "Until Dec 27", in the sans at body size. */
   .lg-ticket-left {
@@ -1408,8 +1394,8 @@
     padding: 11px 14px 12px;
     border-bottom: 1px solid var(--rule);
   }
-  .lg-cc-part:last-of-type {
-    border-bottom: 0;
+  .lg-cc-part[data-empty] {
+    display: none;
   }
   .lg-cc-label {
     display: flex;
@@ -1429,18 +1415,6 @@
     align-items: center;
     gap: 8px 12px;
     margin-top: 8px;
-  }
-  .lg-preview {
-    padding: 10px 14px 12px;
-    border-top: 1px solid var(--rule);
-    background: var(--sheet);
-  }
-  .lg-preview-text {
-    margin-top: 4px;
-    white-space: pre-wrap;
-    font-family: var(--font-display);
-    font-size: var(--fs-2);
-    line-height: 1.55;
   }
   .lg-sent {
     margin-top: 14px;

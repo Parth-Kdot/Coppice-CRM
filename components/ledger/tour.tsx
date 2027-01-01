@@ -1117,13 +1117,13 @@ export function Tour(props: TourProps) {
         }}
       >
         <h2 id={titleId} ref={titleRef} tabIndex={-1} className="lg-tour-title">
-          {demoLifetime ? "You're in a demo workspace." : `Welcome to ${workspaceName}.`}
+          {demoLifetime ? "Take a look around." : `Welcome to ${workspaceName}.`}
         </h2>
         <p id={bodyId} className="lg-tour-body">
           {demoLifetime
-            ? `${workspaceName} is a made-up club and you're signed in as its owner, Taylor. Click anything. This copy is deleted after ${demoLifetime}.`
+            ? `You're running sponsorships for ${workspaceName}. Click anything. The demo resets after ${demoLifetime}.`
             : empty && !props.hadSamples
-              ? `${step.body} Your workspace has no companies yet, so the tour can load ${SAMPLE_COUNT} made-up sample companies and show you on real rows. They're marked as samples and come off again in one step.`
+              ? `Want to practice on ${SAMPLE_COUNT} sample companies? You can remove them later.`
               : step.body}
         </p>
         {empty && !demoLifetime && !props.hadSamples ? (

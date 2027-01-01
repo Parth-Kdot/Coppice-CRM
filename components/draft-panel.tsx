@@ -33,6 +33,8 @@ type Props = {
   // Follow-up is preselected once any outreach is logged.
   hasOutreach: boolean;
   factCount: number;
+  // You already hold this company, so a draft claims nothing new.
+  held: boolean;
   // The workspace's AI calls in the last 30 days and its limit, from aiUsage().
   usage: { used: number; limit: number };
   // Your drafts in the last 24 hours and the daily limit (lib/ai/run.ts draftsToday).
@@ -137,17 +139,7 @@ export function DraftPanel(props: Props) {
         <h2 id={`${id}-h`} className="lg-h2">
           Draft an email
         </h2>
-        <p className="lg-hint">
-          {inDemo ? (
-            "Two sample drafts. The second has one line the fact check catches, to show how it works."
-          ) : (
-            <>
-              Two drafts built only from verified facts, opened in your own mail. Uses 2 of your workspace&apos;s AI credits: one to write them, one to
-              fact-check them ({props.usage.used} of {props.usage.limit} used in the last 30 days).
-            </>
-          )}
-        </p>
-        <DemoAiNote />
+        <p className="lg-hint">Get two emails written from your club&apos;s facts. Pick one, edit it, send it from your own inbox.</p>
       </div>
 
       {/* Sent by hand, so what was typed stays in the form for the next try. */}
@@ -196,7 +188,7 @@ export function DraftPanel(props: Props) {
         </div>
         <div className="lg-draftnote">
           <label className="lg-label" htmlFor={`${id}-note`}>
-            Note for the AI
+            Anything to mention? (optional)
           </label>
           <textarea
             id={`${id}-note`}
@@ -204,8 +196,14 @@ export function DraftPanel(props: Props) {
             className="lg-textarea"
             rows={3}
             maxLength={DRAFT_NOTE_MAX}
-            placeholder={inDemo ? "Optional: what to emphasize. Nothing is sent to an AI provider in the demo." : "Optional: what to emphasize. No names or emails; this goes to an AI provider (see Settings)."}
+            placeholder="Mention the career fair"
+            aria-describedby={inDemo ? undefined : `${id}-note-hint`}
           />
+          {!inDemo && (
+            <p id={`${id}-note-hint`} className="lg-hint lg-draft-private">
+              Goes to AI. Leave out names and emails.
+            </p>
+          )}
         </div>
         <div className="lg-draftgo">
           <button ref={draftButton} type="submit" disabled={pending || limitReached || dailyReached} className="lg-btn lg-btn-primary">
@@ -218,17 +216,16 @@ export function DraftPanel(props: Props) {
               <span data-shown={pending}>Drafting...</span>
             </span>
           </button>
-          <p className="lg-hint lg-draft-daily">
-            Your drafts today: {props.daily.used} of {props.daily.limit}
-          </p>
-          <p className="lg-hint">
-            Drafting claims this company for you. The AI only uses facts verified on the{" "}
-            <Link href={`/${props.workspaceId}/facts`} className="lg-link">
-              fact sheet
-            </Link>{" "}
-            ({props.factCount})
-            {props.factCount === 0 ? ", and there are none yet, so drafts won't say anything specific about your org." : "."}
-          </p>
+          {props.factCount === 0 ? (
+            <p className="lg-hint">
+              <Link href={`/${props.workspaceId}/facts`} className="lg-link">
+                Add facts
+              </Link>{" "}
+              first so your emails say something real.
+            </p>
+          ) : (
+            !props.held && <p className="lg-hint">This also claims the company for you.</p>
+          )}
         </div>
         {dailyReached && !limitReached && (
           <div className="lg-draftlimit">
@@ -261,8 +258,8 @@ export function DraftPanel(props: Props) {
 // The DRAFT route in lib/ai/client.ts: 20 seconds for the first model, then others, a minute in all.
 const WAIT: readonly WaitStep[] = [
   { from: 0, say: "Writing two drafts. This usually takes 10 to 20 seconds." },
-  { from: 21, say: "Still writing. The first AI model was slow, so Coppice is trying another." },
-  { from: 45, say: "Still waiting. Coppice gives up after a minute, and a try that gets no answer uses no credit." },
+  { from: 21, say: "Still writing..." },
+  { from: 45, say: "Taking longer than usual. It stops after a minute." },
 ];
 
 // The fact check of the drafts a click just brought, asked for once they are on screen. null while it
@@ -304,6 +301,7 @@ export function DraftLetters({ pending, drafts, checks = {}, onStop, lettersRef,
   return (
     <>
       <div className="lg-letters-slot">{pending && <AiWait steps={WAIT} onStop={onStop} />}</div>
+      {drafts.length > 0 && <DemoAiNote />}
       <div className="lg-letters" ref={lettersRef}>
         {drafts.length === 0 ? (
           <>
@@ -364,7 +362,6 @@ function DraftCard({ draft, check, checking, index, ...props }: CardProps) {
           Draft {n} body
         </label>
         <textarea id={`${id}-body`} className="lg-textarea lg-letter-bodybox" rows={rowsFor(draft.body)} value={body} onChange={(e) => setBody(e.target.value)} />
-        <p className="lg-hint mt-1">Read it through and fix anything before you send it.</p>
       </div>
 
       <div className="lg-letter-send">
@@ -406,7 +403,7 @@ function DraftCard({ draft, check, checking, index, ...props }: CardProps) {
           <CheckIcon size={16} />I sent it
         </summary>
         <div className="lg-sentlog">
-          <p className="lg-hint mb-3">Logs the email on this company, renews your claim and sets when it comes back to the queue.</p>
+          <p className="lg-hint mb-3">Log it and pick when to follow up.</p>
           {sentOpen && (
             <LogOutreachForm
               workspaceId={props.workspaceId}

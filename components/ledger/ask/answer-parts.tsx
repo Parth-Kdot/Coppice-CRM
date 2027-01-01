@@ -55,10 +55,7 @@ export function StarterChips({
             {compact ? (
               s.label
             ) : (
-              <>
-                <span className="lg-askstarter-q">{s.label}</span>
-                <span className="lg-askstarter-what">{s.blurb}</span>
-              </>
+              <span className="lg-askstarter-q">{s.label}</span>
             )}
           </button>
         </li>

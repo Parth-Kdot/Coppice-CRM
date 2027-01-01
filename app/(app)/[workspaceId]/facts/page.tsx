@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ActionForm } from "@/components/action-form";
-import { Disclosure, LazyDisclosure } from "@/components/ledger/disclosure";
+import { LazyDisclosure } from "@/components/ledger/disclosure";
 import { PacketUpload } from "@/components/ledger/packet-upload";
 import { PageHead } from "@/components/ledger/shared";
 import { FactsEmptyState } from "@/components/ledger/empty-state";
@@ -42,7 +42,9 @@ export default async function FactSheetPage({ params }: PageProps<"/[workspaceId
   const tenant = { userId: me.userId, workspaceId };
   const isOwner = me.role === "owner";
   const [sheet, ai, now] = await Promise.all([getFactSheet(tenant), aiUsage(tenant), dbNow()]);
-  const aiReady = isConfigured() && ai.enabled;
+  // The demo's AI answers from a script, so it needs no key.
+  const inDemo = await isDemoWorkspace(workspaceId);
+  const aiReady = (inDemo || isConfigured()) && ai.enabled;
 
   const { day } = await datesOf(workspaceId);
   const view = (f: Fact): FactView => ({
@@ -60,9 +62,7 @@ export default async function FactSheetPage({ params }: PageProps<"/[workspaceId
     agentLine: f.agentOf ? `Added by ${f.agentOf}'s agent` : null,
   });
   const facts = sheet.facts.map(view);
-  const sub = aiReady
-    ? "The true numbers and details your sponsor emails can point to. Only verified facts appear in AI drafts."
-    : "The true numbers and details your sponsor emails can point to. Drafting is an AI feature and is off. Facts you add now are ready when an owner turns it on.";
+  const sub = "What sponsors should know about your club.";
   const showFile = sheet.sheets.length > 1;
 
   if (!isOwner) {
@@ -71,7 +71,7 @@ export default async function FactSheetPage({ params }: PageProps<"/[workspaceId
       <div className="lg-page-facts">
         <PageHead title="Fact sheet" sub={sub} />
         {verified.length === 0 ? (
-          <FactsEmptyState isOwner={false} aiReady={aiReady} />
+          <FactsEmptyState isOwner={false} />
         ) : (
           <section className="lg-panel lg-factpanel" aria-labelledby="facts-verified-h">
             <div className="lg-panel-head">
@@ -104,35 +104,28 @@ export default async function FactSheetPage({ params }: PageProps<"/[workspaceId
     </ActionForm>
   );
 
-  // A try-it copy says plainly that AI is off there, so it never reads as a broken product. With AI
-  // off this is one quiet line, not a card with nothing to press.
-  const demo = !aiReady && !isConfigured() && (await isDemoWorkspace(workspaceId));
+  // With AI off this is one quiet line, not a card with nothing to press.
   const upload = !aiReady ? (
     <p className="lg-hint lg-packetoff">
-      {demo ? (
-        "Reading a sponsorship packet uses AI, which is off in the demo. Add facts by hand below."
-      ) : isConfigured() ? (
+      {isConfigured() ? (
         <>
-          Turn AI on in{" "}
           <Link href={`/${workspaceId}/settings#ai`} className="lg-link">
-            Settings
+            Turn on AI
           </Link>{" "}
-          to read facts from your sponsorship packet, or add them by hand below.
+          to pull facts from your sponsorship packet.
         </>
       ) : (
-        "Reading a sponsorship packet uses AI, which isn't working right now. Add facts by hand below."
+        "AI isn't working right now. Add facts by hand below."
       )}
     </p>
   ) : (
     <>
       <PacketUpload workspaceId={workspaceId} action={uploadFactSheet} />
-      <p className="lg-uploadnote">A text PDF (not a scan), up to 3.5 MB and 40 pages. Reading can take up to a minute and a half.</p>
-      <Disclosure variant="inline" summary="What is sent">
+      {!inDemo && (
         <p className="lg-uploadnote">
-          The PDF&apos;s text goes to Google&apos;s free Gemini tier. Email addresses and phone numbers in US or international (+) format are masked, so
-          don&apos;t upload anything you wouldn&apos;t hand a sponsor. The facts it finds wait here until you verify them.
+          AI reads this file, so only upload what you&apos;d show a sponsor. A text PDF, up to 3.5 MB and 40 pages.
         </p>
-      </Disclosure>
+      )}
     </>
   );
 
@@ -141,7 +134,7 @@ export default async function FactSheetPage({ params }: PageProps<"/[workspaceId
       <PageHead title="Fact sheet" sub={sub} />
 
       {/* Nothing yet: what the fact sheet is for, an example, and the first step (the add form below). */}
-      {empty && !hasPacket && <FactsEmptyState isOwner aiReady={aiReady} note={!aiReady ? upload : null} />}
+      {empty && !hasPacket && <FactsEmptyState isOwner note={!aiReady ? upload : null} />}
 
       {hasPacket ? (
         <PacketFiles
@@ -160,7 +153,7 @@ export default async function FactSheetPage({ params }: PageProps<"/[workspaceId
         <section className="lg-panel" aria-labelledby="facts-upload-h" data-tour="facts-upload">
           <div className="lg-panel-head">
             <h2 id="facts-upload-h" className="lg-panel-title">
-              Read facts from your sponsorship packet
+              Pull facts from your sponsorship packet
             </h2>
           </div>
           <div className="lg-panel-body">{upload}</div>

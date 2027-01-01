@@ -125,25 +125,27 @@ describe("numbers come from the constants the code uses", () => {
     expect(text("ai-limits")).toContain(`${DAILY_DRAFTS_PER_PERSON} drafts, ${DAILY_BRIEFS_PER_PERSON} research briefs and ${DAILY_COPILOT_PER_PERSON} questions to Ask Coppice`);
   });
 
-  it("AI limits: says Ask Coppice sends the industry names, as the landing page and Settings do", () => {
-    const wording = "your question, your last few questions in that conversation, the names of companies it just showed you and the industry names your workspace uses";
-    expect(text("ai-limits")).toContain(wording);
+  it("AI limits: what each feature sends is on the Privacy page, and the guide says so", () => {
+    expect(text("ai-limits")).toContain("The Privacy page lists what each feature sends.");
     const landing = TRUST.privacy.find((p) => p.title === "What does go to the provider")!.body;
-    expect(landing).toContain("the names of companies it just showed you, and the industry names your workspace uses");
-    // Settings is a page, so its source is read.
-    const settings = readFileSync("app/(app)/[workspaceId]/settings/page.tsx", "utf8").replace(/\s+/g, " ");
-    expect(settings).toContain("the names of companies it just showed you, and the industry names your workspace uses");
+    expect(landing).toContain("your question, your last few questions in that conversation, the names of companies it just showed you, and the industry names your workspace uses");
   });
 
-  it("the Monday brief's privacy wording is one constant, used by the guide, the landing page and Settings", () => {
-    expect(text("ai-limits")).toContain(WEEKLY_BRIEF_PRIVACY);
+  it("the Monday brief's privacy wording is one constant, which the Privacy page prints", () => {
     expect(TRUST.privacy.find((p) => p.title === "The Monday brief")?.body).toBe(WEEKLY_BRIEF_PRIVACY);
-    // Settings is a page, so its source is read: it renders the constant itself.
-    const settings = readFileSync("app/(app)/[workspaceId]/settings/page.tsx", "utf8");
-    expect(settings).toContain('import { WEEKLY_BRIEF_PRIVACY } from "@/lib/weekly-brief/privacy";');
-    expect(settings).toContain("{WEEKLY_BRIEF_PRIVACY}");
-    expect(WEEKLY_BRIEF_PRIVACY).toContain("Groq");
     expect(WEEKLY_BRIEF_PRIVACY).toContain("never sends a company, a person or a note");
+  });
+
+  it("names the AI providers on the Privacy page and nowhere else people read", () => {
+    const names = /\b(Gemini|Groq)\b/;
+    for (const topic of GUIDE) expect([topic.title, topic.summary, ...topic.body].join(" "), topic.id).not.toMatch(names);
+    for (const note of TRUST.privacy) expect(note.body, note.title).not.toMatch(names);
+    const page = (path: string) => readFileSync(path, "utf8").replace(/\/\/.*|\/\*[\s\S]*?\*\//g, "");
+    expect(page("app/privacy/page.tsx")).toContain("Our AI providers are Google and Groq.");
+    for (const path of ["app/(app)/[workspaceId]/settings/page.tsx", "app/(app)/[workspaceId]/facts/page.tsx", "components/importer/smart/columns.tsx", "components/draft-panel.tsx", "components/ledger/lab/explain-panel.tsx", "components/ledger/lab/variant-dialog.tsx"]) {
+      expect(page(path), path).not.toMatch(names);
+      expect(page(path), path).not.toMatch(/free tier|free quota/);
+    }
   });
 
   it("AI limits: the workspace's default and range, and the window", () => {

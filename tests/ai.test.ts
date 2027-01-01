@@ -869,7 +869,7 @@ describe("a used-up daily quota is told apart from a per-minute rate limit", () 
 
     await turnOn();
     fakeGemini(quotaError("day"), quotaError("day"), quotaError("day"));
-    expect(await runAi(A, request)).toEqual({ ok: false, error: "Today's free AI quota is used up. It resets tomorrow; everything else still works." });
+    expect(await runAi(A, request)).toEqual({ ok: false, error: "AI is done for today. It resets tomorrow; everything else still works." });
     expect(AI_ERROR_MESSAGES.quota_exhausted).not.toMatch(/minute/);
     expect(await withTenant(A, (tx) => tx.aiRun.findMany({ select: { status: true, error: true } }))).toEqual([{ status: "FAILED", error: "quota_exhausted" }]);
     expect((await aiUsage(A)).used).toBe(0);
