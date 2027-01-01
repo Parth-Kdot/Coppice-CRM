@@ -288,7 +288,7 @@ describe("failure(): what a server action returns when something goes wrong", ()
   });
 
   it("keeps the expected refusals as they were", () => {
-    expect(failure(new AuthzError("Only the workspace owner can do that."))).toEqual({ ok: false, error: "Only the workspace owner can do that." });
+    expect(failure(new AuthzError("Only owners can do that."))).toEqual({ ok: false, error: "Only owners can do that." });
     expect(failure(new APIError("BAD_REQUEST", { message: "You are not a member of this organization" }))).toEqual({
       ok: false,
       error: "You are not a member of this workspace",

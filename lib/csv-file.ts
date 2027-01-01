@@ -6,7 +6,7 @@ import type { ActionResult } from "@/lib/validation";
 // same checks and decoding before it uploads (components/importer/importer.tsx), so a refusal shows at
 // once; the server checks again, because the browser's word counts for nothing.
 
-const CHOOSE_CSV = "Choose a .csv file. In Google Sheets: File, Download, Comma-separated values.";
+const CHOOSE_CSV = "Choose a .csv file, or copy the cells in your sheet and paste them here instead. To get a .csv: in Google Sheets, File, Download, Comma-separated values. In Excel, File, Save a Copy, CSV UTF-8.";
 const TOO_BIG = "The file is over 3 MB. Split it into smaller files.";
 
 // Why a file can't be imported before it is even read (name and size only), or null.
@@ -46,3 +46,8 @@ export async function readFile(form: FormData): Promise<ActionResult<string>> {
   const read = await readCsvFile(form);
   return read.ok ? { ok: true, data: read.data.text } : read;
 }
+
+// A cell starting with one of these would run as a formula in a spreadsheet, so our downloads put an
+// apostrophe before it. Only the first character counts: papaparse's own pattern also has to match up
+// to the end of the cell, so it misses a cell with a line break in it.
+export const FORMULA_START = /^[=+\-@\t\r]/;

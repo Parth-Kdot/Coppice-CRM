@@ -1,3 +1,4 @@
+import { Bars } from "@/components/ledger/bars";
 import { StageGlyph } from "@/components/ledger/icons";
 import type { Stage } from "@/generated/prisma/enums";
 import { STAGE_LABELS, STAGES } from "@/lib/stages";
@@ -29,11 +30,7 @@ export function PipelinePanel({ counts, boardHref }: { counts: Record<Stage, num
           , {counts.COMMITTED.toLocaleString("en-US")} committed.
         </p>
         {total > 0 && (
-          <svg className="lg-stagebar" viewBox="0 0 100 10" preserveAspectRatio="none" aria-hidden="true" focusable="false">
-            {parts.map((p) => (
-              <rect key={p.stage} x={p.x} y="0" width={p.width} height="10" className="lg-stagebar-part" data-stage={p.stage} />
-            ))}
-          </svg>
+          <Bars className="lg-stagebar" viewBox="0 0 100 10" bars={parts.map((p) => ({ x: p.x, width: p.width, height: 10, className: "lg-stagebar-part", "data-stage": p.stage }))} />
         )}
         <ul className="lg-stagekey">
           {STAGES.map((stage) => (

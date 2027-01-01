@@ -5,6 +5,8 @@ import { EditDetailsContext } from "@/components/company-form";
 import { useStageMove } from "@/components/stage-form";
 import type { LookAlike } from "@/lib/companies";
 import { DuplicateTag } from "../duplicate-tag";
+import { isSampleCompany } from "@/lib/import-sample";
+import { SampleTag } from "../sample-tag";
 import { focusSoon } from "../focus";
 import { ExternalIcon } from "../icons";
 import { removeAway, restore } from "../motion-kit";
@@ -151,6 +153,7 @@ export function CompanyHeader({
         <h1 className="lg-h1 lg-coname" tabIndex={-1} title={name}>
           {name}
         </h1>
+        {isSampleCompany({ name, notes: notes ?? null }) && <SampleTag />}
         {items.length > 0 && <OverflowMenu label={`More actions for ${name}`} items={items} data-tour="company-more" />}
       </div>
       {(industry || website || meta || (menu && menu.lookAlikes.length > 0)) && (

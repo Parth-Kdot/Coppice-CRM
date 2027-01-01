@@ -3,6 +3,7 @@ import type { Stage } from "@/generated/prisma/enums";
 import { dbNow, heldBy, latestClaimFirst, notHeldByOthers } from "@/lib/claims";
 import { withTenant, type Tenant } from "@/lib/db";
 import { TERMINAL_STAGES } from "@/lib/stages";
+import { FRESH_PAGE } from "@/lib/limits";
 import type { QueueFilters } from "@/lib/validation";
 
 // The follow-up queue, the workspace's home screen. "Due" is every open company whose follow-up
@@ -22,8 +23,8 @@ export const QUEUE_STEP = 50;
 export const QUEUE_CAP = 200;
 // Held by others: read-only rows behind a disclosure, the first 50 only.
 export const HELD_SHOWN = 50;
-// Fresh leads load 20 at a time, up to 100, when the list is opened.
-export const FRESH_PAGE = 20;
+// Fresh leads load FRESH_PAGE at a time, up to 100, when the list is opened.
+export { FRESH_PAGE };
 export const FRESH_CAP = 100;
 // A note is one muted line on the queue; nobody reads 2 KB of it there.
 export const NOTE_CHARS = 200;
@@ -87,13 +88,15 @@ const yoursNotDueWhere = (tenant: Tenant, now: Date): Prisma.CompanyWhereInput =
   OR: [{ nextFollowUpAt: null }, { nextFollowUpAt: { gt: now } }],
 });
 
-// Replied or In conversation, nobody holds it, and its follow-up isn't due yet (or has no date).
-// A company in a live conversation whose claim was released or ran out would otherwise vanish from
-// the queue until its date came round, so the home screen lists it under "Needs an owner".
+// Nobody holds it, its follow-up isn't due yet (or has no date), and someone should: it is Replied or In
+// conversation, or it was written to only by people who have since left the workspace. Such a company
+// would otherwise vanish from the queue until its date came round, so the home screen lists it under
+// "Needs an owner".
 const NEEDS_OWNER_STAGES: Stage[] = ["REPLIED", "IN_CONVERSATION"];
 const needsOwnerWhere = (tenant: Tenant, now: Date): Prisma.CompanyWhereInput => ({
   AND: [
-    { ...open(tenant.workspaceId), stage: { in: NEEDS_OWNER_STAGES } },
+    open(tenant.workspaceId),
+    { OR: [{ stage: { in: NEEDS_OWNER_STAGES } }, { stage: "CONTACTED", outreach: { some: {}, none: { sender: { memberships: { some: { workspaceId: tenant.workspaceId } } } } } }] },
     unclaimed(now),
     { OR: [{ nextFollowUpAt: null }, { nextFollowUpAt: { gt: now } }] },
   ],
@@ -132,7 +135,7 @@ export type QueueHome = {
   yoursNotDue: number;
   // The first of them: no date yet (the latest claim first, so a new one is easy to find), then the soonest date.
   yoursNotDueRows: NotDueRow[];
-  // Replied or In conversation companies nobody holds, not due yet (needsOwnerWhere), and the first of them.
+  // Companies nobody holds and someone should, not due yet (needsOwnerWhere), and the first of them.
   needsOwner: number;
   needsOwnerRows: NotDueRow[];
   // Open companies with a follow-up still to come (anyone's), and the soonest date, so an empty

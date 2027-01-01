@@ -6,7 +6,7 @@ import { publishHandoff, unpublishHandoff } from "@/app/(app)/[workspaceId]/caps
 import { ActionForm } from "@/components/action-form";
 import type { CalendarRow, HandoffMember, OwnerView } from "@/lib/capsule";
 import { longDay, plural } from "./format";
-import { unappliedDates } from "./steps";
+import { appliedDates, unappliedDates } from "./steps";
 
 // Step 6, publish. Publishing needs at least one approved card. Every member can then read the
 // approved cards, the playbook and the calendar, read-only; an owner can unpublish to keep editing.
@@ -39,7 +39,7 @@ export function StepPublish({
   // The press wins only until the server's own status moves away from what it was when pressed.
   const published = pressed && pressed.from === report.status ? pressed.status === "PUBLISHED" : report.status === "PUBLISHED";
   const usable = counts.approved - view.cards.filter((c) => c.approved && c.hidden).length;
-  const dated = calendar.filter((r) => !r.closed && r.date && r.date === r.followUp).length;
+  const dated = appliedDates(calendar);
   const waiting = unappliedDates(calendar);
   const leaving = members.filter((m) => m.departingAt).length;
 
@@ -69,6 +69,7 @@ export function StepPublish({
         </div>
       </dl>
       {waiting > 0 && !published && <p className="lg-hint">{waiting === 1 ? "1 re-contact date is proposed but not on its company yet." : `${waiting} re-contact dates are proposed but not on their companies yet.`} You can still publish, and apply them on the Calendar step later.</p>}
+      {dated === 0 && waiting === 0 && !published && <p className="lg-hint lg-cap-nodates">No re-contact dates are set. Officers will see the cards without dates.</p>}
 
       {published ? (
         <>

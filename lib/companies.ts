@@ -302,7 +302,8 @@ async function readCompanyDetail(tx: Tx, tenant: Tenant, companyId: string, opti
     contacts,
     outreach,
     stageChanges,
-    followUpChanges,
+    // A row that ends on the date it started from took the date off (lib/claims.ts setFollowUp).
+    followUpChanges: followUpChanges.map((f) => ({ ...f, toAt: f.fromAt?.getTime() === f.toAt.getTime() ? null : f.toAt })),
     outreachTotal: _count.outreach,
     stageChangeTotal: _count.stageChanges,
     followUpChangeTotal: _count.followUpChanges,

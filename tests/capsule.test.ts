@@ -137,7 +137,7 @@ describe("owner-only: every step of the handoff", () => {
     const before = { cards: await cards(started.reportId), report: await reportRow(started.reportId), reports: await withTenant(OWNER, (tx) => tx.handoffReport.count()) };
     for (const [name, action, fields] of steps(started.reportId, card.id)) {
       const result = await call("officerA", action as (prev: null, data: FormData) => Promise<{ ok: boolean }>, fields);
-      expect(result, name).toMatchObject({ ok: false, error: "Only the workspace owner can do that." });
+      expect(result, name).toMatchObject({ ok: false, error: "Only owners can do that." });
     }
     expect(await cards(started.reportId)).toEqual(before.cards);
     expect(await reportRow(started.reportId)).toEqual(before.report);

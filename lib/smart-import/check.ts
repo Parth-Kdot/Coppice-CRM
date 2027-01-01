@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { matchKey } from "@/lib/ai/text";
 import { addDays, formatYmd } from "@/lib/dates";
+import { findDoNotContact } from "@/lib/import-stage";
 import { CONTACT_LIMITS, SMART_CHUNK_ROWS } from "@/lib/limits";
 import { injectionFlags } from "@/lib/research/scan";
 import { contactFieldsSchema, SMART_NOTE_MAX } from "@/lib/validation";
@@ -18,14 +19,6 @@ export const CHUNK_ROWS = SMART_CHUNK_ROWS;
 export function quoteInCell(quote: string, cell: string): boolean {
   const key = matchKey(quote);
   return key.length >= 2 && matchKey(cell).includes(key);
-}
-
-// A do-not-contact line, found by code on every row (not only the ones the AI reads).
-const DO_NOT_CONTACT =
-  /\b(?:do\s*n[o']?t|don't|dont|never)\s+(?:contact|e-?mail|reach\s+out|call|pitch|ask)\b|\basked\s+(?:us\s+)?(?:to\s+)?(?:stop|not\s+to)\b|\bstop\s+(?:contacting|e-?mailing|reaching\s+out)\b|\bunsubscribe(?:d)?\b|\bremove\s+(?:us|them|me)\s+from\b|\bno\s+more\s+(?:contact|e-?mails?)\b|\bdnc\b/i;
-
-export function findDoNotContact(cell: string): string | null {
-  return DO_NOT_CONTACT.exec(cell)?.[0] ?? null;
 }
 
 // Text planted in a cell to steer the reading: anything that reads as instructions to an AI

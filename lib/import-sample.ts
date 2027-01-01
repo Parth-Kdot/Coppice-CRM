@@ -46,6 +46,12 @@ const cell = (value: string) => (/[",\n]/.test(value) ? `"${value.replace(/"/g, 
 export const SAMPLE_NAMES: readonly string[] = ROWS.map((r) => r.name);
 export const SAMPLE_COUNT = ROWS.length;
 
+// Whether a company came from the sample sheet: a name from it, and notes that still carry its marker, so
+// a real company that happens to share a name, or a sample someone has made their own by rewriting its
+// notes, doesn't count. lib/import-sample-server.ts asks the database the same thing.
+export const isSampleCompany = (c: { name: string; notes: string | null }) =>
+  SAMPLE_NAMES.includes(c.name) && Boolean(c.notes?.endsWith(SAMPLE_NOTE) || c.notes?.startsWith(LEGACY_SAMPLE_NOTE));
+
 // The sheet as a spreadsheet export would give it: the template's columns, with a header row.
 export const SAMPLE_CSV = [
   ["Company", "Industry", "Website", "Notes", "Contact name", "Contact email"],

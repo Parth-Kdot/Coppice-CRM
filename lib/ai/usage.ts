@@ -54,4 +54,4 @@ export function describeAiFailures(failed: number): string {
 }
 
 // Said under the breakdown whether or not anything failed.
-export const NOT_COUNTED_NOTE = "Requests that never reached the AI (it was busy, timed out or couldn't be reached) don't use a credit.";
+export const NOT_COUNTED_NOTE = "Requests that never reached the AI (it was busy, timed out or couldn't be reached) don't use a credit. Neither do drafts Coppice threw out for breaking its rules.";

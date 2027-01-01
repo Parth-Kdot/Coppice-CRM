@@ -2,8 +2,10 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { AGENT_ICON_PATHS } from "@/components/landing/agent-icons";
 import { AGENT_SKILLS } from "@/lib/agent/catalog";
+import { agentClients } from "@/lib/agent/clients";
 import { codeModeCost } from "@/lib/agent/code-mode";
 import { MCP_LIMITS } from "@/lib/mcp/rate-limit";
+import { Bars, PathMark } from "./bars";
 import { CopyButton, CopyField } from "./copy-field";
 
 // "Connect your agents" in Settings: open on the page, right under Members, for officers and owners
@@ -23,40 +25,8 @@ export type AgentsStatus = "on" | "off" | "demo";
 
 const PILL: Record<AgentsStatus, string> = { on: "On in this workspace", off: "Off", demo: "Demo" };
 
-type Client = { key: string; name: string; mark: string; steps: string[]; copy: { value: string; label: string; button: string }; command?: string };
-
-const clients = (address: string): Client[] => {
-  const command = `claude mcp add --transport http coppice ${address}`;
-  const addressCopy = { value: address, label: "Connector address", button: "Copy address" };
-  return [
-    { key: "claude", name: "Claude", mark: AGENT_ICON_PATHS.claude, steps: ["Settings, then Connectors", "Add custom connector", "Paste the address"], copy: addressCopy },
-    {
-      key: "chatgpt",
-      name: "ChatGPT",
-      mark: AGENT_ICON_PATHS.chatgpt,
-      steps: ["Settings, then Apps and Connectors", "Create", "Paste it as the MCP server URL"],
-      copy: addressCopy,
-    },
-    {
-      key: "cursor",
-      name: "Cursor",
-      mark: AGENT_ICON_PATHS.cursor,
-      steps: ["Settings, then MCP", "Add new MCP server", "Streamable HTTP, paste the address"],
-      copy: addressCopy,
-    },
-    {
-      key: "claude-code",
-      name: "Claude Code",
-      mark: AGENT_ICON_PATHS.claude,
-      steps: ["Run this in your terminal"],
-      copy: { value: command, label: "Claude Code command", button: "Copy command" },
-      command,
-    },
-  ];
-};
-
-// A command split where a person would break it: after the words, and after each "/" of the address,
-// so it wraps inside its box at any width and never hides behind a scroll.
+// A command (or a settings block, its lines kept) split where a person would break it: after the words,
+// and after each "/" of the address, so it wraps inside its box at any width and never hides behind a scroll.
 function Command({ text }: { text: string }) {
   const parts = text.split(/(?<=\s)|(?<=\/)/);
   return (
@@ -68,14 +38,6 @@ function Command({ text }: { text: string }) {
         </span>
       ))}
     </code>
-  );
-}
-
-function Mark({ path }: { path: string }) {
-  return (
-    <svg className="lg-agents-mark" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false">
-      <path d={path} fill="currentColor" />
-    </svg>
   );
 }
 
@@ -96,9 +58,7 @@ function TokenBars({ all, code, tools, percent }: { all: number; code: number; t
         {rows.map((r) => (
           <div key={r.name} className="lg-agents-barrow" aria-hidden="true">
             <span className="lg-agents-barname">{r.name}</span>
-            <svg className="lg-agents-bar" viewBox={`0 0 ${scale} 16`} preserveAspectRatio="none" focusable="false">
-              <rect x="0" y="0" width={r.width} height="16" rx="2" className={r.cls} />
-            </svg>
+            <Bars className="lg-agents-bar" viewBox={`0 0 ${scale} 16`} bars={[{ width: r.width, height: 16, rx: 2, className: r.cls }]} />
             <span className="lg-agents-barval">about {r.tokens.toLocaleString("en-US")} tokens</span>
           </div>
         ))}
@@ -177,10 +137,10 @@ export function ConnectAgents({
               Add it to your agent
             </p>
             <ul className="lg-agents-clients">
-              {clients(address).map((client) => (
-                <li key={client.key} className="lg-agents-client" data-wide={client.command ? true : undefined}>
+              {agentClients(address).map((client) => (
+                <li key={client.key} className="lg-agents-client" data-wide={client.wide || undefined} data-client={client.key}>
                   <p className="lg-agents-client-name">
-                    <Mark path={client.mark} />
+                    <PathMark className="lg-agents-mark" path={AGENT_ICON_PATHS[client.key === "claude-code" ? "claude" : client.key]} />
                     {client.name}
                   </p>
                   <ol className="lg-agents-client-steps">
@@ -188,10 +148,18 @@ export function ConnectAgents({
                       <li key={step}>{step}</li>
                     ))}
                   </ol>
-                  {client.command && <Command text={client.command} />}
-                  <CopyButton value={client.copy.value} label={client.copy.label} className="lg-agents-client-copy">
-                    {client.copy.button}
-                  </CopyButton>
+                  {client.code && <Command text={client.code} />}
+                  {client.note && <p className="lg-agents-client-note">{client.note}</p>}
+                  <div className="lg-agents-client-acts">
+                    {client.open && (
+                      <a href={client.open.href} className="lg-btn lg-btn-sm lg-btn-primary">
+                        {client.open.label}
+                      </a>
+                    )}
+                    <CopyButton value={client.copy.value} label={client.copy.label}>
+                      {client.copy.button}
+                    </CopyButton>
+                  </div>
                 </li>
               ))}
             </ul>

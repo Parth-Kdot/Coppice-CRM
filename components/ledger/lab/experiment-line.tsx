@@ -8,7 +8,7 @@ import "./lab.css";
 // decides which (lib/templates.ts activeTemplates reads the arms with a `suggested` flag). Nothing
 // is ever preselected, and every other template can still be picked.
 
-export function ExperimentLine({ templates, selectedId, onUse }: { templates: TemplateOption[]; selectedId: string; onUse: (id: string) => void }) {
+export function ExperimentLine({ templates, selectedId, onUse }: { templates: Pick<TemplateOption, "id" | "name" | "arm">[]; selectedId: string; onUse: (id: string) => void }) {
   const suggested = templates.find((t) => t.arm?.suggested);
   if (!suggested) return null;
   return (

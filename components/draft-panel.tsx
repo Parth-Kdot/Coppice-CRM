@@ -138,8 +138,14 @@ export function DraftPanel(props: Props) {
           Draft an email
         </h2>
         <p className="lg-hint">
-          Two drafts built only from verified facts, opened in your own mail. Uses 2 of your workspace&apos;s AI credits: one to write them, one to fact-check
-          them ({props.usage.used} of {props.usage.limit} used in the last 30 days).
+          {inDemo ? (
+            "Two sample drafts. The second has one line the fact check catches, to show how it works."
+          ) : (
+            <>
+              Two drafts built only from verified facts, opened in your own mail. Uses 2 of your workspace&apos;s AI credits: one to write them, one to
+              fact-check them ({props.usage.used} of {props.usage.limit} used in the last 30 days).
+            </>
+          )}
         </p>
         <DemoAiNote />
       </div>

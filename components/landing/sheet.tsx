@@ -8,10 +8,12 @@ export function SheetCompare() {
     <section id="why" className="ld-sec ld-sheet" aria-labelledby="sheet-title">
       <div className="ld-wrap">
         <p className="ld-eyebrow">{SHEET.eyebrow}</p>
-        <h2 id="sheet-title" className="ld-h2">
-          {SHEET.headline}
-        </h2>
-        <p className="ld-lede ld-sheet-problem">{SHEET.problem}</p>
+        <div className="ld-sheet-head">
+          <h2 id="sheet-title" className="ld-h2">
+            {SHEET.headline}
+          </h2>
+          <p className="ld-lede ld-sheet-problem">{SHEET.problem}</p>
+        </div>
         <ul className="ld-sheet-answers">
           {SHEET.answers.map((answer) => (
             <li key={answer.title}>

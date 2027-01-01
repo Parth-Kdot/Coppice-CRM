@@ -215,6 +215,14 @@
     color: var(--paper);
     font-weight: 600;
   }
+  .lg-cal-clear {
+    display: block;
+    width: 100%;
+    min-height: 40px;
+    margin-top: 4px;
+    border-top: 1px solid var(--rule);
+    text-align: center;
+  }
   .lg-cal-foot {
     margin-top: 6px;
     padding-top: 6px;
@@ -991,7 +999,7 @@
   /* One line: bold name and title, the email with a copy button, the ⋯ menu. */
   .lg-contact-line {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-columns: minmax(8rem, 1fr) minmax(0, auto) auto;
     align-items: center;
     gap: 4px 12px;
     min-height: 44px;

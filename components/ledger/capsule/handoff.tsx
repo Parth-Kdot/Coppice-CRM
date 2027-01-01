@@ -1,5 +1,6 @@
 "use client";
 
+import { useSearchParams } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import type { CalendarRow, HandoffMember, OwnerView } from "@/lib/capsule";
 import { focusSoon } from "../focus";
@@ -9,12 +10,15 @@ import { StepLeaving } from "./step-leaving";
 import { StepPublish } from "./step-publish";
 import { StepReading } from "./step-reading";
 import { StepReview } from "./step-review";
-import { STEPS, unappliedDates, type StepKey } from "./steps";
+import { useSeen } from "./seen";
+import { doneSteps, stepFrom, STEPS, unappliedDates, type StepKey } from "./steps";
 
 // "Hand off to next year's board": six steps an owner walks through, in order or not. The rail names
 // them (numbered, with a tick on the ones that are done); only the step in hand is drawn. Each step
 // has at most one main button, and Next takes that role once the step's work is done, so one
 // button at a time is the main one. Back and Next never lose anything: every step saves as it goes.
+// The step is in the address (?step=cards), so a reload, the browser's Back button and a shared link
+// all open the same one.
 
 export function Handoff({
   workspaceId,
@@ -39,21 +43,30 @@ export function Handoff({
   aiReads: boolean;
   initialStep: number;
 }) {
-  const [step, setStep] = useState(initialStep);
-  // The steps opened in this visit. Calendar counts as done only once it has been opened: its dates
-  // are filled in from the companies, so before that "done" said nothing the owner had done.
-  const [visited, setVisited] = useState<ReadonlySet<number>>(() => new Set([initialStep]));
+  // Review, Playbook, Calendar and Publish all work on the companies Relationship cards finds, so
+  // until it has run they are greyed out and say so.
+  const cardsAt = STEPS.findIndex((s) => s.key === "cards");
+  const blocked = (i: number) => !view && i > cardsAt;
+  const param = useSearchParams().get("step");
+  // Where the page opened with no step in the address. Kept, so finishing a step's work and the
+  // fresh page that follows never moves the owner on by itself.
+  const [opened] = useState(initialStep);
+  const named = (key: string | null) => {
+    const at = stepFrom(key);
+    return at === null || blocked(at) ? opened : at;
+  };
+  const [step, setStep] = useState(() => named(param));
+  // Back and Forward change the address; the step follows it.
+  const [readParam, setReadParam] = useState(param);
+  if (param !== readParam) {
+    setReadParam(param);
+    setStep(named(param));
+  }
+  const [seen, mark] = useSeen(workspaceId, year.start);
   const locked = view?.report.status === "PUBLISHED";
   const leavingWithClaims = members.some((m) => m.departingAt && m.claims > 0);
 
-  const done: Record<StepKey, boolean> = {
-    leaving: members.some((m) => m.departingAt) && !leavingWithClaims,
-    cards: !!view && view.chunks.next === null,
-    review: !!view && view.counts.pending === 0 && view.counts.approved > 0,
-    playbook: false,
-    calendar: visited.has(STEPS.findIndex((s) => s.key === "calendar")) && calendar.length > 0 && unappliedDates(calendar) === 0 && calendar.some((r) => r.followUp),
-    publish: !!locked,
-  };
+  const done = doneSteps({ view, members, calendar, seen });
   // Whether the step's own work is finished, so Next is the main button.
   const ready: Record<StepKey, boolean> = {
     leaving: !leavingWithClaims,
@@ -64,15 +77,15 @@ export function Handoff({
     publish: true,
   };
   const current = STEPS[step];
-  // Review, Playbook, Calendar and Publish all work on the companies Relationship cards finds, so
-  // until it has run they are greyed out and say so.
-  const cardsAt = STEPS.findIndex((s) => s.key === "cards");
-  const blocked = (i: number) => !view && i > cardsAt;
   const go = (to: number) => {
     const next = Math.min(STEPS.length - 1, Math.max(0, to));
-    if (blocked(next)) return;
+    if (blocked(next) || next === step) return;
+    // Looking is all these two ask for, so moving on from one is what finishes it.
+    if (current.key === "leaving" || current.key === "playbook") mark(current.key);
     setStep(next);
-    setVisited((v) => (v.has(next) ? v : new Set(v).add(next)));
+    const url = new URL(window.location.href);
+    url.searchParams.set("step", STEPS[next].key);
+    window.history.pushState(null, "", url);
   };
   // Back and Next swap the step under them (and Back goes away on the first step), so focus moves
   // to the new step's heading instead of falling to the page and its "Skip to content" link.
@@ -138,7 +151,7 @@ export function Handoff({
             {playbook}
           </div>
         )}
-        {current.key === "calendar" && <StepCalendar workspaceId={workspaceId} view={view} rows={calendar} today={today} locked={!!locked} />}
+        {current.key === "calendar" && <StepCalendar workspaceId={workspaceId} view={view} rows={calendar} today={today} locked={!!locked} noDates={seen.has("no-dates")} onNoDates={(on) => mark("no-dates", on)} />}
         {current.key === "publish" && <StepPublish workspaceId={workspaceId} year={year} view={view} members={members} calendar={calendar} />}
       </div>
 

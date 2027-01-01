@@ -58,7 +58,7 @@ describe("get_workspace", () => {
       yourRole: "Owner",
       claimWindowDays: 14,
       ai: { on: false, monthlyLimit: 300, usedLast30Days: 0 },
-      assistantsOn: true,
+      agentsOn: true,
       archivedCount: 0,
       industries: [],
       activeTemplateCount: 0,

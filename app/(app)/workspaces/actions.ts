@@ -54,7 +54,7 @@ export async function restoreWorkspace(_prev: ActionResult | null, form: FormDat
   } catch (e) {
     return failure(e, "restoreWorkspace");
   }
-  redirect(`/${parsed.data}`);
+  redirect(`/${parsed.data}?restored=1`);
 }
 
 export async function acceptInvitation(_prev: ActionResult | null, form: FormData): Promise<ActionResult> {

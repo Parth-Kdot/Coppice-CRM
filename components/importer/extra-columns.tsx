@@ -1,8 +1,10 @@
 "use client";
 
 import { LedgerMenu } from "@/components/ledger/ledger-menu";
+import { ShowMore } from "@/components/ledger/show-more";
 import type { Stage } from "@/generated/prisma/enums";
 import type { ImportPreview } from "@/lib/csv";
+import { guessNote } from "@/lib/import-stage";
 import { IMPORT_FIELDS } from "@/lib/limits";
 import { STAGE_LABELS, STAGES } from "@/lib/stages";
 import type { ImportMapping } from "@/lib/validation";
@@ -13,9 +15,13 @@ import type { ImportMapping } from "@/lib/validation";
 // every value and what it maps to, and Committed or Declined rows need their tick to import.
 
 const columnName = (headers: string[], index: number) => headers[index]?.trim() || `Column ${index + 1}`;
-const NOT_CONTACTED = "NOT_CONTACTED";
 
-export function ExtraColumns({ view, disabled, apply }: { view: ImportPreview; disabled: boolean; apply: (mapping: ImportMapping) => void }) {
+// Where the summary bar's "Go to the first one" lands: a status nobody has said the meaning of, or the
+// status column itself when it can't be read.
+export const UNREAD_STATUS = ".lg-impstage[data-unread]";
+export const STATUS_COLUMN_ID = "imp-stage-set";
+
+export function ExtraColumns({ view, skips, disabled, apply }: { view: ImportPreview; skips: ReadonlySet<number>; disabled: boolean; apply: (mapping: ImportMapping) => void }) {
   const { mapping, headers } = view;
   const fieldColumns = new Set(IMPORT_FIELDS.map((f) => mapping[f]).filter((c) => c !== null));
   const more = mapping.moreNotes ?? [];
@@ -25,6 +31,10 @@ export function ExtraColumns({ view, disabled, apply }: { view: ImportPreview; d
   const stageColumn = mapping.stage ?? null;
   const closed = (view.stageCounts.COMMITTED ?? 0) + (view.stageCounts.DECLINED ?? 0);
   const open = (view.stageCounts.CONTACTED ?? 0) + (view.stageCounts.REPLIED ?? 0) + (view.stageCounts.IN_CONVERSATION ?? 0);
+
+  // A repeated header or a total starts skipped, so its status only needs a stage once it is imported.
+  // The ones to decide come first.
+  const statuses = view.statuses.filter((v) => !v.aside || v.rows.some((row) => !skips.has(row))).sort((a, b) => Number(b.stage === null) - Number(a.stage === null));
 
   const setStageColumn = (value: string) => {
     const column = value === "" ? null : Number(value);
@@ -62,7 +72,7 @@ export function ExtraColumns({ view, disabled, apply }: { view: ImportPreview; d
       )}
 
       {free.length > 0 && (
-        <div className="lg-impextra-set">
+        <div className="lg-impextra-set" id={STATUS_COLUMN_ID}>
           <p className="lg-maplabel" id="imp-stage-col">
             What does each status mean?
           </p>
@@ -74,24 +84,25 @@ export function ExtraColumns({ view, disabled, apply }: { view: ImportPreview; d
             options={[{ value: "", label: "None: every company starts at Not contacted" }, ...free.map((i) => ({ value: String(i), label: columnName(headers, i) }))]}
             onChange={(value) => !disabled && setStageColumn(value)}
           />
-          {stageColumn !== null && view.statuses.length === 0 && <p className="lg-hint">This column has no values Coppice can map (it is empty, or has more than 40 different ones).</p>}
-          {stageColumn !== null && view.statuses.length > 0 && (
+          {stageColumn !== null && view.statuses.length === 0 && <p className="lg-hint">This column can&apos;t be read as stages: it is empty, or has more than 40 different values. Choose another one, or none.</p>}
+          {stageColumn !== null && statuses.length > 0 && (
             <>
               <p className="lg-hint">What each value means. The cell itself is kept in the notes too.</p>
               <ul className="lg-impstages" aria-label="Status values and their stages">
-                {view.statuses.map((s) => (
-                  <li key={s.key} className="lg-impstage">
+                {statuses.map((s) => (
+                  <li key={s.key} className="lg-impstage" data-unread={(s.stage === null && s.rows.some((row) => !skips.has(row))) || undefined}>
                     <span className="lg-impstage-name lg-wrap-any">
                       “{s.label}” <span className="lg-muted">({s.count.toLocaleString("en-US")} {s.count === 1 ? "row" : "rows"})</span>
-                      {s.stage === null && <span className="lg-impstage-new">Not recognised, please choose</span>}
+                      {s.stage === null && <span className="lg-impstage-new">Coppice can&apos;t read this one. Choose its stage.</span>}
+                      {guessNote(s.label, s.stage) && <span className="lg-impstage-why">{guessNote(s.label, s.stage)}</span>}
                     </span>
                     <LedgerMenu
                       block
                       hideLabel
                       label={`Stage for “${s.label}”`}
-                      value={s.stage ?? NOT_CONTACTED}
-                      options={STAGES.map((stage) => ({ value: stage, label: STAGE_LABELS[stage] }))}
-                      onChange={(stage) => !disabled && setValue(s.key, stage as Stage)}
+                      value={s.stage ?? ""}
+                      options={[...(s.stage === null ? [{ value: "", label: "Choose a stage" }] : []), ...STAGES.map((stage) => ({ value: stage, label: STAGE_LABELS[stage] }))]}
+                      onChange={(stage) => !disabled && stage !== "" && setValue(s.key, stage as Stage)}
                     />
                   </li>
                 ))}
@@ -112,15 +123,43 @@ export function ExtraColumns({ view, disabled, apply }: { view: ImportPreview; d
                   <p className="lg-hint">Contacted, Replied and In conversation rows get this follow-up date, so the backlog shows up in the queue instead of sitting undated.</p>
                 </div>
               )}
-              {closed > 0 && (
-                <label className="lg-impcheck lg-impconfirm">
-                  <input id={CLOSED_CONFIRM_ID} type="checkbox" className="lg-check" disabled={disabled} checked={Boolean(mapping.closedConfirmed)} onChange={(e) => apply({ ...mapping, closedConfirmed: e.target.checked })} />
-                  <span>{closedConfirmLabel(view.stageCounts.COMMITTED ?? 0, view.stageCounts.DECLINED ?? 0)}</span>
-                </label>
-              )}
             </>
           )}
         </div>
+      )}
+
+      {view.doNotContact.length > 0 && (
+        <section className="lg-impextra-set lg-impdnc" aria-labelledby="imp-dnc">
+          <h3 id="imp-dnc" className="lg-maplabel">
+            {view.doNotContact.length === 1 ? "1 row says not to contact the company" : `${view.doNotContact.length.toLocaleString("en-US")} rows say not to contact the company`}
+          </h3>
+          <ShowMore initial={5} label="rows" as="ul" listClassName="lg-rowlist">
+            {view.doNotContact.map((d) => (
+              <li key={d.row}>
+                <span className="lg-wrap-any">
+                  Row {d.row} ({d.name}): <q className="lg-quote">{d.says}</q>
+                </span>
+              </li>
+            ))}
+          </ShowMore>
+          <label className="lg-impcheck">
+            <input
+              type="checkbox"
+              className="lg-check"
+              disabled={disabled}
+              checked={!mapping.keepDoNotContact}
+              onChange={(e) => apply({ ...mapping, keepDoNotContact: !e.target.checked, closedConfirmed: false })}
+            />
+            <span>Bring {view.doNotContact.length === 1 ? "it" : "them"} in as Declined, so nobody claims {view.doNotContact.length === 1 ? "it" : "them"} by mistake.</span>
+          </label>
+        </section>
+      )}
+
+      {closed > 0 && (
+        <label className="lg-impcheck lg-impconfirm">
+          <input id={CLOSED_CONFIRM_ID} type="checkbox" className="lg-check" disabled={disabled} checked={Boolean(mapping.closedConfirmed)} onChange={(e) => apply({ ...mapping, closedConfirmed: e.target.checked })} />
+          <span>{closedConfirmLabel(view.stageCounts.COMMITTED ?? 0, view.stageCounts.DECLINED ?? 0)}</span>
+        </label>
       )}
     </div>
   );

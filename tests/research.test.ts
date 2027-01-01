@@ -628,9 +628,9 @@ describe("approved sources", () => {
       ["Acme giving", GIVING],
       ["Acme students", CAREERS],
     ]);
-    expect(await addSource(OFFICER, "https://acme.org/x", null)).toEqual({ ok: false, error: "Only the workspace owner can do that." });
-    expect(await renameSource(OFFICER, careersId, "x")).toEqual({ ok: false, error: "Only the workspace owner can do that." });
-    expect(await archiveSource(OFFICER, careersId)).toEqual({ ok: false, error: "Only the workspace owner can do that." });
+    expect(await addSource(OFFICER, "https://acme.org/x", null)).toEqual({ ok: false, error: "Only owners can do that." });
+    expect(await renameSource(OFFICER, careersId, "x")).toEqual({ ok: false, error: "Only owners can do that." });
+    expect(await archiveSource(OFFICER, careersId)).toEqual({ ok: false, error: "Only owners can do that." });
     ok(await renameSource(OWNER, careersId, "Students page"));
     ok(await archiveSource(OWNER, givingId));
     expect((await listSources(OWNER)).map((s) => s.label)).toEqual(["Students page"]);
@@ -668,7 +668,7 @@ describe("the server actions", () => {
 
   it("Settings: an owner adds, renames and archives; an officer, another workspace and a visitor can't", async () => {
     expect(await asUser("ownerA", () => addResearchSource(null, sourceForm()))).toEqual({ ok: true, data: undefined });
-    expect(await asUser("officerA", () => addResearchSource(null, sourceForm({ url: "https://acme.org/2" })))).toEqual({ ok: false, error: "Only the workspace owner can do that." });
+    expect(await asUser("officerA", () => addResearchSource(null, sourceForm({ url: "https://acme.org/2" })))).toEqual({ ok: false, error: "Only owners can change this, and your role here is Officer now." });
     expect(await asUser("ownerB", () => addResearchSource(null, sourceForm({ url: "https://acme.org/3" })))).toEqual({ ok: false, error: "You are not a member of this workspace." });
     await expect(signedOut(() => addResearchSource(null, sourceForm()))).rejects.toEqual(redirectTo("/signin"));
     expect(await asUser("officerA", () => renameResearchSource(null, form({ workspaceId: "a", sourceId: careersId, label: "x" })))).toMatchObject({ ok: false });

@@ -11,6 +11,8 @@ import { ChevronLeftIcon, ChevronRightIcon } from "./icons";
 // range are disabled. Dates are plain "2026-10-28" strings; the server decides what today is.
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+// The least space between the calendar and the side of the screen.
+const EDGE = 12;
 const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
 const parts = (ymd: string) => {
@@ -38,6 +40,7 @@ export function CalendarPopover({
   max,
   today,
   onPick,
+  onClear,
   onClose,
 }: {
   label: string;
@@ -46,6 +49,8 @@ export function CalendarPopover({
   max: string;
   today: string;
   onPick: (ymd: string) => void;
+  // With it, "No follow-up date" stands under the days.
+  onClear?: () => void;
   // restore: give focus back to the chip that opened the calendar.
   onClose: (restore: boolean) => void;
 }) {
@@ -77,6 +82,9 @@ export function CalendarPopover({
     const need = el.getBoundingClientRect().height + 4 + 28 + 8;
     const below = window.innerHeight - box.bottom;
     if (below < need && box.top > below) el.dataset.flip = "up";
+    // A chip near the right edge of a phone: the calendar moves left to keep some air beside it.
+    const over = el.getBoundingClientRect().right - (document.documentElement.clientWidth - EDGE);
+    if (over > 0) el.style.left = `${-Math.ceil(over)}px`;
   }, []);
 
   // Bring the whole calendar into view when it opens inside a panel that scrolls.
@@ -191,6 +199,11 @@ export function CalendarPopover({
           </div>
         ))}
       </div>
+      {onClear && (
+        <button type="button" className="lg-linkbtn lg-cal-clear" onClick={onClear}>
+          No follow-up date
+        </button>
+      )}
       <p className="sr-only lg-cal-foot">
         Arrow keys move, Enter picks, Escape closes.
       </p>

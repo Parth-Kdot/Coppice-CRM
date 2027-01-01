@@ -7,7 +7,7 @@ import { composeLinks, LINK_MAX } from "@/lib/compose-links";
 import { addContact, createCompany, removeContact, updateContact } from "@/lib/companies";
 import { addDays } from "@/lib/dates";
 import { prisma, withTenant } from "@/lib/db";
-import { checkNewDrafts, draftEmail, recentDrafts } from "@/lib/drafts";
+import { checkNewDrafts, DRAFT_RULES_BROKEN, draftEmail, recentDrafts } from "@/lib/drafts";
 import { addFact } from "@/lib/facts";
 import { form, redirectTo } from "./helpers/form";
 import { answer, apiError, calls, fakeGemini, reply } from "./helpers/gemini";
@@ -122,7 +122,8 @@ describe("draftEmail", () => {
     const prompt = promptOf();
     expect(prompt).toContain("Head of University Relations");
     expect(prompt).toContain("1. The annual hackathon draws 600 students.");
-    expect(prompt).toContain("Questions go to [email].");
+    // A fact with contact details is left out: the model would repeat "[email]" and lose the draft.
+    expect(prompt).not.toContain("Questions go to");
     expect(prompt).toContain("‹b›Hank‹/b›'s email [email] and the 600 students");
     expect(prompt).not.toMatch(/Scorpio|hank@globex|sponsor@club/);
     expect(prompt).toContain("Write two first-touch emails.");
@@ -329,7 +330,7 @@ describe("draftEmail", () => {
     fakeGemini(...drafted(variant(1, { body: "Hi {{name}}" })));
     expect(await draftEmail(OWNER, companyId, { kind: "FIRST_TOUCH", contactId: null, note: null })).toEqual({
       ok: false,
-      error: "The AI's drafts broke the drafting rules. Try again.",
+      error: DRAFT_RULES_BROKEN,
     });
     expect(await draftCount()).toBe(0);
   });
@@ -504,7 +505,7 @@ describe("draftEmail: what the log says", () => {
     fakeGemini(answer(JSON.stringify({ variants: [variant(1, { body: "Hi John,\n\nDana\nRiverbend" })] })));
     expect(await draftEmail(OWNER, companyId, { kind: "FIRST_TOUCH", contactId: null, note: null })).toEqual({
       ok: false,
-      error: "The AI's drafts broke the drafting rules. Try again.",
+      error: DRAFT_RULES_BROKEN,
     });
     expect(await runs()).toEqual([{ userId: "ownerA", feature: "DRAFT", status: "FAILED", error: "broke_rules" }]);
   });

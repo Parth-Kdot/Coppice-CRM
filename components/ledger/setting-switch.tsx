@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useId, useState, useTransition, type ReactNode } from "react";
 import { completeStamp } from "./motion-kit";
-import { useConfirm } from "./providers";
+import { useConfirm, useNotify } from "./providers";
+import { NOW_OFFICER } from "@/lib/messages";
 import type { ActionResult } from "@/lib/validation";
 
 // One on/off setting that saves the moment it is switched, with no separate Save: Settings > AI's
@@ -36,6 +37,7 @@ type Props = {
 export function SettingSwitch({ title, description, enabled, fields, action, confirmOn, onText, offText, tourHref = null, tourLabel = "Take the AI tour", dataTour, quiet = false }: Props) {
   const id = useId();
   const confirm = useConfirm();
+  const notify = useNotify();
   const [on, setOn] = useState(enabled);
   // A new value from the server (another owner, a refresh) wins while nothing is being saved.
   const [seen, setSeen] = useState(enabled);
@@ -68,6 +70,8 @@ export function SettingSwitch({ title, description, enabled, fields, action, con
       } else {
         setOn(!next);
         setStatus({ text: result.error, error: true });
+        // The page is redrawn without this switch: the reason must outlive it.
+        if (result.error === NOW_OFFICER) notify(result.error, "error");
       }
     });
   };

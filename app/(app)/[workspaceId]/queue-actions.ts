@@ -6,6 +6,7 @@ import { datesOf } from "@/lib/workspace-row";
 import { notFound } from "@/lib/messages";
 import { companiesInOpenPairs } from "@/lib/company-pairs";
 import { getFreshLeads } from "@/lib/queue";
+import { isSampleCompany } from "@/lib/import-sample";
 import { freshLeadsSchema, type ActionResult } from "@/lib/validation";
 
 // The queue's Fresh leads list: companies nobody has written to yet and nobody holds, newest
@@ -21,6 +22,8 @@ export type FreshRow = {
   claim: { state: ClaimState; holderName: string | null; until: string | null };
   // In an open look-alike pair (lib/company-pairs.ts).
   duplicate: boolean;
+  // From the sample sheet (lib/import-sample.ts).
+  sample: boolean;
 };
 
 const NOTE_LINE_CHARS = 90;
@@ -54,6 +57,7 @@ export async function loadFreshLeads(workspaceId: string, offset: number): Promi
         industry: c.industry,
         noteLine: firstLine(c.notes),
         duplicate: duplicates.has(c.id),
+        sample: isSampleCompany(c),
         claim: {
           state: claimState(c, page.now, member.userId),
           holderName: c.claimedBy?.name ?? null,

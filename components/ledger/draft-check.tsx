@@ -98,12 +98,17 @@ export function ClaimCheck({ draftId, subject, body, initial, running = false, n
   const aiFindings = fresh && check ? check.ai : [];
   const all = [...ruleFindings, ...aiFindings];
   const aiRan = !demo && fresh && check !== null && !check.error;
+  // The check mark belongs to the exact text that was checked: an edited draft, or one the AI hasn't
+  // read, keeps the empty circle and says which it is. In the demo that is the script's own draft.
+  const clean = fresh && check !== null && !check.error && !checking;
   const needsCheck = !running && (demo ? check === null : !fresh || (check !== null && check.error !== null));
 
   let summary: string;
   if (all.length > 0) summary = all.length === 1 ? "1 thing to look at" : `${all.length} things to look at`;
-  else summary = aiRan ? "nothing unsupported found" : "the rules found nothing";
-  const tone = all.length > 0 ? "flag" : aiRan ? "clean" : "idle";
+  else if (clean) summary = "Nothing to look at";
+  else if (checking) summary = "Checking";
+  else summary = check && !fresh ? "Edited since the AI check" : "Not checked by AI yet";
+  const tone = all.length > 0 ? "flag" : clean ? "clean" : "idle";
 
   let status: string;
   if (checking) status = "The AI is reading this draft against your verified facts and this company's history. You can use the draft meanwhile.";

@@ -5,6 +5,7 @@ import { BoardView, type BoardColumnData } from "@/components/ledger/board-view"
 import { DuplicatePairs } from "@/components/ledger/duplicate-pairs";
 import { Disclosure } from "@/components/ledger/disclosure";
 import { Freshness } from "@/components/ledger/freshness";
+import { liveSampleCompanies } from "@/lib/import-sample-server";
 import { renderedAt } from "@/lib/rendered-at";
 import { requireMembershipOr404 } from "@/lib/authz";
 import { ARCHIVED_PAGE, COLUMN_CAP, getBoard, nextColumnSize, parseBoardPaging, withPaging, type BoardPaging } from "@/lib/board";
@@ -46,13 +47,15 @@ export default async function BoardPage({ params, searchParams }: PageProps<"/[w
 
   // The time comes from the database, the same clock the claim SQL uses, for "overdue" and claims.
   // Separate transactions, so they may run side by side.
-  const [board, industries, now, pairs] = await Promise.all([
+  const [board, industries, now, pairs, samples] = await Promise.all([
     getBoard(tenant, { ...filters, show: TERMINAL_STAGES }, paging),
     listIndustries(tenant),
     dbNow(),
     // Read once for three uses: the sheet, the More menu's badge, and the "Possible duplicate" tag on slips.
     listDuplicateReview(tenant, DUPLICATE_PAIR_LIMIT),
+    liveSampleCompanies(tenant),
   ]);
+  const sampleIds = new Set(samples.map((c) => c.id));
 
   const { day, dayMaybeYear, daysBetween } = await datesOf(workspaceId);
   const base = `/${workspaceId}/board`;
@@ -78,6 +81,7 @@ export default async function BoardPage({ params, searchParams }: PageProps<"/[w
       closed: TERMINAL_STAGES.includes(card.stage),
       justMoved: card.id === column.pinned,
       duplicate: duplicateIds.has(card.id),
+      sample: sampleIds.has(card.id),
       claim: {
         state: claimState(card, now, userId),
         holderName: card.claimedBy?.name ?? null,

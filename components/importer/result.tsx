@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { decodeCsvBytes } from "@/lib/csv-file";
+import { decodeCsvBytes, FORMULA_START } from "@/lib/csv-file";
 import { addDays, formatYmd, type Dates } from "@/lib/dates";
+import { sheetRows } from "@/lib/csv-rows";
 import { formatCount, plural } from "@/lib/format";
 import { Disclosure } from "@/components/ledger/disclosure";
 import { Tick } from "@/components/ledger/marks";
@@ -88,7 +89,7 @@ function NoteList({ notes }: { notes: Failed[] }) {
 async function failedRowsCsv(file: File, headerRow: number, rows: number[]): Promise<string> {
   const { default: Papa } = await import("papaparse");
   const { text } = decodeCsvBytes(new Uint8Array(await file.arrayBuffer()));
-  const parsed = Papa.parse<string[]>(text.replace(/^﻿/, ""), { skipEmptyLines: false });
+  const parsed = sheetRows(Papa, text);
   // Row numbers count every row of the file, the ones above the column names included.
   const headerIndex = headerRow - 1;
   const header = parsed.data[headerIndex] ?? [];
@@ -97,7 +98,7 @@ async function failedRowsCsv(file: File, headerRow: number, rows: number[]): Pro
   const picked = records.filter((_, i) => wanted.has(headerIndex + i + 2));
   // A cell that starts like a formula gets an apostrophe, so opening the file never runs it. The
   // import takes the apostrophe off again (lib/csv.ts).
-  return `\uFEFF${Papa.unparse([header, ...picked], { escapeFormulae: true })}`;
+  return `\uFEFF${Papa.unparse([header, ...picked], { escapeFormulae: FORMULA_START })}`;
 }
 
 function FailedList({ failed, file, headerRow }: { failed: Failed[]; file: File; headerRow: number }) {
@@ -225,7 +226,7 @@ export function ImportDone({
           </div>
         ))}
       </dl>
-      {result.sample && added > 0 && removeSamples && <SampleNote workspaceId={workspaceId} remove={removeSamples} />}
+      {result.sample && added > 0 && removeSamples && <SampleNote count={added} workspaceId={workspaceId} remove={removeSamples} />}
       <div className="lg-resultlists">
         <NameList title="Imported" names={result.imported} repeated={repeated} />
         <NameList title="Skipped" names={result.skipped} repeated={repeated} />
@@ -255,13 +256,13 @@ export function ImportDone({
 }
 
 // After the sample sheet: say plainly these are made up, and offer to take them off again.
-function SampleNote({ workspaceId, remove }: { workspaceId: string; remove: (workspaceId: string) => Promise<ActionResult<{ archived: number; kept: number }>> }) {
+function SampleNote({ workspaceId, count, remove }: { workspaceId: string; count: number; remove: (workspaceId: string) => Promise<ActionResult<{ archived: number; kept: number }>> }) {
   return (
     <div className="lg-importdone-sample">
       <p>
-        These are <strong>sample companies</strong>, made up so you can see how Coppice works. Each one&apos;s notes say so. Claim one, log an email, try the board.
+        These are <strong>sample companies</strong>, made up so you can see how Coppice works. Each one is marked Sample. Claim one, log an email, try the board.
       </p>
-      <RemoveSamples workspaceId={workspaceId} remove={remove} />
+      <RemoveSamples workspaceId={workspaceId} remove={remove} count={count} />
     </div>
   );
 }

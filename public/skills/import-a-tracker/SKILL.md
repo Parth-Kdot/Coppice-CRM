@@ -18,7 +18,9 @@ Turns a pasted or uploaded sponsor sheet into Coppice companies. Nothing is save
 
 1. `preview_import` with the `csv`. It proposes a column mapping, lists rows with problems, and lists look-alikes of companies already saved. Nothing is saved.
 2. Show the person the mapping. If a column is mapped wrong, call `preview_import` again with your corrected `mapping`.
-3. Show every row with a problem and every look-alike. For each look-alike, the person decides: skip the row, or import it as a separate company. Never decide this yourself.
+3. Statuses Coppice couldn't read come back in the preview. Ask the person which stage each one means and send it in the `mapping`. The import is refused until every status has a stage.
+4. Rows that say do not contact come in as Declined, with the words kept in the notes. Show the person those rows. Set `keepDoNotContact` in the `mapping` only if they ask for the sheet's own stage.
+5. Show every row with a problem and every look-alike. For each look-alike, the person decides: skip the row, or import it as a separate company. Never decide this yourself.
 
 ## 3. Run
 

@@ -2,6 +2,7 @@
 
 import { useActionState, useId, useState } from "react";
 import { deleteAccount } from "@/app/(app)/workspaces/account-actions";
+import { typedTheWords } from "@/lib/format";
 import type { ActionResult } from "@/lib/validation";
 import { ErrorLine } from "./shared";
 import "./danger.css";
@@ -15,7 +16,7 @@ export function DeleteAccountForm({ blocked, waiting = false }: { blocked: strin
   const id = useId();
   const [typed, setTyped] = useState("");
   const [state, formAction, pending] = useActionState(async (prev: ActionResult | null, data: FormData) => (await deleteAccount(prev, data)) ?? null, null);
-  const matches = typed.trim().toLowerCase() === WORD;
+  const matches = typedTheWords(typed, WORD);
   if (blocked) return <p className="lg-deletewhy">{blocked}</p>;
   return (
     <form

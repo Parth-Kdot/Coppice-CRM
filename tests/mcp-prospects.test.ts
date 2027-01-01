@@ -4,8 +4,12 @@ import { archiveCompany, createCompany } from "@/lib/companies";
 import { prisma, withTenant } from "@/lib/db";
 import { domainKey, nameKey } from "@/lib/duplicates";
 import { activityRows, clearActivity, OWNER_A, tokenCache } from "./helpers/mcp-tools";
-import { deleteOAuthClients, mcpClient, resultJson, resultText, restoreFetch, routeAppFetches } from "./helpers/oauth";
+import { deleteOAuthClients, mcpClient, resultJson, refusalText, resultText, restoreFetch, routeAppFetches } from "./helpers/oauth";
 import { resetAndSeed } from "./helpers/seed";
+
+// The research tools are registered only while the app shows those features (lib/features.ts).
+process.env.COPPICE_SHOW_SCOUT = "1";
+process.env.COPPICE_SHOW_RESEARCH_BRIEF = "1";
 
 // list_prospects and decide_prospect against the real database and the official client. The
 // suggestions are written straight into the tables, as a finished Scout run leaves them: no MCP
@@ -28,7 +32,7 @@ const json = async (userId: string, name: string, args: Record<string, unknown> 
 const said = (result: { content?: unknown; isError?: boolean }) => {
   const text = resultText(result);
   try {
-    return (JSON.parse(text).error?.untrusted_text as string | undefined) ?? text;
+    return refusalText(JSON.parse(text)) ?? text;
   } catch {
     return text;
   }

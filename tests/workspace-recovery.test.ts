@@ -2,14 +2,14 @@ import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { changeMemberRole, deleteWorkspace, leaveWorkspace, removeMember } from "@/app/(app)/[workspaceId]/settings/actions";
 import { deleteAccount } from "@/app/(app)/workspaces/account-actions";
 import { acceptInvitation, createWorkspace, restoreWorkspace } from "@/app/(app)/workspaces/actions";
-import { checkMembership } from "@/lib/authz";
+import { checkMembership, requireMembershipOr404 } from "@/lib/authz";
 import { dbNow } from "@/lib/claims";
 import { dailyCleanup } from "@/lib/cleanup";
 import { createCompany } from "@/lib/companies";
 import { DAY_MS } from "@/lib/dates";
 import { prisma, withTenant } from "@/lib/db";
 import { OWNED_LIMIT_MESSAGE } from "@/lib/workspace-rules";
-import { firstOwnerMessage, listMyWorkspaces, listRestorable, RESTORE_DAYS, RESTORE_GONE, setAiSettings } from "@/lib/workspaces";
+import { DELETE_NAME_MISMATCH, deletedWorkspace, firstOwnerMessage, listMyWorkspaces, listRestorable, RESTORE_DAYS, RESTORE_GONE, setAiSettings } from "@/lib/workspaces";
 import { form, redirectTo } from "./helpers/form";
 import { asUser } from "./helpers/next-request";
 import { invite, resetAndSeed, roleOf } from "./helpers/seed";
@@ -36,7 +36,7 @@ describe("a deleted workspace", () => {
     expect(await listMyWorkspaces("ownerA")).toEqual([]);
     expect(await listRestorable("ownerA")).toMatchObject([{ id: "a", name: "Org A" }]);
 
-    expect(await restore()).toEqual(redirectTo("/a"));
+    expect(await restore()).toEqual(redirectTo("/a?restored=1"));
     expect(await listRestorable("ownerA")).toEqual([]);
     expect(await checkMembership("officerA", "a")).toMatchObject({ role: "member" });
     expect(await withTenant({ userId: "ownerA", workspaceId: "a" }, (tx) => tx.company.count())).toBe(1);
@@ -49,6 +49,22 @@ describe("a deleted workspace", () => {
       expect(await restore(who)).toEqual({ ok: false, error: RESTORE_GONE });
     }
     await expect(checkMembership("ownerA", "a")).rejects.toThrow();
+  });
+
+  it("sends whoever was in it to the workspace list, which says what happened, and a stranger to the 404", async () => {
+    await remove();
+    const open = (who: string) => run(who, () => requireMembershipOr404("a"));
+    for (const who of ["ownerA", "officerA"]) expect(await open(who)).toEqual(redirectTo("/workspaces?deleted=a"));
+    expect(await open("ownerB")).toMatchObject({ digest: expect.stringContaining("404") });
+    expect(await deletedWorkspace("ownerA", "a")).toMatchObject({ name: "Org A", isOwner: true });
+    expect(await deletedWorkspace("officerA", "a")).toMatchObject({ isOwner: false });
+    expect(await deletedWorkspace("ownerB", "a")).toBeNull();
+  });
+
+  it("is deleted by its name in any capitals, and by nothing else", async () => {
+    const type = (confirmName: string) => run("ownerA", () => deleteWorkspace(null, form({ workspaceId: "a", confirmName })));
+    expect(await type("Org B")).toEqual({ ok: false, error: DELETE_NAME_MISMATCH });
+    expect(await type("  org a ")).toEqual(redirectTo("/workspaces?list=1"));
   });
 
   it("is gone for good after seven days", async () => {

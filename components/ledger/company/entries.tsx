@@ -330,11 +330,11 @@ function StageMoves({ changes, total, thisYear, olderHref, older }: { changes: C
   );
 }
 
-type FollowUpData = { id: string; fromAt: Date | null; toAt: Date; changedAt: Date; via?: Via; changedBy: { name: string } };
+type FollowUpData = { id: string; fromAt: Date | null; toAt: Date | null; changedAt: Date; via?: Via; changedBy: { name: string } };
 
 // Each move of the next follow-up date, newest first, in the stage moves' style: "Dana moved the
 // follow-up to Dec 4 (was Nov 30)", or "Dana set the follow-up to Dec 4" when there was no date
-// before. The dates are calendar days in the workspace's time zone, with the year when it isn't this year.
+// before, or "Dana removed the follow-up (was Dec 4)". The dates are calendar days in the workspace's time zone, with the year when it isn't this year.
 function FollowUpMoves({ changes, total, thisYear, olderHref, older }: { changes: FollowUpData[]; total: number; thisYear: number; olderHref: string; older: boolean }) {
   const dates = useDates();
   const shared = sharedDays(changes.map((c) => c.changedAt), dates);
@@ -349,7 +349,9 @@ function FollowUpMoves({ changes, total, thisYear, olderHref, older }: { changes
                 <DateCell label={dateLabel(dates, f.changedAt, thisYear, shared.has(dates.dayString(f.changedAt)))} />
               </time>
               <p className="lg-entrybody">
-                {f.fromAt
+                {f.toAt === null
+                  ? `${f.changedBy.name} removed the follow-up${f.fromAt ? ` (was ${followUpLabel(dates, f.fromAt, thisYear)})` : ""}`
+                  : f.fromAt
                   ? `${f.changedBy.name} moved the follow-up to ${followUpLabel(dates, f.toAt, thisYear)} (was ${followUpLabel(dates, f.fromAt, thisYear)})`
                   : `${f.changedBy.name} set the follow-up to ${followUpLabel(dates, f.toAt, thisYear)}`}
                 {f.via === "ASSISTANT" && <span className="lg-via">via agent</span>}
@@ -372,7 +374,7 @@ function FollowUpMoves({ changes, total, thisYear, olderHref, older }: { changes
   );
 }
 
-// "Stage changes", collapsed at the bottom with its count: the stage moves, the follow-up date moves
+// "Stage changes" ("Stage and follow-up changes" once a date has moved), collapsed at the bottom with its count: the stage moves, the follow-up date moves
 // (`followUps`, a section only once there is one), and for an archived company the outreach log too
 // (`outreach`), since nothing else on its page is in play. The count adds up everything it can list.
 export function HistoryBlock({
@@ -398,7 +400,7 @@ export function HistoryBlock({
   // Nothing has moved yet: no empty "Stage changes 0" row at the foot of the page.
   if (count === 0) return null;
   return (
-    <Disclosure summary="Stage changes" count={count} id="history" defaultOpen={defaultOpen} className="lg-codisc">
+    <Disclosure summary={withFollowUps ? "Stage and follow-up changes" : "Stage changes"} count={count} id="history" defaultOpen={defaultOpen} className="lg-codisc">
       {outreach && (
         <>
           <h3 className="lg-h3 lg-subhead">Outreach</h3>

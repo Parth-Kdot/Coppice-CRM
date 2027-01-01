@@ -1,5 +1,6 @@
 import { Fragment, type ReactNode } from "react";
 import { formatChance, formatCount, formatPct, formatRange, MATURITY_DAYS, MIN_SENDS, topParts, vsOthersText, type Part, type Rated, type TemplateLine } from "@/lib/stats-math";
+import { RangeBar } from "./bars";
 import { Disclosure } from "./disclosure";
 import { vsOthersWords } from "./stats-words";
 import "./pages.css";
@@ -12,28 +13,6 @@ import "./stats.css";
 // Four columns: the name, the reply rate, the likely range (a bar, with the counts in its tooltip
 // and for screen readers) and the standing. On a phone a row shows the name, the rate and the bar,
 // and "Details" opens the counts.
-
-// The likely range on a 0 to 100% rule: a bar from low to high and a tick at the rate. Drawn with SVG
-// attributes, not inline styles, so the strict style policy allows it.
-export function RangeBar({ stat }: { stat: Rated }) {
-  if (!stat.interval || stat.rate === null) return null;
-  const x = (v: number) => Math.round(v * 1000) / 10;
-  return (
-    <svg
-      className="lg-rangebar"
-      viewBox="0 0 100 12"
-      preserveAspectRatio="none"
-      aria-hidden="true"
-      focusable="false"
-      data-rated={stat.status === "rated" || undefined}
-    >
-      <line x1="0" y1="6" x2="100" y2="6" className="lg-rangebar-rule" />
-      <line x1="50" y1="3" x2="50" y2="9" className="lg-rangebar-mid" />
-      <rect x={x(stat.interval.low)} y="3" width={Math.max(0.8, x(stat.interval.high) - x(stat.interval.low))} height="6" className="lg-rangebar-band" />
-      <line x1={x(stat.rate)} y1="0" x2={x(stat.rate)} y2="12" className="lg-rangebar-tick" />
-    </svg>
-  );
-}
 
 export type Standing = "best" | "worst" | null;
 

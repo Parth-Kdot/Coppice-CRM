@@ -26,10 +26,13 @@ export type FactView = {
   verified: boolean;
   verifiedLine: string | null;
   stale: boolean;
+  // It holds an email address or phone number, real or masked.
   masked: boolean;
+  // "Added by Cleo Adair's agent", for a fact an agent saved.
+  agentLine: string | null;
 };
 
-const MASKED_REASON = "It holds [email] or [phone], so drafts can't use it. Edit it first.";
+const MASKED_REASON = "It holds an email address or phone number, so drafts skip it. Edit it to take that out.";
 export const factDomId = (id: string) => `fact-${id}`;
 const short = (text: string) => (text.length > 48 ? `${text.slice(0, 47)}…` : text);
 
@@ -54,6 +57,7 @@ function QuoteLines({ fact, owner }: { fact: FactView; owner: boolean }) {
     ) : null;
   const meta = [
     check,
+    fact.agentLine ? <span key="agent">{fact.agentLine}</span> : null,
     owner && fact.verifiedLine ? <span key="by">{fact.verifiedLine}</span> : null,
     fact.stale ? (
       <span key="stale" className="lg-badge lg-badge-stale">

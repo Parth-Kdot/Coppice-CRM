@@ -116,14 +116,14 @@
   .lg-tour-welcome::backdrop {
     background: rgb(31 27 20 / 0.35);
   }
-  /* A long club name takes two lines at most. */
+  /* A long club name is never cut: this is the one place the product greets people by it. */
   .lg-tour-welcome .lg-tour-title {
     display: -webkit-box;
     overflow: hidden;
     -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-    line-clamp: 2;
-    overflow-wrap: anywhere;
+    -webkit-line-clamp: 5;
+    line-clamp: 5;
+    overflow-wrap: break-word;
     font-size: var(--fs-5);
   }
 
@@ -287,55 +287,6 @@
     color: var(--moss);
   }
   /* The basics' done card: the design philosophy, three numbered lines under a ruled title. */
-  .lg-tour-principles {
-    margin-top: 12px;
-  }
-  .lg-tour-principles-title {
-    font-family: var(--font-display);
-    font-size: var(--fs-3);
-    font-style: italic;
-  }
-  .lg-tour-principles ol {
-    display: grid;
-    gap: 8px;
-    margin-top: 6px;
-  }
-  .lg-tour-principles li {
-    display: grid;
-    grid-template-columns: 28px minmax(0, 1fr);
-    color: var(--ink);
-    font-size: var(--fs-2);
-    line-height: 1.45;
-  }
-  /* What to do next, under the principles. */
-  .lg-tour-next {
-    margin-top: 12px;
-    color: var(--ink-2);
-    font-size: var(--fs-2);
-    line-height: 1.45;
-  }
-  .lg-tour-principles li span {
-    color: var(--moss);
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-  }
-  @media (prefers-reduced-motion: no-preference) {
-    .lg-tour-principles li {
-      animation: lg-tour-principle 0.4s ease-out both;
-    }
-    .lg-tour-principles li:nth-child(2) {
-      animation-delay: 0.12s;
-    }
-    .lg-tour-principles li:nth-child(3) {
-      animation-delay: 0.24s;
-    }
-  }
-  @keyframes lg-tour-principle {
-    from {
-      opacity: 0;
-      transform: translateY(4px);
-    }
-  }
   /* The done card's "Try one now": a short list of real next steps, each a full-width row. */
   .lg-tour-try {
     margin-top: 14px;
@@ -897,7 +848,7 @@
     .lg-tour-card .lg-tour-pips {
       display: none;
     }
-    /* The done card holds the principles and its ways on: taller than a step's sheet. */
+    /* The done card holds its ways on: taller than a step's sheet. */
     .lg-tour-card[data-kind="done"],
     .lg-tour-card[data-place][data-kind="done"] {
       max-height: calc(100dvh - 150px);

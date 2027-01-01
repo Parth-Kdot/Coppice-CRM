@@ -206,6 +206,12 @@ export function resultText(result: { content?: unknown; isError?: boolean }) {
   const first = (result.content as { type: string; text: string }[] | undefined)?.[0];
   return first?.text ?? "";
 }
+// What a refused tool call says, read from its JSON: the error, with a name sent beside it put back.
+export function refusalText(body: { error?: unknown; holder?: { untrusted_text: string }; looksLike?: { untrusted_text: string } }): string | undefined {
+  if (typeof body.error !== "string") return undefined;
+  if (body.holder) return body.error.replace("Someone else", () => body.holder!.untrusted_text);
+  return body.looksLike ? body.error.replace("another one here", () => body.looksLike!.untrusted_text) : body.error;
+}
 export const resultJson = (result: { content?: unknown }) => JSON.parse(resultText(result)) as Json;
 
 // A legacy reply arrives as one server-sent event; this pulls the JSON-RPC message out of it.

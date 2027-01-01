@@ -9,9 +9,10 @@ import { scriptedCopilot } from "@/lib/demo/scripts/copilot";
 import { buildView, type BuiltView, type CopilotView, type ViewParts } from "@/lib/copilot/answer";
 import { filterChips, type FilterChip } from "@/lib/copilot/chips";
 import { GUIDE_IDS, guideIndex } from "@/lib/copilot/guide";
-import { checkIntent, NONE_INTENT, questionProblem, recheckStored, type CheckContext } from "@/lib/copilot/intent";
+import { answerChange, checkIntent, isChangeRequest, NONE_INTENT, questionProblem, recheckStored, type CheckContext } from "@/lib/copilot/intent";
 import { namesOf, newThread, openForTurn, readThread, readTurn, recordTurn, saveEdit, type Turn } from "@/lib/copilot/memory";
 import { buildPrompt } from "@/lib/copilot/prompt";
+import { companyNamedIn } from "@/lib/copilot/query";
 import { starterById, STARTERS, type Starter, type StarterId } from "@/lib/copilot/starters";
 import type { z } from "zod";
 import { copilotIntentSchema, copilotModelIntentSchema, fromModelIntent, type ActionResult, type CopilotFilter, type CopilotModelIntent } from "@/lib/validation";
@@ -198,7 +199,8 @@ export async function askCopilot(member: Membership, input: AskInput): Promise<C
     return failure(result.error, { retryable: retryableCode(code), rateLimited: code === "rate_limited", threadId: saved.threadId, turnId: saved.turnId });
   }
 
-  const checked = checkIntent(fromModelIntent(result.data), check);
+  const first = checkIntent(fromModelIntent(result.data), check);
+  const checked = answerChange(first, question, first.intent.view === "none" && isChangeRequest(question) ? await companyNamedIn(member, question) : null);
   const built = await buildView(member, checked.intent, checked.notes, now);
   const saved = await recordTurn(
     member,

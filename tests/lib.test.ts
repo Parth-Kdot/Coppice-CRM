@@ -18,9 +18,9 @@ afterAll(async () => {
 
 describe("failure()", () => {
   it("passes our own permission errors through", () => {
-    expect(failure(new AuthzError("Only the workspace owner can do that."))).toEqual({
+    expect(failure(new AuthzError("Only owners can do that."))).toEqual({
       ok: false,
-      error: "Only the workspace owner can do that.",
+      error: "Only owners can do that.",
     });
   });
 

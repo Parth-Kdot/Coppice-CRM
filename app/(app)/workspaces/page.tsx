@@ -6,6 +6,7 @@ import { SignOutButton } from "@/components/auth-buttons";
 import { DeleteAccountForm } from "@/components/ledger/delete-account";
 import { Disclosure } from "@/components/ledger/disclosure";
 import { BrowserZoneField } from "@/components/ledger/time-zone-field";
+import { UnloggedNote } from "@/components/lost-access";
 import { LogoMark } from "@/components/brand/logo";
 import { soleOwnerMessage, soleOwnerOf } from "@/lib/account";
 import { requireUser, roleLabel, type Role } from "@/lib/authz";
@@ -14,7 +15,7 @@ import { prisma } from "@/lib/db";
 import { WORKSPACE_NAME_MAX, WORKSPACES_SHOWN } from "@/lib/limits";
 import { toRole } from "@/lib/roles";
 import { createRefusal } from "@/lib/workspace-rules";
-import { listMyWorkspaces, listRestorable } from "@/lib/workspaces";
+import { deletedWorkspace, listMyWorkspaces, listRestorable } from "@/lib/workspaces";
 import { acceptInvitation, createWorkspace, restoreWorkspace } from "./actions";
 import "@/components/ledger/ledger.css";
 import "@/components/ledger/auth.css";
@@ -37,10 +38,19 @@ function initials(name: string): string {
   return letters.toUpperCase();
 }
 
+const RestoreForm = ({ id, name }: { id: string; name: string }) => (
+  <ActionForm action={restoreWorkspace} submitLabel="Restore" submitAriaLabel={`Restore ${name}`}>
+    <input type="hidden" name="workspaceId" value={id} />
+  </ActionForm>
+);
+
 // "?list=1" is how the links inside the app ask for this list, so someone with one workspace can
 // still reach the New workspace form. Without it, one workspace and nothing to decide opens it.
-export default async function WorkspacesPage({ searchParams }: { searchParams: Promise<{ list?: string | string[] }> }) {
+export default async function WorkspacesPage({ searchParams }: { searchParams: Promise<{ list?: string | string[]; deleted?: string | string[]; company?: string | string[] }> }) {
   const user = await requireUser();
+  const { list, deleted, company } = await searchParams;
+  // The old address of a deleted workspace leads here (lib/authz.ts requireMemberPage).
+  const gone = typeof deleted === "string" ? await deletedWorkspace(user.id, deleted) : null;
 
   // Oldest membership first, up to WORKSPACES_SHOWN, the same cap as the header's switcher.
   const memberships = await listMyWorkspaces(user.id);
@@ -56,13 +66,14 @@ export default async function WorkspacesPage({ searchParams }: { searchParams: P
     : [];
 
   // One workspace and nothing to decide: open it.
-  if (memberships.length === 1 && invitations.length === 0 && !(await searchParams).list) redirect(`/${memberships[0].workspace.id}`);
+  if (memberships.length === 1 && invitations.length === 0 && !list && !gone) redirect(`/${memberships[0].workspace.id}`);
   // Anyone may create a workspace until they own as many as one person may (lib/workspace-rules.ts).
   const createBlocked = await createRefusal(user);
   const canCreate = createBlocked === null;
   const soleOwned = await soleOwnerOf(user.id);
-  const restorable = await listRestorable(user.id);
-  const nothingHere = memberships.length === 0 && invitations.length === 0 && restorable.length === 0;
+  // The one the notice at the top is about is not listed again.
+  const restorable = (await listRestorable(user.id)).filter((w) => w.id !== gone?.id);
+  const nothingHere = !gone && memberships.length === 0 && invitations.length === 0 && restorable.length === 0;
 
   const createForm = (
     <div className="lg-createform">
@@ -97,6 +108,17 @@ export default async function WorkspacesPage({ searchParams }: { searchParams: P
 
       <main id="main" tabIndex={-1} className={`lg-wsmain lg-page-enter${nothingHere ? " lg-welcome-main" : ""}`}>
         <h1 className={nothingHere ? "lg-h1 lg-welcome-title" : "lg-h1"}>{nothingHere ? "Welcome to Coppice" : "Your workspaces"}</h1>
+
+        {gone && (
+          <section className="lg-wsgone" aria-labelledby="ws-gone">
+            <h2 id="ws-gone" className="lg-h3 lg-wrap-any">
+              {gone.name} was deleted on {gone.deletedOn}
+            </h2>
+            <p>{gone.isOwner ? `You can restore it until ${gone.until}, with everything in it.` : `An owner of it can restore it until ${gone.until}, with everything in it.`}</p>
+            {typeof company === "string" && <UnloggedNote companyId={company} />}
+            {gone.isOwner && <RestoreForm id={gone.id} name={gone.name} />}
+          </section>
+        )}
 
         {memberships.length > 0 && (
           <>
@@ -139,9 +161,7 @@ export default async function WorkspacesPage({ searchParams }: { searchParams: P
                       Deleted {w.deletedOn}. After {w.until} it is gone for good, with everything in it.
                     </p>
                   </div>
-                  <ActionForm action={restoreWorkspace} submitLabel="Restore" submitAriaLabel={`Restore ${w.name}`}>
-                    <input type="hidden" name="workspaceId" value={w.id} />
-                  </ActionForm>
+                  <RestoreForm id={w.id} name={w.name} />
                 </li>
               ))}
             </ul>
@@ -245,7 +265,7 @@ export default async function WorkspacesPage({ searchParams }: { searchParams: P
         {!isDemoEmail(user.email) && (
           <div className="lg-wssect" data-part="account">
             <Disclosure variant="inline" summary="Delete my account">
-              <DeleteAccountForm waiting={restorable.length > 0} blocked={soleOwned.length > 0 ? soleOwnerMessage(soleOwned) : null} />
+              <DeleteAccountForm waiting={restorable.length > 0 || gone?.isOwner} blocked={soleOwned.length > 0 ? soleOwnerMessage(soleOwned) : null} />
             </Disclosure>
           </div>
         )}

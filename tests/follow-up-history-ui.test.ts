@@ -14,10 +14,10 @@ vi.mock("next/navigation", async (original) => ({
 
 // Midnight in West Lafayette (EST, UTC-5) on each day, as setFollowUp stores it.
 const midnight = (ymd: string) => new Date(`${ymd}T05:00:00Z`);
-const move = (id: string, fromAt: string | null, toAt: string, over: { via?: "APP" | "ASSISTANT"; name?: string; at?: string } = {}) => ({
+const move = (id: string, fromAt: string | null, toAt: string | null, over: { via?: "APP" | "ASSISTANT"; name?: string; at?: string } = {}) => ({
   id,
   fromAt: fromAt ? midnight(fromAt) : null,
-  toAt: midnight(toAt),
+  toAt: toAt ? midnight(toAt) : null,
   changedAt: new Date(over.at ?? "2026-11-20T15:00:00Z"),
   via: over.via ?? ("APP" as const),
   changedBy: { name: over.name ?? "Dana" },
@@ -46,6 +46,10 @@ describe("follow-up date moves in History", () => {
     expect(text(render([move("f1", null, "2026-12-04")]))).toContain("Dana set the follow-up to Dec 4");
   });
 
+  it("says when the date was taken off", () => {
+    expect(text(render([move("f1", "2026-12-04", null)]))).toContain("Dana removed the follow-up (was Dec 4)");
+  });
+
   it("marks an assistant's move", () => {
     const html = render([move("f1", "2026-11-30", "2026-12-04", { via: "ASSISTANT" })]);
     expect(html).toContain('<span class="lg-via">via agent</span>');
@@ -66,7 +70,7 @@ describe("follow-up date moves in History", () => {
     expect(html).toContain("Follow-up date changes");
     expect(text(html)).toContain("Showing the latest 2 of 75.");
     // 1 stage move plus 75 follow-up moves.
-    expect(text(html)).toMatch(/Stage changes\s*76/);
+    expect(text(html)).toMatch(/Stage and follow-up changes\s*76/);
   });
 
   it("never writes a style attribute (strict CSP)", () => {

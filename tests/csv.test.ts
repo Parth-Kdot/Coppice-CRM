@@ -68,7 +68,7 @@ describe("parseCsv", () => {
     ["Name,Website\n\n , \n", "The file has no rows under its header."],
     [
       'Name,Notes\nAcme,"never closed\nGlobex,ok',
-      `Row 2 (Acme) has a quote mark (") that opens but never closes, so Coppice can't tell where that row ends. Find it in your spreadsheet, delete that " or add the closing one, then export and choose the file again. If the sheet looks fine, open the .csv in a text editor and search for “Acme”.`,
+      `Row 2 (Acme) has a quote mark (") that opens but never closes, so Coppice can't tell where that row ends. Find that cell in your sheet, delete the " or add the closing one, then export the file or copy the cells again. If the sheet looks fine, open the .csv in a text editor and search for “Acme”.`,
     ],
   ] as const)("refuses %j", ([text, error]) => {
     expect(parseCsv(text)).toEqual({ ok: false, error });
@@ -411,7 +411,7 @@ describe("import actions", () => {
   test.for([
     [{ file: "not a file" }, "Choose a .csv file."],
     [{ file: file("") }, "Choose a .csv file."],
-    [{ file: file("Name\nAcme", "sponsors.xlsx") }, "Choose a .csv file. In Google Sheets: File, Download, Comma-separated values."],
+    [{ file: file("Name\nAcme", "sponsors.xlsx") }, "Choose a .csv file, or copy the cells in your sheet and paste them here instead. To get a .csv: in Google Sheets, File, Download, Comma-separated values. In Excel, File, Save a Copy, CSV UTF-8."],
     [{ file: file("x".repeat(3 * 1024 * 1024 + 1)) }, "The file is over 3 MB. Split it into smaller files."],
     [{ mapping: "{not json" }, "Choose a column for each field."],
     [{ mapping: JSON.stringify({ ...MAPPING, name: 0, notes: 0 }) }, "Each column can only fill one field."],
@@ -688,8 +688,11 @@ describe("Status column, extra notes columns and mixed contact cells", () => {
     expect(total).toBe(result.imported);
   });
 
-  it("a value left out of stageValues stays at Not contacted, and unread columns are listed", async () => {
-    const preview = ok(await previewImport(OWNER, TRACKER, { name: 0, industry: null, website: null, notes: null, contactName: null, contactEmail: 2, stage: 4, stageValues: { ghosted: "CONTACTED" } }));
+  it("refuses a value left out of stageValues until someone says what it means, and lists unread columns", async () => {
+    const mapping: ImportMapping = { name: 0, industry: null, website: null, notes: null, contactName: null, contactEmail: 2, stage: 4, stageValues: { ghosted: "CONTACTED" } };
+    const preview = ok(await previewImport(OWNER, TRACKER, mapping));
+    expect(await runImport(OWNER, TRACKER, mapping, [], preview.seen)).toEqual({ ok: false, error: "Choose a stage for every status first. Coppice couldn't read “Successful”, “To do”, “Unsuccessful”." });
+    expect(ok(await runImport(OWNER, TRACKER, mapping, [2, 4, 5], preview.seen))).toMatchObject({ imported: 1 });
     expect(preview.stageCounts).toEqual({ CONTACTED: 1 });
     expect(preview.notImported).toEqual(["Type of request", "Liaison", "Comments"]);
   });
@@ -716,6 +719,20 @@ describe("guessStage", () => {
     ["To do", "NOT_CONTACTED"],
     ["no", "DECLINED"],
     ["Blue", null],
+    ["GAVE $$ ✅", "COMMITTED"],
+    ["donated", "COMMITTED"],
+    ["$500 ✅", "COMMITTED"],
+    ["✅", "COMMITTED"],
+    ["sponsoring", "COMMITTED"],
+    ["Interested in sponsoring", "REPLIED"],
+    ["potential sponsor", "NOT_CONTACTED"],
+    ["not sponsoring", "DECLINED"],
+    ["mtg scheduled", "IN_CONVERSATION"],
+    ["Call booked", "IN_CONVERSATION"],
+    ["DNC - per advisor", "DECLINED"],
+    ["do not contact", "DECLINED"],
+    ["Do Not Email", "DECLINED"],
+    ["❌", "DECLINED"],
   ] as const)("%s", ([cell, stage]) => {
     expect(guessStage(cell)).toBe(stage);
   });

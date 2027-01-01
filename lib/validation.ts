@@ -41,6 +41,7 @@ export {
   AI_LIMIT_MAX,
   BOARD_QUERY_MAX,
   BRIEF_SOURCES_MAX,
+  FRESH_PAGE,
   LANE_LABELS,
   PROSPECT_LANES,
   SCOUT_PAGES_MAX,
@@ -82,7 +83,7 @@ const hasStorableText = (v: string | null) => hasNoNul(v) && (v === null || v.is
 const workspaceName = z
   .string()
   .trim()
-  .min(2, "Name must be at least 2 characters.")
+  .min(2, "Club or team name needs at least 2 characters.")
   .max(WORKSPACE_NAME_MAX, `Keep the name to ${WORKSPACE_NAME_MAX} characters or fewer.`)
   .refine(hasNoNul, NUL_MESSAGE);
 
@@ -505,7 +506,7 @@ const eachColumnOnce = (m: Partial<Record<ImportField | "stage", number | null>>
   return new Set(used).size === used.length;
 };
 // What each status value in the stage column means: its statusKey (lib/import-stage.ts) to a stage.
-// A value left out keeps the row at Not contacted.
+// The import refuses rows whose value is left out (lib/csv.ts runImport).
 const stageValues = z
   .record(z.string().max(STATUS_VALUE_MAX), z.enum(Stage))
   .refine((v) => Object.keys(v).length <= STATUS_VALUES_MAX, `A status column can have at most ${STATUS_VALUES_MAX} different values.`);
@@ -528,6 +529,9 @@ export const importMappingSchema = z
     stageValues: stageValues.optional(),
     // Ticked by the person when any value maps to Committed or Declined.
     closedConfirmed: z.boolean().optional(),
+    // Rows that say not to contact the company come in as Declined. Set when the person wants them at
+    // their own status instead.
+    keepDoNotContact: z.boolean().optional(),
     // Companies that come in mid-conversation (Contacted, Replied, In conversation) with no
     // follow-up date come back to the queue this many days after the import. 0 or left out: no date.
     followUpDays: z.number().int().min(0).max(60).optional(),
@@ -1058,8 +1062,8 @@ export const tourProgressSchema = z.object({
 // ----- Follow-up dates (lib/claims.ts setFollowUp) -----
 
 // A calendar date ("2026-11-21"); lib/claims.ts checks it is from today to a year out, by the
-// database's idea of "today".
-export const setFollowUpSchema = companyRefSchema.extend({ followUpOn: z.iso.date("Pick a follow-up date.") });
+// database's idea of "today". Empty takes the date off.
+export const setFollowUpSchema = companyRefSchema.extend({ followUpOn: z.literal("").transform(() => null).or(z.iso.date("Pick a follow-up date.")) });
 
 // ----- Ask Coppice (AI feature 6, lib/copilot) -----
 
@@ -1400,11 +1404,15 @@ export const mcpImportMappingSchema = z
     stage: column.nullable().optional().describe("The column holding each company's status, read as a stage with stageValues, or null for none."),
     stageValues: stageValues
       .optional()
-      .describe("What each status value means: the value in lower case (as preview_import lists it) to a stage. A value left out imports as NOT_CONTACTED. Leave the whole field out and Coppice guesses from the words."),
+      .describe("What each status value means: the value in lower case (as preview_import lists it) to a stage. Every value needs one: run_import refuses rows whose value is left out, so ask the person about the ones preview_import lists with no stage. Leave the whole field out and Coppice guesses from the words."),
     closedConfirmed: z
       .boolean()
       .optional()
       .describe("Must be true when any status value maps to COMMITTED or DECLINED, after the person has said those rows really are closed."),
+    keepDoNotContact: z
+      .boolean()
+      .optional()
+      .describe("Rows that say not to contact the company import as DECLINED. Set true only when the person wants them at their own status instead."),
     headerRow: headerRow.optional().describe("The row number (1 is the first) holding the column names, when preview_import read the wrong one. Leave out to let Coppice find it."),
   })
   .refine(eachColumnOnce, EACH_COLUMN_ONCE)

@@ -356,7 +356,7 @@ describe("uploadFactSheet", () => {
 
   it("is owners only", async () => {
     fakeGemini();
-    expect(await facts.uploadFactSheet(OFFICER, "packet.pdf", PACKET)).toEqual({ ok: false, error: "Only the workspace owner can do that." });
+    expect(await facts.uploadFactSheet(OFFICER, "packet.pdf", PACKET)).toEqual({ ok: false, error: "Only owners can do that." });
     expect(calls).toHaveLength(0);
   });
 
@@ -450,15 +450,24 @@ describe("managing facts", () => {
     const result = await facts.uploadFactSheet(OWNER, "packet.pdf", PACKET);
     expect(result).toMatchObject({ ok: true, data: { facts: 1 } });
     expect((await items()).map((f) => f.text)).toEqual([EXTRACTED.facts[0].text]);
-    expect(await facts.addFact(OWNER, "Reach us at [email].")).toEqual({ ok: false, error: facts.MASKED_FACT });
+    expect(await facts.addFact(OWNER, "Reach us at [email].")).toEqual({ ok: false, error: facts.CONTACT_FACT });
+    // A real address or number would be masked on its way to the AI, with the same result.
+    for (const text of ["Contact us at team@solarcar.example.org or 555-201-3344.", "Call +44 20 7946 0958 for tiers."])
+      expect(await facts.addFact(OWNER, text)).toEqual({ ok: false, error: facts.CONTACT_FACT });
     const [first] = await items();
     const id = (await withTenant(OWNER, (tx) => tx.factSheetItem.findFirstOrThrow({ where: { text: first.text }, select: { id: true } }))).id;
-    expect(await facts.updateFact(OWNER, id, "Write to [email].")).toEqual({ ok: false, error: facts.MASKED_FACT });
+    expect(await facts.updateFact(OWNER, id, "Write to [email].")).toEqual({ ok: false, error: facts.CONTACT_FACT });
     // One stored before this check can't be verified, and never reaches the drafter.
     await withTenant(OWNER, (tx) => tx.factSheetItem.update({ where: { id }, data: { text: "Old [phone] fact." } }));
-    expect(await facts.setFactVerified(OWNER, id, true)).toEqual({ ok: false, error: expect.stringContaining("[email] or [phone]") });
+    expect(await facts.setFactVerified(OWNER, id, true)).toEqual({ ok: false, error: expect.stringContaining("email address or phone number") });
     await withTenant(OWNER, (tx) => tx.factSheetItem.update({ where: { id }, data: { verifiedAt: new Date(), verifiedById: "ownerA" } }));
     expect(await facts.verifiedFacts(OWNER)).toEqual([]);
+    // The same for a real address, and "verify all" leaves it waiting.
+    await withTenant(OWNER, (tx) => tx.factSheetItem.update({ where: { id }, data: { text: "Write to team@solarcar.example.org." } }));
+    expect(await facts.verifiedFacts(OWNER)).toEqual([]);
+    await withTenant(OWNER, (tx) => tx.factSheetItem.update({ where: { id }, data: { verifiedAt: null, quoteFound: true } }));
+    expect(await facts.setFactVerified(OWNER, id, true)).toMatchObject({ ok: false });
+    expect(await facts.verifyQuotedFacts(OWNER)).toEqual({ ok: true, data: { verified: 0 } });
   });
 
   it("strips NUL characters from the PDF's text before saving it", async () => {
@@ -473,7 +482,7 @@ describe("managing facts", () => {
 
   it("verifies every fact whose quote was found in one go, owners only", async () => {
     const { ids } = await uploaded();
-    expect(await facts.verifyQuotedFacts(OFFICER)).toEqual({ ok: false, error: "Only the workspace owner can do that." });
+    expect(await facts.verifyQuotedFacts(OFFICER)).toEqual({ ok: false, error: "Only owners can do that." });
     expect(await facts.verifyQuotedFacts(OTHER_ORG)).toEqual({ ok: true, data: { verified: 0 } });
     const found = (await items()).filter((f) => f.quoteFound).length;
     expect(await facts.verifyQuotedFacts(OWNER)).toEqual({ ok: true, data: { verified: found } });
@@ -481,7 +490,7 @@ describe("managing facts", () => {
     expect(after.filter((f) => f.verifiedAt !== null).map((f) => f.quoteFound)).toEqual(Array(found).fill(true));
     expect(after.filter((f) => !f.quoteFound).every((f) => f.verifiedAt === null)).toBe(true);
     expect(ids).toHaveLength(6);
-    expect(await asUser("officerA", () => actions.verifyQuotedFacts(null, form({ workspaceId: "a" })))).toEqual({ ok: false, error: "Only the workspace owner can do that." });
+    expect(await asUser("officerA", () => actions.verifyQuotedFacts(null, form({ workspaceId: "a" })))).toEqual({ ok: false, error: "Only owners can do that." });
     expect(await asUser("ownerA", () => actions.verifyQuotedFacts(null, form({ workspaceId: "a" })))).toEqual({ ok: true, data: undefined });
   });
 
@@ -500,7 +509,7 @@ describe("managing facts", () => {
 
   it("everything but reading is owners only", async () => {
     const { sheetId, ids } = await uploaded();
-    const refused = { ok: false, error: "Only the workspace owner can do that." };
+    const refused = { ok: false, error: "Only owners can do that." };
     expect(await facts.setFactVerified(OFFICER, ids[0], true)).toEqual(refused);
     expect(await facts.updateFact(OFFICER, ids[0], "x")).toEqual(refused);
     expect(await facts.addFact(OFFICER, "x")).toEqual(refused);
@@ -569,7 +578,7 @@ describe("fact sheet actions", () => {
 
   it("refuses an officer, another workspace and a signed-out visitor", async () => {
     fakeGemini();
-    expect(await upload("officerA")).toEqual({ ok: false, error: "Only the workspace owner can do that." });
+    expect(await upload("officerA")).toEqual({ ok: false, error: "Only owners can do that." });
     expect(await upload("ownerB")).toEqual({ ok: false, error: expect.any(String) });
     await expect(signedOut(() => actions.addFact(null, form({ workspaceId: "a", text: "x" })))).rejects.toEqual(redirectTo("/signin"));
     expect(calls).toHaveLength(0);
@@ -611,7 +620,7 @@ describe("fact sheet actions", () => {
   });
 
   it("refuses an officer on every fact action", async () => {
-    const owner = "Only the workspace owner can do that.";
+    const owner = "Only owners can do that.";
     for (const run of [
       () => actions.setFactVerified(null, form({ workspaceId: "a", factId: "f", verified: "1" })),
       () => actions.updateFact(null, form({ workspaceId: "a", factId: "f", text: "x" })),

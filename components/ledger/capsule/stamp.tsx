@@ -1,3 +1,5 @@
+"use client";
+
 import { useId } from "react";
 
 // The Time Capsule's ink stamp: a round moss seal with the board's year printed around its rim and a
