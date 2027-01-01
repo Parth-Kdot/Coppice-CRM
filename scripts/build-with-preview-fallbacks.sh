@@ -13,4 +13,8 @@ if [ "$VERCEL_ENV" = "preview" ]; then
   : "${GOOGLE_CLIENT_SECRET:=preview-placeholder}"
   export DATABASE_URL BETTER_AUTH_SECRET GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET
 fi
+# Review preview only: bring its own separate database up to date first.
+if [ "$VERCEL_ENV" = "preview" ] && [ "$REVIEW_MODE" = "1" ] && [ -n "$DIRECT_URL" ]; then
+  prisma migrate deploy || exit 1
+fi
 exec next build "$@"
