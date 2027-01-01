@@ -9,6 +9,7 @@ import { AssistantActivityList } from "@/components/ledger/assistant-activity";
 import { ConnectAgents } from "@/components/ledger/connect-agents";
 import { DeleteAccountForm } from "@/components/ledger/delete-account";
 import { Disclosure } from "@/components/ledger/disclosure";
+import { Freshness } from "@/components/ledger/freshness";
 import { LockIcon, WarningIcon } from "@/components/ledger/icons";
 import { CopyInviteButton, DeleteWorkspaceForm, InviteForm, MemberList, OpenFromHash, type MemberRow } from "@/components/ledger/invite-form";
 import { ResearchSourcesSection } from "@/components/ledger/research-sources";
@@ -39,6 +40,7 @@ import { mcpResourceUrl } from "@/lib/mcp/config";
 import { ACTIVITY_SHOWN, listActivity } from "@/lib/mcp/activity-list";
 import { accessLabel, listConnections } from "@/lib/mcp/connections";
 import { listSources } from "@/lib/research/sources";
+import { renderedAt } from "@/lib/rendered-at";
 import { toRole } from "@/lib/roles";
 import { getExperimentView } from "@/lib/template-lab/lab";
 import { listTemplates } from "@/lib/templates";
@@ -205,6 +207,7 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
   return (
     <div className="lg-page-settings lg-settings">
       <OpenFromHash />
+      <Freshness at={renderedAt()} />
       <PageHead title="Settings" />
 
       <section className="lg-set-members lg-setcard" aria-labelledby="set-members" data-tour="settings-members" id="members">

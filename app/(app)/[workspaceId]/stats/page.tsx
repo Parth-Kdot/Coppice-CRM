@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Disclosure } from "@/components/ledger/disclosure";
+import { Freshness } from "@/components/ledger/freshness";
 import { OverflowMenu } from "@/components/ledger/overflow-menu";
 import { Segmented } from "@/components/ledger/segmented";
 import { PipelinePanel } from "@/components/ledger/pipeline-panel";
@@ -15,6 +16,7 @@ import { isDemoWorkspace } from "@/lib/demo/create";
 import { creditsUsedUp } from "@/lib/ai/messages";
 import { aiUsage } from "@/lib/ai/run";
 import { requireMembershipOr404 } from "@/lib/authz";
+import { renderedAt } from "@/lib/rendered-at";
 import { datesOf } from "@/lib/workspace-row";
 import { readNarrative } from "@/lib/scorecard/explain";
 import { pipelineCounts, workspaceStats } from "@/lib/stats";
@@ -189,6 +191,7 @@ export default async function StatsPage({ params, searchParams }: PageProps<"/[w
     const companies = Object.values(pipeline).reduce((sum, n) => sum + n, 0);
     return (
       <div className="lg-page-stats">
+        <Freshness at={renderedAt()} />
         <PageHead title="Stats" sub="Where the pipeline stands, and which templates get replies.">
           {more}
         </PageHead>
@@ -215,6 +218,7 @@ export default async function StatsPage({ params, searchParams }: PageProps<"/[w
 
   return (
     <div className="lg-page-stats">
+      <Freshness at={renderedAt()} />
       <PageHead title="Stats" sub="Where the pipeline stands, and which templates get replies.">
         {more}
       </PageHead>

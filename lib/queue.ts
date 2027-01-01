@@ -123,6 +123,9 @@ export type NotDueRow = { id: string; name: string; stage: Stage; nextFollowUpAt
 // How many of them the Yours section lists before "See all on the board".
 export const NOT_DUE_SHOWN = 5;
 export type QueueHome = {
+  // What the workspace's companies looked like when this was read (lib/claims.ts boardStamp).
+  // Null when no company is open.
+  stamp: string | null;
   now: Date;
   yours: QueueGroup;
   grabs: QueueGroup;
@@ -166,6 +169,7 @@ export async function getQueueHome(tenant: Tenant, options: { upto?: number | nu
   const nothingDue = yours.count + grabs.count + heldByOthers.count === 0;
   return {
     now,
+    stamp: all[0]?.stamp ?? null,
     upcoming: { count: nothingDue ? (all[0]?.comingCount ?? 0) : 0, first: nothingDue ? (all[0]?.comingFirst ?? null) : null },
     yours,
     grabs,

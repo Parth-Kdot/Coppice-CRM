@@ -84,6 +84,7 @@ export default async function QueuePage({ params, searchParams }: PageProps<"/[w
     const toured = Boolean((await getProgress(membership))?.basicsDoneAt);
     return (
       <div className="lg-queue">
+        <Freshness at={renderedAt()} />
         <FirstRun workspaceId={workspaceId} owner={owner} invited={invited} toured={toured} ai={!isConfigured() ? "unavailable" : workspace.aiEnabled ? "on" : "off"} />
       </div>
     );
@@ -226,7 +227,7 @@ export default async function QueuePage({ params, searchParams }: PageProps<"/[w
   return (
     <QueueProvider today={today}>
     <TemplateNamesProvider templates={templates}>
-      <Freshness at={drawnAt} />
+      <Freshness at={drawnAt} watch={home.stamp === null ? undefined : { workspaceId, stamp: home.stamp }} />
       <div className="lg-queue">
         <PageHead
           title="Queue"
