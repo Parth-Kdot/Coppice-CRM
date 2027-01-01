@@ -15,6 +15,13 @@ if [ "$VERCEL_ENV" = "preview" ]; then
 fi
 # Review preview only: bring its own separate database up to date first.
 if [ "$VERCEL_ENV" = "preview" ] && [ "$REVIEW_MODE" = "1" ] && [ -n "$DIRECT_URL" ]; then
-  prisma migrate deploy || exit 1
+  # Supabase puts a project on one of a few pooler addresses, so each is tried.
+  done=""
+  for n in 1 0 2; do
+    url=$(printf %s "$DIRECT_URL" | sed "s/@aws-[0-9]*-/@aws-$n-/")
+    echo "Review database: trying pooler aws-$n"
+    if DIRECT_URL="$url?connect_timeout=30" prisma migrate deploy; then done=1; break; fi
+  done
+  [ -n "$done" ] || exit 1
 fi
 exec next build "$@"
