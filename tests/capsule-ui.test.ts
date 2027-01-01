@@ -3,7 +3,7 @@ import { approveLabel, contactSpan, groupByStage, monthName, plural, spanWords }
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { Bullets } from "@/components/ledger/capsule/card-parts";
-import { recapPages } from "@/components/ledger/capsule/recap-pages";
+import { recapPages, wholeShares } from "@/components/ledger/capsule/recap-pages";
 import { doneSteps, firstStep, stepFrom, STEPS, unappliedDates, type Seen } from "@/components/ledger/capsule/steps";
 import { swipeFor, turnFor } from "@/components/ledger/capsule/turn";
 import type { CalendarRow, OwnerView, Recap } from "@/lib/capsule";
@@ -65,6 +65,13 @@ describe("recapPages", () => {
     expect(pages.find((p) => p.key === "channels")).toMatchObject({ value: "Email", line: "carried 86% of the outreach this year." });
     expect(pages.find((p) => p.key === "you")?.line).toBe("outreach entries were logged by you this year, 25% of the team's.");
     expect(pages.find((p) => p.key === "next")).toMatchObject({ value: "7" });
+  });
+
+  it("gives channel shares that add to 100", () => {
+    expect(wholeShares([68, 6, 5, 2])).toEqual([84, 7, 6, 3]);
+    expect(wholeShares([1, 1, 1])).toEqual([34, 33, 33]);
+    expect(wholeShares([5])).toEqual([100]);
+    expect(wholeShares([0, 0])).toEqual([0, 0]);
   });
 
   it("draws a bar per month in board order with the busiest marked", () => {

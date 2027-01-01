@@ -44,6 +44,17 @@ export type RecapPage = {
 
 const n = (x: number) => x.toLocaleString("en-US");
 const pct = (x: number) => Math.round(x * 100);
+// Whole percents for the parts of one total that add to 100: each is rounded down, and the points left
+// over go to the parts that lost the most.
+export function wholeShares(counts: number[]): number[] {
+  const total = counts.reduce((sum, c) => sum + c, 0);
+  if (total === 0) return counts.map(() => 0);
+  const shares = counts.map((c) => Math.floor((c * 100) / total));
+  const left = 100 - shares.reduce((sum, s) => sum + s, 0);
+  const lost = counts.map((c, i) => ({ i, rest: (c * 100) % total })).sort((a, b) => b.rest - a.rest || a.i - b.i);
+  for (const { i } of lost.slice(0, left)) shares[i] += 1;
+  return shares;
+}
 const DAYS = ["Sundays", "Mondays", "Tuesdays", "Wednesdays", "Thursdays", "Fridays", "Saturdays"] as const;
 // Below this many outreach entries the year is too thin for a dozen story cards ("1 company,
 // 0% replied" reads as a judgement, not a story): the recap is one page that says it fills in.
@@ -174,7 +185,8 @@ export function recapPages(recap: Recap): RecapPage[] {
 
   const [lead] = story.channels;
   if (lead && team.outreachLogged > 0) {
-    const parts = story.channels.map((c) => ({ label: CHANNEL_LABELS[c.channel], value: c.count, pct: pct(c.count / team.outreachLogged) }));
+    const shares = wholeShares(story.channels.map((c) => c.count));
+    const parts = story.channels.map((c, i) => ({ label: CHANNEL_LABELS[c.channel], value: c.count, pct: shares[i] }));
     pages.push({
       key: "channels",
       kind: "figure",
@@ -182,7 +194,7 @@ export function recapPages(recap: Recap): RecapPage[] {
       kicker: "How it went out",
       value: CHANNEL_LABELS[lead.channel],
       word: true,
-      line: `carried ${pct(lead.count / team.outreachLogged)}% of the outreach this year.`,
+      line: `carried ${shares[0]}% of the outreach this year.`,
       note:
         story.aiDrafted > 0
           ? `${plural(story.aiDrafted, "entry", "entries")} started from an AI draft that an officer checked and sent.`
