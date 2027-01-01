@@ -8,7 +8,7 @@ import { FirstRun } from "@/components/ledger/first-run";
 import { SetupStrip } from "@/components/ledger/setup-strip";
 import { RemoveSamples } from "@/components/importer/remove-samples";
 import { isConfigured } from "@/lib/ai/client";
-import { liveSampleCompanies } from "@/lib/import-sample-server";
+import { liveSampleCompanies, samplesRemoved } from "@/lib/import-sample-server";
 import { getProgress } from "@/lib/onboarding";
 import { hasInvited, setupLeft } from "@/lib/setup";
 import { toRole } from "@/lib/roles";
@@ -80,12 +80,13 @@ export default async function QueuePage({ params, searchParams }: PageProps<"/[w
     const owner = membership.role === "owner";
     // The invite step ticks once someone else is in, or an invitation is waiting. Only asked for an owner.
     const invited = owner && (await hasInvited(workspaceId, now));
+    const hadSamples = await samplesRemoved(membership);
     // The tour is offered until it has been taken.
     const toured = Boolean((await getProgress(membership))?.basicsDoneAt);
     return (
       <div className="lg-queue">
         <Freshness at={renderedAt()} />
-        <FirstRun workspaceId={workspaceId} owner={owner} invited={invited} toured={toured} ai={!isConfigured() ? "unavailable" : workspace.aiEnabled ? "on" : "off"} />
+        <FirstRun workspaceId={workspaceId} owner={owner} invited={invited} toured={toured} hadSamples={hadSamples} ai={!isConfigured() ? "unavailable" : workspace.aiEnabled ? "on" : "off"} />
       </div>
     );
   }

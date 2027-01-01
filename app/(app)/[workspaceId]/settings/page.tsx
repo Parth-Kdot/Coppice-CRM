@@ -233,7 +233,7 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
             {/* Officers should meet the club's own companies, not the practice ones. */}
             {samples > 0 && !inDemo && (
               <div className="lg-set-samples" role="note">
-                <p>{samples === 1 ? "1 sample company is" : `${samples} sample companies are`} still on the board. Remove {samples === 1 ? "it" : "them"} before your officers arrive?</p>
+                <p>{samples === 1 ? "1 sample company is" : `${samples} sample companies are`} still on the board. Remove {samples === 1 ? "it" : "them"} {rows.length > 1 ? "when your own list is in." : "before your officers arrive?"}</p>
                 <RemoveSamples workspaceId={workspaceId} remove={removeSampleCompanies} count={samples} label={`Remove ${samples === 1 ? "it" : "them"}`} />
               </div>
             )}

@@ -33,7 +33,7 @@ export function RemoveSamples({
   const confirm = useConfirm();
   const ask = async () => {
     const what = plural(count, "sample company", "sample companies");
-    if (await confirm({ message: `Archive ${what}? ${count === 1 ? "It leaves" : "They leave"} the board and queue for everyone. Your own companies stay.`, confirmLabel: "Archive", danger: true })) run();
+    if (await confirm({ message: `Remove ${what}? ${count === 1 ? "It leaves the board and queue for everyone and goes" : "They leave the board and queue for everyone and go"} to the board's Archived list. Your own companies stay.`, confirmLabel: "Remove", danger: true })) run();
   };
   const run = () =>
     start(async () => {

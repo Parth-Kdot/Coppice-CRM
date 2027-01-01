@@ -82,6 +82,8 @@ const EMAIL_SHAPE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const emailProblem = (value: string): string | null =>
   !value.trim() ? "Enter their Google email address." : EMAIL_SHAPE.test(value.trim()) ? null : "That doesn't look like an email address. Check for a typo.";
 
+const SECOND_PRESS_MS = 1500;
+
 export function InviteForm({ workspaceId, action, demo = false }: { workspaceId: string; workspaceName: string; action: Action<InviteResult>; demo?: boolean }) {
   const id = useId();
   const notify = useNotify();
@@ -102,6 +104,7 @@ export function InviteForm({ workspaceId, action, demo = false }: { workspaceId:
       focusSoon(`#${CSS.escape(`${id}-email`)}`);
     }
     if (result.ok) {
+      created.current = Date.now();
       inviteRef.current?.reset();
       setRole("member");
       notify(
@@ -114,6 +117,8 @@ export function InviteForm({ workspaceId, action, demo = false }: { workspaceId:
   }, null);
 
   const inviteRef = useRef<HTMLFormElement>(null);
+  // When the last invite was created: a fast second press then finds the box it emptied.
+  const created = useRef(0);
   return (
     <div className="lg-invite">
       <h3 id={`${id}-h`} className="lg-invite-h">
@@ -135,6 +140,7 @@ export function InviteForm({ workspaceId, action, demo = false }: { workspaceId:
           const email = new FormData(e.currentTarget).get("email");
           const bad = emailProblem(String(email ?? ""));
           e.preventDefault();
+          if (!email && Date.now() - created.current < SECOND_PRESS_MS) return;
           if (bad) {
             setProblem(bad);
             focusSoon(`#${CSS.escape(`${id}-email`)}`);

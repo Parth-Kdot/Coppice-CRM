@@ -4,6 +4,7 @@ import { createCompany } from "@/lib/companies";
 import { parseCsv, type ImportPreview } from "@/lib/csv";
 import { prisma, withTenant } from "@/lib/db";
 import { createDemoWorkspace, DEMO_EMAIL_DOMAIN, DEMO_REFUSAL, DEMO_SLUG_PREFIX } from "@/lib/demo/create";
+import { samplesRemoved } from "@/lib/import-sample-server";
 import { LEGACY_SAMPLE_NOTE, SAMPLE_COUNT, SAMPLE_CSV, SAMPLE_NAMES, SAMPLE_NOTE } from "@/lib/import-sample";
 import { asUser } from "./helpers/next-request";
 import { resetAndSeed } from "./helpers/seed";
@@ -110,9 +111,13 @@ describe("the sample sheet", () => {
     // The real company of the same name was not claimed or moved on.
     expect(await withTenant(OWNER, (tx) => tx.company.findFirst({ where: { workspaceId: "a", id: real.companyId }, select: { stage: true, claimedById: true } }))).toEqual({ stage: "NOT_CONTACTED", claimedById: null });
 
+    expect(await samplesRemoved(OWNER)).toBe(false);
     // Officers may remove them too, under the same rule as Archive: the owner's two claims stay.
     expect(await asUser("officerA", () => removeSampleCompanies("a"))).toEqual({ ok: true, data: { archived: 7, kept: 2 } });
     expect(await asUser("ownerA", () => removeSampleCompanies("a"))).toEqual({ ok: true, data: { archived: 2, kept: 0 } });
+    // So an empty workspace no longer offers them, and another club is not affected.
+    expect(await samplesRemoved(OWNER)).toBe(true);
+    expect(await samplesRemoved({ userId: "ownerB", workspaceId: "b" })).toBe(false);
     const left = await withTenant(OWNER, (tx) =>
       tx.company.findMany({ where: { workspaceId: "a", name: { in: [...SAMPLE_NAMES] } }, select: { name: true, archivedAt: true } }),
     );

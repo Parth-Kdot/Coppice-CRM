@@ -485,25 +485,28 @@ export function CsvImporter({ workspaceId, preview, run, smart, demo = false, st
   // When nothing can be imported, the bar says why instead of offering a button.
   const validRows = view.rowCount - view.errors.length;
   const existingRows = new Set(groups.filter((g) => g.existing.length > 0).flatMap((g) => g.rows.map((r) => r.row)));
+  // A total or a repeated header among them is not a company, so it doesn't count as one left out.
+  const odd = new Set(view.malformed.map((m) => m.row));
+  const already = [...skips].some((row) => existingRows.has(row) && !odd.has(row));
+  const allAlready = validRows > 0 && importing <= 0 && already && [...skips].every((row) => existingRows.has(row) || odd.has(row));
   const zeroReason =
     validRows === 0
       ? "Nothing to import: every row has a problem (see below)."
-      : [...skips].every((row) => existingRows.has(row))
-        ? "Nothing to import: every row is already in Coppice."
+      : allAlready
+        ? "Nothing to import: every company in this sheet is already in Coppice."
         : "Nothing to import: every row is set to skip.";
 
   // Every row that can be imported is already in Coppice (the same file again, say): say so plainly,
   // with the next steps, instead of a full review that has nothing to do.
-  const nothingNew = validRows > 0 && importing <= 0 && skips.size === validRows && [...skips].every((row) => existingRows.has(row));
-  if (nothingNew && !reviewAnyway) {
+  if (allAlready && !reviewAnyway) {
     return (
       <div className="lg-importer">
         <section className="lg-impnothing" aria-labelledby={`${id}-nothing`}>
           <h2 id={`${id}-nothing`} className="lg-h3" tabIndex={-1}>
-            {validRows === 1 ? "This row is already in Coppice." : `All ${validRows.toLocaleString("en-US")} rows are already in Coppice.`}
+            Every company in this sheet is already in Coppice.
           </h2>
           <p className="lg-hint lg-wrap-any">
-            Nothing new to add from <strong>{fileLabel(file, usingSample)}</strong>. Each row matches a company you already have, so importing it again would only make duplicates.
+            Nothing new to add from <strong>{fileLabel(file, usingSample)}</strong>. Each one matches a company you already have, so importing it again would only make duplicates.
           </p>
           <div className="lg-impnothing-actions">
             <a href={`/${workspaceId}/board`} className="lg-btn lg-btn-primary">
@@ -669,15 +672,18 @@ export function CsvImporter({ workspaceId, preview, run, smart, demo = false, st
               }}
             />
           </div>
-          <ExtraColumns
-            view={view}
-            skips={skips}
-            coming={comingAs}
-            closedConfirmed={closedConfirmed}
-            confirmClosed={(yes) => setClosedTicked(yes ? closedKey : null)}
-            disabled={busy}
-            apply={(mapping) => !busy && review(file, mapping, true)}
-          />
+          {/* Statuses and the tick only matter once a row is coming in. */}
+          {importing > 0 && (
+            <ExtraColumns
+              view={view}
+              skips={skips}
+              coming={comingAs}
+              closedConfirmed={closedConfirmed}
+              confirmClosed={(yes) => setClosedTicked(yes ? closedKey : null)}
+              disabled={busy}
+              apply={(mapping) => !busy && review(file, mapping, true)}
+            />
+          )}
           {pending && (
             <p className="lg-hint mt-2" role="status">
               Working...
