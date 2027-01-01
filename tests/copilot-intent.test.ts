@@ -1,22 +1,6 @@
 import { describe, expect, it, test } from "vitest";
 import { toGroqSchema } from "@/lib/ai/schema";
-import {
-  answerChange,
-  CANT_CHANGE,
-  CHANGE_BELOW,
-  checkFilter,
-  checkIntent,
-  CODE_REPLIES,
-  DEFAULT_FILTER,
-  followUpOk,
-  matchIndustry,
-  MAX_ACTION_COMPANIES,
-  NONE_INTENT,
-  questionProblem,
-  recheckStored,
-  replyProblem,
-  type CheckContext,
-} from "@/lib/copilot/intent";
+import { answerChange, CANT_CHANGE, CHANGE_BELOW, checkFilter, checkIntent, CODE_REPLIES, DEFAULT_FILTER, followUpOk, matchIndustry, MAX_ACTION_COMPANIES, NONE_INTENT, questionProblem, recheckStored, replyProblem, type CheckContext, answerCount, type Checked } from "@/lib/copilot/intent";
 import { parseIntent } from "@/lib/copilot/memory";
 import { copilotFilterSchema, copilotIntentSchema, copilotModelIntentSchema, fromModelIntent, type CopilotIntent } from "@/lib/validation";
 
@@ -113,7 +97,7 @@ describe("the reply sentence", () => {
     expect(checked.intent.reply).toBe(reply);
   });
 
-  test.for(["companies", "company", "plan", "stats"] as const)("a %s answer always shows Coppice's own sentence, even for a harmless one", (view) => {
+  test.for(["companies", "company", "plan", "stats", "stages"] as const)("a %s answer always shows Coppice's own sentence, even for a harmless one", (view) => {
     const checked = checkIntent(intent({ view, reply: "Here you go.", filter: DEFAULT_FILTER, company: { id: "co-1", name: null }, minutes: 30 }), ctx());
     expect(checked.intent.reply).toBe(CODE_REPLIES[view]);
   });
@@ -451,5 +435,22 @@ describe("questions the outreach log can't answer", () => {
     const { heldBy: _unused, ...old } = DEFAULT_FILTER;
     void _unused;
     expect(parseIntent({ ...NONE_INTENT, view: "companies", filter: { ...old, due: "overdue" } })?.filter).toEqual({ ...DEFAULT_FILTER, due: "overdue" });
+  });
+});
+
+describe("questions about totals by stage", () => {
+  const none = (): Checked => ({ intent: { ...NONE_INTENT, reply: "I can't provide those counts." }, notes: [], usable: true });
+
+  test.for(["How many companies are committed and how many declined?", "how many companies are in each stage", "Number of companies in our pipeline?"])("%s", (question) => {
+    expect(answerCount(none(), question)).toMatchObject({ usable: true, intent: { view: "stages", reply: CODE_REPLIES.stages } });
+  });
+
+  test.for(["How many of my claims are in the pipeline?", "How many emails did committed and declined companies get?", "Who is committed?", "How many people live in France?"])("leaves alone: %s", (question) => {
+    expect(answerCount(none(), question)).toEqual(none());
+  });
+
+  it("keeps an answer that already shows something", () => {
+    const list = { ...none(), intent: { ...NONE_INTENT, view: "companies" as const, filter: DEFAULT_FILTER } };
+    expect(answerCount(list, "how many companies are in each stage")).toBe(list);
   });
 });

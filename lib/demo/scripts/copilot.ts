@@ -1,5 +1,5 @@
 import type { Stage } from "@/generated/prisma/enums";
-import { CANT_CHANGE, DEFAULT_FILTER, isChangeRequest, PLAN_MINUTES } from "@/lib/copilot/intent";
+import { asksStageCounts, CANT_CHANGE, DEFAULT_FILTER, isChangeRequest, PLAN_MINUTES } from "@/lib/copilot/intent";
 import type { CopilotFilter, CopilotIntent } from "@/lib/validation";
 
 // The try-it workspace's Ask Coppice (lib/copilot). Pure: the question is matched against plain
@@ -123,6 +123,9 @@ export function scriptedCopilot(input: CopilotScriptInput): CopilotIntent {
 
   // Templates and reply rates: the numbers, even when phrased as "what".
   if (/\btemplates?\b/.test(q) && /\b(?:best|work|worked|working|win|replies|reply|rate|perform|effective|good|strongest)\b/.test(q)) return intent({ view: "stats" });
+
+  // How many companies are at each stage.
+  if (asksStageCounts(q)) return intent({ view: "stages" });
 
   // How something works: the guide.
   if (/^(?:how|what|why|can|when|where|who can|is it)\b/.test(q) && !/^(?:how many|what companies|which|who)\b/.test(q) && !/^what (?:does|is|has) [a-z]+ (?:have|hold|got)/.test(q) && !named && !anyNamed) {
