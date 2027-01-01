@@ -420,7 +420,7 @@ function FieldError({
     return node;
   });
   useLayoutEffect(() => {
-    const anchor = field.closest(".lg-field, label, .lg-fieldrow") ?? field;
+    const anchor = field.closest(".lg-field, label, .lg-fieldrow, .lg-stepper") ?? field;
     const owner = field.closest("form");
     // A box sitting in the form's own row beside the button (Add fact, Create workspace): under the
     // whole row, so the box keeps its width. A box in a wrapper of its own: right under that wrapper.

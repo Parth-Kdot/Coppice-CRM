@@ -276,7 +276,9 @@ function useSessionCopy() {
       } catch {
         return; // Storage blocked: pages read the session from the database, as they can.
       }
-      fetch("/api/auth/get-session?disableCookieCache=true", { credentials: "same-origin" }).catch(() => undefined);
+      fetch("/api/auth/get-session?disableCookieCache=true", { credentials: "same-origin" })
+        .then((response) => response.arrayBuffer()) // read to the end, so the connection is free again
+        .catch(() => undefined);
     };
     renew();
     const timer = window.setInterval(renew, 30_000);
