@@ -1,20 +1,17 @@
-import { cache } from "react";
 import { checkOwner } from "@/lib/authz";
 import { day } from "@/lib/dates";
 import { prisma } from "@/lib/db";
 import { WORKSPACES_SHOWN } from "@/lib/limits";
+import { findWorkspaceRow } from "@/lib/workspace-row";
 import { enableAiWithinAllowance } from "@/lib/workspace-rules";
 
-// The workspace's own settings row, read once per request (React cache): the layout, the tab
-// titles, the page and the AI checks all ask for the same few columns, and a render now reads them
-// once between them. Server actions and route handlers are not inside a render, so they read afresh.
+// The workspace's own settings row, read once per request in a render (lib/workspace-row.ts).
 // Callers have already checked that the person belongs to the workspace.
-export const workspaceRow = cache(async (workspaceId: string) =>
-  prisma.workspace.findUniqueOrThrow({
-    where: { id: workspaceId },
-    select: { name: true, claimWindowDays: true, aiEnabled: true, aiMonthlyLimit: true, mcpEnabled: true },
-  }),
-);
+export async function workspaceRow(workspaceId: string) {
+  const row = await findWorkspaceRow(workspaceId);
+  if (!row) throw new Error("That workspace doesn't exist.");
+  return row;
+}
 
 // The workspaces a person belongs to, oldest membership first, up to WORKSPACES_SHOWN: for the
 // header's switcher and for the assistants' list of workspaces.

@@ -1,11 +1,12 @@
 import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { cache } from "react";
-import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { REQUEST_PATH_HEADER } from "@/lib/request-path";
 import { toRole, type Role } from "@/lib/roles";
+import { currentSession } from "@/lib/session";
 import { safeNextPath } from "@/lib/validation";
+import { findWorkspaceRow } from "@/lib/workspace-row";
 
 export { roleLabel, type Role } from "@/lib/roles";
 
@@ -26,10 +27,9 @@ export { REQUEST_PATH_HEADER };
 // before it each one looked the session and user up again. A cache lives for one server render;
 // server actions and route handlers are not inside one, so they always read afresh.
 export const requireUser = cache(async () => {
-  const requestHeaders = await headers();
-  const session = await auth.api.getSession({ headers: requestHeaders });
+  const session = await currentSession();
   if (!session) {
-    const next = safeNextPath(requestHeaders.get(REQUEST_PATH_HEADER));
+    const next = safeNextPath((await headers()).get(REQUEST_PATH_HEADER));
     redirect(next && next !== "/workspaces" ? `/signin?next=${encodeURIComponent(next)}` : "/signin");
   }
   return session.user;
@@ -69,9 +69,7 @@ export async function requireOwner(workspaceId: string): Promise<Membership> {
 // comes up, so an address that is no workspace (a typo, /anything) is a 404 for a signed-out visitor
 // too, instead of a sign-in page with no explanation. A real workspace still sends them to sign in,
 // so an invite link works. Ids are long and random, so this tells nobody where a workspace is.
-export const workspaceExists = cache(
-  async (workspaceId: string) => (await prisma.workspace.findUnique({ where: { id: workspaceId }, select: { id: true } })) !== null,
-);
+export const workspaceExists = async (workspaceId: string) => (await findWorkspaceRow(workspaceId)) !== null;
 
 // For pages: not a member shows the same 404 as a workspace that doesn't exist,
 // so workspace ids can't be probed.

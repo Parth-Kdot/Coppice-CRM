@@ -11,15 +11,14 @@ import { DEMO_TTL_MS, isDemoWorkspace } from "@/lib/demo/create";
 import { features } from "@/lib/features";
 import { basicsDoneElsewhere, complete, getProgress } from "@/lib/onboarding";
 import { basicsPending } from "@/lib/onboarding-steps";
-import { loadWorkspace } from "./load-workspace";
+import { loadWorkspace, signedInMember } from "./load-workspace";
 
 // The frame around every page of a workspace: spine, header with the workspace switcher and the
 // search, and the page. loadWorkspace reads who is signed in and checks they belong here (a
 // stranger gets the same 404 as a workspace that does not exist); it is cached for the request,
 // so the queue page reuses the same clock and counts instead of reading them again.
 //
-// The onboarding tours: the person's progress is read here, after the membership check and one
-// query after another (never Promise.all inside withTenant). TourGate goes in the shell's overlay
+// The onboarding tours: the person's progress is read here, after the membership check. TourGate goes in the shell's overlay
 // slot and loads the tour only when the basics are due or a tour is asked for; the account menu
 // gets "Replay the intro tour" and "AI tour". Someone who finished the basics in another of their
 // workspaces is treated as having finished them here too, and that is saved here on the first
@@ -32,8 +31,8 @@ export async function generateMetadata({ params }: LayoutProps<"/[workspaceId]">
 
 export default async function WorkspaceLayout({ children, params }: LayoutProps<"/[workspaceId]">) {
   const { workspaceId } = await params;
-  const { user, membership, workspace, workspaces, counts, now } = await loadWorkspace(workspaceId);
-  const progress = await getProgress(membership);
+  const { membership } = await signedInMember(workspaceId);
+  const [{ user, workspace, workspaces, counts, now }, progress] = await Promise.all([loadWorkspace(workspaceId), getProgress(membership)]);
   const elsewhere =
     progress?.basicsDoneAt || !basicsPending(progress, membership.role)
       ? null

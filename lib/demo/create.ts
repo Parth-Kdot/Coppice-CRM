@@ -1,5 +1,4 @@
 import { randomBytes } from "node:crypto";
-import { cache } from "react";
 import type { Prisma } from "@/generated/prisma/client";
 import type { Stage } from "@/generated/prisma/enums";
 import { AuthzError } from "@/lib/authz";
@@ -7,6 +6,7 @@ import { claimCompany, dbNow, dbToday } from "@/lib/claims";
 import { DAY_MS } from "@/lib/dates";
 import { prisma, withTenant } from "@/lib/db";
 import { domainKey, nameKey } from "@/lib/duplicates";
+import { findWorkspaceRow } from "@/lib/workspace-row";
 import { DEMO_EMAIL_DOMAIN } from "./display";
 import { DEMO_LIMITS } from "./limits";
 import { DEMO_FACTS, DEMO_PEOPLE, DEMO_SPONSORS, DEMO_TEMPLATES, type DemoPerson, type DemoTemplateKey, type DemoTouch } from "./sponsors";
@@ -50,10 +50,10 @@ const ANCHOR_DAY = Date.UTC(2026, 11, 6);
 const id = () => randomBytes(12).toString("base64url");
 
 // Whether a workspace is one of the try-it copies. Cached per request.
-export const isDemoWorkspace = cache(async (workspaceId: string): Promise<boolean> => {
-  const row = await prisma.workspace.findUnique({ where: { id: workspaceId }, select: { slug: true } });
+export async function isDemoWorkspace(workspaceId: string): Promise<boolean> {
+  const row = await findWorkspaceRow(workspaceId);
   return row?.slug.startsWith(DEMO_SLUG_PREFIX) ?? false;
-});
+}
 
 // The demo addresses and how they show on screen live in ./display.ts, which client code can import.
 export { DEMO_EMAIL_DOMAIN, demoDisplayEmail, isDemoEmail, shownEmail } from "./display";
