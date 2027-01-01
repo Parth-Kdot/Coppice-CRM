@@ -535,3 +535,12 @@ export async function liveClaimCounts(tenant: Tenant): Promise<Map<string, numbe
   );
   return new Map(rows.map((r) => [r.claimedById as string, r._count._all]));
 }
+
+// How many companies are still in each member's name, including claims that ran out (their holder can
+// renew those by logging), for list_members.
+export async function namedClaimCounts(tenant: Tenant): Promise<Map<string, number>> {
+  const rows = await withTenant(tenant, (tx) =>
+    tx.company.groupBy({ by: ["claimedById"], where: { workspaceId: tenant.workspaceId, claimedById: { not: null } }, _count: { _all: true } }),
+  );
+  return new Map(rows.map((r) => [r.claimedById as string, r._count._all]));
+}

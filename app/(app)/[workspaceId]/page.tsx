@@ -24,6 +24,7 @@ import { claimState, dbToday } from "@/lib/claims";
 import { isFeatureOn } from "@/lib/features";
 import { renderedAt } from "@/lib/rendered-at";
 import { daysBetween, day, dayMaybeYear, formatYmd } from "@/lib/dates";
+import { withTenant } from "@/lib/db";
 import { companiesInOpenPairs } from "@/lib/company-pairs";
 import { clampUpto, getQueueHome, QUEUE_STEP, type QueueGroup, type QueueRow as QueueRecord } from "@/lib/queue";
 import { queueFiltersSchema, queueQuery } from "@/lib/validation";
