@@ -1,5 +1,5 @@
 import type { Membership } from "@/lib/authz";
-import { claimCompany, dbToday } from "@/lib/claims";
+import { claimCompanies, dbToday } from "@/lib/claims";
 import { archiveCompany } from "@/lib/companies";
 import { withTenant, type Tenant } from "@/lib/db";
 import { runImport, type ImportResult, type RowExtras } from "@/lib/csv";
@@ -51,7 +51,7 @@ export async function importSamples(tenant: Tenant, mapping: ImportMapping, skip
   const made = await withTenant(tenant, (tx) =>
     tx.company.findMany({ where: { workspaceId: tenant.workspaceId, archivedAt: null, name: { in: names }, notes: { endsWith: SAMPLE_NOTE } }, select: { id: true } }),
   );
-  for (const { id } of made) await claimCompany(tenant, id);
+  await claimCompanies(tenant, made.map((c) => c.id));
   return result;
 }
 

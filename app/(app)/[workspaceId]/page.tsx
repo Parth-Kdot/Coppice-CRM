@@ -108,7 +108,8 @@ export default async function QueuePage({ params, searchParams }: PageProps<"/[w
     dbToday(workspaceId),
     companiesInOpenPairs(membership),
     samplesRead,
-    withTenant(membership, (tx) => tx.outreach.findFirst({ where: { workspaceId }, select: { id: true } })),
+    // Only a workspace under a week old needs to be asked whether anything is logged yet (briefWanted).
+    briefWanted({ createdAt: workspace.createdAt, now, hasOutreach: false }) || withTenant(membership, async (tx) => (await tx.outreach.findFirst({ where: { workspaceId }, select: { id: true } })) !== null),
     // For the rows' log form: which template the email came from. The names only, not every text.
     activeTemplates(membership).then((all) => all.map(({ id, name, arm }) => ({ id, name, arm }))),
     showSetup ? samplesRead.then((rows) => setupLeft(membership, rows.map((c) => c.id), now)) : null,
@@ -117,7 +118,7 @@ export default async function QueuePage({ params, searchParams }: PageProps<"/[w
   // AI call; the card's browser side asks for a write after the page is on screen.
   // A brand-new workspace (under a week old, nothing logged yet) has no week to sum up, so no card.
   // Its numbers take a dozen counts, so the card streams in after the list: the queue never waits for it.
-  const wanted = briefWanted({ createdAt: workspace.createdAt, now, hasOutreach: logged !== null });
+  const wanted = briefWanted({ createdAt: workspace.createdAt, now, hasOutreach: logged });
   // Decided here, before the page is drawn, so the card never opens or shuts after load.
   const briefStartsOpen = wanted
     ? briefOpen({
