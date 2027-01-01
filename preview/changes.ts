@@ -230,6 +230,9 @@ export const CHANGES: Change[] = [
     { id: "speed-ai", kind: "behind the scenes", title: "AI time limits", detail: "Each AI call has one time limit, and the fact check no longer blocks claiming or logging." },
     { id: "speed-demo", kind: "behind the scenes", title: "The demo opens faster", detail: "Claims are made in one go and clean-up runs after the visitor has their answer." },
     { id: "speed-icons", kind: "behind the scenes", title: "No flash of broken icons", detail: "Icons are drawn in one piece, so the browser's security rules no longer trip on them." },
+    { id: "speed-pages", kind: "behind the scenes", title: "Every page loads faster", detail: "On a busy club the queue takes about a third of the server time it did, and a company page about half." },
+    { id: "speed-trips", kind: "behind the scenes", title: "Fewer waits on the database", detail: "Lists and counts are asked for together, and each request needs one round trip fewer." },
+    { id: "speed-js", kind: "behind the scenes", title: "Less code to download", detail: "Company and import pages send about 12% less JavaScript." },
   ]),
   ...area("Security and data", {}, [
     { id: "sec-rls", kind: "behind the scenes", title: "Database locks on sign-in tables", detail: "18 tables for sign-in, membership and counters now have row-level security." },
@@ -248,5 +251,12 @@ export const CHANGES: Change[] = [
     { id: "sec-404", kind: "behind the scenes", title: "Real “not found” answers", detail: "Made-up addresses answer 404, and /skills goes to its list." },
     { id: "sec-export", kind: "behind the scenes", title: "Exports are safe to open", detail: "A cell that looks like a formula is made harmless, also when it holds several lines. Rows are sorted." },
     { id: "sec-forms", kind: "behind the scenes", title: "Forms mark every wrong box", detail: "All wrong boxes are marked at once, and an old error clears when you send again." },
+    { id: "sec-signin-size", kind: "behind the scenes", title: "Sign-in can't be flooded", detail: "Requests to sign-in have a size limit, agent sign-ups have a daily limit, and sign-in addresses Coppice doesn't use are off." },
+    { id: "sec-day", kind: "behind the scenes", title: "A daily limit on saves", detail: "One person can save 3,000 times a day, so one account can't fill the database." },
+    { id: "sec-slow-files", kind: "behind the scenes", title: "Crafted files can't tie up the server", detail: "A 300 KB file built to be slow went from over two seconds to a twentieth of one." },
+    { id: "sec-ai-back", kind: "behind the scenes", title: "Refused drafts give their AI call back", detail: "Before, one account could use up every club's AI for the day without a single draft being written." },
+    { id: "sec-restart", kind: "behind the scenes", title: "No fresh AI limits by starting over", detail: "After three deleted clubs in a week, the next new one waits. Restoring one always works." },
+    { id: "sec-agent-text", kind: "behind the scenes", title: "Spreadsheet text stays marked", detail: "When a refusal quotes a cell from a sheet, agents get that text marked as untrusted." },
+    { id: "sec-packages", kind: "behind the scenes", title: "Package updates", detail: "Five small packages with known security problems were updated." },
   ]),
 ];
