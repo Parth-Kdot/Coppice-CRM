@@ -160,7 +160,7 @@ export default async function WorkspacesPage({ searchParams }: { searchParams: P
                   <ActionForm action={createWorkspace} submitLabel="Create workspace" primary className="lg-createrow lg-welcome-form">
                     <label className="lg-createfield">
                       <span className="lg-label">Club or team name</span>
-                      <input name="name" required minLength={2} maxLength={WORKSPACE_NAME_MAX} placeholder="e.g. Riverbend Robotics Club" className="lg-input" autoComplete="off" />
+                      <input name="name" autoFocus required minLength={2} maxLength={WORKSPACE_NAME_MAX} placeholder="e.g. Riverbend Robotics Club" className="lg-input" autoComplete="off" />
                     </label>
                   </ActionForm>
                   <p className="lg-hint lg-welcome-after">

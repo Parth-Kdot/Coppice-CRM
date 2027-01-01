@@ -68,7 +68,7 @@ describe("parseCsv", () => {
     ["Name,Website\n\n , \n", "The file has no rows under its header."],
     [
       'Name,Notes\nAcme,"never closed\nGlobex,ok',
-      `Row 2 has a quote mark (") that opens but never closes, so Coppice can't tell where that row ends. Open the file in a text editor, delete that " or add the closing one on row 2, save, and choose the file again.`,
+      `Row 2 (Acme) has a quote mark (") that opens but never closes, so Coppice can't tell where that row ends. Find it in your spreadsheet, delete that " or add the closing one, then export and choose the file again. If the sheet looks fine, open the .csv in a text editor and search for “Acme”.`,
     ],
   ] as const)("refuses %j", ([text, error]) => {
     expect(parseCsv(text)).toEqual({ ok: false, error });
@@ -119,9 +119,10 @@ describe("checkRows", () => {
     });
     expect(byRow.get(2)?.contact).toEqual({ name: "Jen Park", email: "jpark@acme.com", title: null });
     expect(byRow.get(7)?.errors).toEqual(["Enter a company name."]);
-    expect(byRow.get(8)?.errors).toEqual(["Enter a website like acme.com or https://acme.com."]);
+    // A cell that isn't a web address never sinks the company either: it is kept in the notes.
+    expect(byRow.get(8)).toMatchObject({ errors: [], company: { website: null, notes: expect.stringContaining("Website: ") }, warnings: ["Website left out: not a web address. It's kept in the notes."] });
     // A bad contact email never sinks the company: the row imports, with the name and a warning.
-    expect(byRow.get(9)).toMatchObject({ errors: [], contact: { name: "Pat Lee", email: null, title: null }, warnings: ["Contact email left out: not a valid address."] });
+    expect(byRow.get(9)).toMatchObject({ errors: [], contact: { name: "Pat Lee", email: null, title: null }, warnings: ["Contact email left out: not a valid address. It's kept in the notes."] });
   });
 
   it("names an email-only contact from its address, with a warning", () => {
@@ -151,8 +152,8 @@ describe("previewImport", () => {
     expect(preview.mapping).toEqual(MAPPING);
     expect(preview.rowCount).toBe(40);
     expect(preview.sample).toHaveLength(10);
-    expect(preview.errors.map((e) => e.row)).toEqual([7, 8]);
-    expect(preview.warnings).toEqual([{ row: 9, name: "Bad Email Inc", messages: ["Contact email left out: not a valid address."] }]);
+    expect(preview.errors.map((e) => e.row)).toEqual([7]);
+    expect(preview.warnings).toEqual([{ row: 8, name: expect.any(String), messages: ["Website left out: not a web address. It's kept in the notes."] }, { row: 9, name: "Bad Email Inc", messages: ["Contact email left out: not a valid address. It's kept in the notes."] }]);
     expect(preview.groups).toEqual([
       { rows: [2, 4], existing: [], matchedOn: ["name"] },
       { rows: [11], existing: [{ id: initechId, name: "Initech", website: "initech.com", archived: false }], matchedOn: ["name", "website"] },
@@ -313,10 +314,10 @@ describe("runImport", () => {
 
   it("imports the messy 40-row sheet with the suggested choices", async () => {
     const p = await preview();
-    expect(await runImport(OWNER, MESSY, MAPPING, p.defaultSkips, p.seen)).toEqual({ ok: true, data: { imported: 36, skipped: 2, errored: 2, stages: { NOT_CONTACTED: 36 } } });
+    expect(await runImport(OWNER, MESSY, MAPPING, p.defaultSkips, p.seen)).toEqual({ ok: true, data: { imported: 37, skipped: 2, errored: 1, stages: { NOT_CONTACTED: 37 } } });
 
     const all = await companies();
-    expect(all).toHaveLength(37); // Initech already there, plus 36
+    expect(all).toHaveLength(38); // Initech already there, plus 37
     expect(all.filter((c) => c.name === "Initech")).toHaveLength(1);
     expect(await company("ACME, Inc.")).toBeUndefined();
     expect(await company("Smith, Jones & Co")).toMatchObject({ industry: "Consulting", website: "https://smithjones.com" });
@@ -335,7 +336,7 @@ describe("runImport", () => {
   it("imports look-alikes the person chose to keep, and remembers them as separate", async () => {
     const p = await preview();
     const result = ok(await runImport(OWNER, MESSY, MAPPING, [], p.seen));
-    expect(result).toEqual({ imported: 38, skipped: 0, errored: 2, stages: { NOT_CONTACTED: 38 } });
+    expect(result).toEqual({ imported: 39, skipped: 0, errored: 1, stages: { NOT_CONTACTED: 39 } });
     expect((await companies()).filter((c) => c.name === "Initech")).toHaveLength(2);
     // Acme Corp and ACME, Inc. are one pair; the two Initechs another.
     expect(await withTenant(OWNER, (tx) => tx.companyPairDecision.count())).toBe(2);
@@ -404,7 +405,7 @@ describe("import actions", () => {
       skip: JSON.stringify(preview.defaultSkips),
       seen: JSON.stringify(preview.seen),
     });
-    expect(await asUser("officerA", () => runAction(null, run))).toEqual({ ok: true, data: { imported: 36, skipped: 2, errored: 2, stages: { NOT_CONTACTED: 36 } } });
+    expect(await asUser("officerA", () => runAction(null, run))).toEqual({ ok: true, data: { imported: 37, skipped: 2, errored: 1, stages: { NOT_CONTACTED: 37 } } });
   });
 
   test.for([
@@ -526,7 +527,7 @@ describe("contacts never sink a company", () => {
   const twoColumns: ImportMapping = { name: 0, industry: null, website: null, notes: null, contactName: null, contactEmail: 1 };
   test.for([
     ["an email and no name", "Orbit Labs,hello@orbitlabs.com", { name: "hello@orbitlabs.com", email: "hello@orbitlabs.com", title: null }, ["Contact has no name yet, only the email hello@orbitlabs.com."]],
-    ["a bad email and no name", "Nova Foods,not-an-email", null, ["Contact left out: no valid email."]],
+    ["a bad email and no name", "Nova Foods,not-an-email", null, ["Contact left out: no valid email. What the cell says is kept in the notes."]],
     ["nothing", "Plain Co,", null, []],
   ] as const)("a row with %s imports the company", async ([, line, contact, warnings]) => {
     const text = `Company,Email\n${line}\n`;

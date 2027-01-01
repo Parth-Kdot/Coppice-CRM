@@ -14,6 +14,7 @@ import {
   COMPANY_LIMITS,
   CONTACT_LIMITS,
   FACT_MAX,
+  IMPORT_FIELDS,
   IMPORT_MAX_COLUMNS,
   IMPORT_MAX_ROWS,
   NOTE_MAX,
@@ -28,6 +29,7 @@ import {
   DRAFT_NOTE_MAX,
   WORKSPACE_NAME_MAX,
   type BoardFilters,
+  type ImportField,
   type StageName,
 } from "@/lib/limits";
 
@@ -185,7 +187,9 @@ export const mcpSettingsSchema = z.object({
 });
 
 // Shape every server action returns (project convention).
-export type ActionResult<T = undefined> = { ok: true; data: T } | { ok: false; error: string };
+// `errors`: every problem when a form has more than one, so each shows under its own box; `error` is
+// always the first of them.
+export type ActionResult<T = undefined> = { ok: true; data: T } | { ok: false; error: string; errors?: string[] };
 
 // ----- Companies and contacts -----
 
@@ -486,9 +490,10 @@ export const freshLeadsSchema = z.object({
 // column can only fill one field.
 const column = z.number().int().min(0).max(IMPORT_MAX_COLUMNS - 1);
 // Each column fills at most one field. Shared with the MCP import tools, whose schema describes each field.
-// The extra notes columns and the stage column count too: no column fills two things.
-const eachColumnOnce = (m: Record<string, unknown>) => {
-  const used = Object.entries(m).flatMap(([key, c]) => (key === "stageValues" ? [] : Array.isArray(c) ? c : typeof c === "number" ? [c] : []));
+// The extra notes columns and the stage column count too: no column fills two things. The mapping's
+// other numbers (followUpDays, headerRow) are not columns.
+const eachColumnOnce = (m: Partial<Record<ImportField | "stage", number | null>> & { moreNotes?: number[] }) => {
+  const used = [...IMPORT_FIELDS.map((f) => m[f]), m.stage, ...(m.moreNotes ?? [])].filter((c) => typeof c === "number");
   return new Set(used).size === used.length;
 };
 // What each status value in the stage column means: its statusKey (lib/import-stage.ts) to a stage.
@@ -496,6 +501,9 @@ const eachColumnOnce = (m: Record<string, unknown>) => {
 const stageValues = z
   .record(z.string().max(STATUS_VALUE_MAX), z.enum(Stage))
   .refine((v) => Object.keys(v).length <= STATUS_VALUES_MAX, `A status column can have at most ${STATUS_VALUES_MAX} different values.`);
+// The spreadsheet row that holds the column names, when a person chose it instead of the one Coppice
+// found (lib/csv-header.ts).
+const headerRow = z.number().int().min(1).max(100_000);
 const EACH_COLUMN_ONCE = "Each column can only fill one field.";
 export const importMappingSchema = z
   .object({
@@ -515,6 +523,7 @@ export const importMappingSchema = z
     // Companies that come in mid-conversation (Contacted, Replied, In conversation) with no
     // follow-up date come back to the queue this many days after the import. 0 or left out: no date.
     followUpDays: z.number().int().min(0).max(60).optional(),
+    headerRow: headerRow.optional(),
   })
   .refine(eachColumnOnce, EACH_COLUMN_ONCE);
 export type ImportMapping = z.infer<typeof importMappingSchema>;
@@ -537,6 +546,8 @@ export const previewImportSchema = z.object({
   workspaceId: id,
   // Optional: on the first preview the server guesses the mapping from the headers.
   mapping: json(importMappingSchema, "Choose a column for each field.").nullable(),
+  // With no mapping: the row the person chose for the column names, to guess the columns from.
+  headerRow: json(headerRow, "Choose the row that holds your column names.").nullable().catch(null),
 });
 
 // The import choices come from the preview page, never typed by hand, so anything wrong with them
@@ -615,7 +626,8 @@ export const statsFiltersSchema = z.object({
 // SMART_MAX_ROWS, SMART_NOTE_MAX and SMART_STAGES: lib/limits.
 const STALE = "This Smart import is out of date. Start it again.";
 
-export const smartSuggestSchema = z.object({ workspaceId: id });
+// headerRow: the row the person chose for the column names, as in the import's own mapping.
+export const smartSuggestSchema = z.object({ workspaceId: id, headerRow: json(headerRow, "Choose the row that holds your column names.").nullable().catch(null) });
 
 export const smartStartSchema = z.object({
   workspaceId: id,
@@ -1388,11 +1400,12 @@ export const mcpImportMappingSchema = z
     stage: column.nullable().optional().describe("The column holding each company's status, read as a stage with stageValues, or null for none."),
     stageValues: stageValues
       .optional()
-      .describe("What each status value means: the value in lower case (as preview_import lists it) to a stage. A value left out imports as NOT_CONTACTED."),
+      .describe("What each status value means: the value in lower case (as preview_import lists it) to a stage. A value left out imports as NOT_CONTACTED. Leave the whole field out and Coppice guesses from the words."),
     closedConfirmed: z
       .boolean()
       .optional()
       .describe("Must be true when any status value maps to COMMITTED or DECLINED, after the person has said those rows really are closed."),
+    headerRow: headerRow.optional().describe("The row number (1 is the first) holding the column names, when preview_import read the wrong one. Leave out to let Coppice find it."),
   })
   .refine(eachColumnOnce, EACH_COLUMN_ONCE)
   .describe("Which column fills which field. Each column can fill one field.");

@@ -26,9 +26,11 @@ type Props = {
   // switching), so an owner who switched it on earlier still finds the tour.
   tourLabel?: string;
   dataTour?: string;
+  // The description already says what on and off mean: the status after a save is only read out.
+  quiet?: boolean;
 };
 
-export function SettingSwitch({ title, description, enabled, fields, action, onText, offText, tourHref = null, tourLabel = "Take the AI tour", dataTour }: Props) {
+export function SettingSwitch({ title, description, enabled, fields, action, onText, offText, tourHref = null, tourLabel = "Take the AI tour", dataTour, quiet = false }: Props) {
   const id = useId();
   const [on, setOn] = useState(enabled);
   // A new value from the server (another owner, a refresh) wins while nothing is being saved.
@@ -90,7 +92,7 @@ export function SettingSwitch({ title, description, enabled, fields, action, onT
       <div id={`${id}-desc`} className="lg-setswitch-desc">
         {description}
       </div>
-      <p id={`${id}-status`} className="lg-setswitch-status" role="status" data-error={status?.error || undefined}>
+      <p id={`${id}-status`} className={quiet && !status?.error ? "lg-sr" : "lg-setswitch-status"} role="status" data-error={status?.error || undefined}>
         {status?.text}
       </p>
       {on && tourHref && !pending && (

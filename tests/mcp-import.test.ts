@@ -121,10 +121,11 @@ describe("preview_import", () => {
   it("reports rows with problems with their reasons, and rows that import with something left out", async () => {
     const csv = ["Company,Website,Contact,Email", ",https://nothing.example.com,,", "Good Co,not a web address,,", "Fine Co,,Lee,not-an-email"].join("\n");
     const data = await json("ownerA", "preview_import", { csv });
-    expect(data.rowsWithProblems).toBe(2);
-    expect(data.errors.map((e: { row: number }) => e.row)).toEqual([2, 3]);
+    expect(data.rowsWithProblems).toBe(1);
+    expect(data.errors.map((e: { row: number }) => e.row)).toEqual([2]);
     expect(data.errors[0].problems[0].untrusted_text).toMatch(/name/i);
-    expect(data.warnings).toEqual([{ row: 4, name: { untrusted_text: "Fine Co" }, leftOut: [{ untrusted_text: expect.stringMatching(/email/i) }] }]);
+    // A cell that isn't a web address is kept in the notes and never refuses the company.
+    expect(data.warnings).toEqual([{ row: 3, name: { untrusted_text: "Good Co" }, leftOut: [{ untrusted_text: expect.stringMatching(/website/i) }] }, { row: 4, name: { untrusted_text: "Fine Co" }, leftOut: [{ untrusted_text: expect.stringMatching(/email/i) }] }]);
   });
 
   it("wraps the row messages too, because they can quote a cell: a name made from an email stays inside untrusted_text", async () => {
@@ -273,11 +274,20 @@ describe("run_import", () => {
     expect(await pairDecisions()).toBe(1);
   });
 
-  it("applies the app's row rules: a row with a bad name or address is counted as left out, not imported", async () => {
+  it("applies the app's row rules: a row with no name is counted as left out, and a bad address goes to the notes", async () => {
     const csv = ["Company,Website", "Good Co,https://good.example.com", ",https://nameless.example.com", "Odd Co,not a web address"].join("\n");
     const done = await json("ownerA", "run_import", runArgs({ csv, mapping: { name: 0, industry: null, website: 1, notes: null, contactName: null, contactEmail: null } }));
-    expect(done).toMatchObject({ imported: 1, skipped: 0, leftOutWithProblems: 2 });
-    expect((await companies()).map((c) => c.name)).toEqual(["Good Co"]);
+    expect(done).toMatchObject({ imported: 2, skipped: 0, leftOutWithProblems: 1 });
+    expect((await companies()).map((c) => c.name)).toEqual(["Good Co", "Odd Co"]);
+  });
+
+  it("says where the column names were found and which rows may not be companies, and takes another header row", async () => {
+    const csv = ["Sponsor tracker 2026,,", "Company,Website,Notes", "Birch Labs,birch.example.com,hello", "TOTAL,,500"].join("\n");
+    const data = await json("ownerA", "preview_import", { csv });
+    expect(data).toMatchObject({ headerRow: 2, rowsAboveHeader: [{ untrusted_text: "Sponsor tracker 2026" }], defaultSkips: [4] });
+    expect(data.rowsToCheck).toEqual([{ row: 4, name: { untrusted_text: "TOTAL" }, why: { untrusted_text: expect.stringMatching(/total/) } }]);
+    const other = await json("ownerA", "preview_import", { csv, mapping: { ...data.mapping, headerRow: 1 } });
+    expect(other).toMatchObject({ headerRow: 1, rowCount: 3 });
   });
 
   it("refuses text over the size cap, too many skip rows and a seen list that is too long, before anything happens", async () => {

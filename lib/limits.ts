@@ -80,6 +80,8 @@ export const TEMPLATE_LIMITS = { name: 80, body: 5000 } as const;
 // At most this many rows with free text are read per Smart import (owner decision); the rest of
 // the sheet imports the normal way.
 export const SMART_MAX_ROWS = 300;
+// Rows one AI call reads: each call is one credit.
+export const SMART_CHUNK_ROWS = 15;
 export const SMART_NOTE_MAX = 600;
 // What a Smart import may set a row's stage to: only the stages before an outcome.
 export const SMART_STAGES = ["CONTACTED", "REPLIED", "IN_CONVERSATION"] as const;

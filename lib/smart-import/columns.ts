@@ -291,9 +291,9 @@ export function cleanSuggestion(headers: string[], suggested: z.output<typeof Su
   return { mapping: importMappingSchema.parse(mapping), freeText };
 }
 
-export async function suggestColumns(tenant: Tenant, text: string): Promise<ActionResult<ColumnSuggestion>> {
+export async function suggestColumns(tenant: Tenant, text: string, headerRow?: number): Promise<ActionResult<ColumnSuggestion>> {
   if (!(await aiOn(tenant))) return { ok: false, error: AI_OFF };
-  const table = parseCsv(text);
+  const table = parseCsv(text, headerRow);
   if (!table.ok) return table;
   const { headers, rows } = table.data;
 

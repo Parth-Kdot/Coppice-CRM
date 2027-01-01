@@ -50,9 +50,11 @@ export function previewAnswer(preview: ImportPreview): ToolResult {
   const groups = cap(preview.groups);
   const contained = cap(preview.contained);
   const labels = cap(preview.labels);
+  const toCheck = cap(preview.malformed);
   const cutLists = [
     ["rows with problems", errors.cut, preview.errors.length],
     ["rows with something left out", warnings.cut, preview.warnings.length],
+    ["rows to check", toCheck.cut, preview.malformed.length],
     ["importable rows", names.cut, preview.names.length],
     ["groups of look-alikes", groups.cut, preview.groups.length],
     ["names inside other names", contained.cut, preview.contained.length],
@@ -62,6 +64,11 @@ export function previewAnswer(preview: ImportPreview): ToolResult {
   return ok({
     headers: preview.headers.map((h) => untrusted(h)),
     mapping: preview.mapping,
+    // The row the column names were read from (1 is the first) and what was above it, which is not
+    // imported. If it is the wrong row, preview again with headerRow in the mapping.
+    headerRow: preview.headerRow,
+    headerRowIsUnsure: preview.headerUnsure,
+    rowsAboveHeader: preview.above.map((text) => untrusted(text)),
     nameColumnWasGuessed: preview.nameAssumed,
     // Columns nothing reads: they are not imported. moreNotes in the mapping keeps columns in the notes.
     notImported: preview.notImported.map((h) => untrusted(h)),
@@ -77,6 +84,8 @@ export function previewAnswer(preview: ImportPreview): ToolResult {
     sample: preview.sample.map(rowOut),
     errors: errors.shown.map((e) => ({ row: e.row, name: untrusted(e.name), problems: e.messages.map((m) => untrusted(m)) })),
     warnings: warnings.shown.map((w) => ({ row: w.row, name: untrusted(w.name), leftOut: w.messages.map((m) => untrusted(m)) })),
+    // Totals, repeated headers and broken lines: in defaultSkips, so tell the person about them.
+    rowsToCheck: toCheck.shown.map((m) => ({ row: m.row, name: untrusted(m.name), why: untrusted(m.reason) })),
     lookAlikes: groups.shown.map((g) => ({ rows: g.rows, matchedOn: g.matchedOn, alreadyInCoppice: g.existing.map(existingOut) })),
     groupedRows: labels.shown.map((l) => ({ row: l.row, name: untrusted(l.name), website: untrusted(l.website) })),
     nameInsideOtherName: contained.shown.map((c) => ({

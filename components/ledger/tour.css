@@ -116,7 +116,14 @@
   .lg-tour-welcome::backdrop {
     background: rgb(31 27 20 / 0.35);
   }
+  /* A long club name takes two lines at most. */
   .lg-tour-welcome .lg-tour-title {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow-wrap: anywhere;
     font-size: var(--fs-5);
   }
 
@@ -160,6 +167,24 @@
     pointer-events: none;
     /* The entrance animation would otherwise show it for a frame. */
     animation: none;
+  }
+  /* While Show me is on another page (Add a company), only the card's Stop button stays, in the
+     corner. The card's place is set from script, so these win over it. */
+  .lg-tour-card[data-stoponly] {
+    left: auto !important;
+    right: 24px !important;
+    top: auto !important;
+    bottom: 24px !important;
+    width: auto !important;
+    min-width: 0;
+    padding: 8px;
+    transform: none;
+  }
+  .lg-tour-card[data-stoponly] > :not(.lg-tour-go) {
+    display: none;
+  }
+  .lg-tour-card[data-stoponly] .lg-tour-go {
+    margin: 0;
   }
   /* Focus returned to the page's heading when the tour closes: announced, not outlined. */
   #main h1[tabindex="-1"]:focus {

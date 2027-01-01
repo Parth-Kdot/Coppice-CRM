@@ -213,7 +213,7 @@ export function ConnectAgents({
         {/* What it looks like once connected: one question and the kind of answer that comes back. */}
         <figure className="lg-agents-example" aria-labelledby="agents-example-cap">
           <figcaption id="agents-example-cap" className="lg-agents-example-cap">
-            Then just ask
+            Then just ask <span className="lg-muted">(an example, with made-up companies)</span>
           </figcaption>
           <p className="lg-agents-ask">What&apos;s due this week?</p>
           <div className="lg-agents-reply">

@@ -63,6 +63,12 @@ const contactFields = (form: FormData) => ({
   title: form.get("title"),
 });
 
+// Every refusal at once, one per box, so a form with two mistakes isn't fixed one save at a time.
+function formErrors(issues: { message: string }[]): { ok: false; error: string; errors?: string[] } {
+  const errors = [...new Set(issues.map((i) => i.message))];
+  return { ok: false, error: errors[0], ...(errors.length > 1 && { errors }) };
+}
+
 // Saves a new company, or returns the look-alikes to ask about. Once saved, opens its page. Opened
 // from a Prospect Scout suggestion (prospectId), the save is exactly the same; afterwards the
 // suggestion is marked added, once. A stale suggestion (already added, set aside, another
@@ -76,7 +82,7 @@ export async function createCompany(_prev: ActionResult<SaveResult> | null, form
     contactEmail: form.get("contactEmail"),
     ...companyFields(form),
   });
-  if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message };
+  if (!parsed.success) return formErrors(parsed.error.issues);
   const { workspaceId, separateFrom, prospectId, contactName, contactEmail, ...fields } = parsed.data;
   // A name, an email, or both; an email alone names the contact from its first part, like import.
   const contactNamed = contactName ?? contactEmail?.split("@")[0] ?? null;
@@ -115,8 +121,7 @@ export async function updateCompany(_prev: ActionResult<SaveResult> | null, form
   if (!parsed.success) {
     // The "original" values are hidden fields the page fills in, so a problem there means a
     // stale or tampered form, not a typing mistake.
-    const issue = parsed.error.issues[0];
-    return { ok: false, error: issue.path[0] === "original" ? "Reload the page and try again." : issue.message };
+    return parsed.error.issues.some((i) => i.path[0] === "original") ? { ok: false, error: "Reload the page and try again." } : formErrors(parsed.error.issues);
   }
   const { workspaceId, companyId, separateFrom, changes, original } = parsed.data;
 

@@ -5,9 +5,13 @@ import { Disclosure } from "@/components/ledger/disclosure";
 import { Freshness } from "@/components/ledger/freshness";
 import { HoverLink } from "@/components/ledger/hover-link";
 import { FirstRun } from "@/components/ledger/first-run";
+import { SetupStrip } from "@/components/ledger/setup-strip";
 import { RemoveSamples } from "@/components/importer/remove-samples";
 import { isConfigured } from "@/lib/ai/client";
 import { liveSampleCompanies } from "@/lib/import-sample-server";
+import { getProgress } from "@/lib/onboarding";
+import { hasInvited, setupLeft } from "@/lib/setup";
+import { SETUP_COOKIE, setupHidden } from "@/lib/setup-steps";
 import { removeSampleCompanies } from "./import/actions";
 import { PlusIcon, StageGlyph } from "@/components/ledger/icons";
 import { Ribbon } from "@/components/ledger/marks";
@@ -70,14 +74,13 @@ export default async function QueuePage({ params, searchParams }: PageProps<"/[w
 
   if (counts.companies === 0) {
     const owner = membership.role === "owner";
-    // Step 3 ticks once someone else is in, or an invitation is waiting. Only asked for an owner.
-    const invited = owner
-      ? (await prisma.membership.count({ where: { workspaceId } })) > 1 ||
-        (await prisma.invitation.count({ where: { workspaceId, status: "pending", expiresAt: { gt: now } } })) > 0
-      : false;
+    // The invite step ticks once someone else is in, or an invitation is waiting. Only asked for an owner.
+    const invited = owner && (await hasInvited(workspaceId, now));
+    // The tour is offered until it has been taken.
+    const toured = Boolean((await getProgress(membership))?.basicsDoneAt);
     return (
       <div className="lg-queue">
-        <FirstRun workspaceId={workspaceId} owner={owner} invited={invited} ai={!isConfigured() ? "unavailable" : workspace.aiEnabled ? "on" : "off"} />
+        <FirstRun workspaceId={workspaceId} owner={owner} invited={invited} toured={toured} ai={!isConfigured() ? "unavailable" : workspace.aiEnabled ? "on" : "off"} />
       </div>
     );
   }
@@ -115,7 +118,10 @@ export default async function QueuePage({ params, searchParams }: PageProps<"/[w
   // up, so it only gets a mention when nothing else is due.
   const mineOrFree = home.yours.count + home.grabs.count;
   const total = mineOrFree + home.heldByOthers.count;
-  const samples = sampleRows.length;
+  const sampleIds = sampleRows.map((c) => c.id);
+  const samples = sampleIds.length;
+  // An owner's setup steps stay above the queue until they are done or hidden.
+  const setup = membership.role === "owner" && !setupHidden((await cookies()).get(SETUP_COOKIE)?.value, workspaceId) ? await setupLeft(membership, sampleIds, now) : null;
   const windowDays = workspace.claimWindowDays;
 
   const toRow = (row: QueueRecord): QueueRowData => ({
@@ -217,6 +223,8 @@ export default async function QueuePage({ params, searchParams }: PageProps<"/[w
             <Brief workspaceId={workspaceId} clock={{ now, today }} defaultOpen={briefStartsOpen} />
           </Suspense>
         )}
+
+        {setup && <SetupStrip workspaceId={workspaceId} steps={setup} />}
 
         {/* Still trying it with the sample sheet (first-run.tsx): one line saying so, and the way out. */}
         {samples > 0 && (

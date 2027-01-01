@@ -20,7 +20,8 @@ import type { Stage } from "@/generated/prisma/enums";
 // Finishing an import is a moment: the tally gets the motion kit's celebrate, and the seal in the
 // line above it settles down onto the page.
 
-type Named = { row: number; name: string };
+// reason: why a skipped row was skipped.
+type Named = { row: number; name: string; reason?: string };
 type Failed = Named & { reason: string };
 // stages: how many imported rows landed in each stage, when the preview's count still matches
 // what went in; followUpDays: when the already-emailed ones come back to the queue.
@@ -35,6 +36,10 @@ export type Done = {
   stages?: Partial<Record<Stage, number>>;
   followUpDays?: number;
   skippedAsDuplicates?: boolean;
+  // The row the column names were read from, for the download of the rows to fix.
+  headerRow: number;
+  // Imported rows with something moved to the notes or read from the email, and what.
+  notes?: Failed[];
   sample?: boolean;
 };
 
@@ -51,6 +56,24 @@ function NameList({ title, names, repeated }: { title: string; names: Named[]; r
         {names.map((n) => (
           <li key={n.row} className="lg-wrap-any">
             {shownName(n, repeated)}
+            {n.reason && <span className="lg-muted">: {n.reason}</span>}
+          </li>
+        ))}
+      </ShowMore>
+    </Disclosure>
+  );
+}
+
+// Rows that went in with something changed on the way: a bad email kept in the notes, a contact
+// named from their address.
+function NoteList({ notes }: { notes: Failed[] }) {
+  if (notes.length === 0) return null;
+  return (
+    <Disclosure variant="inline" summary="Imported, worth a look" count={notes.length}>
+      <ShowMore initial={20} label="rows" as="ul" listClassName="lg-resultlist">
+        {notes.map((n) => (
+          <li key={n.row} className="lg-wrap-any">
+            Row {n.row} ({n.name}): {n.reason}
           </li>
         ))}
       </ShowMore>
@@ -60,26 +83,28 @@ function NameList({ title, names, repeated }: { title: string; names: Named[]; r
 
 // Just the rows that couldn't be imported, as a CSV with the file's own header, to fix and import
 // again. Built in the browser from the file still held here; nothing is sent anywhere.
-async function failedRowsCsv(file: File, rows: number[]): Promise<string> {
+async function failedRowsCsv(file: File, headerRow: number, rows: number[]): Promise<string> {
   const { default: Papa } = await import("papaparse");
   const { text } = decodeCsvBytes(new Uint8Array(await file.arrayBuffer()));
   const parsed = Papa.parse<string[]>(text.replace(/^﻿/, ""), { skipEmptyLines: false });
-  // Blank rows above the header are skipped, like lib/csv.ts parseCsv; row numbers still count them.
-  const headerIndex = Math.max(0, parsed.data.findIndex((cells) => cells.some((c) => c.trim() !== "")));
+  // Row numbers count every row of the file, the ones above the column names included.
+  const headerIndex = headerRow - 1;
   const header = parsed.data[headerIndex] ?? [];
   const records = parsed.data.slice(headerIndex + 1);
   const wanted = new Set(rows);
   const picked = records.filter((_, i) => wanted.has(headerIndex + i + 2));
-  return `﻿${Papa.unparse([header, ...picked])}`;
+  // A cell that starts like a formula gets an apostrophe, so opening the file never runs it. The
+  // import takes the apostrophe off again (lib/csv.ts).
+  return `\uFEFF${Papa.unparse([header, ...picked], { escapeFormulae: true })}`;
 }
 
-function FailedList({ failed, file }: { failed: Failed[]; file: File }) {
+function FailedList({ failed, file, headerRow }: { failed: Failed[]; file: File; headerRow: number }) {
   const [error, setError] = useState<string | null>(null);
   if (failed.length === 0) return null;
   const download = async () => {
     setError(null);
     try {
-      const csv = await failedRowsCsv(file, failed.map((f) => f.row));
+      const csv = await failedRowsCsv(file, headerRow, failed.map((f) => f.row));
       const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
       const a = document.createElement("a");
       a.href = url;
@@ -115,26 +140,30 @@ function FailedList({ failed, file }: { failed: Failed[]; file: File }) {
 const dayAfter = (days: number) => {
   const at = new Date();
   at.setDate(at.getDate() + days);
-  return at.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
+  return at.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
 };
 
-// What the import did, in the words of the queue: who comes back when, what's fresh to claim,
-// and what's already settled. Only the parts that happened, joined into one sentence.
-function whatHappened(stages: Partial<Record<Stage, number>>, followUpDays: number | undefined): string | null {
+// What the import did, in the words of the queue, one short line for each thing that happened: who
+// comes back when, what's fresh to claim, and what's already settled.
+export function whatHappened(stages: Partial<Record<Stage, number>>, followUpDays: number | undefined, sample = false): string[] {
   const n = (s: Stage) => stages[s] ?? 0;
   const open = n("CONTACTED") + n("REPLIED") + n("IN_CONVERSATION");
-  const parts: string[] = [];
-  if (open > 0) {
-    const when = followUpDays && followUpDays > 0 ? `come back to your queue on ${dayAfter(followUpDays)}` : "are in your queue";
-    parts.push(`${formatCount(open)} you already emailed ${when}`);
+  const [committed, declined] = [n("COMMITTED"), n("DECLINED")];
+  const lines: string[] = [];
+  // The sample sheet's three under way are claimed and due already (lib/import-sample-server.ts).
+  if (open > 0 && sample) lines.push(`${plural(open, "is", "are")} claimed by you with a follow-up due, so your queue has something in it.`);
+  else if (open > 0) {
+    lines.push(
+      followUpDays && followUpDays > 0
+        ? `${formatCount(open)} you already emailed ${open === 1 ? "comes" : "come"} back to your queue on ${dayAfter(followUpDays)}.`
+        : `${formatCount(open)} you already emailed ${open === 1 ? "is" : "are"} on the board with no follow-up date.`,
+    );
   }
-  if (n("NOT_CONTACTED") > 0) parts.push(`${plural(n("NOT_CONTACTED"), "fresh lead is", "fresh leads are")} ready to claim`);
-  if (n("COMMITTED") > 0) parts.push(`${plural(n("COMMITTED"), "sponsor is", "sponsors are")} marked Committed`);
-  if (n("DECLINED") > 0) parts.push(`${formatCount(n("DECLINED"))} that declined stay on file`);
-  if (parts.length === 0) return null;
-  if (parts.length === 1) return `${parts[0].charAt(0).toUpperCase()}${parts[0].slice(1)}.`;
-  const last = parts.pop();
-  return `${parts.join(", ")} and ${last}.`;
+  if (n("NOT_CONTACTED") > 0) lines.push(`${plural(n("NOT_CONTACTED"), "fresh lead is", "fresh leads are")} ready to claim.`);
+  if (committed > 0 && declined > 0) lines.push(`${formatCount(committed)} Committed and ${formatCount(declined)} Declined stay on file.`);
+  else if (committed > 0) lines.push(`${formatCount(committed)} ${committed === 1 ? "is" : "are"} marked Committed.`);
+  else if (declined > 0) lines.push(`${formatCount(declined)} that declined ${declined === 1 ? "stays" : "stay"} on file.`);
+  return lines;
 }
 
 export function ImportDone({
@@ -164,7 +193,7 @@ export function ImportDone({
   const repeated = new Set([...count].filter(([, n]) => n > 1).map(([key]) => key));
 
   const added = result.data.imported;
-  const summary = result.stages ? whatHappened(result.stages, result.followUpDays) : null;
+  const summary = result.stages ? whatHappened(result.stages, result.followUpDays, result.sample) : [];
   // Zero tiles say nothing, so only the counts that happened are shown; Imported always is.
   const tiles = [
     { key: "imported", label: "Imported", value: result.data.imported, tone: "ok" as const, always: true },
@@ -182,7 +211,13 @@ export function ImportDone({
           <span className="lg-importdone-line">{added === 0 ? "Nothing new on the board" : `${formatCount(added)} ${added === 1 ? "company is" : "companies are"} in`}</span>
         </span>
       </p>
-      {summary && <p className="lg-importdone-what">{summary}</p>}
+      {summary.length > 0 && (
+        <ul className="lg-importdone-what">
+          {summary.map((line) => (
+            <li key={line}>{line}</li>
+          ))}
+        </ul>
+      )}
       <dl className="lg-tally" role="status" tabIndex={-1} ref={tallyRef} data-count={tiles.length}>
         {tiles.map((t) => (
           <div key={t.key}>
@@ -195,7 +230,8 @@ export function ImportDone({
       <div className="lg-resultlists">
         <NameList title="Imported" names={result.imported} repeated={repeated} />
         <NameList title="Skipped" names={result.skipped} repeated={repeated} />
-        <FailedList failed={result.failed} file={result.file} />
+        <NoteList notes={result.notes ?? []} />
+        <FailedList failed={result.failed} file={result.file} headerRow={result.headerRow} />
       </div>
       <div className="lg-resultnext">
         <Link href={`/${workspaceId}`} className="lg-btn lg-btn-primary">

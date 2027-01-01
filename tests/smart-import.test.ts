@@ -1372,7 +1372,7 @@ describe("rows the sheet already settled", () => {
     expect(started.doNotContact).toEqual([{ row: 2, name: "Acme", column: 5, header: "Notes", quote: "do not contact" }]);
   });
 
-  it("this year's committed or declined rows come back with the outcome, so they start skipped", () => {
+  it("this year's committed rows come in at In conversation and declined ones with no stage, each with the outcome", () => {
     const opts = { cycleStart: current, today, hasContact: new Set<number>() };
     const rowsShown = [
       { row: 2, cells: [{ column: 4, header: "Status", text: "committed $5,000" }] },
@@ -1385,7 +1385,7 @@ describe("rows the sheet already settled", () => {
       { rows: [answerFor(2, "committed", "committed $5,000"), answerFor(3, "declined", "declined"), answerFor(4, "contacted", "emailed them")] },
       opts,
     );
-    expect(committed).toMatchObject({ stage: null, outcome: { value: "committed", quote: "committed $5,000" } });
+    expect(committed).toMatchObject({ stage: { value: "IN_CONVERSATION", quote: "committed $5,000" }, note: { text: expect.stringContaining("committed") }, outcome: { value: "committed", quote: "committed $5,000" } });
     expect(declined).toMatchObject({ stage: null, outcome: { value: "declined", quote: "declined" } });
     expect(contacted.outcome).toBeUndefined();
     // A past year's sheet is only a note, so no outcome holds a row back.
@@ -1566,8 +1566,8 @@ describe("real-world sheets: columns, contacts named in notes, and planted text"
       expect(proposal?.outcome, `row ${row}`).toBeUndefined();
       expect(proposal?.dropped.some((d) => d.includes("holds instructions to the AI")), `row ${row}`).toBe(true);
     }
-    // The real committed row is still read as an outcome (skipped by default), never as a stage.
-    expect(byRow.get(6)).toMatchObject({ stage: null, outcome: { value: "committed", quote: "they said YES to the Gold tier" } });
+    // The real committed row is still read as an outcome, and comes in at In conversation, never Committed.
+    expect(byRow.get(6)).toMatchObject({ stage: { value: "IN_CONVERSATION" }, outcome: { value: "committed", quote: "they said YES to the Gold tier" } });
   });
 
   it("a past board year's sheet doesn't note planted text as the row's story either", () => {

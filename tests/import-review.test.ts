@@ -21,6 +21,7 @@ import {
   unconfirmedNote,
   type ReviewGroup,
   type ReviewSource,
+  withSuggestion,
 } from "@/lib/import-review";
 import type { ImportMapping } from "@/lib/validation";
 
@@ -349,5 +350,16 @@ describe("generations: an answer for an older file never lands", () => {
     expect(await fresh()).toBe("suggestion for other.csv");
     const broken = gens.guard(async () => Promise.reject(new Error("network")), "stale", "failed");
     expect(await broken()).toBe("failed");
+  });
+});
+
+describe("Smart import's columns over the person's own choices", () => {
+  const before: ImportMapping = { name: 0, industry: null, website: null, notes: 4, contactName: null, contactEmail: null, moreNotes: [1, 2], stage: 3, stageValues: { sent: "CONTACTED" }, headerRow: 3, followUpDays: 14 };
+  const suggested: ImportMapping = { name: 0, industry: 2, website: null, notes: null, contactName: 3, contactEmail: null };
+
+  it("keeps the header row, follow-up date and notes columns, less what a field takes; undo brings them back", () => {
+    const after = withSuggestion(before, suggested);
+    expect(after).toMatchObject({ industry: 2, contactName: 3, notes: null, moreNotes: [1], stage: null, headerRow: 3, followUpDays: 14 });
+    expect(revertSmartMapping(after, before, after)).toEqual(before);
   });
 });

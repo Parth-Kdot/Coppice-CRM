@@ -22,6 +22,8 @@ export default async function SignInPage({ searchParams }: PageProps<"/signin">)
   const next = safeNextPath(search.next) ?? "/workspaces";
   const session = await auth.api.getSession({ headers: await headers() });
   if (session && !isDemoEmail(session.user.email)) redirect(next);
+  // /try sends a visitor who still has a copy back to it.
+  const inDemo = Boolean(session);
 
   return (
     <div className="lg-auth">
@@ -43,9 +45,9 @@ export default async function SignInPage({ searchParams }: PageProps<"/signin">)
         </p>
         {/* A private copy of a made-up workspace, no sign-up (app/try/route.ts). */}
         <form action="/try" method="post" className="lg-auth-who">
-          Not ready?{" "}
+          {inDemo ? "Not done looking around?" : "Not ready?"}{" "}
           <button type="submit" className="lg-link lg-auth-tap lg-auth-try">
-            Try the demo workspace first
+            {inDemo ? "Back to the demo" : "Try the demo workspace first"}
           </button>
         </form>
         <p className="lg-auth-legal">

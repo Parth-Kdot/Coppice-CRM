@@ -155,12 +155,11 @@ function navGroups({ askOn, scoutOn }: { askOn: boolean; scoutOn: boolean }): Na
   ];
 }
 
-// The spine tab a screen lights. A company page has no tab of its own, so it lights the list the
-// visitor came from (Queue or Board), the same one its "Back to" link names (BackToList), so the
-// spine and the breadcrumb always agree. The Add a company form lights Board, the list of every company.
+// The spine tab a screen lights. A company page has no tab of its own, and neither has
+// the Add a company form, so they light the list the visitor came from (Queue or Board), the same one
+// their "Back to" link names (BackToList): the spine and the breadcrumb always agree.
 function litTab(screen: Screen, list: ListTab): Screen {
-  if (screen === "company") return list;
-  return screen === "newCompany" ? "board" : screen;
+  return screen === "company" || screen === "newCompany" ? list : screen;
 }
 
 // A tab dims and pulses while its page is on the way (useLinkStatus), so a slow click is never silent.
@@ -366,6 +365,7 @@ function PhoneTabs({
   screen,
   groups,
   me,
+  demo,
   accountItems,
 }: {
   workspaceId: string;
@@ -373,6 +373,7 @@ function PhoneTabs({
   screen: Screen;
   groups: NavGroup[];
   me: Me;
+  demo: boolean;
   accountItems?: ReactNode;
 }) {
   const pathname = usePathname();
@@ -513,7 +514,7 @@ function PhoneTabs({
               <span className="lg-sr">, account</span>
             </button>
             <div id="lg-acct-panel" className="lg-acct-panel" hidden={!account}>
-              <UserMenuPanel me={me} showName={false} onClose={leave} extraItems={accountItems} />
+              <UserMenuPanel me={me} showName={false} showSwitch={!demo} onClose={leave} extraItems={accountItems} />
             </div>
           </div>
           {moreGroups.map((g) => (
@@ -573,7 +574,7 @@ export function WorkspaceShell({ workspaceId, workspaceName, workspaces, volume,
   useSessionCopy();
 
   return (
-    <PaletteProvider workspaceId={workspaceId} askOn={askOn} scoutOn={scoutOn}>
+    <PaletteProvider workspaceId={workspaceId} askOn={askOn} scoutOn={scoutOn} demo={demo}>
       <div className="lg-shell">
         <a className="lg-skip" href="#main">
           Skip to content
@@ -586,10 +587,10 @@ export function WorkspaceShell({ workspaceId, workspaceName, workspaces, volume,
             </HoverLink>
           </div>
           <SpineTabs workspaceId={workspaceId} groups={groups} lit={lit} onTab={screen !== "company" && screen !== "newCompany"} />
-          <UserMenu me={me} placement="spine" extraItems={accountItems} />
+          <UserMenu me={me} placement="spine" showSwitch={!demo} extraItems={accountItems} />
         </nav>
 
-        <PhoneTabs workspaceId={workspaceId} workspaceName={workspaceName} screen={screen} groups={groups} me={me} accountItems={accountItems} />
+        <PhoneTabs workspaceId={workspaceId} workspaceName={workspaceName} screen={screen} groups={groups} me={me} demo={demo} accountItems={accountItems} />
 
         <div className="lg-pagecol">
           {demo && (

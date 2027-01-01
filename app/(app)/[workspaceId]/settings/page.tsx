@@ -281,6 +281,7 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
               onText="Agents are on. Members can connect theirs with the steps below."
               offText="Agents are off. Every connected one is blocked here until you turn them back on."
               dataTour="mcp-switch"
+              quiet
             />
           ) : null
         }

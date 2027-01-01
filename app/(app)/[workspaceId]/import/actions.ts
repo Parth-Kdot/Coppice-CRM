@@ -7,7 +7,7 @@ import { refuseInDemo } from "@/lib/demo/create";
 import * as csv from "@/lib/csv";
 import { readCsvFile, readFile } from "@/lib/csv-file";
 import { SAMPLE_CSV, sampleFlagSchema } from "@/lib/import-sample";
-import { archiveSamples } from "@/lib/import-sample-server";
+import { archiveSamples, importSamples } from "@/lib/import-sample-server";
 import { previewImportSchema, runImportSchema, workspaceIdSchema, type ActionResult } from "@/lib/validation";
 import { limitWrites } from "@/lib/write-limits";
 
@@ -19,9 +19,9 @@ import { limitWrites } from "@/lib/write-limits";
 // from outside, so a visitor can run the whole flow without a file of their own.
 
 export async function previewImport(_prev: ActionResult<csv.ImportPreview> | null, form: FormData): Promise<ActionResult<csv.ImportPreview>> {
-  const parsed = previewImportSchema.safeParse({ workspaceId: form.get("workspaceId"), mapping: form.get("mapping") });
+  const parsed = previewImportSchema.safeParse({ workspaceId: form.get("workspaceId"), mapping: form.get("mapping"), headerRow: form.get("headerRow") });
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message };
-  const { workspaceId, mapping } = parsed.data;
+  const { workspaceId, mapping, headerRow } = parsed.data;
 
   try {
     const { userId } = await requireMembership(workspaceId);
@@ -30,7 +30,7 @@ export async function previewImport(_prev: ActionResult<csv.ImportPreview> | nul
     await refuseInDemo(workspaceId);
     const read = await readCsvFile(form);
     if (!read.ok) return read;
-    return await csv.previewImport({ userId, workspaceId }, read.data.text, mapping, read.data.encoding === "windows-1252" ? "windows-1252" : undefined);
+    return await csv.previewImport({ userId, workspaceId }, read.data.text, mapping, read.data.encoding === "windows-1252" ? "windows-1252" : undefined, headerRow ?? undefined);
   } catch (e) {
     return failure(e);
   }
@@ -53,7 +53,7 @@ export async function runImport(_prev: ActionResult<csv.ImportResult> | null, fo
     if (!sample) await refuseInDemo(workspaceId);
     const text = sample ? ({ ok: true, data: SAMPLE_CSV } as const) : await readFile(form);
     if (!text.ok) return text;
-    const result = await csv.runImport({ userId, workspaceId }, text.data, mapping, skip, seen);
+    const result = sample ? await importSamples({ userId, workspaceId }, mapping, skip, seen) : await csv.runImport({ userId, workspaceId }, text.data, mapping, skip, seen);
     if (result.ok) {
       revalidatePath(`/${workspaceId}`);
       revalidatePath(`/${workspaceId}/board`);

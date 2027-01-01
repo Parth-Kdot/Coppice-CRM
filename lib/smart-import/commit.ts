@@ -14,7 +14,7 @@ import { AI_OFF_MIDWAY, aiOn, EXPIRED, FILE_CHANGED, loadSession, REVIEW_AGAIN, 
 // do-not-contact row must be accepted or skipped. The session is used once and deleted with the
 // import.
 
-const sameMapping = (a: ImportMapping, b: ImportMapping) => IMPORT_FIELDS.every((f) => a[f] === b[f]);
+const sameMapping = (a: ImportMapping, b: ImportMapping) => a.headerRow === b.headerRow && IMPORT_FIELDS.every((f) => a[f] === b[f]);
 
 type Staged = { proposals: Map<number, RowProposal>; codeDnc: Set<number> };
 
