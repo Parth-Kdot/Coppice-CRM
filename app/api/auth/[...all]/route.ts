@@ -1,6 +1,7 @@
 import { toNextJsHandler } from "better-auth/next-js";
 import { auth } from "@/lib/auth";
 import { OAUTH_CORS_PATHS, preflight, withCors } from "@/lib/mcp/cors";
+import { withErrorPage } from "@/lib/mcp/authorize-error";
 import { readCappedText, withBody } from "@/lib/mcp/body";
 import { OAUTH_BODY_LIMIT, OAUTH_PATH_PREFIX, REGISTRATION_PATH } from "@/lib/mcp/oauth-limits";
 import { withRetryAfter } from "@/lib/mcp/retry-after";
@@ -8,9 +9,10 @@ import { withRetryAfter } from "@/lib/mcp/retry-after";
 // Every /api/auth/* request (Google redirect, callback, session, sign-out) goes to Better Auth.
 const handlers = toNextJsHandler(auth);
 
-// A 429 under /api/auth/oauth2/ with no Retry-After gets one (lib/mcp/retry-after.ts).
+// A 429 under /api/auth/oauth2/ with no Retry-After gets one (lib/mcp/retry-after.ts), and a broken
+// connection request opened in a browser gets a page (lib/mcp/authorize-error.ts).
 export async function GET(request: Request) {
-  return withRetryAfter(request, await handlers.GET(request));
+  return withErrorPage(request, withRetryAfter(request, await handlers.GET(request)));
 }
 
 // MCP clients that run in a browser call the OAuth token and registration endpoints from their own
