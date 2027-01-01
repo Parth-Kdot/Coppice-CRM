@@ -18,7 +18,7 @@ import { disconnectAssistantSchema, type ActionResult } from "@/lib/validation";
 // refreshed); the person is always the signed-in user, never anything in the form.
 export async function disconnectAssistant(_prev: ActionResult | null, form: FormData): Promise<ActionResult> {
   const parsed = disconnectAssistantSchema.safeParse({ workspaceId: form.get("workspaceId"), clientId: form.get("clientId") });
-  if (!parsed.success) return notFound("Assistant");
+  if (!parsed.success) return notFound("Agent");
   const { workspaceId, clientId } = parsed.data;
 
   try {

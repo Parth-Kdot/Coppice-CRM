@@ -49,7 +49,7 @@ export type PreviousItem = {
 export function replacedLine(by: { byName: string; byAssistant: boolean; mine: boolean }, ageMs: number): string {
   const minutes = Math.floor(ageMs / 60_000);
   const when = minutes < 1 ? "just now" : `${minutes} min ago`;
-  const who = by.mine ? (by.byAssistant ? "your assistant" : "you") : by.byAssistant ? `${by.byName}'s assistant` : by.byName;
+  const who = by.mine ? (by.byAssistant ? "your agent" : "you") : by.byAssistant ? `${by.byName}'s agent` : by.byName;
   return `Previous version, replaced ${when} by ${who}`;
 }
 

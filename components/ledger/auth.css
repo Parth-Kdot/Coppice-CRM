@@ -474,6 +474,19 @@
     font-size: var(--fs-2);
     color: var(--ink-2);
   }
+  .lg-consent-full {
+    max-width: 52ch;
+    font-size: var(--fs-2);
+  }
+  .lg-consent-list {
+    display: grid;
+    gap: 10px;
+    margin-bottom: 10px;
+  }
+  .lg-consent-list dt {
+    font-family: var(--font-mono), monospace;
+    color: var(--ink-2);
+  }
   .lg-consent-acts {
     display: flex;
     flex-wrap: wrap;
@@ -485,6 +498,11 @@
     .lg-consent-facts div {
       grid-template-columns: minmax(0, 1fr);
       gap: 0;
+    }
+    /* On a phone the whole decision, Allow and Deny included, is near the first screen. */
+    .lg-consent-warn,
+    .lg-consent-scopes {
+      font-size: var(--fs-2);
     }
   }
 }

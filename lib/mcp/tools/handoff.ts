@@ -462,7 +462,7 @@ export async function reopenForNextYearTool(principal: McpPrincipal, args: z.inf
     return confirmNeededLater(
       principal,
       "reopen_for_next_year",
-      "This moves one Committed company back to Contacted so it can be pitched again. It reopens a closed deal and is recorded in the company's history as made through an assistant.",
+      "This moves one Committed company back to Contacted so it can be pitched again. It reopens a closed deal and is recorded in the company's history as made through an agent.",
     );
   }
   const result = await reopenForNextYear(member, args.cardId, "ASSISTANT");

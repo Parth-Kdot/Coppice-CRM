@@ -266,7 +266,7 @@ export async function guardClientLookup(path: string, source: Source): Promise<v
   if (!takeNewClientRequests(noRow.length + nobodyAllowed.length)) {
     throw new APIError(
       "TOO_MANY_REQUESTS",
-      { error: "temporarily_unavailable", error_description: "too many new assistants are connecting, try again in a minute" },
+      { error: "temporarily_unavailable", error_description: "too many new agents are connecting, try again in a minute" },
       { "Retry-After": "60" },
     );
   }

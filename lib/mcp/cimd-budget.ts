@@ -117,7 +117,7 @@ export async function allowDocumentFetch(clientId: string, readConsent: ConsentR
     connected = await readConsent(clientId);
   } catch (error) {
     console.error("[cimd] the consent lookup for the fetch budget failed:", error instanceof Error ? error.name : "unknown error");
-    throw refusal("Coppice could not check this assistant just now, try again in a minute");
+    throw refusal("Coppice could not check this agent just now, try again in a minute");
   }
   // Everything from here to the return runs without waiting, so two requests can't take one slot.
   const now = clock();
@@ -125,7 +125,7 @@ export async function allowDocumentFetch(clientId: string, readConsent: ConsentR
     trim(newStarts, now);
     const origin = new URL(clientId).origin;
     if (newStarts.length >= NEW_CLIENT_FETCHES_PER_MINUTE || newStarts.filter((start) => start.origin === origin).length >= NEW_CLIENT_FETCHES_PER_SITE_PER_MINUTE) {
-      throw refusal("too many new assistants are connecting, try again in a minute");
+      throw refusal("too many new agents are connecting, try again in a minute");
     }
     newStarts.push({ at: now, origin });
     return true;
@@ -134,7 +134,7 @@ export async function allowDocumentFetch(clientId: string, readConsent: ConsentR
   const starts = failing ? failingStarts : connectedStarts;
   trim(starts, now);
   if (starts.length >= (failing ? FAILING_CONNECTED_FETCHES_PER_MINUTE : CONNECTED_FETCHES_PER_MINUTE)) {
-    throw refusal("too many assistants are refreshing, try again in a minute");
+    throw refusal("too many agents are refreshing, try again in a minute");
   }
   starts.push({ at: now, origin: "" });
   marks.delete(clientId);
@@ -178,7 +178,7 @@ export async function allowDocumentFetch(clientId: string, readConsent: ConsentR
 //   This was so before the cap existed.
 // - Two rows for one person and one assistant are possible (the table has no unique index on them)
 //   and count once.
-const CAP_SENTENCE = `You have connected ${MAX_DOCUMENT_CLIENTS_PER_ACCOUNT} assistants this way. Disconnect one in Settings first.`;
+const CAP_SENTENCE = `You have connected ${MAX_DOCUMENT_CLIENTS_PER_ACCOUNT} agents this way. Disconnect one in Settings first.`;
 
 // prisma.oauthConsent.create with the cap applied. A consent for a registered assistant, or one
 // with no person on it, is stored as it is.

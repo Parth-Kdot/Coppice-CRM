@@ -116,7 +116,7 @@ export function agentCatalog(): AgentCatalog {
           grants: SCOPE_LABELS[scope],
         })),
         setup:
-          "A workspace owner turns on assistants in Settings. The person then adds this endpoint to their MCP client and approves the consent page. Write tools without coppice:write get a 403 insufficient_scope step-up challenge.",
+          "A workspace owner turns on agents in Settings. The person then adds this endpoint to their MCP client and approves the consent page. Write tools without coppice:write get a 403 insufficient_scope step-up challenge.",
       },
       rateLimits: { readsPerMinute: MCP_LIMITS.read, changesPerMinute: MCP_LIMITS.action },
       rules: MCP_INSTRUCTIONS,

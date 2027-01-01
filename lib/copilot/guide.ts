@@ -156,13 +156,13 @@ export const GUIDE: GuideTopic[] = [
   },
   {
     id: "assistants",
-    title: "AI assistants",
-    summary: "Outside assistants, if an owner allows.",
+    title: "AI agents",
+    summary: "Outside agents, if an owner allows.",
     body: [
-      "An owner can allow outside AI assistants for the workspace in Settings. They are off by default.",
-      "Each person connects their own assistant and chooses whether it can only read, or can also make changes as them: companies and contacts (including putting back a value changed in the last hour), claims, outreach, follow-ups, stages and imports, and for owners facts, templates and the handoff. Claims, outreach, stage moves and follow-up dates are marked via assistant in the company's history, and every change an assistant makes is listed in Settings for the whole workspace (lines about who is leaving show to owners only).",
-      `An assistant follows the same rules you do: a live claim held by someone else blocks it, and Committed, Declined, permanent deletes, verifying a fact, experiments, a CSV import and the handoff steps that change many companies or publish the handoff need an explicit yes. It cannot change members, roles, invitations, the claim window, the AI settings or the assistants switch. Each person is limited to ${MCP_LIMITS.read} reads and ${MCP_LIMITS.action} changes a minute.`,
-      "Whatever an assistant reads, including contact names and notes, goes to the company behind that assistant. That is separate from Coppice's own AI.",
+      "An owner can allow outside agents for the workspace in Settings. They are off by default.",
+      "Each person connects their own agent and chooses whether it can only read, or can also make changes as them: companies and contacts (including putting back a value changed in the last hour), claims, outreach, follow-ups, stages and imports, and for owners facts, templates and the handoff. Claims, outreach, stage moves and follow-up dates are marked via agent in the company's history, and every change an agent makes is listed in Settings for the whole workspace (lines about who is leaving show to owners only).",
+      `An agent follows the same rules you do: a live claim held by someone else blocks it, and Committed, Declined, permanent deletes, verifying a fact, experiments, a CSV import and the handoff steps that change many companies or publish the handoff need an explicit yes. It cannot change members, roles, invitations, the claim window, the AI settings or the agents switch. Each person is limited to ${MCP_LIMITS.read} reads and ${MCP_LIMITS.action} changes a minute.`,
+      "Whatever an agent reads, including contact names and notes, goes to the company behind that agent. That is separate from Coppice's own AI.",
     ],
   },
   {
@@ -171,7 +171,7 @@ export const GUIDE: GuideTopic[] = [
     summary: "What owners do that officers cannot.",
     body: [
       "Everyone in a workspace is an owner or an officer. Officers do the daily work: add and edit companies, claim, log outreach, move stages, import, draft emails and ask for research briefs.",
-      "Owners can do all of that, and they alone can invite and remove members, change roles, set the claim window, turn AI and assistants on or off, set the AI limit, manage templates, the fact sheet and research sources, force-release claims and delete the workspace.",
+      "Owners can do all of that, and they alone can invite and remove members, change roles, set the claim window, turn AI and agents on or off, set the AI limit, manage templates, the fact sheet and research sources, force-release claims and delete the workspace.",
       "An owner can move a company's stage even while an officer holds it, but can't log outreach on a company someone else has claimed.",
       "A workspace always keeps at least one owner. To hand over, make someone else an owner first, then become an officer.",
     ],

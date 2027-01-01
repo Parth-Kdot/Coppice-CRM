@@ -70,7 +70,7 @@ const INSTRUCTIONS = [
   "Coppice sends no email itself: logging outreach records what the person did.",
   "Follow-up dates are days in the club's time zone: read nextFollowUpOn (YYYY-MM-DD), not the UTC timestamp.",
   "When a refusal has a nextStep, that is Coppice's own advice for what to do next.",
-  "Member invites, roles, the claim window and the AI and assistant switches are owner settings in the Coppice app; assistants can read them but not change them, and no tool calls an AI model.",
+  "Member invites, roles, the claim window and the AI and agent switches are owner settings in the Coppice app; agents can read them but not change them, and no tool calls an AI model.",
   "To save context, search_tools finds the tools for a task and call_tool runs one by name, with the same rules.",
   tools.UNTRUSTED_NOTICE,
 ].join(" ");
@@ -264,7 +264,7 @@ function registerCodeModeTools(server: ToolRegistry, principal: McpPrincipal) {
 function registerWorkspaceTools(server: ToolRegistry, principal: McpPrincipal) {
   server.registerTool(
     "list_workspaces",
-    { title: "List workspaces", description: "Workspaces you belong to that allow assistants, with your role in each.", annotations: READ },
+    { title: "List workspaces", description: "Workspaces you belong to that allow agents, with your role in each.", annotations: READ },
     () => tools.guarded(() => tools.listWorkspaces(principal)),
   );
   server.registerTool(
@@ -818,7 +818,7 @@ function registerHandoffTools(server: ToolRegistry, principal: McpPrincipal) {
     "reopen_for_next_year",
     {
       title: "Reopen a company for next year",
-      description: "Owners only. Move one Committed company with an approved card back to Contacted so it can be pitched again. Marked via assistant in its history. Needs confirm: true after the person agrees.",
+      description: "Owners only. Move one Committed company with an approved card back to Contacted so it can be pitched again. Marked via agent in its history. Needs confirm: true after the person agrees.",
       inputSchema: mcpReopenForNextYearSchema,
       annotations: { ...ACTION, destructiveHint: true },
       scopeChallenge: needsWrite,

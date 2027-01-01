@@ -5,7 +5,7 @@ import { SHOOTS_THREE, Stool } from "@/components/brand/stool";
 import "@/components/ledger/ledger.css";
 import "@/components/ledger/auth.css";
 
-export const metadata: Metadata = { title: "Sign in to connect an assistant" };
+export const metadata: Metadata = { title: "Sign in to connect an agent" };
 
 // Where Better Auth sends someone whose AI assistant asked to connect (lib/auth.ts, loginPage)
 // while they are signed out. The page's query is the assistant's signed request; the auth client
@@ -23,13 +23,13 @@ export default function OAuthSignInPage() {
         <p className="lg-auth-line">New board, same roots.</p>
       </div>
       <main id="main" tabIndex={-1} className="lg-auth-main lg-page-enter">
-        <h1 className="lg-auth-title">Connect an assistant</h1>
+        <h1 className="lg-auth-title">Connect an agent</h1>
         <p className="lg-auth-sub">
-          An AI assistant is asking to use your Coppice account. Sign in with Google first; on the next page you see which app it is and
+          An agent is asking to use your Coppice account. Sign in with Google first; on the next page you see which app it is and
           what it asks for, and you decide.
         </p>
         <GoogleSignInButton />
-        <p className="lg-hint max-w-[44ch]">If you didn&apos;t start this from your own assistant, close this page.</p>
+        <p className="lg-hint max-w-[44ch]">If you didn&apos;t start this from your own agent, close this page.</p>
         <p className="lg-auth-back">
           <Link href="/" className="lg-link">
             Back to the home page
