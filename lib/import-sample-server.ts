@@ -47,7 +47,7 @@ export async function importSamples(tenant: Tenant, mapping: ImportMapping, skip
   });
   if (!result.ok || names.length === 0) return result;
   const made = await withTenant(tenant, (tx) =>
-    tx.company.findMany({ where: { workspaceId: tenant.workspaceId, archivedAt: null, claimedById: null, name: { in: names }, notes: { endsWith: SAMPLE_NOTE } }, select: { id: true } }),
+    tx.company.findMany({ where: { workspaceId: tenant.workspaceId, archivedAt: null, name: { in: names }, notes: { endsWith: SAMPLE_NOTE } }, select: { id: true } }),
   );
   for (const { id } of made) await claimCompany(tenant, id);
   return result;
