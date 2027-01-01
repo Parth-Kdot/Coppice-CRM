@@ -101,7 +101,7 @@ export async function aiCheck(
 ): Promise<DraftCheck[]> {
   // What the AI sees: names back to placeholders, contact details masked.
   const masked = drafts.map((d) => promptSafe(unfill(whole(d), names)));
-  const support = await claimSupport(tenant, companyId, await dbToday());
+  const support = await claimSupport(tenant, companyId, await dbToday(tenant.workspaceId));
   const result = await askIssues(tenant, masked, quick, [
     `<research>\n${support.items.length ? support.items.map(researchLine).join("\n") : "(none accepted)"}\n</research>`,
     `<history>\n${historyLines(support).join("\n")}\n</history>`,

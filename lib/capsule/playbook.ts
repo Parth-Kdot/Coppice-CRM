@@ -38,7 +38,7 @@ export function yearFigures(data: YearData): YearFigures {
   const inYear = rows.filter((o) => o.sentAt >= from && o.sentAt < to);
 
   const perMonth = new Map<number, number>();
-  for (const o of inYear.filter((r) => r.gotReply)) perMonth.set(monthOf(o.sentAt), (perMonth.get(monthOf(o.sentAt)) ?? 0) + 1);
+  for (const o of inYear.filter((r) => r.gotReply)) perMonth.set(monthOf(o.sentAt, data.window.timeZone), (perMonth.get(monthOf(o.sentAt, data.window.timeZone)) ?? 0) + 1);
   const best = [...perMonth.entries()].sort((a, b) => b[1] - a[1] || ((a[0] + 5) % 12) - ((b[0] + 5) % 12))[0];
 
   // Touch numbers count every earlier outreach to the company, this year's or not.
@@ -89,7 +89,7 @@ export type Playbook = YearFigures & {
 };
 
 export async function loadPlaybook(tenant: Tenant, start?: number): Promise<Playbook> {
-  const year = start ?? (await currentBoardYear());
+  const year = start ?? (await currentBoardYear(tenant.workspaceId));
   const [stats, data] = [await workspaceStats(tenant), await loadYearData(tenant, year)];
   const line = (key: string | null) => stats.templates.find((t) => t.key === key) ?? null;
   return {

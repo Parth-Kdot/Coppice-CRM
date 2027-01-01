@@ -90,7 +90,7 @@ const makeContext = async (): Promise<Ctx> => {
   // A company in a reply stage with one logged email, for mark_reply.
   const repliedId = await company("Replied Co");
   await claimCompany(OWNER_A, repliedId);
-  const logged = await logOutreach(OWNER_A, repliedId, { channel: "EMAIL", note: null, followUpOn: await dbToday() });
+  const logged = await logOutreach(OWNER_A, repliedId, { channel: "EMAIL", note: null, followUpOn: await dbToday("a") });
   if (!logged.ok) throw new Error("seed");
   await changeStage(OWNER_A, repliedId, "REPLIED");
   const fact = await addFact(OWNER_A, "We host 600 students.");
@@ -172,12 +172,12 @@ const ROWS: ToolRow<Ctx>[] = [
   {
     name: "log_outreach",
     kind: "action",
-    args: async (c) => ({ companyId: c.theirs, channel: "EMAIL", followUpOn: await dbToday() }),
+    args: async (c) => ({ companyId: c.theirs, channel: "EMAIL", followUpOn: await dbToday("a") }),
     activity: {
       tool: "log_outreach",
       action: "logged",
       company: true,
-      success: async (c) => ({ ...(await claimed(c)), channel: "EMAIL", followUpOn: await dbToday() }),
+      success: async (c) => ({ ...(await claimed(c)), channel: "EMAIL", followUpOn: await dbToday("a") }),
     },
   },
   {
@@ -204,7 +204,7 @@ const ROWS: ToolRow<Ctx>[] = [
   {
     name: "set_follow_up",
     kind: "action",
-    args: async (c) => ({ companyId: c.companyId, followUpOn: addDays(await dbToday(), 5) }),
+    args: async (c) => ({ companyId: c.companyId, followUpOn: addDays(await dbToday("a"), 5) }),
     activity: { tool: "set_follow_up", action: "follow_up_set", company: true },
   },
   {
@@ -290,7 +290,7 @@ describe("list_companies", () => {
   });
 
   it("followUp: overdue, due_this_week and none; neverContacted; notesMention and industry", async () => {
-    const today = await dbToday();
+    const today = await dbToday("a");
     const late = await company("Late", { industry: "Retail", notes: "Likes the Grand Prix" });
     const soon = await company("Soon", { industry: "retail" });
     const far = await company("Far");
@@ -315,7 +315,7 @@ describe("list_companies", () => {
   });
 
   it("sorts by name, follow_up, last_contact and created", async () => {
-    const today = await dbToday();
+    const today = await dbToday("a");
     const first = await company("Bee");
     const second = await company("Ant");
     const third = await company("Cat");
@@ -383,7 +383,7 @@ describe("get_company", () => {
     const template = await withTenant(OWNER_A, (tx) => tx.template.create({ data: { workspaceId: "a", name: "Warm intro", body: "Hello" }, select: { id: true } }));
     await addContact(OWNER_A, id, { name: "Sam" });
     expect((await callAs("ownerA", "claim_company", { companyId: id })).isError).toBeFalsy();
-    const logged = await callAs("ownerA", "log_outreach", { companyId: id, channel: "EMAIL", followUpOn: await dbToday(), templateId: template.id });
+    const logged = await callAs("ownerA", "log_outreach", { companyId: id, channel: "EMAIL", followUpOn: await dbToday("a"), templateId: template.id });
     expect(logged.isError).toBeFalsy();
     const outreachId = resultJson(logged).outreachId;
     await changeStage(OWNER_A, id, "REPLIED");
@@ -578,7 +578,7 @@ describe("get_company previousVersions", () => {
 
 describe("get_follow_up_queue", () => {
   it("adds how many companies you hold that are not due, and pages both lists with a cursor", async () => {
-    const today = await dbToday();
+    const today = await dbToday("a");
     const held = await company("Held later");
     await claimCompany(OWNER_A, held);
     await logOutreach(OWNER_A, held, { channel: "EMAIL", note: null, followUpOn: addDays(today, 9) });
@@ -637,7 +637,7 @@ describe("log_outreach", () => {
     const id = await company("Acme");
     await callAs("ownerA", "claim_company", { companyId: id });
     await clearActivity();
-    const args = { companyId: id, channel: "EMAIL", followUpOn: await dbToday(), clientKey: crypto.randomUUID() };
+    const args = { companyId: id, channel: "EMAIL", followUpOn: await dbToday("a"), clientKey: crypto.randomUUID() };
     const first = resultJson(await callAs("ownerA", "log_outreach", args));
     const retry = resultJson(await callAs("ownerA", "log_outreach", args));
     expect(first).toMatchObject({ logged: true });
@@ -653,9 +653,9 @@ describe("log_outreach", () => {
     await callAs("ownerA", "claim_company", { companyId: one });
     await callAs("ownerA", "claim_company", { companyId: two });
     const clientKey = crypto.randomUUID();
-    await callAs("ownerA", "log_outreach", { companyId: one, channel: "EMAIL", followUpOn: await dbToday(), clientKey });
+    await callAs("ownerA", "log_outreach", { companyId: one, channel: "EMAIL", followUpOn: await dbToday("a"), clientKey });
     await clearActivity();
-    const refused = await callAs("ownerA", "log_outreach", { companyId: two, channel: "EMAIL", followUpOn: await dbToday(), clientKey });
+    const refused = await callAs("ownerA", "log_outreach", { companyId: two, channel: "EMAIL", followUpOn: await dbToday("a"), clientKey });
     expect(refused.isError).toBe(true);
     expect(await activityRows("a")).toEqual([]);
   });
@@ -669,7 +669,7 @@ describe("log_outreach", () => {
     const active = await make("a", OWNER_A, false);
     const old = await make("a", OWNER_A, true);
     const foreign = await make("b", B, false);
-    const base = { companyId: id, channel: "EMAIL", followUpOn: await dbToday() };
+    const base = { companyId: id, channel: "EMAIL", followUpOn: await dbToday("a") };
     for (const templateId of [old.id, foreign.id, "no-such-template"]) {
       const refused = await callAs("ownerA", "log_outreach", { ...base, templateId });
       expect(refused.isError, templateId).toBe(true);
@@ -683,7 +683,7 @@ describe("log_outreach", () => {
 
   it("refuses a note with a NUL character and a clientKey that is not a UUID, before anything runs", async () => {
     const id = await company("Acme");
-    const base = { companyId: id, channel: "EMAIL", followUpOn: await dbToday() };
+    const base = { companyId: id, channel: "EMAIL", followUpOn: await dbToday("a") };
     expect((await callAs("ownerA", "log_outreach", { ...base, note: "a\0b" })).isError).toBe(true);
     expect((await callAs("ownerA", "log_outreach", { ...base, clientKey: "retry-1" })).isError).toBe(true);
     expect(await prisma.mcpRateLimit.count()).toBe(0);
@@ -698,7 +698,7 @@ describe("the activity row of the first tools", () => {
     // The owner is blocked by the officer's live claim: a refusal writes nothing.
     const blocked = await callAs("ownerA", "claim_company", { companyId: id });
     expect(blocked.isError).toBe(true);
-    await callAs("officerA", "log_outreach", { companyId: id, channel: "LINKEDIN", followUpOn: await dbToday() });
+    await callAs("officerA", "log_outreach", { companyId: id, channel: "LINKEDIN", followUpOn: await dbToday("a") });
     await callAs("officerA", "change_stage", { companyId: id, stage: "REPLIED" });
     const rows = await activityRows("a", "officerA");
     expect(rows.map((r) => [r.userId, r.tool, r.action, r.companyId])).toEqual([
@@ -1081,7 +1081,7 @@ describe("mark_reply", () => {
   const replied = async () => {
     const id = await company("Acme");
     await claimCompany(OWNER_A, id);
-    const logged = await logOutreach(OWNER_A, id, { channel: "EMAIL", note: null, followUpOn: await dbToday() });
+    const logged = await logOutreach(OWNER_A, id, { channel: "EMAIL", note: null, followUpOn: await dbToday("a") });
     if (!logged.ok) throw new Error("seed");
     await changeStage(OWNER_A, id, "REPLIED");
     return { id, outreachId: logged.data.outreachId };
@@ -1111,7 +1111,7 @@ describe("mark_reply", () => {
   it("marks a reply on a Declined company, since a no counts as a reply", async () => {
     const id = await company("Acme");
     await claimCompany(OWNER_A, id);
-    const logged = await logOutreach(OWNER_A, id, { channel: "EMAIL", note: null, followUpOn: await dbToday() });
+    const logged = await logOutreach(OWNER_A, id, { channel: "EMAIL", note: null, followUpOn: await dbToday("a") });
     if (!logged.ok) throw new Error("seed");
     await changeStage(OWNER_A, id, "DECLINED");
     expect((await callAs("ownerA", "mark_reply", { companyId: id, outreachId: logged.data.outreachId })).isError).toBeFalsy();
@@ -1126,7 +1126,7 @@ describe("unmark_reply", () => {
   const marked = async () => {
     const id = await company("Acme");
     await claimCompany(OWNER_A, id);
-    const logged = await logOutreach(OWNER_A, id, { channel: "EMAIL", note: null, followUpOn: await dbToday() });
+    const logged = await logOutreach(OWNER_A, id, { channel: "EMAIL", note: null, followUpOn: await dbToday("a") });
     if (!logged.ok) throw new Error("seed");
     await changeStage(OWNER_A, id, "REPLIED");
     await markReply(OWNER_A, id, logged.data.outreachId);
@@ -1164,7 +1164,7 @@ describe("unmark_reply", () => {
 describe("set_follow_up", () => {
   it("sets only the follow-up date: no claim, no outreach, last contact untouched", async () => {
     const id = await company("Acme");
-    const on = addDays(await dbToday(), 9);
+    const on = addDays(await dbToday("a"), 9);
     const data = await json("officerA", "set_follow_up", { companyId: id, followUpOn: on });
     expect(data.followUpOn).toBe(on);
     const detail = await getCompanyDetail(OWNER_A, id);
@@ -1174,7 +1174,7 @@ describe("set_follow_up", () => {
 
   it("records the move as via ASSISTANT, and get_company lists it with calendar days and the mover wrapped", async () => {
     const id = await company("Acme");
-    const today = await dbToday();
+    const today = await dbToday("a");
     const first = addDays(today, 9);
     const second = addDays(today, 14);
     await json("officerA", "set_follow_up", { companyId: id, followUpOn: first });
@@ -1191,7 +1191,7 @@ describe("set_follow_up", () => {
 
   it("refuses a date outside today to a year out, a closed company and someone else's live claim, and writes no row", async () => {
     const id = await company("Acme");
-    const today = await dbToday();
+    const today = await dbToday("a");
     expect(said(await callAs("ownerA", "set_follow_up", { companyId: id, followUpOn: addDays(today, 400) }))).toBe("Pick a follow-up date from today to a year from now.");
     expect(said(await callAs("ownerA", "set_follow_up", { companyId: id, followUpOn: addDays(today, -1) }))).toBe("Pick a follow-up date from today to a year from now.");
     await claimCompany(OWNER_A, id);

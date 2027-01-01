@@ -5,7 +5,7 @@ import { unmarkReply } from "@/app/(app)/[workspaceId]/companies/actions";
 import type { Channel, Stage, Via } from "@/generated/prisma/enums";
 import { CHANNEL_LABELS } from "@/lib/channels";
 import type { ReplyChoice } from "@/lib/companies";
-import { TIME_ZONE } from "@/lib/dates";
+import { formatYmd, type Dates } from "@/lib/dates";
 import { STAGE_LABELS } from "@/lib/stages";
 import { boardYear } from "../board-year";
 import { Disclosure } from "../disclosure";
@@ -15,6 +15,7 @@ import { ReplyPrompt } from "../reply-prompt";
 import { Empty } from "../shared";
 import { useConfirm, useNotify } from "../providers";
 import { MoreLink, ShowMore } from "../show-more";
+import { useDates } from "../time-zone";
 import { Clamp } from "./block";
 import "../company.css";
 import "../templates.css";
@@ -24,11 +25,16 @@ import "../templates.css";
 
 // "Nov 21", with the year when it isn't this year ("Nov 21, 2025"), and the time when two entries
 // of the same list share a day.
-function dateLabel(date: Date, thisYear: number, withTime: boolean): string {
-  const year = Number(date.toLocaleDateString("en-US", { timeZone: TIME_ZONE, year: "numeric" }));
-  const text = date.toLocaleDateString("en-US", { timeZone: TIME_ZONE, month: "short", day: "numeric", ...(year !== thisYear ? { year: "numeric" } : {}) });
-  return withTime ? `${text}, ${date.toLocaleTimeString("en-US", { timeZone: TIME_ZONE, hour: "numeric", minute: "2-digit" })}` : text;
+function dateLabel({ dayString, day, timeOfDay }: Dates, date: Date, thisYear: number, withTime: boolean): string {
+  const year = dayString(date).slice(0, 4);
+  const text = Number(year) === thisYear ? day(date) : `${day(date)}, ${year}`;
+  return withTime ? `${text}, ${timeOfDay(date)}` : text;
 }
+
+const followUpLabel = (dates: Dates, date: Date, thisYear: number) => {
+  const ymd = dates.followUpDay(date);
+  return Number(ymd.slice(0, 4)) === thisYear ? formatYmd(ymd) : `${formatYmd(ymd)}, ${ymd.slice(0, 4)}`;
+};
 
 // The date column: the day on one line (never split between month and day) and, when two entries
 // share a day, the time on its own smaller line beneath it, so a narrow column never breaks mid-date.
@@ -44,12 +50,11 @@ function DateCell({ label }: { label: string }) {
     </>
   );
 }
-const dayKey = (date: Date) => date.toLocaleDateString("en-CA", { timeZone: TIME_ZONE });
-function sharedDays(dates: Date[]): Set<string> {
+function sharedDays(dates: Date[], { dayString }: Dates): Set<string> {
   const seen = new Set<string>();
   const shared = new Set<string>();
   for (const d of dates) {
-    const k = dayKey(d);
+    const k = dayString(d);
     if (seen.has(k)) shared.add(k);
     seen.add(k);
   }
@@ -71,9 +76,9 @@ export type OutreachData = {
 
 // Where one board's entries end and an older board's begin: the double rule, drawn at the top of
 // the first older entry (newest first, so the board above it has ended).
-function turnoverBefore(at: Date, newer: Date | undefined): ReactNode {
-  if (!newer || boardYear(newer).start === boardYear(at).start) return null;
-  return <TurnoverRule endsYear={boardYear(at).long} />;
+function turnoverBefore({ timeZone }: Dates, at: Date, newer: Date | undefined): ReactNode {
+  if (!newer || boardYear(newer, timeZone).start === boardYear(at, timeZone).start) return null;
+  return <TurnoverRule endsYear={boardYear(at, timeZone).long} />;
 }
 
 // Where "Undo" can be offered: the company page, for whoever holds the company (or the owner when
@@ -212,12 +217,13 @@ function OutreachList({
   older?: boolean;
   unmark?: Unmark;
 }) {
-  const shared = sharedDays(outreach.map((o) => o.sentAt));
+  const dates = useDates();
+  const shared = sharedDays(outreach.map((o) => o.sentAt), dates);
   return (
     <>
       <ShowMore initial={5} label="outreach entries" as="ol" listClassName="lg-entries">
         {outreach.map((o, i) => (
-          <OutreachEntry key={o.id} o={o} label={dateLabel(o.sentAt, thisYear, shared.has(dayKey(o.sentAt)))} turnover={turnoverBefore(o.sentAt, outreach[i - 1]?.sentAt)} unmark={unmark} />
+          <OutreachEntry key={o.id} o={o} label={dateLabel(dates, o.sentAt, thisYear, shared.has(dates.dayString(o.sentAt)))} turnover={turnoverBefore(dates, o.sentAt, outreach[i - 1]?.sentAt)} unmark={unmark} />
         ))}
       </ShowMore>
       {(total > outreach.length || older) && (
@@ -289,17 +295,18 @@ export function OutreachBlock({
 type ChangeData = { id: string; fromStage: Stage; toStage: Stage; changedAt: Date; via?: Via; changedBy: { name: string } };
 
 function StageMoves({ changes, total, thisYear, olderHref, older }: { changes: ChangeData[]; total: number; thisYear: number; olderHref: string; older: boolean }) {
-  const shared = sharedDays(changes.map((c) => c.changedAt));
+  const dates = useDates();
+  const shared = sharedDays(changes.map((c) => c.changedAt), dates);
   if (changes.length === 0) return <p className="lg-muted">No stage moves yet.</p>;
   return (
     <>
       <ShowMore initial={10} label="stage moves" as="ol" listClassName="lg-entries lg-history">
         {changes.map((s, i) => (
           <li key={s.id} className="lg-entry">
-            {turnoverBefore(s.changedAt, changes[i - 1]?.changedAt)}
+            {turnoverBefore(dates, s.changedAt, changes[i - 1]?.changedAt)}
             <div className="lg-entryline">
               <time className="lg-entrydate" dateTime={s.changedAt.toISOString()}>
-                <DateCell label={dateLabel(s.changedAt, thisYear, shared.has(dayKey(s.changedAt)))} />
+                <DateCell label={dateLabel(dates, s.changedAt, thisYear, shared.has(dates.dayString(s.changedAt)))} />
               </time>
               <p className="lg-entrybody">
                 {s.changedBy.name} moved it from {STAGE_LABELS[s.fromStage]} to {STAGE_LABELS[s.toStage]}
@@ -327,23 +334,24 @@ type FollowUpData = { id: string; fromAt: Date | null; toAt: Date; changedAt: Da
 
 // Each move of the next follow-up date, newest first, in the stage moves' style: "Dana moved the
 // follow-up to Dec 4 (was Nov 30)", or "Dana set the follow-up to Dec 4" when there was no date
-// before. The dates are calendar days in West Lafayette, with the year when it isn't this year.
+// before. The dates are calendar days in the workspace's time zone, with the year when it isn't this year.
 function FollowUpMoves({ changes, total, thisYear, olderHref, older }: { changes: FollowUpData[]; total: number; thisYear: number; olderHref: string; older: boolean }) {
-  const shared = sharedDays(changes.map((c) => c.changedAt));
+  const dates = useDates();
+  const shared = sharedDays(changes.map((c) => c.changedAt), dates);
   return (
     <>
       <ShowMore initial={10} label="follow-up date changes" as="ol" listClassName="lg-entries lg-history">
         {changes.map((f, i) => (
           <li key={f.id} className="lg-entry">
-            {turnoverBefore(f.changedAt, changes[i - 1]?.changedAt)}
+            {turnoverBefore(dates, f.changedAt, changes[i - 1]?.changedAt)}
             <div className="lg-entryline">
               <time className="lg-entrydate" dateTime={f.changedAt.toISOString()}>
-                <DateCell label={dateLabel(f.changedAt, thisYear, shared.has(dayKey(f.changedAt)))} />
+                <DateCell label={dateLabel(dates, f.changedAt, thisYear, shared.has(dates.dayString(f.changedAt)))} />
               </time>
               <p className="lg-entrybody">
                 {f.fromAt
-                  ? `${f.changedBy.name} moved the follow-up to ${dateLabel(f.toAt, thisYear, false)} (was ${dateLabel(f.fromAt, thisYear, false)})`
-                  : `${f.changedBy.name} set the follow-up to ${dateLabel(f.toAt, thisYear, false)}`}
+                  ? `${f.changedBy.name} moved the follow-up to ${followUpLabel(dates, f.toAt, thisYear)} (was ${followUpLabel(dates, f.fromAt, thisYear)})`
+                  : `${f.changedBy.name} set the follow-up to ${followUpLabel(dates, f.toAt, thisYear)}`}
                 {f.via === "ASSISTANT" && <span className="lg-via">via assistant</span>}
               </p>
             </div>

@@ -1,20 +1,10 @@
-import { cache } from "react";
 import { checkOwner } from "@/lib/authz";
-import { day } from "@/lib/dates";
+import type { Dates } from "@/lib/dates";
 import { prisma } from "@/lib/db";
 import { WORKSPACES_SHOWN } from "@/lib/limits";
 import { enableAiWithinAllowance } from "@/lib/workspace-rules";
 
-// The workspace's own settings row, read once per request (React cache): the layout, the tab
-// titles, the page and the AI checks all ask for the same few columns, and a render now reads them
-// once between them. Server actions and route handlers are not inside a render, so they read afresh.
-// Callers have already checked that the person belongs to the workspace.
-export const workspaceRow = cache(async (workspaceId: string) =>
-  prisma.workspace.findUniqueOrThrow({
-    where: { id: workspaceId },
-    select: { name: true, claimWindowDays: true, aiEnabled: true, aiMonthlyLimit: true, mcpEnabled: true },
-  }),
-);
+export { workspaceRow } from "@/lib/workspace-row";
 
 // The workspaces a person belongs to, oldest membership first, up to WORKSPACES_SHOWN: for the
 // header's switcher and for the assistants' list of workspaces.
@@ -50,13 +40,19 @@ export async function workspaceAlreadyJoined(userId: string, invitationId: strin
 export const ONLY_OWNER_MESSAGE = "You're the only owner. Make someone else Owner first.";
 
 // An invitation's expiry as Settings writes it: "Nov 14".
-export const inviteExpiryLabel = (expiresAt: Date) => day(expiresAt);
+export const inviteExpiryLabel = (expiresAt: Date, { day }: Dates) => day(expiresAt);
 
 // How long a claim lasts before someone else can take the company. The claim SQL
 // (lib/claims.ts) reads this. Owner only; takes a userId (like checkOwner) so it can be tested directly.
 export async function setClaimWindow(userId: string, workspaceId: string, days: number): Promise<void> {
   await checkOwner(userId, workspaceId);
   await prisma.workspace.update({ where: { id: workspaceId }, data: { claimWindowDays: days } });
+}
+
+// A new workspace's time zone, guessed from its creator's browser. A zone Postgres doesn't know is refused
+// by the column's check; the workspace then keeps the default rather than failing to be created.
+export async function setFirstTimeZone(workspaceId: string, timeZone: string): Promise<void> {
+  await prisma.workspace.update({ where: { id: workspaceId }, data: { timeZone } }).catch((e) => console.warn("[workspaces] kept the default time zone", timeZone, e instanceof Error ? e.name : ""));
 }
 
 // The workspace's AI switch and its limit on AI calls per 30 days (lib/ai/run.ts). Owner only.

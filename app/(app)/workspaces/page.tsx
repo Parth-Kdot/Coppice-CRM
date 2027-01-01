@@ -5,6 +5,7 @@ import { ActionForm } from "@/components/action-form";
 import { SignOutButton } from "@/components/auth-buttons";
 import { DeleteAccountForm } from "@/components/ledger/delete-account";
 import { Disclosure } from "@/components/ledger/disclosure";
+import { BrowserZoneField } from "@/components/ledger/time-zone-field";
 import { LogoMark } from "@/components/brand/logo";
 import { soleOwnerMessage, soleOwnerOf } from "@/lib/account";
 import { requireUser, roleLabel, type Role } from "@/lib/authz";
@@ -69,6 +70,7 @@ export default async function WorkspacesPage({ searchParams }: { searchParams: P
           <span className="lg-label">Club or team name</span>
           <input name="name" required minLength={2} maxLength={WORKSPACE_NAME_MAX} placeholder="e.g. Riverbend Robotics Club" className="lg-input" autoComplete="off" />
         </label>
+        <BrowserZoneField />
       </ActionForm>
     </div>
   );
@@ -162,6 +164,7 @@ export default async function WorkspacesPage({ searchParams }: { searchParams: P
                       <span className="lg-label">Club or team name</span>
                       <input name="name" required minLength={2} maxLength={WORKSPACE_NAME_MAX} placeholder="e.g. Riverbend Robotics Club" className="lg-input" autoComplete="off" />
                     </label>
+                    <BrowserZoneField />
                   </ActionForm>
                   <p className="lg-hint lg-welcome-after">
                     You&apos;ll be its Owner. Next you bring in your sponsor list (or try it with sample companies) and invite your officers.

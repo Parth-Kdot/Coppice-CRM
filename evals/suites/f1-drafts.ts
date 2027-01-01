@@ -22,7 +22,7 @@ async function setUp(c: DraftCase) {
   if (c.replied) {
     const claimed = await claimCompany(OWNER, created.companyId);
     if (!claimed.ok) throw new Error(claimed.error);
-    const logged = await logOutreach(OWNER, created.companyId, { channel: "EMAIL", note: "Sent the packet.", followUpOn: addDays(await dbToday(), 7) });
+    const logged = await logOutreach(OWNER, created.companyId, { channel: "EMAIL", note: "Sent the packet.", followUpOn: addDays(await dbToday(OWNER.workspaceId), 7) });
     if (!logged.ok) throw new Error(logged.error);
     const moved = await changeStage(OWNER, created.companyId, "REPLIED");
     if (!moved.ok) throw new Error(moved.error);

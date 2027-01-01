@@ -3,7 +3,7 @@ import type { SourceView } from "@/lib/research/sources";
 import { LANE_LABELS, PROSPECT_LANES, SOURCE_LABEL_MAX } from "@/lib/limits";
 import type { ActionResult } from "@/lib/validation";
 import { SOURCE_URL_MAX } from "@/lib/research/urls";
-import { day } from "@/lib/dates";
+import { datesIn } from "@/lib/dates";
 import { Disclosure } from "./disclosure";
 import "./pages.css";
 import "./settings.css";
@@ -26,6 +26,7 @@ const laneOptions = (
   </>
 );
 export function ResearchSourcesSection({
+  timeZone,
   workspaceId,
   sources,
   isOwner,
@@ -33,6 +34,7 @@ export function ResearchSourcesSection({
   scoutOn = false,
   actions,
 }: {
+  timeZone: string;
   workspaceId: string;
   sources: SourceView[];
   isOwner: boolean;
@@ -40,6 +42,7 @@ export function ResearchSourcesSection({
   scoutOn?: boolean;
   actions: { add: Action; rename: Action; archive: Action; lane: Action };
 }) {
+  const { day } = datesIn(timeZone);
   const ids = <input type="hidden" name="workspaceId" value={workspaceId} />;
   return (
     <section id="research-sources" className="lg-sec" aria-labelledby="set-research">

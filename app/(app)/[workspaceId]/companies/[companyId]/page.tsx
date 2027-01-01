@@ -28,7 +28,7 @@ import { factNumbers, ruleSupport } from "@/lib/claim-rules";
 import { claimSupport } from "@/lib/claim-support";
 import { claimView, dbNow, dbToday } from "@/lib/claims";
 import { DETAIL_TAKE, getCompanyPage } from "@/lib/companies";
-import { daysBetween, day } from "@/lib/dates";
+import { datesOf } from "@/lib/workspace-row";
 import { recentDrafts } from "@/lib/drafts";
 import { domainKey } from "@/lib/duplicates";
 import { previousItems } from "@/lib/previous-versions";
@@ -120,7 +120,9 @@ export default async function CompanyPage({ params, searchParams }: PageProps<"/
   const { company, industries, templates, lookAlikes, previousVersions } = data;
   // The time and date come from the database, the same clock the claim SQL uses (one read per request).
   const now = await dbNow();
-  const today = await dbToday();
+  const dates = await datesOf(workspaceId);
+  const { day, daysBetween } = dates;
+  const today = await dbToday(workspaceId);
   const thisYear = Number(today.slice(0, 4));
 
   const isOwner = role === "owner";
@@ -132,6 +134,7 @@ export default async function CompanyPage({ params, searchParams }: PageProps<"/
     { company: { name: company.name, industry: company.industry, website: company.website, notes: company.notes }, contacts: company.contacts },
     userId,
     now,
+    dates,
   );
   const previous =
     !archived && versions.company.length > 0 ? (
@@ -436,6 +439,7 @@ export default async function CompanyPage({ params, searchParams }: PageProps<"/
           ) : (
             <>
               <ClaimPanel
+                timeZone={dates.timeZone}
                 workspaceId={workspaceId}
                 companyId={company.id}
                 companyName={company.name}

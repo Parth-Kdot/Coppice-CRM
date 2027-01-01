@@ -63,7 +63,7 @@ export const GUIDE: GuideTopic[] = [
     body: [
       `After you reach out, log it on the company: how you did it (email, LinkedIn, in person or other), an optional note of up to ${NOTE_MAX} characters, and a follow-up date. You need to hold the claim to log.`,
       "Logging sets last contacted to now, renews your claim and moves a Not contacted company to Contacted. The company comes back to your queue on its follow-up date.",
-      "A follow-up date can be today or any day up to a year ahead, counted in West Lafayette time.",
+      "A follow-up date can be today or any day up to a year ahead, counted in the workspace's time zone.",
       "Ask Coppice can also set only the follow-up date, without logging anything. That changes the date alone: it doesn't claim the company, renew a claim or add an outreach entry. It works on any open company that nobody else holds.",
     ],
   },

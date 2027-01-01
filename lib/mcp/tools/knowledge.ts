@@ -285,7 +285,7 @@ export async function prepareEmailTool(principal: McpPrincipal, args: z.infer<ty
   const names: Names = { firstName: greeting ?? "there", senderName: sender?.name ?? "", orgName: workspace.name };
   const text = fill(body, names);
   const facts = await verifiedFacts(member);
-  const support = ruleSupport(await claimSupport(member, args.companyId, await dbToday()));
+  const support = ruleSupport(await claimSupport(member, args.companyId, await dbToday(member.workspaceId)));
   const findings = checkRules(text, { factNumbers: factNumbers(facts), website: found.company.website, support });
   return ok({
     text: untrusted(text),

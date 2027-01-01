@@ -6,8 +6,8 @@ import { promptSafe } from "@/lib/ai/text";
 import { CHANNEL_LABELS } from "@/lib/channels";
 import { aiCheck, readCheck, saveChecks, type DraftCheck } from "@/lib/claim-check";
 import { claimCompany, dbNow } from "@/lib/claims";
-import { day } from "@/lib/dates";
 import { withTenant, type Tenant } from "@/lib/db";
+import { datesOf } from "@/lib/workspace-row";
 import { scriptedDrafts } from "@/lib/demo/scripts/draft";
 import { verifiedFacts } from "@/lib/facts";
 import { notFound } from "@/lib/messages";
@@ -174,6 +174,7 @@ export async function draftEmail(tenant: Tenant, companyId: string, request: Dra
     sender: await tx.user.findUniqueOrThrow({ where: { id: tenant.userId }, select: { name: true } }),
   }));
   const facts = await verifiedFacts(tenant);
+  const { day } = await datesOf(tenant.workspaceId);
 
   const { company } = context;
   const lines = [

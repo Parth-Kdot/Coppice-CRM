@@ -1,10 +1,12 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { searchCompanies } from "@/app/(app)/[workspaceId]/search-actions";
-import { day } from "@/lib/dates";
+import { datesIn, DEFAULT_TIME_ZONE } from "@/lib/dates";
 import { prisma, withTenant, type Tenant } from "@/lib/db";
 import { nameKey } from "@/lib/duplicates";
 import { asUser } from "./helpers/next-request";
 import { resetAndSeed } from "./helpers/seed";
+
+const { day } = datesIn(DEFAULT_TIME_ZONE);
 
 // The palette's company search, as a real server action against the real database (app_user, so
 // row-level security applies). Only Next.js's request APIs are swapped.

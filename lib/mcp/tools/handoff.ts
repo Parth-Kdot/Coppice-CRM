@@ -150,9 +150,9 @@ export async function getHandoffTool(principal: McpPrincipal, args: z.infer<type
   if (offset === null) return fail(BAD_CURSOR);
   const gate = await openWorkspace(principal, args.workspaceId, "read");
   if (gate.refused) return gate.refused;
-  const { member } = gate;
+  const { member, dates } = gate;
   const isOwner = member.role === "owner";
-  const current = await currentBoardYear();
+  const current = await currentBoardYear(member.workspaceId);
   const year = args.boardYearStart ?? current;
   const years = await listYears(member);
   const base = {
@@ -186,7 +186,7 @@ export async function getHandoffTool(principal: McpPrincipal, args: z.infer<type
         cardsNote: CARDS_NOTE,
         cards: cards.map((card) => {
           const company = stageNow.get(card.companyId);
-          return { ...memberCardOut(card), currentStage: company?.stage ?? null, ...followUpFields(company?.nextFollowUpAt ?? null) };
+          return { ...memberCardOut(card), currentStage: company?.stage ?? null, ...followUpFields(company?.nextFollowUpAt ?? null, dates) };
         }),
       },
       ...moreFields(view.cards.length > offset + MCP_LIST_LIMIT, offset, MCP_LIST_LIMIT, "Cards are listed in the order the handoff set."),
@@ -319,7 +319,7 @@ export async function startHandoffTool(principal: McpPrincipal, args: z.infer<ty
   const gate = await openWorkspace(principal, args.workspaceId, "action", { owner: true });
   if (gate.refused) return gate.refused;
   const { member } = gate;
-  const year = args.boardYearStart ?? (await currentBoardYear());
+  const year = args.boardYearStart ?? (await currentBoardYear(member.workspaceId));
   const result = await startReport(member, year);
   return fromResult(result, async (data) => {
     // Picking up a handoff that already exists changes nothing.

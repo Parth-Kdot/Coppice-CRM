@@ -1,6 +1,6 @@
-import { addDays, localMidnight } from "@/lib/dates";
+import { addDays, type Dates } from "@/lib/dates";
 
-// The Monday brief's week: Monday 00:00 to the next Monday 00:00 in West Lafayette. Pure date
+// The Monday brief's week: Monday 00:00 to the next Monday 00:00 in the workspace's time zone. Pure date
 // arithmetic on calendar dates ("2026-11-23"); the date itself always comes from the database
 // clock (dbToday in lib/claims.ts), never from the server's.
 
@@ -24,7 +24,7 @@ export type WeekRanges = {
   nextStart: Date;
 };
 
-export function weekRanges(weekStart: string): WeekRanges {
+export function weekRanges(weekStart: string, { localMidnight }: Dates): WeekRanges {
   return {
     prevStart: localMidnight(addDays(weekStart, -14)),
     lastStart: localMidnight(addDays(weekStart, -7)),

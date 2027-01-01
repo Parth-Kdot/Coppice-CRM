@@ -8,7 +8,7 @@ import { checkRules } from "@/lib/claim-rules";
 import { createCompany } from "@/lib/companies";
 import { addFact } from "@/lib/facts";
 import { prisma, withTenant } from "@/lib/db";
-import { DAY_MS } from "@/lib/dates";
+import { datesIn, DAY_MS, DEFAULT_TIME_ZONE } from "@/lib/dates";
 import { boardYearOf } from "@/lib/smart-import/dates";
 import { resetAndSeed } from "./helpers/seed";
 
@@ -23,7 +23,7 @@ const at = (iso: string) => new Date(iso);
 const move = (fromStage: Stage, toStage: Stage, iso: string) => ({ fromStage, toStage, changedAt: at(iso) });
 const sent = (iso: string, gotReply = false) => ({ sentAt: at(iso), gotReply });
 // Board year 2026-27 is "this" year in the pure tests.
-const proof = (outreach: ReturnType<typeof sent>[], moves: ReturnType<typeof move>[]) => historyProof(summarize(outreach, moves, 2026));
+const proof = (outreach: ReturnType<typeof sent>[], moves: ReturnType<typeof move>[]) => historyProof(summarize(outreach, moves, 2026, DEFAULT_TIME_ZONE));
 
 describe("historyProof", () => {
   test.for([
@@ -79,6 +79,7 @@ describe("historyLines", () => {
         move("COMMITTED", "DECLINED", "2025-07-01T02:00:00Z"),
       ],
       2026,
+      DEFAULT_TIME_ZONE,
     );
     expect(historyLines(s)).toEqual([
       "This board year (2026-27): 1 outreach entry, no reply yet.",
@@ -88,15 +89,15 @@ describe("historyLines", () => {
 
   it("keeps at most 6 years, skips empty ones, and says when nothing is logged", () => {
     const outreach = Array.from({ length: 9 }, (_, i) => sent(`${2018 + i}-09-01T15:00:00Z`));
-    const lines = historyLines(summarize(outreach, [], 2026));
+    const lines = historyLines(summarize(outreach, [], 2026, DEFAULT_TIME_ZONE));
     expect(lines).toHaveLength(6);
     expect(lines[0]).toBe("This board year (2026-27): 1 outreach entry, no reply yet.");
     expect(lines[5]).toBe("2021-22: 1 outreach entry, no reply.");
-    expect(historyLines(summarize([], [], 2026))).toEqual(["(nothing logged)"]);
+    expect(historyLines(summarize([], [], 2026, DEFAULT_TIME_ZONE))).toEqual(["(nothing logged)"]);
   });
 
   it("never names the stage the company is in now", () => {
-    const lines = historyLines(summarize([], [move("CONTACTED", "IN_CONVERSATION", "2025-11-01T15:00:00Z")], 2026)).join(" ");
+    const lines = historyLines(summarize([], [move("CONTACTED", "IN_CONVERSATION", "2025-11-01T15:00:00Z")], 2026, DEFAULT_TIME_ZONE)).join(" ");
     expect(lines).toBe("2025-26: 0 outreach entries, 1 reply.");
     expect(lines).not.toMatch(/conversation|now|stage/i);
   });
@@ -105,7 +106,7 @@ describe("historyLines", () => {
 describe("ruleSupport", () => {
   const support = (items: ClaimSupport["items"], committed: string[]): ClaimSupport => ({
     items,
-    ...summarize([], committed.map((iso) => move("CONTACTED", "COMMITTED", iso)), 2026),
+    ...summarize([], committed.map((iso) => move("CONTACTED", "COMMITTED", iso)), 2026, DEFAULT_TIME_ZONE),
   });
 
   it("takes a Committed year from West Lafayette's calendar, not UTC", () => {
@@ -138,11 +139,11 @@ describe("claimSupport, against the database", () => {
   let thisYear: number;
   let today: string;
   // A moment in a board year, some days after it starts.
-  const inYear = (start: number, days = 30) => new Date(yearWindow(start).from.getTime() + days * DAY_MS);
+  const inYear = (start: number, days = 30) => new Date(yearWindow(start, datesIn(DEFAULT_TIME_ZONE)).from.getTime() + days * DAY_MS);
 
   beforeEach(async () => {
     await resetAndSeed();
-    today = await dbToday();
+    today = await dbToday("a");
     thisYear = boardYearOf(today);
     const created = await createCompany(OWNER_A, { name: "Globex", website: "globex.com" });
     if (created.status !== "saved") throw new Error("flagged");
@@ -283,9 +284,9 @@ describe("claimSupport, against the database", () => {
       await tx.stageChange.create({ data: { workspaceId: "b", companyId: theirs.companyId, changedById: "ownerB", fromStage: "CONTACTED", toStage: "COMMITTED", changedAt: inYear(thisYear - 1) } });
     });
     // Workspace a asking about workspace b's company gets nothing back.
-    expect(await claimSupport(OWNER_A, theirs.companyId, today)).toEqual({ items: [], years: [], currentYear: thisYear, lastOutcome: null });
+    expect(await claimSupport(OWNER_A, theirs.companyId, today)).toEqual({ items: [], years: [], currentYear: thisYear, lastOutcome: null, timeZone: DEFAULT_TIME_ZONE });
     // And workspace a's own company shows none of b's rows.
-    expect(await claimSupport(OWNER_A, companyId, today)).toEqual({ items: [], years: [], currentYear: thisYear, lastOutcome: null });
+    expect(await claimSupport(OWNER_A, companyId, today)).toEqual({ items: [], years: [], currentYear: thisYear, lastOutcome: null, timeZone: DEFAULT_TIME_ZONE });
     // While b sees its own.
     const own = await claimSupport(OWNER_B, theirs.companyId, today);
     expect(own.items).toHaveLength(1);

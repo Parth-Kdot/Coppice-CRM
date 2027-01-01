@@ -1,9 +1,10 @@
 import type { Channel, Stage } from "@/generated/prisma/enums";
-import { day, dayString, DAY_MS } from "@/lib/dates";
+import { DAY_MS } from "@/lib/dates";
 import { formatCount, plural } from "@/lib/format";
 import { runAi } from "@/lib/ai/run";
 import { AI_OFF_MESSAGE } from "@/lib/ai/run";
 import { withTenant, type Tenant } from "@/lib/db";
+import { datesOf } from "@/lib/workspace-row";
 import { scriptedArchive } from "@/lib/demo/scripts/capsule";
 import { plantedInstruction } from "@/lib/smart-import/check";
 import type { ActionResult } from "@/lib/validation";
@@ -168,6 +169,7 @@ const joinAnd = (parts: string[]) => (parts.length <= 1 ? (parts[0] ?? "") : `${
 // The sentence, and the contacts' first names (the demo's script quotes the notes that mention them).
 async function contactLead(tenant: Tenant, question: string, terms: readonly string[]): Promise<{ text: string; people: string[] } | null> {
   const { workspaceId } = tenant;
+  const { day } = await datesOf(workspaceId);
   const found = await withTenant(tenant, (tx) =>
     tx.company.findMany({
       where: { workspaceId, OR: terms.map((t) => ({ name: { contains: t, mode: "insensitive" as const } })) },
@@ -245,6 +247,7 @@ const none = (message: string): ActionResult<ArchiveAnswer> => ({ ok: true, data
 
 export async function askArchive(tenant: Tenant, question: string): Promise<ActionResult<ArchiveAnswer>> {
   if (!(await aiOn(tenant))) return { ok: false, error: AI_OFF_MESSAGE };
+  const { dayString } = await datesOf(tenant.workspaceId);
   const terms = archiveTerms(question);
   const ranked = rankCandidates(await findCandidates(tenant, terms), terms);
 

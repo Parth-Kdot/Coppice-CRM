@@ -36,7 +36,7 @@ type Props = {
   daily: { used: number; limit: number };
   // Your latest drafts for this company, so they survive a reload.
   initialDrafts: DraftView[];
-  // Today in West Lafayette, from the database, for the follow-up date box.
+  // Today in the workspace's time zone, from the database, for the follow-up date box.
   today: string;
   // What the Claim Checker's rules accept: numbers from verified facts, the company's website, and
   // this company's accepted research and logged history (RuleContext.support).

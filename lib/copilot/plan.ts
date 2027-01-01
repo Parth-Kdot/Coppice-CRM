@@ -1,5 +1,6 @@
 import type { Membership } from "@/lib/authz";
 import { dbNow } from "@/lib/claims";
+import { datesOf } from "@/lib/workspace-row";
 import { companiesInOpenPairs } from "@/lib/company-pairs";
 import { withTenant } from "@/lib/db";
 import { getFreshLeads, getQueueHome } from "@/lib/queue";
@@ -19,6 +20,7 @@ export type Plan = { rows: CopilotRow[]; items: number; dueTotal: number; summar
 
 export async function buildPlan(member: Membership, minutes: number, now?: Date): Promise<Plan> {
   const at = now ?? (await dbNow());
+  const dates = await datesOf(member.workspaceId);
   const items = planItems(minutes);
   const queue = await getQueueHome(member, { now: at });
 
@@ -42,7 +44,7 @@ export async function buildPlan(member: Membership, minutes: number, now?: Date)
   const duplicates = sources.length > 0 ? await companiesInOpenPairs(member) : new Set<string>();
   const rows = picks.flatMap((p) => {
     const source = byId.get(p.id);
-    return source ? [toRow(member.workspaceId, source, member, at, p.why, duplicates)] : [];
+    return source ? [toRow(member.workspaceId, source, member, at, dates, p.why, duplicates)] : [];
   });
 
   const dueTotal = queue.yours.count + queue.grabs.count;

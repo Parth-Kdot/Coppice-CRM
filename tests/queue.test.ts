@@ -2,7 +2,7 @@ import { afterAll, beforeEach, describe, expect, it, test, vi } from "vitest";
 import type { Stage } from "@/generated/prisma/enums";
 import { overdueText } from "@/components/ledger/overdue";
 import { dbNow } from "@/lib/claims";
-import { DAY_MS, daysBetween } from "@/lib/dates";
+import { datesIn, DAY_MS, DEFAULT_TIME_ZONE } from "@/lib/dates";
 import { prisma, withTenant, type Tenant } from "@/lib/db";
 import { nameKey } from "@/lib/duplicates";
 import { loadFreshLeads } from "@/app/(app)/[workspaceId]/queue-actions";
@@ -10,6 +10,8 @@ import { clampUpto, FRESH_CAP, FRESH_PAGE, getFreshLeads, getQueue, getQueueHome
 import { queueFiltersSchema, queueQuery, type QueueFilters } from "@/lib/validation";
 import { asUser } from "./helpers/next-request";
 import { resetAndSeed } from "./helpers/seed";
+
+const { daysBetween } = datesIn(DEFAULT_TIME_ZONE);
 
 // loadFreshLeads is a real server action; only Next.js's request APIs are swapped.
 vi.mock("next/headers", () => import("./helpers/next-request"));

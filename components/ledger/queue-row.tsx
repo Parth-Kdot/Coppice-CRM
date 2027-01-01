@@ -59,7 +59,7 @@ type Refusals = {
   wantFocus: (id: string) => void;
   // True once, for the row asked for.
   takeFocus: (id: string) => boolean;
-  // Today in West Lafayette ("2026-11-07"), from the database, for the rows' log form.
+  // Today in the workspace's time zone ("2026-11-07"), from the database, for the rows' log form.
   today: string | null;
   // Just after a claim the claimed row jumps up to "Yours" and every row below it shifts, which
   // can put another company's Claim button under the pointer. For a moment the list's Claim

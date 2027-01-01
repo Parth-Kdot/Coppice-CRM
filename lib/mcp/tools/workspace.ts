@@ -5,7 +5,6 @@ import { listMembers as listOwnerMembers } from "@/lib/capsule/members";
 import { aiUsage } from "@/lib/ai/run";
 import { listIndustries } from "@/lib/companies";
 import { prisma, withTenant } from "@/lib/db";
-import { dayString } from "@/lib/dates";
 import { roleLabel, toRole } from "@/lib/roles";
 import { listMyWorkspaces, workspaceRow } from "@/lib/workspaces";
 import { MCP_LIST_LIMIT, type mcpListMembersSchema, type mcpWorkspaceSchema } from "@/lib/validation";
@@ -39,7 +38,7 @@ export async function listWorkspaces(principal: McpPrincipal): Promise<ToolResul
 export async function getWorkspace(principal: McpPrincipal, args: z.infer<typeof mcpWorkspaceSchema>): Promise<ToolResult> {
   const gate = await openWorkspace(principal, args.workspaceId, "read");
   if (gate.refused) return gate.refused;
-  const { member } = gate;
+  const { member, dates } = gate;
   const workspace = await workspaceRow(member.workspaceId);
   const ai = await aiUsage(member);
   const industries = await listIndustries(member);
@@ -59,12 +58,13 @@ export async function getWorkspace(principal: McpPrincipal, args: z.infer<typeof
       claimWindowDays: workspace.claimWindowDays,
       ai: { on: ai.enabled, monthlyLimit: ai.limit, usedLast30Days: ai.used },
       assistantsOn: workspace.mcpEnabled,
+      timeZone: workspace.timeZone,
       stageCounts: Object.fromEntries(Object.values(Stage).map((s) => [s, perStage.get(s) ?? 0])),
       archivedCount: counts.archived,
       industries: industries.map((i) => untrusted(i)),
       activeTemplateCount: counts.templates,
     },
-    today: dayString(await dbNow()),
+    today: dates.dayString(await dbNow()),
     settingsNote: SETTINGS_NOTE,
   });
 }

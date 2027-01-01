@@ -178,7 +178,7 @@ describe("owner-only: every step of the handoff", () => {
       await capsule.approveRest(OFFICER, started.reportId),
       await capsule.loadCalendar(OFFICER, started.reportId),
       await capsule.saveRecontactDates(OFFICER, started.reportId, [{ companyId: "co-atlas", date: null }]),
-      await capsule.fillBlankDates(OFFICER, started.reportId, addDays(await dbToday(), 5)),
+      await capsule.fillBlankDates(OFFICER, started.reportId, addDays(await dbToday("a"), 5)),
       await capsule.applyCalendar(OFFICER, started.reportId),
       await capsule.reopenForNextYear(OFFICER, card.id),
       await capsule.publishReport(OFFICER, started.reportId),
@@ -887,7 +887,7 @@ describe("2c: review and redact, approve", () => {
     expect(row.approvedAt!.getTime()).toBeGreaterThanOrEqual(before.getTime() - 1000);
     expect(row.approvedAt!.getTime()).toBeLessThanOrEqual(after.getTime() + 1000);
     // The earliest next bullet with a verified month: August (8) or March (3), whichever comes first after today.
-    const today = await dbToday();
+    const today = await dbToday("a");
     expect(row.recontactOn).toBe([nextFirstOf(8, today), nextFirstOf(3, today)].sort()[0]);
     // Approving again changes nothing, not even the time.
     ok(await approve(atlas.id));
@@ -896,7 +896,7 @@ describe("2c: review and redact, approve", () => {
 
   it("proposes only from the bullets left visible, and nothing for a Declined company", async () => {
     const started = await readBoth();
-    const today = await dbToday();
+    const today = await dbToday("a");
     const atlas = await cardOf(started.reportId, "co-atlas");
     ok(await hide(atlas.id, 1));
     ok(await hide(atlas.id, 3));
@@ -914,7 +914,7 @@ describe("2c: review and redact, approve", () => {
 
   it("keeps an approved card's proposed date in step with the bullets left visible, and never moves a date the owner set", async () => {
     const started = await readBoth();
-    const today = await dbToday();
+    const today = await dbToday("a");
     const aug = nextFirstOf(8, today)!;
     const mar = nextFirstOf(3, today)!;
     const [early, late] = [aug, mar].sort();
@@ -958,7 +958,7 @@ describe("2c: review and redact, approve", () => {
 
   it("never brings back a date the owner cleared on purpose when a bullet is shown again", async () => {
     const started = await readBoth();
-    const today = await dbToday();
+    const today = await dbToday("a");
     const aug = nextFirstOf(8, today)!;
     const mar = nextFirstOf(3, today)!;
     const earlyIndex = [aug, mar].sort()[0] === aug ? 1 : 3;
@@ -991,7 +991,7 @@ describe("2c: review and redact, approve", () => {
     ok(await approve(birch.id));
     expect((await cards(started.reportId)).every((c) => c.approvedAt !== null)).toBe(true);
     // Every card has the owner who approved it, and "the rest" proposed dates like single approvals.
-    const today = await dbToday();
+    const today = await dbToday("a");
     expect((await cardOf(started.reportId, "co-cedar")).recontactOn).toBe(nextFirstOf(10, today));
     expect((await cardOf(started.reportId, "co-atlas")).approvedById).toBe("ownerA");
     expect((await cardOf(started.reportId, "co-echo")).recontactOn).toBeNull();
@@ -1115,7 +1115,7 @@ describe("2e: the re-contact calendar", () => {
 
   it("lists the approved cards with what each proposes, what is saved, and whether the deal is closed", async () => {
     const started = await approved();
-    const today = await dbToday();
+    const today = await dbToday("a");
     const rows = ok(await capsule.loadCalendar(OWNER, started.reportId));
     expect(rows.map((r) => [r.name, r.proposed, r.date, r.closed])).toEqual([
       ["Atlas", [nextFirstOf(8, today), nextFirstOf(3, today)].sort()[0], [nextFirstOf(8, today), nextFirstOf(3, today)].sort()[0], "COMMITTED"],
@@ -1139,7 +1139,7 @@ describe("2e: the re-contact calendar", () => {
 
   it("saves the owner's dates and reports each one refused with the reason", async () => {
     const started = await approved();
-    const today = await dbToday();
+    const today = await dbToday("a");
     const inThirty = addDays(today, 30);
     const result = ok(
       await dates(started.reportId, [
@@ -1164,7 +1164,7 @@ describe("2e: the re-contact calendar", () => {
 
   it("saves many dates at once, one update for each distinct date, and a company listed twice keeps its last date", async () => {
     const started = await approved();
-    const today = await dbToday();
+    const today = await dbToday("a");
     const [one, two, three] = [addDays(today, 10), addDays(today, 20), addDays(today, 30)];
     const result = ok(
       await dates(started.reportId, [
@@ -1189,7 +1189,7 @@ describe("2e: the re-contact calendar", () => {
 
   it("refuses a company that isn't in this handoff, in this or another workspace, and a card that isn't approved", async () => {
     const started = await readBoth();
-    const today = await dbToday();
+    const today = await dbToday("a");
     await withTenant(OTHER_OWNER, (tx) => tx.company.create({ data: { id: "co-b", workspaceId: "b", name: "Bee", nameKey: "bee" } }));
     const result = ok(await dates(started.reportId, [{ companyId: "co-b", date: addDays(today, 5) }, { companyId: "co-cedar", date: addDays(today, 5) }]));
     expect(result).toEqual({
@@ -1203,7 +1203,7 @@ describe("2e: the re-contact calendar", () => {
 
   it("sets every blank to one date, leaving the dates already set and Declined companies alone", async () => {
     const started = await approved();
-    const today = await dbToday();
+    const today = await dbToday("a");
     const date = addDays(today, 60);
     expect(ok(await call("ownerA", fillBlankDates, { reportId: started.reportId, date }))).toEqual({ set: 3 });
     expect(await saved(started.reportId)).toMatchObject({
@@ -1221,8 +1221,8 @@ describe("2e: the re-contact calendar", () => {
   it("changes no company: a saved date is the handoff's own", async () => {
     const started = await approved();
     const before = await snapshot();
-    ok(await dates(started.reportId, [{ companyId: "co-cedar", date: addDays(await dbToday(), 10) }]));
-    ok(await call("ownerA", fillBlankDates, { reportId: started.reportId, date: addDays(await dbToday(), 20) }));
+    ok(await dates(started.reportId, [{ companyId: "co-cedar", date: addDays(await dbToday("a"), 10) }]));
+    ok(await call("ownerA", fillBlankDates, { reportId: started.reportId, date: addDays(await dbToday("a"), 20) }));
     expect(await snapshot()).toEqual(before);
   });
 
@@ -1232,7 +1232,7 @@ describe("2e: the re-contact calendar", () => {
     ok(await call("ownerA", publishHandoff, { reportId: started.reportId }));
     const seen = (await capsule.memberView(OFFICER, year))!;
     expect(seen.cards.find((c) => c.companyName === "Cedar")?.recontactOn).toBeNull();
-    expect(seen.cards.find((c) => c.companyName === "Atlas")?.recontactOn).toBe(proposeRecontact(cardBody((await cardOf(started.reportId, "co-atlas")).bullets).bullets, "COMMITTED", await dbToday()));
+    expect(seen.cards.find((c) => c.companyName === "Atlas")?.recontactOn).toBe(proposeRecontact(cardBody((await cardOf(started.reportId, "co-atlas")).bullets).bullets, "COMMITTED", await dbToday("a")));
   });
 });
 
@@ -1245,8 +1245,8 @@ describe("what the Time Capsule must never do", () => {
     const atlas = await cardOf(started.reportId, "co-atlas");
     ok(await hide(atlas.id, 1));
     ok(await call("ownerA", approveRest, { reportId: started.reportId }));
-    ok(await call("ownerA", saveRecontactDates, { reportId: started.reportId, dates: JSON.stringify([{ companyId: "co-cedar", date: addDays(await dbToday(), 9) }]) }));
-    ok(await call("ownerA", fillBlankDates, { reportId: started.reportId, date: addDays(await dbToday(), 30) }));
+    ok(await call("ownerA", saveRecontactDates, { reportId: started.reportId, dates: JSON.stringify([{ companyId: "co-cedar", date: addDays(await dbToday("a"), 9) }]) }));
+    ok(await call("ownerA", fillBlankDates, { reportId: started.reportId, date: addDays(await dbToday("a"), 30) }));
     ok(await call("ownerA", publishHandoff, { reportId: started.reportId }));
     ok(await call("ownerA", unpublishHandoff, { reportId: started.reportId }));
     expect(await capsule.memberView(OFFICER, year)).toBeNull();
@@ -1311,7 +1311,7 @@ describe("cross-workspace ids are refused", () => {
     expect(await call("ownerA", approveRest, { reportId: b.reportId })).toEqual({ ok: false, error: NO_HANDOFF });
     expect(await call("ownerA", publishHandoff, { reportId: b.reportId })).toEqual({ ok: false, error: NO_HANDOFF });
     expect(await call("ownerA", unpublishHandoff, { reportId: b.reportId })).toEqual({ ok: false, error: NO_HANDOFF });
-    expect(await call("ownerA", fillBlankDates, { reportId: b.reportId, date: addDays(await dbToday(), 5) })).toEqual({ ok: false, error: NO_HANDOFF });
+    expect(await call("ownerA", fillBlankDates, { reportId: b.reportId, date: addDays(await dbToday("a"), 5) })).toEqual({ ok: false, error: NO_HANDOFF });
     expect(await call("ownerA", saveRecontactDates, { reportId: b.reportId, dates: JSON.stringify([{ companyId: "co-b", date: null }]) })).toEqual({ ok: false, error: NO_HANDOFF });
     expect(await capsule.loadCalendar(OWNER, b.reportId)).toEqual({ ok: false, error: NO_HANDOFF });
     expect(await hide(bCard.id, null)).toEqual({ ok: false, error: NO_CARD });

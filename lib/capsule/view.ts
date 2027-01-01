@@ -2,6 +2,8 @@ import type { Stage } from "@/generated/prisma/enums";
 import { aiUsage } from "@/lib/ai/run";
 import type { Membership } from "@/lib/authz";
 import { withTenant } from "@/lib/db";
+import { yearLabel } from "@/lib/smart-import/dates";
+import { datesOf } from "@/lib/workspace-row";
 import { isConfigured } from "@/lib/ai/client";
 import { isDemoWorkspace } from "@/lib/demo/create";
 import { planReading } from "./select";
@@ -69,7 +71,7 @@ export type OwnerView = {
 const reportInfo = (r: { id: string; boardYearStart: number; status: "DRAFT" | "PUBLISHED"; createdAt: Date; publishedAt: Date | null }): ReportInfo => ({
   id: r.id,
   boardYearStart: r.boardYearStart,
-  label: yearWindow(r.boardYearStart).label,
+  label: yearLabel(r.boardYearStart),
   status: r.status,
   createdAt: r.createdAt.toISOString(),
   publishedAt: r.publishedAt?.toISOString() ?? null,
@@ -122,14 +124,14 @@ function cardView(row: CardRow): CardView {
 export async function ownerView(actor: Membership, boardYearStart: number): Promise<Done<OwnerView | null>> {
   if (!isOwner(actor)) return fail(OWNER_ONLY);
   const { workspaceId } = actor;
-  const current = await currentBoardYear();
+  const current = await currentBoardYear(workspaceId);
+  const window = yearWindow(boardYearStart, await datesOf(workspaceId));
   const [usage, data] = await Promise.all([
     aiUsage(actor),
     withTenant(actor, async (tx) => {
       const report = await tx.handoffReport.findUnique({ where: { workspaceId_boardYearStart: { workspaceId, boardYearStart } } });
       if (!report) return null;
       const rows = await tx.relationshipCard.findMany({ where: { reportId: report.id, workspaceId }, select: CARD_SELECT });
-      const window = yearWindow(boardYearStart);
       // The same companies a new handoff would pick (archived ones too, to count them apart).
       const covered = { ...handoffCompanies(workspaceId, window, boardYearStart === current), archivedAt: undefined };
       const withOutreach = await tx.company.findMany({ where: covered, select: { id: true, archivedAt: true } });
@@ -232,5 +234,5 @@ export async function listYears(actor: Membership): Promise<YearRow[]> {
       orderBy: { boardYearStart: "desc" },
     }),
   );
-  return rows.map((r) => ({ boardYearStart: r.boardYearStart, label: yearWindow(r.boardYearStart).label, status: r.status, publishedAt: r.publishedAt?.toISOString() ?? null }));
+  return rows.map((r) => ({ boardYearStart: r.boardYearStart, label: yearLabel(r.boardYearStart), status: r.status, publishedAt: r.publishedAt?.toISOString() ?? null }));
 }

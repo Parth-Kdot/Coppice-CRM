@@ -1,8 +1,8 @@
 import Papa from "papaparse";
 import { CHANNEL_LABELS } from "@/lib/channels";
-import { dayString } from "@/lib/dates";
 import { withTenant, type Tenant } from "@/lib/db";
 import { STAGE_LABELS } from "@/lib/stages";
+import { datesOf } from "@/lib/workspace-row";
 
 // The owner's CSV downloads in Settings: every company, contact or outreach entry of the workspace,
 // archived companies included. Read a page at a time, each in its own short withTenant, so a big
@@ -14,7 +14,8 @@ export type ExportKind = (typeof EXPORTS)[number];
 
 export const EXPORT_PAGE = 500;
 
-const date = (value: Date | null) => (value ? dayString(value) : "");
+// A moment as the day it was in the workspace's time zone, or an empty cell.
+type DayOf = (value: Date | null) => string;
 
 // A page of rows and the id to start the next one after. Sorted by id, which never changes, so a row
 // can't be skipped or repeated when someone renames a company halfway.
@@ -24,10 +25,10 @@ const pageOf = <T extends { id: string }>(found: T[], row: (item: T) => string[]
   last: found.length === EXPORT_PAGE ? found[found.length - 1].id : null,
 });
 
-const SHEETS: Record<ExportKind, { header: string[]; read: (tenant: Tenant, after: string | null) => Promise<Page> }> = {
+const SHEETS: Record<ExportKind, { header: string[]; read: (tenant: Tenant, after: string | null, date: DayOf) => Promise<Page> }> = {
   companies: {
     header: ["Name", "Industry", "Website", "Stage", "Notes", "Claimed by", "Claim ends", "Next follow-up", "Last contacted", "Archived", "Added"],
-    read: async (tenant, after) =>
+    read: async (tenant, after, date) =>
       pageOf(
         await withTenant(tenant, (tx) =>
           tx.company.findMany({
@@ -54,7 +55,7 @@ const SHEETS: Record<ExportKind, { header: string[]; read: (tenant: Tenant, afte
   },
   contacts: {
     header: ["Company", "Name", "Title", "Email", "Added"],
-    read: async (tenant, after) =>
+    read: async (tenant, after, date) =>
       pageOf(
         await withTenant(tenant, (tx) =>
           tx.contact.findMany({
@@ -69,7 +70,7 @@ const SHEETS: Record<ExportKind, { header: string[]; read: (tenant: Tenant, afte
   },
   outreach: {
     header: ["Company", "Sent", "By", "Channel", "Template", "Got a reply", "Note", "Logged by an agent"],
-    read: async (tenant, after) =>
+    read: async (tenant, after, date) =>
       pageOf(
         await withTenant(tenant, (tx) =>
           tx.outreach.findMany({
@@ -103,15 +104,16 @@ export function exportCsv(tenant: Tenant, kind: ExportKind): ReadableStream<Uint
   const { header, read } = SHEETS[kind];
   const encode = new TextEncoder();
   let after: string | null = null;
-  let started = false;
+  let date: DayOf | null = null;
   return new ReadableStream({
     async pull(controller) {
-      if (!started) {
-        started = true;
+      if (!date) {
+        const { dayString } = await datesOf(tenant.workspaceId);
+        date = (value) => (value ? dayString(value) : "");
         controller.enqueue(encode.encode(`\uFEFF${csv([header])}`));
         return;
       }
-      const page: Page = await read(tenant, after);
+      const page: Page = await read(tenant, after, date);
       if (page.rows.length > 0) controller.enqueue(encode.encode(csv(page.rows)));
       after = page.last;
       if (after === null) controller.close();

@@ -4,8 +4,8 @@ import { cache } from "react";
 import type { Prisma } from "@/generated/prisma/client";
 import type { Stage } from "@/generated/prisma/enums";
 import { AuthzError } from "@/lib/authz";
-import { claimCompanies, dbNow, dbToday } from "@/lib/claims";
-import { DAY_MS } from "@/lib/dates";
+import { claimCompanies, dbNow } from "@/lib/claims";
+import { datesIn, DAY_MS, DEFAULT_TIME_ZONE } from "@/lib/dates";
 import { prisma, withTenant } from "@/lib/db";
 import { domainKey, nameKey } from "@/lib/duplicates";
 import { DEMO_EMAIL_DOMAIN } from "./display";
@@ -374,9 +374,9 @@ export async function createDemoWorkspace(): Promise<{ userId: string; workspace
     { id: `demo-${id()}`, name: "Jordan Alvarez", email: `jordan-${tag}${DEMO_EMAIL_DOMAIN}` },
   ];
   const workspaceId = `demo-${id()}`;
-  // The app's own calendar day from the database clock (lib/claims.ts dbToday), not the UTC day,
+  // The calendar day in the copy's own time zone (the default one), not the UTC day,
   // so in a US evening the first screen still has its overdue follow-ups and one due today.
-  const today = Date.parse(`${await dbToday()}T00:00:00Z`);
+  const today = Date.parse(`${datesIn(DEFAULT_TIME_ZONE).dayString(now)}T00:00:00Z`);
   const rows = demoRows(workspaceId, { T: visitor.id, R: teammates[0].id, J: teammates[1].id }, today);
   const createdAt = rows.workspaceCreatedAt;
 

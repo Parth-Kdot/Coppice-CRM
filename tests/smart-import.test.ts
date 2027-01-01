@@ -11,7 +11,7 @@ import { FALLBACK_REASON, LOOKALIKES_UNAVAILABLE, safeReason } from "@/lib/smart
 import { dbNow, dbToday } from "@/lib/claims";
 import { createCompany } from "@/lib/companies";
 import { parseCsv, type ImportPreview, type ImportResult } from "@/lib/csv";
-import { addDays, localMidnight } from "@/lib/dates";
+import { addDays, datesIn, DEFAULT_TIME_ZONE } from "@/lib/dates";
 import { prisma, withTenant, type Tenant } from "@/lib/db";
 import { containedName } from "@/lib/duplicates";
 import {
@@ -39,6 +39,8 @@ import { groqAnswer, groqError } from "./helpers/groq";
 import { asUser, signedOut } from "./helpers/next-request";
 import { resetAndSeed } from "./helpers/seed";
 import { testDatabaseUrls } from "./test-db";
+
+const { localMidnight } = datesIn(DEFAULT_TIME_ZONE);
 
 vi.mock("next/headers", () => import("./helpers/next-request"));
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
@@ -87,7 +89,7 @@ beforeEach(async () => {
   await resetAndSeed();
   process.env.GEMINI_API_KEY = "test-key";
   process.env.GROQ_API_KEY = "test-groq-key";
-  today = await dbToday();
+  today = await dbToday("a");
   current = boardYearOf(today);
   LAST = addDays(today, -10);
   FOLLOW = addDays(today, 30);

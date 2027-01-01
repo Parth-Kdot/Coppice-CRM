@@ -9,12 +9,12 @@ import { requireUser } from "@/lib/authz";
 import { notFound } from "@/lib/messages";
 import { createWorkspaceSchema, invitationIdSchema, type ActionResult } from "@/lib/validation";
 import { OWNED_LIMIT_MESSAGE, createRefusal, undoCreateOverLimit } from "@/lib/workspace-rules";
-import { workspaceAlreadyJoined } from "@/lib/workspaces";
+import { setFirstTimeZone, workspaceAlreadyJoined } from "@/lib/workspaces";
 import { limitWrites } from "@/lib/write-limits";
 
 export async function createWorkspace(_prev: ActionResult | null, form: FormData): Promise<ActionResult> {
   const user = await requireUser();
-  const parsed = createWorkspaceSchema.safeParse({ name: form.get("name") });
+  const parsed = createWorkspaceSchema.safeParse({ name: form.get("name"), timeZone: form.get("timeZone") });
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message };
   // Said in our own words first; Better Auth checks the same rule again below.
   const refusal = await createRefusal(user);
@@ -32,6 +32,9 @@ export async function createWorkspace(_prev: ActionResult | null, form: FormData
     workspaceId = workspace.id;
     // Two creates at the same moment can both pass the check above; the extra one is undone.
     if (await undoCreateOverLimit(user, workspaceId)) return { ok: false, error: OWNED_LIMIT_MESSAGE };
+    // A new workspace has no dates yet, so its zone is set without converting any (changeTimeZone).
+    const { timeZone } = parsed.data;
+    if (timeZone) await setFirstTimeZone(workspaceId, timeZone);
   } catch (e) {
     return failure(e);
   }

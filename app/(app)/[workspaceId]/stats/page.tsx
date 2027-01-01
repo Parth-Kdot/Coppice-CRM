@@ -13,7 +13,7 @@ import { CompareTable, RULES_NOTE, TemplatesTable } from "@/components/ledger/st
 import { isConfigured } from "@/lib/ai/client";
 import { AI_WINDOW_DAYS, aiUsage } from "@/lib/ai/run";
 import { requireMembershipOr404 } from "@/lib/authz";
-import { day } from "@/lib/dates";
+import { datesOf } from "@/lib/workspace-row";
 import { readNarrative } from "@/lib/scorecard/explain";
 import { pipelineCounts, workspaceStats } from "@/lib/stats";
 import {
@@ -170,6 +170,7 @@ export default async function StatsPage({ params, searchParams }: PageProps<"/[w
   // The stored explanation is read, never written, here: the AI is only ever asked by its button.
   const explained = await readNarrative(tenant, split === "none" ? stats : undefined);
   const aiOn = isConfigured() && usage.enabled;
+  const { day, timeZone } = await datesOf(workspaceId);
   const base = `/${workspaceId}/stats`;
   const { ai, hand, lead } = stats.authorship;
   const sent = stats.templates.reduce((sum, t) => sum + t.stat.sent, stats.noTemplate.stat.sent);
@@ -278,7 +279,7 @@ export default async function StatsPage({ params, searchParams }: PageProps<"/[w
         </div>
       </section>
 
-      <TemplateLab view={experiment} isOwner={role === "owner"} canStart={aiOn} workspaceId={workspaceId} />
+      <TemplateLab timeZone={timeZone} view={experiment} isOwner={role === "owner"} canStart={aiOn} workspaceId={workspaceId} />
 
       {ai.sent + hand.sent > 0 && (
         <Disclosure summary="AI vs hand-written" className="lg-stats-more">

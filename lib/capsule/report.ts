@@ -2,6 +2,7 @@ import type { Prisma } from "@/generated/prisma/client";
 import { aiUsage, AI_ERROR_MESSAGES, AI_OFF_MESSAGE, isRetryableAiError, runAi } from "@/lib/ai/run";
 import type { Membership } from "@/lib/authz";
 import { withTenant } from "@/lib/db";
+import { datesOf } from "@/lib/workspace-row";
 import { scriptedCards } from "@/lib/demo/scripts/capsule";
 import { CardsRead, checkBullets, type DropReason } from "./check";
 import { loadFacts } from "./facts";
@@ -10,7 +11,7 @@ import { companiesXml, promptCompanies, type CompanyNotes } from "./notes";
 import { planReading, selectCompanies } from "./select";
 import { fail, findReport, handoffCompanies, isOwner, NO_HANDOFF, OWNER_ONLY, PUBLISHED_LOCK, type Done, type Tx } from "./shared";
 import type { CardBody, CardBullet, CardFacts } from "./types";
-import { currentBoardYear, PAST_YEARS, yearAllowed, yearWindow } from "./year";
+import { currentBoardYear, PAST_YEARS, yearAllowed, yearWindow, type YearWindow } from "./year";
 
 // Step 2b: building the handoff's relationship cards (the AI part).
 //
@@ -41,9 +42,9 @@ const bodyOf = (facts: CardFacts, bullets: CardBullet[]) => ({ facts, bullets })
 
 export async function startReport(actor: Membership, boardYearStart: number): Promise<Done<ReportStart>> {
   if (!isOwner(actor)) return fail(OWNER_ONLY);
-  const current = await currentBoardYear();
+  const current = await currentBoardYear(actor.workspaceId);
   if (!yearAllowed(boardYearStart, current)) return fail(`Choose this board year or one of the last ${PAST_YEARS}.`);
-  const window = yearWindow(boardYearStart);
+  const window = yearWindow(boardYearStart, await datesOf(actor.workspaceId));
   const { workspaceId } = actor;
   const usage = await aiUsage(actor);
 
@@ -89,7 +90,7 @@ export async function startReport(actor: Membership, boardYearStart: number): Pr
 
 // Writes code-only cards (facts and no bullets) for these companies, leaving any that already have
 // a card. Returns how many were new.
-async function storeCodeCards(tx: Tx, workspaceId: string, reportId: string, window: ReturnType<typeof yearWindow>, companyIds: readonly string[]): Promise<number> {
+async function storeCodeCards(tx: Tx, workspaceId: string, reportId: string, window: YearWindow, companyIds: readonly string[]): Promise<number> {
   if (companyIds.length === 0) return 0;
   const facts = await loadFacts(tx, workspaceId, window, companyIds);
   const data = companyIds.flatMap((companyId) => {
@@ -105,13 +106,14 @@ async function storeCodeCards(tx: Tx, workspaceId: string, reportId: string, win
 // the model already wrote are kept.
 export async function buildCodeCards(actor: Membership, reportId: string): Promise<Done<{ created: number }>> {
   if (!isOwner(actor)) return fail(OWNER_ONLY);
+  const dates = await datesOf(actor.workspaceId);
   return withTenant(actor, async (tx) => {
     const report = await findReport(tx, actor.workspaceId, reportId);
     if (!report) return fail(NO_HANDOFF);
     if (report.status !== "DRAFT") return fail(PUBLISHED_LOCK);
     const have = new Set((await tx.relationshipCard.findMany({ where: { reportId, workspaceId: actor.workspaceId }, select: { companyId: true } })).map((c) => c.companyId));
     const missing = (report.companyIds as string[]).filter((id) => !have.has(id));
-    return { ok: true, data: { created: await storeCodeCards(tx, actor.workspaceId, reportId, yearWindow(report.boardYearStart), missing) } };
+    return { ok: true, data: { created: await storeCodeCards(tx, actor.workspaceId, reportId, yearWindow(report.boardYearStart, dates), missing) } };
   });
 }
 
@@ -162,6 +164,7 @@ export const RATE_LIMITED_MESSAGE = "The AI service is busy this minute. Wait a 
 export async function readCardChunk(actor: Membership, reportId: string, index: number): Promise<ChunkResult> {
   if (!isOwner(actor)) return failed(OWNER_ONLY);
   const { workspaceId } = actor;
+  const dates = await datesOf(workspaceId);
 
   // 1. What is stored, and what a model would need to read (no model call in this transaction).
   const loaded = await withTenant(actor, async (tx) => {
@@ -174,7 +177,7 @@ export async function readCardChunk(actor: Membership, reportId: string, index: 
     const have = new Set((await tx.relationshipCard.findMany({ where: { reportId, workspaceId, companyId: { in: ids } }, select: { companyId: true } })).map((c) => c.companyId));
     const todo = ids.filter((id) => !have.has(id));
     if (todo.length === 0) return { ok: true, report, plan, ids, todo, companies: [], facts: new Map<string, CardFacts>() } as const;
-    const window = yearWindow(report.boardYearStart);
+    const window = yearWindow(report.boardYearStart, dates);
     // The notes field and the latest outreach notes up to the end of the board year (so a handoff
     // built later still reads that year's story, not what happened since), in one read.
     const rows = await tx.company.findMany({
@@ -200,7 +203,7 @@ export async function readCardChunk(actor: Membership, reportId: string, index: 
   });
   if (!loaded.ok) return failed(loaded.error);
   const { report, plan, ids, todo, companies, facts } = loaded;
-  const window = yearWindow(report.boardYearStart);
+  const window = yearWindow(report.boardYearStart, dates);
 
   // 2. Read before: nothing to ask the model.
   if (todo.length === 0) return stored(actor, reportId, index, plan.chunks.length, ids, true, {}, 0);
@@ -213,7 +216,7 @@ export async function readCardChunk(actor: Membership, reportId: string, index: 
     const read = await runAi(actor, {
       feature: "CAPSULE_CARDS",
       system: SYSTEM,
-      prompt: `Write a handoff card for each company. The notes are from the ${window.label} board year.\n\n<companies>\n${companiesXml(prompt.companies)}\n</companies>`,
+      prompt: `Write a handoff card for each company. The notes are from the ${window.label} board year.\n\n<companies>\n${companiesXml(prompt.companies, window.timeZone)}\n</companies>`,
       schema: CardsRead,
     }, { demo: () => scriptedCards(prompt.companies, new Map(prompt.companies.flatMap((c) => c.notes).map((n) => [n.id, n]))) });
     if (!read.ok) {

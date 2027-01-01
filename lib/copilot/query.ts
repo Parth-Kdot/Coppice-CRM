@@ -3,7 +3,8 @@ import type { Prisma } from "@/generated/prisma/client";
 import type { Membership } from "@/lib/authz";
 import { literal } from "@/lib/board";
 import { claimEndingBefore, claimEndingFirst, claimState, dbNow, dbToday, heldBy, heldByNamed, notHeldByOthers, type ClaimState } from "@/lib/claims";
-import { addDays, daysBetween, day, localMidnight, overdueText } from "@/lib/dates";
+import { addDays, datesIn, overdueText, type Dates } from "@/lib/dates";
+import { datesOf } from "@/lib/workspace-row";
 import { companiesInOpenPairs } from "@/lib/company-pairs";
 import { withTenant } from "@/lib/db";
 import { nextBestMove, type CompanyState, type NextMove } from "@/lib/copilot/moves";
@@ -19,7 +20,7 @@ import type { CopilotFilter } from "@/lib/validation";
 // came back full. Claim rules stay in lib/claims.ts: this only combines its filters.
 
 export const COPILOT_ROWS = 25;
-// "Overdue" means the follow-up date has passed: before today in West Lafayette, the same reading
+// "Overdue" means the follow-up date has passed: before today in the workspace's time zone, the same reading
 // as the Monday brief (lib/weekly-brief/facts.ts), so the two never give different counts. A company
 // due today is due, not overdue. "Due this week" means the follow-up date falls on today or the
 // next 7 days. Committed and Declined companies are never overdue or due: a
@@ -66,31 +67,32 @@ const NO_IDS: ReadonlySet<string> = new Set();
 
 export const companyHref = (workspaceId: string, companyId: string) => `/${workspaceId}/companies/${companyId}`;
 
-export function dueText(next: Date | null, now: Date): { label: string; overdue: boolean } {
+export function dueText(next: Date | null, now: Date, { day, daysBetween }: Dates): { label: string; overdue: boolean } {
   if (!next) return { label: "No follow-up date", overdue: false };
   const days = daysBetween(next, now);
   if (days >= 0) return { label: overdueText(days), overdue: days > 0 };
   return { label: `Due ${day(next)}`, overdue: false };
 }
 
-const claimLabel = (state: ClaimState, source: RowSource): string => {
+const claimLabel = (state: ClaimState, source: RowSource, { day }: Dates): string => {
   if (state === "mine") return `Yours until ${day(source.claimExpiresAt as Date)}`;
   if (state === "theirs") return `${source.claimedBy?.name ?? "Someone"} until ${day(source.claimExpiresAt as Date)}`;
   return "Free";
 };
 
 // What the legal-moves rules need to know about a company row.
-export const stateOf = (source: RowSource): CompanyState => ({
+export const stateOf = (source: RowSource, timeZone: string): CompanyState => ({
   stage: source.stage,
   archived: false,
   holderId: source.claimedById,
   holderName: source.claimedBy?.name ?? null,
   holdEndsAt: source.claimExpiresAt,
+  timeZone,
 });
 
-export function toRow(workspaceId: string, source: RowSource, actor: Membership, now: Date, why: string | null = null, duplicates: ReadonlySet<string> = NO_IDS): CopilotRow {
+export function toRow(workspaceId: string, source: RowSource, actor: Membership, now: Date, dates: Dates, why: string | null = null, duplicates: ReadonlySet<string> = NO_IDS): CopilotRow {
   const state = claimState(source, now, actor.userId);
-  const due = dueText(source.nextFollowUpAt, now);
+  const due = dueText(source.nextFollowUpAt, now, dates);
   return {
     id: source.id,
     name: source.name,
@@ -101,9 +103,9 @@ export function toRow(workspaceId: string, source: RowSource, actor: Membership,
     overdue: due.overdue,
     nextFollowUpAt: source.nextFollowUpAt?.toISOString() ?? null,
     lastContactedAt: source.lastContactedAt?.toISOString() ?? null,
-    claim: { state, holderName: source.claimedBy?.name ?? null, label: claimLabel(state, source) },
+    claim: { state, holderName: source.claimedBy?.name ?? null, label: claimLabel(state, source, dates) },
     href: companyHref(workspaceId, source.id),
-    next: nextBestMove(stateOf(source), actor, now),
+    next: nextBestMove(stateOf(source, dates.timeZone), actor, now),
     why,
     duplicate: duplicates.has(source.id),
   };
@@ -120,7 +122,7 @@ const NOBODY = "";
 // so the two never read "overdue", "free" or "never contacted" differently.
 export type FilterPieces = Pick<CopilotFilter, "industry" | "due" | "claim" | "neverContacted" | "notesMention">;
 
-export function filterClauses(filter: FilterPieces, member: Membership, now: Date, today: string): Prisma.CompanyWhereInput[] {
+export function filterClauses(filter: FilterPieces, member: Membership, now: Date, today: string, { localMidnight }: Dates): Prisma.CompanyWhereInput[] {
   const all: Prisma.CompanyWhereInput[] = [];
   if (filter.industry) all.push({ industry: { equals: filter.industry, mode: "insensitive" } });
   const notClosed = { stage: { notIn: TERMINAL_STAGES } };
@@ -139,11 +141,11 @@ export function filterClauses(filter: FilterPieces, member: Membership, now: Dat
   return all;
 }
 
-export function filterWhere(filter: CopilotFilter, member: Membership, now: Date, today: string): Prisma.CompanyWhereInput {
+export function filterWhere(filter: CopilotFilter, member: Membership, now: Date, today: string, dates: Dates): Prisma.CompanyWhereInput {
   const all: Prisma.CompanyWhereInput[] = [
     { workspaceId: member.workspaceId, archivedAt: null },
     filter.stages.length > 0 ? { stage: { in: filter.stages } } : { stage: { notIn: TERMINAL_STAGES } },
-    ...filterClauses(filter, member, now, today),
+    ...filterClauses(filter, member, now, today, dates),
   ];
   if (filter.nameOrSite) {
     const contains = { contains: literal(filter.nameOrSite), mode: "insensitive" } as const;
@@ -160,7 +162,7 @@ const ORDER: Record<CopilotFilter["sort"], Prisma.CompanyOrderByWithRelationInpu
 };
 
 // "7 companies match. Most overdue: Bramblewick Consulting, 12 days." Built by code from the rows.
-export function summaryLine(total: number, rows: readonly CopilotRow[], filter: CopilotFilter, now: Date): string {
+export function summaryLine(total: number, rows: readonly CopilotRow[], filter: CopilotFilter, now: Date, { daysBetween }: Dates): string {
   if (total === 0) return "No companies match.";
   let line = total === 1 ? "1 company matches." : `${formatCount(total)} companies match.`;
   const first = rows[0];
@@ -176,8 +178,9 @@ export type FilterResult = { rows: CopilotRow[]; total: number; summary: string 
 
 export async function runFilter(member: Membership, filter: CopilotFilter, now?: Date): Promise<FilterResult> {
   const at = now ?? (await dbNow());
-  const today = await dbToday();
-  const where = filterWhere(filter, member, at, today);
+  const today = await dbToday(member.workspaceId);
+  const dates = await datesOf(member.workspaceId);
+  const where = filterWhere(filter, member, at, today, dates);
   const { sources, total } = await withTenant(member, async (tx) => {
     // Claims that end soon are listed soonest first, whatever the sort says: that is the question.
     const orderBy = filter.claim === "ending" ? [claimEndingFirst, ...ORDER[filter.sort]] : ORDER[filter.sort];
@@ -187,8 +190,8 @@ export async function runFilter(member: Membership, filter: CopilotFilter, now?:
     return { sources, total };
   });
   const duplicates = sources.length > 0 ? await companiesInOpenPairs(member) : NO_IDS;
-  const rows = sources.map((s) => toRow(member.workspaceId, s, member, at, null, duplicates));
-  return { rows, total, summary: summaryLine(total, rows, filter, at) };
+  const rows = sources.map((s) => toRow(member.workspaceId, s, member, at, dates, null, duplicates));
+  return { rows, total, summary: summaryLine(total, rows, filter, at, dates) };
 }
 
 // ----- Finding a company by name -----

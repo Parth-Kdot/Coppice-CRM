@@ -6,7 +6,7 @@ import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { failure } from "@/lib/action-failure";
 import { requireMembership, requireOwner } from "@/lib/authz";
-import { releaseClaimsOf } from "@/lib/claims";
+import { changeTimeZone, releaseClaimsOf } from "@/lib/claims";
 import { prisma } from "@/lib/db";
 import { refuseInDemo } from "@/lib/demo/create";
 import { notFound } from "@/lib/messages";
@@ -33,9 +33,11 @@ import {
   memberSchema,
   needMoreSchema,
   renameWorkspaceSchema,
+  timeZoneSchema,
   workspaceIdSchema,
   type ActionResult,
 } from "@/lib/validation";
+import { datesOf } from "@/lib/workspace-row";
 import { limitWrites } from "@/lib/write-limits";
 
 // Every action checks our own rule first (requireOwner / requireMembership), then calls
@@ -72,7 +74,7 @@ export async function inviteMember(_prev: ActionResult<InviteResult> | null, for
       body: { email, role, organizationId: workspaceId },
       headers: await headers(),
     });
-    result = { email, renewed: existing !== null, until: inviteExpiryLabel(new Date(invitation.expiresAt)) };
+    result = { email, renewed: existing !== null, until: inviteExpiryLabel(new Date(invitation.expiresAt), await datesOf(workspaceId)) };
   } catch (e) {
     return failure(e, "inviteMember");
   }
@@ -183,6 +185,23 @@ export async function updateClaimWindow(_prev: ActionResult | null, form: FormDa
     return failure(e, "updateClaimWindow");
   }
   revalidatePath(settingsPath(workspaceId));
+  return { ok: true, data: undefined };
+}
+
+// Settings > Time zone (owner). Every page shows dates in it, so the whole workspace is drawn again.
+export async function updateTimeZone(_prev: ActionResult | null, form: FormData): Promise<ActionResult> {
+  const parsed = timeZoneSchema.safeParse({ workspaceId: form.get("workspaceId"), timeZone: form.get("timeZone") });
+  if (!parsed.success) return { ok: false, error: "Pick a time zone from the list." };
+  const { workspaceId, timeZone } = parsed.data;
+
+  try {
+    const owner = await requireOwner(workspaceId);
+    await limitWrites(owner.userId);
+    if (!(await changeTimeZone(owner, timeZone))) return { ok: false, error: "Coppice doesn't know that time zone. Pick another one nearby." };
+  } catch (e) {
+    return failure(e, "updateTimeZone");
+  }
+  revalidatePath(`/${workspaceId}`, "layout");
   return { ok: true, data: undefined };
 }
 

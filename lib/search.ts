@@ -1,8 +1,8 @@
 import type { Stage } from "@/generated/prisma/enums";
 import { literal } from "@/lib/board";
 import { dbNow } from "@/lib/claims";
-import { day, daysBetween } from "@/lib/dates";
 import { withTenant, type Tenant } from "@/lib/db";
+import { datesOf } from "@/lib/workspace-row";
 
 // The command palette's company search. A read only: it finds active companies of the workspace
 // whose name, website or industry contains the text, inside withTenant so row-level security
@@ -38,6 +38,7 @@ export async function searchCompanies(tenant: Tenant, text: string): Promise<Fou
   const found: FoundCompany[] = [];
   // Read before the transaction, the same clock the claim SQL and the queue use.
   const now = await dbNow();
+  const { day, daysBetween } = await datesOf(tenant.workspaceId);
   await withTenant(tenant, async (tx) => {
     const active = { workspaceId: tenant.workspaceId, archivedAt: null };
     const tiers = [

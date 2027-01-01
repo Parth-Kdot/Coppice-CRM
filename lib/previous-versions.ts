@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import type { Prisma, VersionField, Via } from "@/generated/prisma/client";
 import { purgeExpiredPreviousVersions, type Tenant } from "@/lib/db";
-import { when } from "@/lib/dates";
+import type { Dates } from "@/lib/dates";
 import { PREVIOUS_VERSION_MS, VERSION_LABELS, type PreviousItem } from "@/lib/previous-versions-copy";
 
 // Previous versions: the value a company's name, industry, website or notes, or a contact's name,
@@ -124,6 +124,7 @@ export function previousItems(
   current: { company: Record<CompanyKey, string | null>; contacts: { id: string; name: string; email: string | null; title: string | null }[] },
   viewerId: string,
   now: Date,
+  { when }: Dates,
 ): { company: PreviousItem[]; contacts: Record<string, PreviousItem[]>; mine: boolean } {
   const item = (row: PreviousVersionRow, currentValue: string | null, restoreName: string, focusAfter: string): PreviousItem => {
     const label = VERSION_LABELS[row.field];

@@ -3,7 +3,7 @@ import { aiGate } from "@/lib/ai/run";
 import { checkMembership, AuthzError } from "@/lib/authz";
 import { dbNow, dbToday } from "@/lib/claims";
 import { currentBoardYear, loadRecap } from "@/lib/capsule";
-import { addDays, dayString } from "@/lib/dates";
+import { addDays, datesIn, DEFAULT_TIME_ZONE } from "@/lib/dates";
 import { getQueueHome } from "@/lib/queue";
 import { pipelineCounts, workspaceStats } from "@/lib/stats";
 import { prisma, withTenant } from "@/lib/db";
@@ -33,6 +33,8 @@ import { draftEmail } from "@/lib/drafts";
 import { calls, fakeGemini } from "./helpers/gemini";
 import { asUser, signedOut } from "./helpers/next-request";
 import { resetAndSeed } from "./helpers/seed";
+
+const { dayString } = datesIn(DEFAULT_TIME_ZONE);
 
 vi.mock("next/headers", () => import("./helpers/next-request"));
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
@@ -94,7 +96,7 @@ describe("try-it demo workspace", () => {
 
     // The visitor's first screen: overdue follow-ups, one due today and more this week, others'
     // claims, some up for grabs, and fresh leads to claim on the tour.
-    const today = await dbToday();
+    const today = await dbToday(workspaceId);
     const home = await getQueueHome(copy);
     const due = home.yours.rows.map((r) => dayString(r.nextFollowUpAt as Date));
     expect(due.filter((d) => d < today).length).toBeGreaterThanOrEqual(3);
@@ -132,7 +134,7 @@ describe("try-it demo workspace", () => {
     expect(recap.you.committed).toBeGreaterThan(0);
     expect(recap.you.holding).toBeGreaterThanOrEqual(5);
     // Last board year has the renewed sponsors' history.
-    const lastYear = await loadRecap(copy, (await currentBoardYear()) - 1);
+    const lastYear = await loadRecap(copy, (await currentBoardYear(workspaceId)) - 1);
     expect(lastYear.empty).toBe(false);
     expect(lastYear.team.companiesCommitted).toBeGreaterThanOrEqual(5);
 

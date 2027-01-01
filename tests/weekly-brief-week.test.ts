@@ -1,5 +1,6 @@
 import { describe, expect, it, test } from "vitest";
 import { briefOpen, briefWanted, isOpenByDefault, weekEndOf, weekRanges, weekStartOf } from "@/lib/weekly-brief/week";
+import { datesIn, DEFAULT_TIME_ZONE } from "@/lib/dates";
 
 // The Monday brief's week math: pure calendar dates, Monday 00:00 in West Lafayette, across the
 // daylight-saving changes.
@@ -32,7 +33,7 @@ describe("weekStartOf", () => {
 
 describe("weekRanges", () => {
   it("gives four Mondays at local midnight that touch with no gap", () => {
-    const r = weekRanges("2026-11-23");
+    const r = weekRanges("2026-11-23", datesIn(DEFAULT_TIME_ZONE));
     // EST is UTC-5 in November.
     expect(r.prevStart.toISOString()).toBe("2026-11-09T05:00:00.000Z");
     expect(r.lastStart.toISOString()).toBe("2026-11-16T05:00:00.000Z");
@@ -42,13 +43,13 @@ describe("weekRanges", () => {
 
   it("starts the fall-back week (Nov 1, 2026) at the right instant on both sides", () => {
     // Monday Oct 26 is still EDT (UTC-4); Monday Nov 2 is EST (UTC-5). The week is 7 days and 1 hour long.
-    const r = weekRanges("2026-10-26");
+    const r = weekRanges("2026-10-26", datesIn(DEFAULT_TIME_ZONE));
     expect(r.thisStart.toISOString()).toBe("2026-10-26T04:00:00.000Z");
     expect(r.nextStart.toISOString()).toBe("2026-11-02T05:00:00.000Z");
   });
 
   it("starts the spring-forward week (Mar 14, 2027) at the right instant on both sides", () => {
-    const r = weekRanges("2027-03-08");
+    const r = weekRanges("2027-03-08", datesIn(DEFAULT_TIME_ZONE));
     expect(r.thisStart.toISOString()).toBe("2027-03-08T05:00:00.000Z");
     expect(r.nextStart.toISOString()).toBe("2027-03-15T04:00:00.000Z");
   });

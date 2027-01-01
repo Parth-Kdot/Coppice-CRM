@@ -549,7 +549,7 @@ describe("the server refuses what the UI hides", () => {
   it("logging the same form twice (one clientKey) adds one entry; a malformed key is refused", async () => {
     const acme = await make(A, "Acme");
     await claims.claimCompany(A, acme);
-    const today = await claims.dbToday();
+    const today = await claims.dbToday("a");
     const fields = { workspaceId: "a", companyId: acme, channel: "EMAIL", note: "Sent", followUpOn: addDays(today, 7), clientKey: "6f1c1f1e-8a6f-4d8e-9f39-0c8a4b2d7e11" };
     const [one, two] = await Promise.all([asUser("ownerA", () => logOutreach(null, form(fields))), asUser("ownerA", () => logOutreach(null, form(fields)))]);
     expect(one).toEqual(OK);

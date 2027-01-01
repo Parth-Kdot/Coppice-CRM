@@ -1058,6 +1058,12 @@
   }
 
   /* ---------- Workspace: rename, Danger zone ---------- */
+  /* The list's longest names would push it past a phone's edge, so it takes the row and no more. */
+  .lg-zoneform .lg-select {
+    flex: 0 1 380px;
+    min-width: 0;
+    max-width: 100%;
+  }
   .lg-renameform {
     align-items: flex-end;
     max-width: 560px;

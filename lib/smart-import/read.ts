@@ -88,7 +88,7 @@ export async function readSmartChunk(tenant: Tenant, text: string, sessionId: st
   const ourNames = await withTenant(tenant, async (tx) =>
     (await tx.membership.findMany({ where: { workspaceId: tenant.workspaceId }, select: { user: { select: { name: true } } } })).map((m) => m.user.name),
   );
-  const proposals = checkRowsRead(shown, read.data, { cycleStart: session.cycleStart, today: await dbToday(), hasContact, ourNames });
+  const proposals = checkRowsRead(shown, read.data, { cycleStart: session.cycleStart, today: await dbToday(tenant.workspaceId), hasContact, ourNames });
   const saved = await withTenant(tenant, async (tx) => {
     // The session may have expired or been used while the AI was answering.
     if (!(await loadSession(tx, tenant, sessionId, text, since)).ok) return false;

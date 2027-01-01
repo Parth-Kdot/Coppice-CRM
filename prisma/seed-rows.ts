@@ -1,31 +1,14 @@
 import type { Channel, Prisma, Stage } from "@/generated/prisma/client";
-import { addDays, DAY_MS, TIME_ZONE } from "@/lib/dates";
+import { addDays, datesIn, DAY_MS, DEFAULT_TIME_ZONE } from "@/lib/dates";
 import { domainKey, nameKey } from "@/lib/duplicates";
 import { DEMO_WORKSPACE_ID, NOTES, PEOPLE, SPECS, TEMPLATES } from "./seed-data";
 
 const pick = <T,>(items: T[], i: number) => items[i % items.length];
 const senderOf = (index: number) => PEOPLE[index].id;
 
-// The calendar day at the start of a West Lafayette day, as an instant. Follow-ups are stored this
-// way by logOutreach, so a follow-up for "today" counts as due the whole day.
-function localMidnight(ymd: string): Date {
-  const utcMidnight = Date.parse(`${ymd}T00:00:00Z`);
-  const parts = new Intl.DateTimeFormat("en-CA", {
-    timeZone: TIME_ZONE,
-    hourCycle: "h23",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-  });
-  // West Lafayette is 4 or 5 hours behind UTC depending on daylight saving: try both.
-  for (const hours of [4, 5]) {
-    const candidate = new Date(utcMidnight + hours * 60 * 60 * 1000);
-    const get = (type: string) => parts.formatToParts(candidate).find((p) => p.type === type)?.value;
-    if (`${get("year")}-${get("month")}-${get("day")}` === ymd && get("hour") === "00") return candidate;
-  }
-  throw new Error(`Could not work out midnight for ${ymd}.`);
-}
+// The demo workspace keeps the default time zone. Follow-ups are stored as midnight there, as logOutreach
+// does, so a follow-up for "today" counts as due the whole day.
+const { localMidnight } = datesIn(DEFAULT_TIME_ZONE);
 
 export type DemoRows = {
   templates: Prisma.TemplateCreateManyInput[];

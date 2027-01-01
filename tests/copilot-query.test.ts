@@ -1,7 +1,7 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { dbNow } from "@/lib/claims";
 import { createCompany } from "@/lib/companies";
-import { addDays } from "@/lib/dates";
+import { addDays, datesIn, DEFAULT_TIME_ZONE } from "@/lib/dates";
 import { prisma, withTenant } from "@/lib/db";
 import { filterChips, withoutChip } from "@/lib/copilot/chips";
 import { DEFAULT_FILTER } from "@/lib/copilot/intent";
@@ -242,9 +242,9 @@ describe("the summary line", () => {
   it("only names the most overdue when sorted that way, and not when the first row is due today", async () => {
     const rows = (await run({ due: "overdue" })).rows;
     const now = await dbNow();
-    expect(summaryLine(2, rows, { ...DEFAULT_FILTER, sort: "name" }, now)).toBe("2 companies match.");
+    expect(summaryLine(2, rows, { ...DEFAULT_FILTER, sort: "name" }, now, datesIn(DEFAULT_TIME_ZONE))).toBe("2 companies match.");
     const dueSoon = (await run({ due: "due_this_week" })).rows;
-    expect(summaryLine(1, dueSoon.filter((r) => r.dueLabel === "Due today"), DEFAULT_FILTER, now)).toBe("1 company matches.");
+    expect(summaryLine(1, dueSoon.filter((r) => r.dueLabel === "Due today"), DEFAULT_FILTER, now, datesIn(DEFAULT_TIME_ZONE))).toBe("1 company matches.");
   });
 });
 

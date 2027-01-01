@@ -38,7 +38,7 @@ export type SmartOptions = { aiOn: boolean; gemini: boolean; groq: boolean; cycl
 
 // What the import page needs to show the Smart import switch: AI off hides it.
 export async function smartOptions(tenant: Tenant): Promise<SmartOptions> {
-  const [workspace, today] = await Promise.all([workspaceRow(tenant.workspaceId), dbToday()]);
+  const [workspace, today] = await Promise.all([workspaceRow(tenant.workspaceId), dbToday(tenant.workspaceId)]);
   const current = boardYearOf(today);
   const cycles = Array.from({ length: PAST_YEARS + 1 }, (_, i) => ({ start: current - i, label: yearLabel(current - i) }));
   return { aiOn: workspace.aiEnabled, gemini: isConfigured(), groq: isConfigured("groq"), cycles, current };

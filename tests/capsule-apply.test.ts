@@ -1,7 +1,7 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { applyCalendar, approveRest, buildCodeCards, reopenForNextYear, saveRecontactDates, startHandoff } from "@/app/(app)/[workspaceId]/capsule/actions";
 import { FOLLOW_UP_RANGE_MESSAGE, claimCompany, dbToday } from "@/lib/claims";
-import { addDays, dayString } from "@/lib/dates";
+import { addDays, datesIn, DEFAULT_TIME_ZONE } from "@/lib/dates";
 import { prisma, withTenant } from "@/lib/db";
 import * as capsule from "@/lib/capsule";
 import { NO_CARD, NO_HANDOFF } from "@/lib/capsule/shared";
@@ -9,6 +9,8 @@ import { form } from "./helpers/form";
 import { asUser } from "./helpers/next-request";
 import { resetAndSeed } from "./helpers/seed";
 import { inYear, lastYear, OFFICER, OTHER_OWNER, OWNER, seedHandoff } from "./helpers/capsule";
+
+const { dayString } = datesIn(DEFAULT_TIME_ZONE);
 
 vi.mock("next/headers", () => import("./helpers/next-request"));
 // A spy, so a test can check which pages the actions refresh.
@@ -50,7 +52,7 @@ beforeEach(async () => {
   await resetAndSeed();
   revalidatePath.mockClear();
   year = await lastYear();
-  today = await dbToday();
+  today = await dbToday("a");
   await seedHandoff(year);
 });
 

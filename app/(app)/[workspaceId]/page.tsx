@@ -15,7 +15,7 @@ import { MoreLink, ShowMore } from "@/components/ledger/show-more";
 import { WeeklyBrief } from "@/components/ledger/weekly-brief";
 import { claimState, dbToday } from "@/lib/claims";
 import { isFeatureOn } from "@/lib/features";
-import { daysBetween, day } from "@/lib/dates";
+import { datesIn } from "@/lib/dates";
 import { prisma, withTenant } from "@/lib/db";
 import { companiesInOpenPairs } from "@/lib/company-pairs";
 import { clampUpto, getQueueHome, QUEUE_STEP, type QueueGroup, type QueueRow as QueueRecord } from "@/lib/queue";
@@ -65,9 +65,10 @@ export default async function QueuePage({ params, searchParams }: PageProps<"/[w
   // mine / never / all are still read so old links load; only `never` means something now (it opens Fresh leads).
   const filters = queueFiltersSchema.parse({ mine: first("mine"), never: first("never"), all: first("all"), upto: first("upto") });
   const upto = clampUpto(filters.upto);
+  const { day, daysBetween } = datesIn(workspace.timeZone);
 
   // `today` is for the rows' own log form ("Log outreach" opens it under the row); fetched alongside.
-  const [home, today, duplicates] = await Promise.all([getQueueHome(membership, { upto, now }), dbToday(), companiesInOpenPairs(membership)]);
+  const [home, today, duplicates] = await Promise.all([getQueueHome(membership, { upto, now }), dbToday(workspaceId), companiesInOpenPairs(membership)]);
   // The Monday brief: with AI off, only the week counted by code. Reads what is stored and makes no
   // AI call; the card's browser side asks for a write after the page is on screen.
   // A brand-new workspace (under a week old, nothing logged yet) has no week to sum up, so no card.

@@ -27,7 +27,7 @@ async function openCard(tx: Tx, actor: Membership, cardId: string) {
 // Doing either twice is fine.
 export async function setHidden(actor: Membership, cardId: string, bulletIndex: number | null, hidden: boolean): Promise<Done> {
   if (!isOwner(actor)) return fail(OWNER_ONLY);
-  const today = await dbToday();
+  const today = await dbToday(actor.workspaceId);
   return withTenant(actor, async (tx) => {
     const opened = await openCard(tx, actor, cardId);
     if (!opened.ok) return fail(opened.error);
@@ -64,7 +64,7 @@ export async function setHidden(actor: Membership, cardId: string, bulletIndex: 
 // be approved (show it again first). Approving an approved card changes nothing.
 export async function approveCard(actor: Membership, cardId: string): Promise<Done> {
   if (!isOwner(actor)) return fail(OWNER_ONLY);
-  const [now, today] = await Promise.all([dbNow(), dbToday()]);
+  const [now, today] = await Promise.all([dbNow(), dbToday(actor.workspaceId)]);
   return withTenant(actor, async (tx) => {
     const opened = await openCard(tx, actor, cardId);
     if (!opened.ok) return fail(opened.error);
@@ -84,7 +84,7 @@ export async function approveCard(actor: Membership, cardId: string): Promise<Do
 // "Approve the rest": every card that is not hidden and not approved yet. Returns how many.
 export async function approveRest(actor: Membership, reportId: string): Promise<Done<{ approved: number }>> {
   if (!isOwner(actor)) return fail(OWNER_ONLY);
-  const [now, today] = await Promise.all([dbNow(), dbToday()]);
+  const [now, today] = await Promise.all([dbNow(), dbToday(actor.workspaceId)]);
   return withTenant(actor, async (tx) => {
     const report = await findReport(tx, actor.workspaceId, reportId);
     if (!report) return fail(NO_HANDOFF);

@@ -43,7 +43,7 @@ const company = async (name = "Globex") => {
 };
 const outreachRows = (companyId: string) =>
   withTenant(OWNER, (tx) => tx.outreach.findMany({ where: { companyId }, select: { id: true, templateId: true, gotReply: true }, orderBy: { sentAt: "asc" } }));
-const followUp = async () => addDays(await dbToday(), 7);
+const followUp = async () => addDays(await dbToday("a"), 7);
 // Tests may set a stage directly (raw SQL is allowed in tests); the app moves stages through lib/claims.ts.
 const setStage = (id: string, stage: string) => withTenant(OWNER, (tx) => tx.$executeRaw`UPDATE "Company" SET stage = ${stage}::"Stage" WHERE id = ${id}`);
 

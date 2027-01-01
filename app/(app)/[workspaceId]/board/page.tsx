@@ -9,7 +9,7 @@ import { ARCHIVED_PAGE, COLUMN_CAP, COLUMN_STEP, getBoard, parseBoardPaging, wit
 import { claimState, dbNow } from "@/lib/claims";
 import { listIndustries } from "@/lib/companies";
 import { companiesInOpenPairs, countPossibleDuplicates, DUPLICATE_PAIR_LIMIT, listDuplicateReview } from "@/lib/company-pairs";
-import { daysBetween, day } from "@/lib/dates";
+import { datesOf } from "@/lib/workspace-row";
 import { TERMINAL_STAGES } from "@/lib/stages";
 import { boardFiltersSchema, boardQuery, type BoardFilters } from "@/lib/validation";
 import { pageTitle } from "../page-title";
@@ -54,6 +54,7 @@ export default async function BoardPage({ params, searchParams }: PageProps<"/[w
     filters.dupes ? null : companiesInOpenPairs(tenant),
   ]);
 
+  const { day, daysBetween } = await datesOf(workspaceId);
   const base = `/${workspaceId}/board`;
   const href = (changes: Partial<BoardFilters>, page: Partial<BoardPaging> = {}) =>
     `${base}${withPaging(boardQuery({ ...filters, ...changes }), { ...paging, moved: null, ...page })}`;

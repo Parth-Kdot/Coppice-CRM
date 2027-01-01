@@ -1,6 +1,6 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { dbNow, dbToday } from "@/lib/claims";
-import { localMidnight } from "@/lib/dates";
+import { datesIn, DEFAULT_TIME_ZONE } from "@/lib/dates";
 import { prisma, withTenant } from "@/lib/db";
 import { buildFactTable } from "@/lib/scorecard/facts";
 import * as stats from "@/lib/stats";
@@ -9,6 +9,8 @@ import { weekRanges } from "@/lib/weekly-brief/week";
 import { resetAndSeed } from "./helpers/seed";
 import { seedStatsFixture } from "./helpers/stats-fixture";
 import { seedWeeklyFixture, WEEKLY_FIXTURE_COUNTS, WEEKLY_OFFICER, WEEKLY_OTHER_ORG, WEEKLY_OWNER } from "./helpers/weekly-brief";
+
+const { localMidnight } = datesIn(DEFAULT_TIME_ZONE);
 
 // The Monday brief's counts against the real database (the fixture in tests/helpers/weekly-brief.ts
 // says how each number comes about), the facts built from them, and the plain lines.
@@ -26,8 +28,8 @@ afterAll(async () => {
 
 const counts = async (tenant = WEEKLY_OWNER) => {
   const now = await dbNow();
-  const today = await dbToday();
-  return readWeeklyCounts(tenant, weekStart, weekRanges(weekStart), { now, todayStart: localMidnight(today) });
+  const today = await dbToday("a");
+  return readWeeklyCounts(tenant, weekStart, weekRanges(weekStart, datesIn(DEFAULT_TIME_ZONE)), { now, todayStart: localMidnight(today) });
 };
 
 describe("readWeeklyCounts", () => {

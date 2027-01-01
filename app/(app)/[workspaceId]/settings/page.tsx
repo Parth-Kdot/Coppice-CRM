@@ -11,6 +11,8 @@ import { LockIcon, WarningIcon } from "@/components/ledger/icons";
 import { CopyInviteButton, DeleteWorkspaceForm, InviteForm, MemberList, OpenFromHash, type MemberRow } from "@/components/ledger/invite-form";
 import { ResearchSourcesSection } from "@/components/ledger/research-sources";
 import { SettingSwitch } from "@/components/ledger/setting-switch";
+import { TimeZoneSelect } from "@/components/ledger/time-zone-field";
+import { zoneLabel } from "@/lib/time-zones";
 import { Meter } from "@/components/ledger/meter";
 import { PageHead } from "@/components/ledger/shared";
 import { ShowMore } from "@/components/ledger/show-more";
@@ -25,7 +27,7 @@ import { AI_WINDOW_DAYS, aiUsageDetail } from "@/lib/ai/run";
 import { NEED_MORE_ANSWERS, needMoreState, type NeedMoreAnswer } from "@/lib/ai/need-more";
 import { describeAiFailures, describeAiUsage, NOT_COUNTED_NOTE } from "@/lib/ai/usage";
 import { requireMembershipOr404, roleLabel } from "@/lib/authz";
-import { day } from "@/lib/dates";
+import { datesIn } from "@/lib/dates";
 import { prisma } from "@/lib/db";
 import { verifiedFacts } from "@/lib/facts";
 import { getProgress } from "@/lib/onboarding";
@@ -46,6 +48,7 @@ import {
   leaveWorkspace,
   removeMember,
   renameWorkspace,
+  updateTimeZone,
   answerNeedMore,
   updateAiSettings,
   updateClaimWindow,
@@ -168,6 +171,7 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
   // Research pages: owners always manage them; officers see them only while the feature is on.
   const sources = ownerSources ?? (aiOn ? await listSources(me) : []);
 
+  const { day, when } = datesIn(workspace.timeZone);
   // My own row first, then everyone else in the order they joined.
   const rows: MemberRow[] = members
     .map((m) => ({
@@ -365,7 +369,7 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
               Every member sees this list, with each agent&apos;s name. Lines about who is leaving show to owners only. It shows the last{" "}
               {ACTIVITY_SHOWN} changes in this workspace, newest first.
             </p>
-            <AssistantActivityList items={activity} />
+            <AssistantActivityList items={activity} timeZone={workspace.timeZone} />
             {!isOwner && (
               <p className="mt-3">
                 Agents are {workspace.mcpEnabled ? "allowed" : "off"} in this workspace. Only owners can change this.
@@ -629,6 +633,33 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
           </p>
         )}
 
+        {isOwner ? (
+          <Disclosure summary="Time zone" count={zoneLabel(workspace.timeZone)} id="time-zone">
+            <p className="lg-set-note">
+              Which day counts as today, when a follow-up is due and every time shown, for the whole workspace and its agents.
+            </p>
+            <ActionForm
+              action={updateTimeZone}
+              submitLabel="Save"
+              submitAriaLabel="Save time zone"
+              successMessage="Saved."
+              savedNote
+              className="lg-setrow lg-zoneform"
+              focusAfter=".lg-zoneform button[type=submit]"
+            >
+              {ids}
+              <TimeZoneSelect key={workspace.timeZone} value={workspace.timeZone} />
+            </ActionForm>
+            <p className="lg-hint mt-2">Follow-ups keep the day they were set for.</p>
+          </Disclosure>
+        ) : (
+          <p className="lg-set-line">
+            <LockIcon size={16} className="lg-set-line-icon" />
+            <span className="lg-set-line-title">Time zone</span>
+            <span className="lg-disc-count">{zoneLabel(workspace.timeZone)}. Only owners can change this.</span>
+          </p>
+        )}
+
         {researchShown && (isOwner || aiOn) && (
           <Disclosure
             summary="Research sources"
@@ -637,6 +668,7 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
             className="lg-set-wrap"
           >
             <ResearchSourcesSection
+              timeZone={workspace.timeZone}
               workspaceId={workspaceId}
               sources={sources}
               isOwner={isOwner}

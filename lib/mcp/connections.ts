@@ -16,7 +16,7 @@ import type { ActionResult } from "@/lib/validation";
 // person go in one transaction. The grant check on every MCP request (lib/mcp/grant.ts) then
 // refuses the assistant's current access token on its very next call (the consent is gone), and a
 // refresh fails (the refresh token is gone). Nothing here issues or signs a token. None of these
-// tables holds workspace data, so there is no row-level security to set (no withTenant).
+// tables holds workspace data, so they are read without withTenant.
 
 // The most a person sees; open registration means a careless or hostile setup could make many.
 const CONNECTIONS_SHOWN = 50;

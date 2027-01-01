@@ -9,7 +9,8 @@ import { COMPANY_LIMITS, type ImportField } from "@/lib/limits";
 import { domainKey, emailDomainTypo, groupLookAlikes, nameKey, orderedPair, type MatchReason } from "@/lib/duplicates";
 import { nameFromEmail } from "@/lib/placeholders";
 import { dbNow } from "@/lib/claims";
-import { addDays, dayString, localMidnight } from "@/lib/dates";
+import { addDays } from "@/lib/dates";
+import { datesOf } from "@/lib/workspace-row";
 import { checkCompanyRoom } from "@/lib/write-limits";
 import {
   companyFieldsSchema,
@@ -562,6 +563,7 @@ export async function runImport(
   if (skip.some((row) => !validRows.has(row))) return { ok: false, error: "The import choices don't match this file. Review it again." };
   const skipped = new Set(skip);
   const days = mapping.followUpDays ?? 0;
+  const { dayString, localMidnight } = await datesOf(tenant.workspaceId);
   const comeBack = days > 0 ? localMidnight(addDays(dayString(await dbNow()), days)) : null;
 
   return withTenant(tenant, async (tx) => {

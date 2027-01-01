@@ -1,6 +1,7 @@
 import { dbToday } from "@/lib/claims";
 import { namedFromEmail, runImport, type CheckedRow, type ImportResult, type RowExtras, type SmartExtras } from "@/lib/csv";
-import { addDays, localMidnight } from "@/lib/dates";
+import { addDays, type Dates } from "@/lib/dates";
+import { datesOf } from "@/lib/workspace-row";
 import type { Tenant } from "@/lib/db";
 import { formatCount } from "@/lib/format";
 import { COMPANY_LIMITS, IMPORT_FIELDS, type ActionResult, type ImportMapping, type SmartDecision } from "@/lib/validation";
@@ -19,7 +20,7 @@ const sameMapping = (a: ImportMapping, b: ImportMapping) => IMPORT_FIELDS.every(
 type Staged = { proposals: Map<number, RowProposal>; codeDnc: Set<number> };
 
 // One row's decision, checked against what was staged for it, as the fields to set; or why not.
-function checkDecision(r: CheckedRow, decision: SmartDecision | undefined, proposal: RowProposal | undefined, dnc: boolean, today: string): RowExtras | string | null {
+function checkDecision(r: CheckedRow, decision: SmartDecision | undefined, proposal: RowProposal | undefined, dnc: boolean, today: string, { localMidnight }: Dates): RowExtras | string | null {
   if (dnc && !decision?.dncAccepted) return `Row ${r.row} says not to contact this company. Choose Import anyway or Skip for it.`;
   if (!decision) return null;
   // A field can only be kept if the AI proposed it for this row.
@@ -70,7 +71,8 @@ export async function runSmartImport(
 ): Promise<ActionResult<ImportResult>> {
   if (!(await aiOn(tenant))) return { ok: false, error: AI_OFF_MIDWAY };
   const since = await sessionSince();
-  const today = await dbToday();
+  const today = await dbToday(tenant.workspaceId);
+  const dates = await datesOf(tenant.workspaceId);
   const byRow = new Map<number, SmartDecision>();
   for (const d of decisions) {
     if (byRow.has(d.row)) return { ok: false, error: REVIEW_AGAIN };
@@ -88,7 +90,7 @@ export async function runSmartImport(
     const extras = new Map<number, RowExtras>();
     for (const r of rows) {
       const proposal = proposals.get(r.row);
-      const checked = checkDecision(r, byRow.get(r.row), proposal, codeDnc.has(r.row) || Boolean(proposal?.doNotContact), today);
+      const checked = checkDecision(r, byRow.get(r.row), proposal, codeDnc.has(r.row) || Boolean(proposal?.doNotContact), today, dates);
       if (typeof checked === "string") return { ok: false, error: checked };
       if (checked) extras.set(r.row, checked);
     }
