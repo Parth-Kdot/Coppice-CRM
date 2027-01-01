@@ -32,7 +32,7 @@ import { companiesInOpenPairs } from "@/lib/company-pairs";
 import { clampUpto, getQueueHome, QUEUE_STEP, type NotDueRow, type QueueGroup, type QueueRow as QueueRecord } from "@/lib/queue";
 import { queueFiltersSchema, queueQuery } from "@/lib/validation";
 import { STAGE_LABELS } from "@/lib/stages";
-import { activeTemplatesIn } from "@/lib/templates";
+import { activeTemplates } from "@/lib/templates";
 import { readWeeklyBrief } from "@/lib/weekly-brief";
 import { BRIEF_COOKIE, briefOpen, briefWanted, isOpenByDefault, weekStartOf } from "@/lib/weekly-brief/week";
 import { loadWorkspace, signedInMember } from "./load-workspace";
@@ -98,16 +98,20 @@ export default async function QueuePage({ params, searchParams }: PageProps<"/[w
 
   // `today` is for the rows' own log form ("Log outreach" opens it under the row); fetched alongside.
   // Each has its own transaction, so they run side by side.
-  const [home, today, duplicates, sampleRows, { logged, templates }] = await Promise.all([
+  // An owner's setup steps stay above the queue until they are done or hidden; they need to know which
+  // companies are samples first.
+  const owner = membership.role === "owner";
+  const showSetup = owner && !setupHidden((await cookies()).get(SETUP_COOKIE)?.value, workspaceId);
+  const samplesRead = liveSampleCompanies(membership);
+  const [home, today, duplicates, sampleRows, logged, templates, setup] = await Promise.all([
     getQueueHome(membership, { upto, now }),
     dbToday(workspaceId),
     companiesInOpenPairs(membership),
-    liveSampleCompanies(membership),
-    withTenant(membership, async (tx) => ({
-      logged: await tx.outreach.findFirst({ where: { workspaceId }, select: { id: true } }),
-      // For the rows' log form: which template the email came from. The names only, not every text.
-      templates: (await activeTemplatesIn(tx, workspaceId)).map(({ id, name, arm }) => ({ id, name, arm })),
-    })),
+    samplesRead,
+    withTenant(membership, (tx) => tx.outreach.findFirst({ where: { workspaceId }, select: { id: true } })),
+    // For the rows' log form: which template the email came from. The names only, not every text.
+    activeTemplates(membership).then((all) => all.map(({ id, name, arm }) => ({ id, name, arm }))),
+    showSetup ? samplesRead.then((rows) => setupLeft(membership, rows.map((c) => c.id), now)) : null,
   ]);
   // The Monday brief: with AI off, only the week counted by code. Reads what is stored and makes no
   // AI call; the card's browser side asks for a write after the page is on screen.
@@ -130,10 +134,6 @@ export default async function QueuePage({ params, searchParams }: PageProps<"/[w
   const sampleIds = sampleRows.map((c) => c.id);
   const sampleSet = new Set(sampleIds);
   const samples = sampleIds.length;
-  // An owner's setup steps stay above the queue until they are done or hidden.
-  const owner = membership.role === "owner";
-  const showSetup = owner && !setupHidden((await cookies()).get(SETUP_COOKIE)?.value, workspaceId);
-  const setup = showSetup ? await setupLeft(membership, sampleIds, now) : null;
   const young = now.getTime() - workspace.createdAt.getTime() < SETUP_DONE_DAYS * 86_400_000;
   const waiting = setup?.waiting ? { email: setup.waiting.email, role: toRole(setup.waiting.role ?? "member"), until: day(setup.waiting.expiresAt) } : null;
   const windowDays = workspace.claimWindowDays;
