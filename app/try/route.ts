@@ -1,8 +1,9 @@
 import { makeSignature } from "better-auth/crypto";
 import { headers } from "next/headers";
+import { after } from "next/server";
 import { auth } from "@/lib/auth";
 import { dbNow } from "@/lib/claims";
-import { createDemoWorkspace, DEMO_TTL_MS, isDemoEmail, liveDemoCopy, retryMinutes, returnDemoSlot, takeDemoSlot } from "@/lib/demo/create";
+import { createDemoWorkspace, DEMO_TTL_MS, isDemoEmail, liveDemoCopy, retryMinutes, returnDemoSlot, sweepDemoWorkspaces, takeDemoSlot } from "@/lib/demo/create";
 
 // POST /try: the landing page's "Try the demo workspace" button. Makes the visitor their own
 // private copy of the demo workspace (lib/demo/create.ts), signs them in as that copy's throwaway
@@ -66,6 +67,8 @@ export async function POST(request: Request) {
     if (slot.kind === "sitewide") return redirectTo(request, BUSY);
     return redirectTo(request, hourFull(slot.kind === "network" ? "network" : "full", retryMinutes(slot.retryAfterMs)));
   }
+  // Copies past their time are deleted once this visitor has been answered.
+  after(() => sweepDemoWorkspaces(now).catch((error) => console.error("Deleting old demo copies failed", error)));
   const copy = await createDemoWorkspace();
   if (!copy) {
     // The per-minute or live-copies brake said no: this press made nothing, so it costs no slot.

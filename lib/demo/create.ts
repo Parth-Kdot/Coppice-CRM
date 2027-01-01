@@ -4,7 +4,7 @@ import { cache } from "react";
 import type { Prisma } from "@/generated/prisma/client";
 import type { Stage } from "@/generated/prisma/enums";
 import { AuthzError } from "@/lib/authz";
-import { claimCompany, dbNow, dbToday } from "@/lib/claims";
+import { claimCompanies, dbNow, dbToday } from "@/lib/claims";
 import { DAY_MS } from "@/lib/dates";
 import { prisma, withTenant } from "@/lib/db";
 import { domainKey, nameKey } from "@/lib/duplicates";
@@ -71,20 +71,24 @@ export async function refuseInDemo(workspaceId: string): Promise<void> {
 // sponsor list's history, more than a year ago, so the copy looks lived in.)
 const slugAt = (ms: number) => `${DEMO_SLUG_PREFIX}${ms}`;
 
-// Deletes copies older than DEMO_TTL_MS in one statement (each copy's rows go with it through the
-// workspace's cascades), then demo users left with no workspace. Returns how many copies are still
-// alive and how many were started in the last minute.
-export async function sweepDemoWorkspaces(now: Date): Promise<{ live: number; lastMinute: number }> {
-  const copies = { startsWith: DEMO_SLUG_PREFIX };
-  const expired = await prisma.workspace.deleteMany({ where: { slug: { ...copies, lt: slugAt(now.getTime() - DEMO_TTL_MS) } } });
-  if (expired.count) {
-    await prisma.user.deleteMany({ where: { email: { endsWith: DEMO_EMAIL_DOMAIN }, memberships: { none: {} } } });
-  }
-  const [live, lastMinute] = await Promise.all([
-    prisma.workspace.count({ where: { slug: copies } }),
-    prisma.workspace.count({ where: { slug: { ...copies, gte: slugAt(now.getTime() - 60_000) } } }),
-  ]);
+// How many copies are still within their time, and how many were started in the last minute.
+async function countCopies(now: Date): Promise<{ live: number; lastMinute: number }> {
+  const since = (ms: number) => prisma.workspace.count({ where: { slug: { startsWith: DEMO_SLUG_PREFIX, gte: slugAt(now.getTime() - ms) } } });
+  const [live, lastMinute] = await Promise.all([since(DEMO_TTL_MS), since(60_000)]);
   return { live, lastMinute };
+}
+
+// Deletes copies older than DEMO_TTL_MS in one statement (each copy's rows go with it through the
+// workspace's cascades), then demo users left with no workspace. POST /try runs it after the visitor
+// has their answer, and the daily cron runs it too (lib/cleanup.ts). Returns countCopies.
+export async function sweepDemoWorkspaces(now: Date): Promise<{ live: number; lastMinute: number }> {
+  const expired = await prisma.workspace.deleteMany({ where: { slug: { startsWith: DEMO_SLUG_PREFIX, lt: slugAt(now.getTime() - DEMO_TTL_MS) } } });
+  if (expired.count) {
+    // Not people made in the last minutes: a copy being made right now has its people before its memberships.
+    const before = new Date(now.getTime() - 5 * 60_000);
+    await prisma.user.deleteMany({ where: { email: { endsWith: DEMO_EMAIL_DOMAIN }, createdAt: { lt: before }, memberships: { none: {} } } });
+  }
+  return countCopies(now);
 }
 
 // The copy a demo visitor is already using, while it lasts, so pressing the button again (or the
@@ -360,7 +364,7 @@ export function demoRows(workspaceId: string, people: Record<DemoPerson, string>
 // brakes above say no.
 export async function createDemoWorkspace(): Promise<{ userId: string; workspaceId: string } | null> {
   const now = await dbNow();
-  const { live, lastMinute } = await sweepDemoWorkspaces(now);
+  const { live, lastMinute } = await countCopies(now);
   if (live >= DEMO_LIMITS.sitewideLive || lastMinute >= DEMO_LIMITS.sitewidePerMinute) return null;
 
   const tag = id().toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 10);
@@ -421,13 +425,8 @@ export async function createDemoWorkspace(): Promise<{ userId: string; workspace
   }
 
   // Open companies are held by whoever is working them, the visitor included, through lib/claims.ts
-  // like prisma/seed-demo.ts does (only that file writes a claim). Each claim is its own short
-  // transaction, so the three people's claims run side by side, one after another within each.
-  await Promise.all(
-    [...rows.claims.entries()].map(async ([userId, companyIds]) => {
-      for (const companyId of companyIds) await claimCompany({ userId, workspaceId }, companyId);
-    }),
-  );
+  // like prisma/seed-demo.ts does (only that file writes a claim): one statement a person.
+  await Promise.all([...rows.claims.entries()].map(([userId, companyIds]) => claimCompanies({ userId, workspaceId }, companyIds)));
 
   return { userId: visitor.id, workspaceId };
 }

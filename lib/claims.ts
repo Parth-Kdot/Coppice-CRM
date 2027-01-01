@@ -117,6 +117,24 @@ export async function dbToday(): Promise<string> {
   return (await dbClock()).today;
 }
 
+// Claims several companies at once, for a demo copy being made (lib/demo/create.ts): the same rule as
+// claimCompany below, as one UPDATE. A company it can't have is left as it is. Returns how many were claimed.
+export function claimCompanies(actor: Tenant, companyIds: string[]): Promise<number> {
+  return withTenant(
+    actor,
+    (tx) => tx.$executeRaw`
+      UPDATE "Company"
+      SET "claimedById" = ${actor.userId},
+          "claimExpiresAt" = now() + make_interval(days => (SELECT "claimWindowDays" FROM public.workspace WHERE id = ${actor.workspaceId})),
+          "claimedVia" = 'APP',
+          "updatedAt" = now()
+      WHERE id = ANY(${companyIds}) AND "workspaceId" = ${actor.workspaceId}
+        AND "archivedAt" IS NULL
+        AND stage NOT IN ('COMMITTED', 'DECLINED')
+        AND ("claimedById" IS NULL OR "claimExpiresAt" <= now() OR "claimedById" = ${actor.userId})`,
+  );
+}
+
 // Claims a company for the workspace's claim window. Succeeds if nobody holds it, the claim has
 // expired, or you already hold it (which renews it). The whole decision is the WHERE clause of
 // one UPDATE: Postgres locks the row, so of two simultaneous claims the second re-checks the

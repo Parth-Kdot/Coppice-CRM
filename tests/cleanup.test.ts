@@ -34,6 +34,7 @@ describe("the daily cleanup", () => {
     const live = await createDemoWorkspace();
     if (!old || !live) throw new Error("no copies");
     await prisma.workspace.update({ where: { id: old.workspaceId }, data: { slug: `${DEMO_SLUG_PREFIX}${Date.now() - DEMO_TTL_MS - 60_000}-old` } });
+    await prisma.user.updateMany({ data: { createdAt: ago(1) } });
     expect((await cron()).status).toBe(204);
     const left = (await prisma.workspace.findMany({ select: { id: true } })).map((w) => w.id).sort();
     expect(left).toEqual(["a", "b", live.workspaceId].sort());

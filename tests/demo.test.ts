@@ -36,6 +36,9 @@ import { resetAndSeed } from "./helpers/seed";
 
 vi.mock("next/headers", () => import("./helpers/next-request"));
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
+// after() needs a real request. Here its work runs when the test asks for it.
+const afterwards: (() => unknown)[] = [];
+vi.mock("next/server", () => ({ after: (run: () => unknown) => void afterwards.push(run) }));
 
 async function clearDemos() {
   await prisma.workspace.deleteMany({ where: { slug: { startsWith: DEMO_SLUG_PREFIX } } });
@@ -174,6 +177,22 @@ describe("try-it demo workspace", () => {
     expect(await prisma.workspace.findUnique({ where: { id: second.workspaceId } })).toBeNull();
     expect(await prisma.user.count({ where: { email: { endsWith: DEMO_EMAIL_DOMAIN } } })).toBe(0);
     expect(await prisma.workspace.findUnique({ where: { id: "a" } })).not.toBeNull();
+  });
+});
+
+describe("old copies and the visitor's request", () => {
+  it("an expired copy doesn't count as live, and goes after the next visitor has been answered", async () => {
+    const old = await createDemoWorkspace();
+    if (!old) throw new Error("no copy");
+    await prisma.workspace.update({ where: { id: old.workspaceId }, data: { slug: `${DEMO_SLUG_PREFIX}${Date.now() - DEMO_TTL_MS - 60_000}-old` } });
+    afterwards.length = 0;
+    const base = process.env.BETTER_AUTH_URL ?? "http://localhost:3000";
+    const response = await signedOut(() => tryDemo(new Request(`${base}/try`, { method: "POST", headers: { origin: base, "x-forwarded-for": "198.51.100.77" } })));
+    expect(response.headers.get("location")).toMatch(/\/demo-/);
+    expect(await prisma.workspace.findUnique({ where: { id: old.workspaceId } })).not.toBeNull();
+    expect(afterwards).toHaveLength(1);
+    await afterwards[0]();
+    expect(await prisma.workspace.findUnique({ where: { id: old.workspaceId } })).toBeNull();
   });
 });
 
