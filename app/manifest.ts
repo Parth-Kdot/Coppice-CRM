@@ -7,7 +7,7 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "Coppice",
     short_name: "Coppice",
-    description: "A shared sponsorship outreach pipeline for teams that turn over every year.",
+    description: "A shared sponsorship outreach tracker for student clubs.",
     start_url: "/",
     display: "standalone",
     background_color: "#F6F1E6",

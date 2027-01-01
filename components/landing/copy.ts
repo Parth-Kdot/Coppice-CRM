@@ -1,6 +1,20 @@
+import askImage from "@/public/landing/ask.webp";
+import boardImage from "@/public/landing/board.webp";
+import draftImage from "@/public/landing/draft.webp";
+import factCheckImage from "@/public/landing/fact-check.webp";
+import posterPhone from "@/public/landing/poster-brief-phone.webp";
+import posterWide from "@/public/landing/poster-brief.webp";
+import recapMonth from "@/public/landing/recap-busiest-month.webp";
+import recapReplies from "@/public/landing/recap-replies.webp";
+import recapSaidYes from "@/public/landing/recap-said-yes.webp";
 import { CAPSULE_PRIVACY } from "@/lib/capsule/limits";
 import { DEMO_LIMITS } from "@/lib/demo/limits";
 import { WEEKLY_BRIEF_PRIVACY } from "@/lib/weekly-brief/privacy";
+
+// The pictures are imported, so each one's address carries a hash of its contents: a browser keeps
+// it for a year, and a new picture under the same file name gets a new address.
+type Imported = { src: string; width: number; height: number };
+const picture = ({ src, width, height }: Imported) => ({ src, width, height });
 
 // Landing copy for Coppice. Items that are announced and not yet built are labeled "Coming next"
 // or "Later" wherever they appear. Every example tells one story: Northfield Motorsport, the made-up
@@ -8,10 +22,10 @@ import { WEEKLY_BRIEF_PRIVACY } from "@/lib/weekly-brief/privacy";
 // Riley and Jordan.
 
 export const NAV_LINKS = [
-  { href: "#agents", label: "Your agents" },
+  { href: "#how", label: "How it works" },
   { href: "#app", label: "The app" },
   { href: "#features", label: "Features" },
-  { href: "#how", label: "How it works" },
+  { href: "#agents", label: "Your agents" },
   { href: "#faq", label: "FAQ" },
 ];
 
@@ -41,18 +55,28 @@ function waitWords(minutes: number | null): string {
   return minutes === null ? "later this hour" : `in about ${minutes} ${minutes === 1 ? "minute" : "minutes"}`;
 }
 
+// Straight after the hero: what goes wrong in a shared sheet, and what Coppice does about each.
+export const SHEET = {
+  eyebrow: "Coming from a spreadsheet",
+  headline: "Where a shared sheet lets your club down",
+  problem: "In a shared sheet, two officers pitch the same company, follow-ups slip, and the history graduates with the board.",
+  answers: [
+    { title: "One officer per company", body: "Claim a company before you email it. Everyone else sees your name and the date your claim ends." },
+    { title: "Follow-ups come back", body: "Pick a date when you log an email. On that day the company is back in your queue." },
+    { title: "The history stays", body: "Next year's chair opens any company and reads every note, reply and stage change." },
+  ],
+  bring: "Bring your sheet with you: upload it as a CSV, or copy the cells in Google Sheets or Excel and paste them in.",
+};
+
 export const SEASONS = {
   headline: "A year in Coppice, from import to handover",
-  // The shared sheet's usual failures, each answered by one season below.
-  subhead:
-    "In a shared sheet, two officers pitch the same company, follow-ups slip, and the history graduates with the board. Here is the demo club's year in Coppice instead.",
   steps: [
     {
       season: "Autumn",
       tab: "Import",
       title: "Import last year's sheet",
       who: "Owner or Officer",
-      body: "Upload last year's sheet as a CSV, up to 2,000 rows, and point each column at a field. Look-alike companies are shown side by side, and you decide whether to import or skip each one.",
+      body: "Upload last year's sheet as a CSV or paste its cells, up to 2,000 rows, and point each column at a field. Look-alike companies are shown side by side, and you decide whether to import or skip each one.",
       beats: ["Read 42 rows", "Map the columns", "Decide on look\u2011alikes"],
     },
     {
@@ -154,18 +178,17 @@ export const SEASONS = {
 
 // The app, shown with real screenshots of the demo workspace (Northfield Motorsport, a made-up
 // club that builds an electric race car). The images live in public/landing/ and were taken from a
-// fresh copy of the demo at /try, so every company and person in them is made up.
+// fresh copy of the demo at /try, so every company and person in them is made up. The draft, its fact
+// check and Ask Coppice were taken in a phone-width window at 3x, so their text stays readable here.
 export const SCREENS = {
   eyebrow: "The app",
-  headline: "What your officers actually open",
+  headline: "What your officers open",
   sub: "Screenshots from the demo workspace of Northfield Motorsport, a made-up club that builds an electric race car. Open your own copy, no sign-up.",
   board: {
     title: "The board",
     body: "Every company in six stages, with who holds it and when it is due on the card.",
     alt: "The Coppice board for Northfield Motorsport: companies in columns from Not contacted to Committed, each card showing a due date and who holds it.",
-    src: "/landing/board.webp",
-    width: 2200,
-    height: 1066,
+    ...picture(boardImage),
   },
   drafts: {
     title: "Two drafts, then a fact check",
@@ -173,34 +196,29 @@ export const SCREENS = {
     optional: "AI is optional. An owner switches it on and sets a monthly limit.",
     shots: [
       {
-        src: "/landing/draft-1.webp",
-        width: 980,
-        height: 1788,
-        alt: "Draft 1, a gentle follow-up to Voltline Motors. Its fact check reads: nothing unsupported found.",
+        ...picture(draftImage),
+        alt: "A follow-up draft to Voltline Motors. Its last paragraph lists the sponsor tiers and says the team placed second at the regional race last spring.",
       },
       {
-        src: "/landing/draft-2.webp",
-        width: 980,
-        height: 1772,
-        alt: "Draft 2, an easier ask. Its fact check flags one line, that the team placed second at the regional race, because no verified fact mentions it.",
+        ...picture(factCheckImage),
+        alt: "The fact check under that draft: 1 thing to look at. The line about placing second at the regional race is marked Not in the facts, because no verified fact mentions it.",
       },
     ],
   },
   ask: {
     title: "Ask Coppice",
     body: "Ask in plain words. Every row, date and count comes from your workspace, with Claim one click away.",
-    alt: "Ask Coppice answering \"Who's overdue?\": 10 companies are overdue and 3 are free to claim, listed with how late each is, who holds it, and Claim or Log outreach buttons.",
-    src: "/landing/ask.webp",
-    width: 1600,
-    height: 1218,
+    optional: "Uses the same optional AI.",
+    alt: "Ask Coppice answering \"Who's overdue?\": 10 companies are overdue and 3 are free to claim. The first three are listed with how late each is, who holds it, and a Claim button.",
+    ...picture(askImage),
   },
   capsule: {
     title: "The Time Capsule",
     body: "At the end of the year, a recap counted from your own log, and a handoff the next board can read.",
     shots: [
-      { src: "/landing/recap-busiest-month.webp", width: 720, height: 967, alt: "Recap card: the busiest month was October, with 73 outreach entries." },
-      { src: "/landing/recap-replies.webp", width: 720, height: 967, alt: "Recap card: 67% of the companies contacted this year replied, 36 of 54." },
-      { src: "/landing/recap-said-yes.webp", width: 720, height: 967, alt: "Recap card: 10 companies moved to Committed this year." },
+      { ...picture(recapMonth), alt: "Recap card: the busiest month was October, with 73 outreach entries." },
+      { ...picture(recapReplies), alt: "Recap card: 67% of the companies contacted this year replied, 36 of 54." },
+      { ...picture(recapSaidYes), alt: "Recap card: 10 companies moved to Committed this year." },
     ],
   },
   scrollHint: "Swipe to see more",
@@ -210,8 +228,8 @@ export const SCREENS = {
 // philosophy from the launch talk. The tool count is the one /agent shows, and Code Mode's numbers match the Settings page, measured in lib/agent/code-mode.ts (about 14,000 tokens for every tool, about 350 for Code Mode's two).
 export const AGENTS = {
   eyebrow: "Connect your agents",
-  headline: "Your agent gets the same doors you do.",
-  body: "Coppice has an MCP server, so Claude, ChatGPT, Cursor or another agent can do what an officer does: claim a company, log the email you just sent, set the follow-up, read the queue.",
+  headline: "Let Claude, ChatGPT or Cursor do the logging",
+  body: "Coppice has an MCP server, so an agent you already use can do what an officer does: claim a company, log the email you just sent, set the follow-up, read the queue. It is optional, and off until an owner turns it on.",
   link: { href: "/agent", label: "See agent mode", hint: "The page your agent reads: every tool in plain text." },
   more: {
     summary: "How it stays light on your agent",
@@ -237,19 +255,19 @@ export const AGENTS = {
 
 export const PHILOSOPHY = {
   eyebrow: "Our design philosophy",
-  headline: ["Built for agents.", "Answerable to people."],
+  headline: "Agents can help. People stay in charge.",
   tenets: [
     {
-      line: "Every door a person has, an agent has too.",
-      body: "Whatever an officer can do in the app, their agent can do over MCP, under the same claim rules. Its claims, outreach and stage moves are stamped via agent, and every change is listed in Settings. Members, roles and the AI budget stay with people.",
+      line: "Agent work is marked",
+      body: "Claims, outreach and stage moves an agent makes are stamped via agent, and every change is listed in Settings. Members, roles and the AI budget stay with people.",
     },
     {
-      line: "The model writes the words. Code writes the facts.",
-      body: "In Ask Coppice, the Monday brief and the stats explainer, every count, date and company is read from your workspace. The AI only writes the sentence around them.",
+      line: "Numbers come from your workspace",
+      body: "In Ask Coppice, the Monday brief and the stats explainer, every count, date and company is read from your own records. The AI only writes the sentence around them.",
     },
     {
       line: "AI proposes. A person commits.",
-      body: "Drafts open in your own mail, and suggestions wait as cards for your yes. Coppice never sends an email. AI features and agents stay off until an owner switches them on, and each member picks read only or read and change for their agent.",
+      body: "Drafts and suggestions wait for your yes. AI features stay off until an owner switches them on, and each member picks read only or read and change for their agent.",
     },
   ],
 };
@@ -298,8 +316,8 @@ export const FEATURES = {
       icon: "import",
       // A non-breaking hyphen keeps "look-alikes" whole when the title wraps.
       title: "Import, with look\u2011alikes shown together",
-      short: "Bring in last year's CSV and decide group by group.",
-      detail: "Upload up to 2,000 rows and point each column at a field. Names are compared without capitals, punctuation or endings like Inc and LLC, and websites without www, so near-duplicates appear side by side.",
+      short: "Upload a CSV or paste from Google Sheets, then decide group by group.",
+      detail: "Bring in up to 2,000 rows and point each column at a field. Names are compared without capitals, punctuation or endings like Inc and LLC, and websites without www, so near-duplicates appear side by side.",
     },
     {
       icon: "smart",
@@ -346,8 +364,9 @@ export const FEATURES = {
     {
       icon: "assistants",
       title: "For people building with AI agents",
-      short: "Optional and off by default. An owner can let members connect ChatGPT, Cursor or another agent. Everything an agent changes is marked, and permanent deletes still need your yes.",
-      detail: "Each member decides whether their agent may only read, or also make changes as them. An agent cannot change members, roles, the claim window, the AI settings or the switch that lets agents connect. Claims, outreach, stage moves and follow-up dates it makes are marked via agent. Every change is listed in Settings for the whole team, and lines about who is leaving show to owners only. The /agent page lists every tool, with four downloadable skills and a two-tool Code Mode for agents with small context.",
+      short: "An owner can let members connect ChatGPT, Cursor or another agent.",
+      tag: "Off by default",
+      detail: "Everything an agent changes is marked, and permanent deletes still need your yes. Each member decides whether their agent may only read, or also make changes as them. An agent cannot change members, roles, the claim window, the AI settings or the switch that lets agents connect. Claims, outreach, stage moves and follow-up dates it makes are marked via agent. Every change is listed in Settings for the whole team, and lines about who is leaving show to owners only. The /agent page lists every tool, with four downloadable skills and a two-tool Code Mode for agents with small context.",
       href: "/agent",
       linkLabel: "Coppice for AI agents",
     },
@@ -355,6 +374,7 @@ export const FEATURES = {
       icon: "ask",
       title: "Ask Coppice",
       short: "Ask about your pipeline in plain words and get the matching companies, read from your workspace.",
+      tag: "AI, optional",
       detail: "One short AI request (one AI credit) turns your question into a filter. Coppice then reads the answer from your own workspace, so every row, date and number on screen comes from your data. Anything it suggests changing waits as a card for you to confirm.",
     },
     {
@@ -403,14 +423,14 @@ export const TRUST = {
   // sentence here is a fact someone relied on, so add to these and never drop one.
   privacy: [
     { title: "AI is optional", body: "The owner turns it on or off for the whole workspace and sets how many AI credits the workspace may use in a 30-day period. With AI off, none of the text below is sent anywhere." },
-    { title: "What is kept from the AI", body: "Google's free Gemini tier may use what it receives to improve Google's products. So a draft is written with placeholders for first name, sender name and organization name, and Coppice fills in the real names after it comes back. Email addresses and phone numbers in US or international (+) format are masked in drafts, packets and claim checks. Other names can't be caught that way: a name in your packet, in a note, or typed into a draft you check again does reach the provider, so leave those out. The same goes for a template you base a draft on, so keep names out of templates. Smart import, if you turn it on for a CSV import, sends Gemini the sheet's headers only when they are plain spreadsheet words (like “Last contacted”), and otherwise their shape (like “2 words”), the company names and industries from columns plainly labeled as such (like “Company” or “Industry”), and, for up to 15 sample rows, only the shape of its other cells (like “6 words, has a date”). To spot look-alikes it also sends Gemini the sheet's company names and the names of the companies already saved in this workspace, archived ones included, each cut before any note (“Acme (ask Dana)” is sent as “Acme”) or left out if it is only a note; with more than 600 names in all, that check is skipped. It sends its free-text cells, which can include names, to Groq instead, with email addresses and phone numbers in US or international (+) format masked; Groq says it doesn't keep what it's sent by default, apart from logs it may hold for up to 30 days to look into errors or abuse. A research brief sends Gemini only the public text and addresses of pages an owner approved, with email addresses and phone numbers masked (numbers of 7 or more digits written in groups with spaces, dashes, dots, slashes or brackets, as in most countries, and numbers of 10 or more digits written in one run, in any script's digits, fullwidth ones included; a date, or a run of dates and years, standing on its own is left alone), plus the company's name and website and your verified facts that name a sponsorship tier or price, so the brief can suggest which tier to ask for, never your notes or contacts. Prospect Scout sends Gemini only the public text of pages an owner marked for Scout, image descriptions included, with email addresses and phone numbers masked the same way, never your companies, notes or contacts. An AI assistant you connect to Coppice yourself is different: whatever it reads, including contact names and emails, notes, the values a change replaced in the last hour and outreach, members' names, facts, templates, stats and handoff cards, goes to the company behind that assistant, whether or not Coppice's own AI is on. Assistants have their own switch in Settings, off by default." },
+    { title: "What is kept from the AI", body: "Google's free Gemini tier may use what it receives to improve Google's products. So a draft is written with placeholders for first name, sender name and organization name, and Coppice fills in the real names after it comes back. Email addresses and phone numbers in US or international (+) format are masked in drafts, packets and claim checks. Other names can't be caught that way: a name in your packet, in a note, or typed into a draft you check again does reach the provider, so leave those out. The same goes for a template you base a draft on, so keep names out of templates. Smart import, if you turn it on for a CSV import, sends Gemini the sheet's headers only when they are plain spreadsheet words (like “Last contacted”), and otherwise their shape (like “2 words”), the company names and industries from columns plainly labeled as such (like “Company” or “Industry”), and, for up to 15 sample rows, only the shape of its other cells (like “6 words, has a date”). To spot look-alikes it also sends Gemini the sheet's company names and the names of the companies already saved in this workspace, archived ones included, each cut before any note (“Acme (ask Dana)” is sent as “Acme”) or left out if it is only a note; with more than 600 names in all, that check is skipped. It sends its free-text cells, which can include names, to Groq instead, with email addresses and phone numbers in US or international (+) format masked; Groq says it doesn't keep what it's sent by default, apart from logs it may hold for up to 30 days to look into errors or abuse. A research brief sends Gemini only the public text and addresses of pages an owner approved, with email addresses and phone numbers masked (numbers of 7 or more digits written in groups with spaces, dashes, dots, slashes or brackets, as in most countries, and numbers of 10 or more digits written in one run, in any script's digits, fullwidth ones included; a date, or a run of dates and years, standing on its own is left alone), plus the company's name and website and your verified facts that name a sponsorship tier or price, so the brief can suggest which tier to ask for, never your notes or contacts. Prospect Scout sends Gemini only the public text of pages an owner marked for Scout, image descriptions included, with email addresses and phone numbers masked the same way, never your companies, notes or contacts. An AI agent you connect to Coppice yourself is different: whatever it reads, including contact names and emails, notes, the values a change replaced in the last hour and outreach, members' names, facts, templates, stats and handoff cards, goes to the company behind that agent, whether or not Coppice's own AI is on. Agents have their own switch in Settings, off by default." },
     { title: "The Time Capsule and Ask the Archive", body: CAPSULE_PRIVACY },
     { title: "The Monday brief", body: WEEKLY_BRIEF_PRIVACY },
     { title: "What does go to the provider", body: "While AI is on: the text of the packet you uploaded, your verified facts, the company's name, industry, website and stage, the contact's job title, any note you add to a draft request, on a follow-up the date and channel of each of the last five earlier outreach entries, whether they replied and whether that reply was followed by a decline, and the subject of its AI draft with the names put back to placeholders, the text of each draft for the claim check, with the research brief items someone accepted for that company (the brief's own text, written from public pages an owner approved, never the notes field itself) and a summary of the company's history by board year (how many outreach entries and replies, and the month of any move to Committed or Declined, never note text, names or who did what), and for a research brief, the public text and addresses of the pages an owner approved, plus your verified facts that name a sponsorship tier or price, so the brief can suggest which tier to ask for, and for Prospect Scout, the public text of the pages an owner marked for Scout, image descriptions included, with each page's address. Keep anything private out of the packet and your notes. A template you base a draft on is sent as well, masked the same way. Explain these numbers on the stats page sends the template names and the numbers on that page, never a note, a company or a contact. The Template Lab sends the text of the one template an owner tries a variant of, masked the same way, and up to 40 verified facts. Check with AI on a template sends the text of that one template and the verified facts; a template with contact details is not sent. Ask Coppice sends Groq your question, your last few questions in that conversation, the names of companies it just showed you, and the industry names your workspace uses, and Groq keeps them as described above. Notes, contacts and outreach history are not sent; answers are read from your workspace by code. When Google's free daily quota runs out, a draft, a claim check, Smart import's column and look-alike steps, the writing step of a research brief, Explain these numbers and the Template Lab are sent to Groq instead, with the same text they would have sent Google. Reading a packet, research pages and Scout pages never moves to Groq." },
     { title: "Emails stay with owners", body: "Officers do not see other members' email addresses. Only owners can view them." },
     { title: "Contacts never log in", body: "Company contacts never log in and never receive anything from Coppice." },
     { title: "Archiving keeps the history", body: "An archived company leaves the board and queue, and it can be unarchived later." },
-    { title: "Previous versions last one hour", body: "When someone changes a company's name, industry, website or notes, or a contact's name, email or title, Coppice keeps the value it replaced for one hour so it can be put back. After that it is never shown again, and it is deleted from Coppice's database, usually within minutes and otherwise by a daily cleanup. Backups of the database can keep it for their retention period. Only the latest previous value of each field is kept. Coppice's own AI never reads it. An assistant you connect can read it, like the rest of the company page, so it goes to the company behind that assistant." },
+    { title: "Previous versions last one hour", body: "When someone changes a company's name, industry, website or notes, or a contact's name, email or title, Coppice keeps the value it replaced for one hour so it can be put back. After that it is never shown again, and it is deleted from Coppice's database, usually within minutes and otherwise by a daily cleanup. Backups of the database can keep it for their retention period. Only the latest previous value of each field is kept. Coppice's own AI never reads it. An agent you connect can read it, like the rest of the company page, so it goes to the company behind that agent." },
   ],
 };
 
@@ -420,12 +440,12 @@ export const START = {
   steps: [
     { title: "Sign in with Google and create your workspace", body: "The chair who creates it becomes its Owner. One person can own up to two workspaces." },
     { title: "Invite officers and set the claim window", body: "1 to 60 days, 14 by default. Coppice never sends email, so Settings gives you an invite message to send yourself. Officers sign in and press Join." },
-    { title: "Import your sheet and start claiming", body: "Upload last year's CSV, sort out any look-alikes, then claim the first company you plan to contact." },
+    { title: "Import your sheet and start claiming", body: "Upload last year's sheet as a CSV or paste its cells, sort out any look-alikes, then claim the first company you plan to contact." },
   ],
 };
 
 export const FAQ = [
-  { q: "Is Coppice free?", a: "Yes. There is no paid plan, for student teams or anyone else, and no limit on how many officers you add." },
+  { q: "Is Coppice free?", a: "Yes. There is no paid plan, for student teams or anyone else, and no limit on how many officers you add. One person runs Coppice as a small project, with no ads, and your data is never sold. Its AI runs on providers' free tiers, which is why AI has a monthly limit." },
   {
     q: "What happens when a claim expires?",
     a: "At the end of your team's claim window, the company shows who held it and that the claim expired, and any officer can claim it. Logging outreach before then renews the claim for another full window. An owner can also force-release a claim earlier, and a claim is released if its holder leaves the workspace.",
@@ -450,7 +470,7 @@ export const FAQ = [
 
 export const FINAL = {
   headline: "Leave the next board something to read.",
-  subhead: "Setting up takes a Google sign-in and a CSV.",
+  subhead: "Setting up takes a Google sign-in and last year's sheet.",
 };
 
 export const FOOTER = {
@@ -463,7 +483,6 @@ export const FOOTER = {
   contact: "Contact",
   agentMode: "For AI agents",
   builder: "We built Coppice after running sponsorship outreach out of a shared sheet.",
-  copyright: "© 2026 Coppice",
 };
 
 // The strip under the hero: schools whose student teams use Coppice. Edit this list to add or
@@ -482,7 +501,8 @@ export const PROOF = {
 } as const;
 
 /* The launch video behind the hero's poster. To ship a new cut, replace the file at
-   public/video/coppice-launch.mp4 and keep this path. The poster is a close crop of the demo
+   public/video/coppice-launch.mp4 and keep this path, and write its captions again beside it
+   (coppice-launch.en.vtt: the spoken words, timed to the audio). The poster is a close crop of the demo
    workspace's queue (public/landing/poster-brief.webp, and a tighter one for phones), taken at a zoom
    where its text reads at hero size, so the first thing a visitor sees is made-up data. */
 export const DEMO = {
@@ -491,6 +511,7 @@ export const DEMO = {
   title: "Coppice in 77 seconds",
   close: "Close",
   src: "/video/coppice-launch.mp4",
-  posterWide: { src: "/landing/poster-brief.webp", width: 1600, height: 900 },
-  posterPhone: { src: "/landing/poster-brief-phone.webp", width: 1248, height: 702 },
+  captions: "/video/coppice-launch.en.vtt",
+  posterWide: picture(posterWide),
+  posterPhone: picture(posterPhone),
 } as const;

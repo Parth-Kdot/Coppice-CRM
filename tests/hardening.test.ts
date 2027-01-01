@@ -124,9 +124,13 @@ describe("proxy.ts", () => {
 describe("headers on every response (next.config.ts)", () => {
   it("applies all security headers to every path and hides X-Powered-By", async () => {
     const rules = await nextConfig.headers!();
+    // Short, because these files keep their address when their contents change.
+    const publicFiles = [{ key: "Cache-Control", value: "public, max-age=3600, stale-while-revalidate=86400" }];
     expect(rules).toEqual([
       { source: "/:path*", headers: securityHeaders },
       { source: "/api/:path*", headers: [{ key: "Content-Security-Policy", value: apiContentSecurityPolicy }] },
+      { source: "/video/:path*", headers: publicFiles },
+      { source: "/icons/:path*", headers: publicFiles },
     ]);
     expect(nextConfig.poweredByHeader).toBe(false);
   });

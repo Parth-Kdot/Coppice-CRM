@@ -2,13 +2,10 @@ import type { gsap } from "gsap";
 import { CUT_Y } from "./seasons-scene";
 
 // The timeline of the pinned How it works scene, in units. Each of the four seasons gets SEASON
-// units. A season takes under a third of a screen of scrolling (30% of the window height per season,
-// so 120% for the whole scene): long enough to read its caption while its three beats play, short
-// enough that the page does not stall on one section.
+// units and the same share of the scroll, four fifths of a screen (seasons.css sets the distance):
+// long enough to read its caption while its three beats play, and a flick of the wheel never skips one.
 export const SEASON = 1.6;
 export const TOTAL = 4 * SEASON;
-const PIN_PERCENT_PER_SEASON = 30;
-export const PIN_END = `+=${((PIN_PERCENT_PER_SEASON * TOTAL) / SEASON).toFixed(1)}%`;
 // The season shown in the tabs, captions and tint: 0 to 3.
 export const seasonAt = (progress: number) => Math.min(3, Math.floor((progress * TOTAL) / SEASON));
 
@@ -150,7 +147,7 @@ export function buildSeasonsTimeline(el: HTMLElement, g: Gsap) {
   swap(".ld-due-when .ld-due-before", ".ld-due-when .ld-due-after", at(S, 1.22));
   swap(".ld-due-labels .ld-due-before", ".ld-due-labels .ld-due-after", at(S, 1.36));
   tl.fromTo(q(".ld-due .ld-glyph-q2"), { opacity: 0 }, { opacity: 1, duration: 0.14 }, at(S, 1.36));
-  beat(S, 2, at(S, 1.5));
+  beat(S, 2, at(S, 1.32));
   ledgerRows.slice(1).forEach((row, i) => {
     tl.fromTo(row, { opacity: 0, x: 18 }, { opacity: 1, x: 0, duration: 0.12, ease: "power2.out" }, i === 0 ? at(S, 1.28) : at(U, 0.06 + (i - 1) * 0.05));
   });

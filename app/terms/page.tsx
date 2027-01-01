@@ -1,13 +1,9 @@
-import type { Metadata } from "next";
 import Link from "next/link";
 import { LegalPage, LegalSection } from "@/components/landing/legal-page";
 import { CONTACT_EMAIL, GOVERNING_STATE, MINIMUM_AGE, OPERATOR_NAME } from "@/lib/contact";
+import { publicPageMetadata } from "@/lib/page-metadata";
 
-export const metadata: Metadata = {
-  title: "Terms",
-  description: "The short, plain terms for using Coppice.",
-  alternates: { canonical: "/terms" },
-};
+export const metadata = publicPageMetadata("Terms", "The short, plain terms for using Coppice.", "/terms");
 
 // Short, plain terms. No legalese on purpose: the people reading this are club officers.
 export default function TermsPage() {

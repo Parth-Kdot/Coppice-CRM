@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { couldExist } from "@/lib/known-address";
 import { REQUEST_PATH_HEADER } from "@/lib/request-path";
 import { contentSecurityPolicy, createNonce } from "@/lib/security-headers";
 
@@ -19,7 +20,10 @@ export function proxy(request: NextRequest) {
   // sign-in. Set on every request, so a value the browser sent is always replaced.
   requestHeaders.set(REQUEST_PATH_HEADER, request.nextUrl.pathname + request.nextUrl.search);
 
-  const response = NextResponse.next({ request: { headers: requestHeaders } });
+  // An address that leads nowhere shows the not-found page with a real 404 status.
+  const response = couldExist(request.nextUrl.pathname)
+    ? NextResponse.next({ request: { headers: requestHeaders } })
+    : NextResponse.rewrite(new URL("/missing", request.url), { status: 404, request: { headers: requestHeaders } });
   response.headers.set("Content-Security-Policy", policy);
   return response;
 }

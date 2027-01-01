@@ -87,9 +87,7 @@ export function AgentsSection() {
         <div className="ld-philo">
           <p className="ld-eyebrow">{PHILOSOPHY.eyebrow}</p>
           <h2 id="philo-title" className="ld-h2 ld-philo-title">
-            {PHILOSOPHY.headline.map((line) => (
-              <span key={line}>{line}</span>
-            ))}
+            {PHILOSOPHY.headline}
           </h2>
           <ol className="ld-philo-tenets">
             {PHILOSOPHY.tenets.map((tenet, i) => (

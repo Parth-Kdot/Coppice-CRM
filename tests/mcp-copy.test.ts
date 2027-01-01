@@ -134,7 +134,7 @@ describe("what people are told about assistants", () => {
     expect(item).toBeDefined();
     expect(item.body).not.toMatch(/not sent to an AI provider/);
     expect(item.body).toContain("Coppice's own AI never reads it");
-    expect(item.body).toContain("An assistant you connect can read it");
+    expect(item.body).toContain("An agent you connect can read it");
     expect(item.body).toContain("usually within minutes and otherwise by a daily cleanup");
     expect(item.body).toContain("Backups of the database can keep it for their retention period");
     expect(item.body).not.toMatch(/[—–→]|->| \+ | = /);

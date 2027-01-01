@@ -241,7 +241,10 @@ html.lenis body {
     display: flex;
     box-shadow: 0 12px 24px -12px rgb(31 27 20 / 0.35);
   }
-  /* While the menu is open the page under it dims, and a tap on it closes the menu. */
+  html:has(.ld-nav[data-open="true"]) {
+    overflow: hidden;
+  }
+  /* While the menu is open the page under it stays still and dims, and a tap on it closes the menu. */
   .ld-nav[data-open="true"] .ld-nav-scrim {
     display: block;
   }
@@ -563,6 +566,46 @@ html.lenis body {
   }
 }
 
+/* ---------- Coming from a spreadsheet: the problem, then three answers across ---------- */
+.ld-sheet {
+  background: var(--paper-2);
+  border-top: 1px solid var(--edge);
+  border-bottom: 1px solid var(--edge);
+}
+.ld-sheet .ld-h2 {
+  margin-top: 10px;
+}
+.ld-sheet-problem {
+  margin-top: 14px;
+}
+.ld-sheet-answers {
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 40px;
+  margin-top: 28px;
+}
+.ld-sheet-answers li {
+  padding-top: 16px;
+  border-top: 1px solid var(--ink-2);
+}
+.ld-sheet-answers p {
+  margin-top: 6px;
+  color: var(--ink-2);
+  text-wrap: pretty;
+}
+.ld-sheet-bring {
+  margin-top: 24px;
+  font-weight: 600;
+  text-wrap: pretty;
+}
+@media (max-width: 800px) {
+  .ld-sheet-answers {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+  }
+}
+
 /* ---------- The app: real screenshots of the demo workspace ---------- */
 .ld-screens {
   background: var(--paper-2);
@@ -631,8 +674,8 @@ html.lenis body {
   grid-column: 4 / -1;
   margin-top: 0;
 }
-/* Under the board: the drafts on the left, Ask Coppice and the Time Capsule stacked on the right,
-   each with its caption above it. */
+/* Under the board: a draft and its fact check on the left, Ask Coppice on the right, each with its
+   caption above it, every picture at about the size the app draws it. */
 .ld-screens-grid {
   display: grid;
   grid-template-columns: repeat(12, minmax(0, 1fr));
@@ -643,18 +686,18 @@ html.lenis body {
 .ld-screen-drafts {
   grid-column: 1 / span 7;
 }
-.ld-screens-side {
+.ld-screen-ask {
   grid-column: 8 / -1;
-  display: grid;
-  gap: 36px;
+  max-width: 430px;
 }
 .ld-screen-drafts .ld-swipe {
-  margin-top: 16px;
+  margin-top: 14px;
 }
 .ld-swipe {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 20px;
+  align-items: start;
   min-width: 0;
 }
 .ld-swipe .ld-shotframe {
@@ -663,23 +706,29 @@ html.lenis body {
 .ld-swipe-hint {
   display: none;
 }
-/* Three recap cards, fanned a little the way the cards sit in the reader's deck. */
+/* The Time Capsule: its caption beside three recap cards, fanned a little the way the cards sit in
+   the reader's deck. */
+.ld-screen-capsule {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  column-gap: 24px;
+  align-items: center;
+  margin-top: clamp(40px, 5vw, 56px);
+}
 .ld-cards {
   display: flex;
   justify-content: center;
-  gap: 0;
-  margin-top: 14px;
   padding: 8px 0 12px;
 }
 .ld-card {
-  flex: 0 1 38%;
+  flex: 0 1 190px;
   min-width: 0;
   border-radius: 14px;
   overflow: hidden;
   box-shadow: 0 18px 36px -20px rgb(20 24 20 / 0.55);
 }
 .ld-card + .ld-card {
-  margin-left: -16%;
+  margin-left: -6%;
 }
 .ld-card:nth-child(1) {
   transform: rotate(-5deg) translateY(10px);
@@ -695,35 +744,29 @@ html.lenis body {
   .ld-screen-board .ld-screen-cap,
   .ld-screen-board .ld-shotframe,
   .ld-screen-drafts,
-  .ld-screens-side {
+  .ld-screen-ask {
     grid-column: 1 / -1;
   }
   .ld-screen-board .ld-screen-cap {
     margin-bottom: 14px;
   }
-  .ld-screens-side {
+  .ld-screen-ask {
     margin-top: 40px;
-    gap: 40px;
   }
-  .ld-cards {
-    max-width: 520px;
-    margin-inline: auto;
+  .ld-screen-capsule {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 10px;
   }
 }
-/* On a phone: the wide board scrolls sideways inside its frame at a readable size, and the drafts
-   become a row you swipe through, one and a bit on screen. */
+/* On a phone: the wide board scrolls sideways inside its frame at a readable size, and the draft and
+   its check become a row you swipe through, one and a bit on screen. */
 @media (max-width: 640px) {
-  .ld-shotframe-wide,
-  .ld-shotframe-ask {
+  .ld-shotframe-wide {
     overflow-x: auto;
     overscroll-behavior-x: contain;
   }
   .ld-shotframe-wide .ld-shot {
-    width: 760px;
-    max-width: none;
-  }
-  .ld-shotframe-ask .ld-shot {
-    width: 600px;
+    width: 900px;
     max-width: none;
   }
   .ld-screen-drafts .ld-swipe {
@@ -737,12 +780,11 @@ html.lenis body {
     overscroll-behavior-x: contain;
   }
   .ld-screen-drafts .ld-swipe-item {
-    flex: 0 0 80%;
+    flex: 0 0 86%;
     scroll-snap-align: start;
   }
   .ld-swipe-hint {
     display: block;
-    grid-column: 1 / -1;
     margin-top: 8px;
     color: var(--ink-2);
     font-size: var(--fs-1);
@@ -943,9 +985,6 @@ html.lenis body {
   margin-top: 10px;
   max-width: 18em;
 }
-.ld-philo-title span {
-  display: block;
-}
 .ld-philo-tenets {
   list-style: none;
   display: grid;
@@ -1034,8 +1073,14 @@ html.lenis body {
   list-style: none;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-auto-flow: dense;
   border-top: 1px solid var(--edge);
   border-left: 1px solid var(--edge);
+}
+/* The card and its paragraph are two cells of the grid. Packed densely, the paragraph takes the full
+   row below and the next cards fill the row it opened from. */
+.ld-entry-item {
+  display: contents;
 }
 .ld-entry {
   display: grid;
@@ -1068,13 +1113,23 @@ html.lenis body {
   text-transform: uppercase;
 }
 .ld-entry-long {
-  grid-column: 2;
-  margin-top: 8px;
+  grid-column: 1 / -1;
+  padding: 14px 20px 16px;
+  border-right: 1px solid var(--edge);
+  border-bottom: 1px solid var(--edge);
+  background: var(--sheet);
   color: var(--ink-2);
   font-size: var(--fs-2);
 }
-.ld-entry[data-open="false"] .ld-entry-long {
+.ld-entry-long[hidden] {
   display: none;
+}
+.ld-entry-long b {
+  color: var(--ink);
+  font-weight: 600;
+}
+.ld-entry[data-open="true"] {
+  background: var(--sheet);
 }
 .ld-entry-toggle {
   display: inline-flex;
