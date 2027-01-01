@@ -76,7 +76,7 @@ describe("the sample sheet", () => {
     expect(preview.defaultSkips).toHaveLength(1);
 
     const result = ok(await as(() => runAction(null, runForm(workspaceId, preview, { file: csvFile("name\nSomething else\n"), sample: "1" }))));
-    expect(result).toEqual({ imported: 9, skipped: 1, errored: 0, stages: { NOT_CONTACTED: 9 } });
+    expect(result).toEqual({ imported: 9, skipped: 1, errored: 0, stages: { NOT_CONTACTED: 6, CONTACTED: 2, REPLIED: 1 } });
 
     // Without the flag (or with any other value), a file of their own is still refused.
     expect(await as(() => previewAction(null, form({ workspaceId, file: csvFile("name\nAcme\n") })))).toEqual({ ok: false, error: DEMO_REFUSAL });
@@ -94,8 +94,25 @@ describe("the sample sheet", () => {
     // Harborline matches the real one: suggested as a skip, like any duplicate.
     expect(ok(await asUser("ownerA", () => runAction(null, runForm("a", preview, { file: csvFile(SAMPLE_CSV), sample: "1" }))))).toMatchObject({ imported: 9, skipped: 1 });
 
-    // Officers may remove them too, under the same rule as Archive.
-    expect(await asUser("officerA", () => removeSampleCompanies("a"))).toEqual({ ok: true, data: { archived: 9, kept: 0 } });
+    // Two of the samples under way came in (Harborline was skipped): claimed by the importer and due.
+    const underWay = await withTenant(OWNER, (tx) =>
+      tx.company.findMany({ where: { workspaceId: "a", notes: { endsWith: SAMPLE_NOTE }, claimedById: { not: null } }, select: { name: true, stage: true, claimedById: true, lastContactedAt: true, nextFollowUpAt: true }, orderBy: { name: "asc" } }),
+    );
+    expect(underWay.map((c) => [c.name, c.stage, c.claimedById])).toEqual([
+      ["Kestrel Battery Labs", "REPLIED", "ownerA"],
+      ["Lakeshore Print Shop", "CONTACTED", "ownerA"],
+    ]);
+    const now = Date.now();
+    for (const c of underWay) {
+      expect(c.nextFollowUpAt!.getTime()).toBeLessThanOrEqual(now);
+      expect(c.lastContactedAt!.getTime()).toBeLessThan(c.nextFollowUpAt!.getTime());
+    }
+    // The real company of the same name was not claimed or moved on.
+    expect(await withTenant(OWNER, (tx) => tx.company.findFirst({ where: { workspaceId: "a", id: real.companyId }, select: { stage: true, claimedById: true } }))).toEqual({ stage: "NOT_CONTACTED", claimedById: null });
+
+    // Officers may remove them too, under the same rule as Archive: the owner's two claims stay.
+    expect(await asUser("officerA", () => removeSampleCompanies("a"))).toEqual({ ok: true, data: { archived: 7, kept: 2 } });
+    expect(await asUser("ownerA", () => removeSampleCompanies("a"))).toEqual({ ok: true, data: { archived: 2, kept: 0 } });
     const left = await withTenant(OWNER, (tx) =>
       tx.company.findMany({ where: { workspaceId: "a", name: { in: [...SAMPLE_NAMES] } }, select: { name: true, archivedAt: true } }),
     );

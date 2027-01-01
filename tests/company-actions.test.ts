@@ -147,6 +147,15 @@ describe("every company action refuses outsiders", () => {
 describe("createCompany", () => {
   const create = (fields: Record<string, string>) => createCompany(null, form({ workspaceId: "a", ...fields }));
 
+  it("names every wrong box at once", async () => {
+    const both = await asUser("officerA", () => create({ name: "", website: "not a website", contactEmail: "nope" }));
+    if (both.ok) throw new Error("saved");
+    expect(both.errors).toHaveLength(3);
+    expect(both.error).toBe(both.errors![0]);
+    const one = await asUser("officerA", () => create({ name: "New Co", contactEmail: "nope" }));
+    expect(one).toEqual({ ok: false, error: "Enter a valid email address." });
+  });
+
   it("saves the company and opens its page", async () => {
     await expect(asUser("officerA", () => create({ name: "  Acme  ", website: "acme.com", industry: "", notes: "" }))).rejects.toEqual(toNewCompany);
     expect(await withTenant(A, (tx) => tx.company.findFirst({ select: { name: true, website: true, industry: true, notes: true } }))).toEqual({
