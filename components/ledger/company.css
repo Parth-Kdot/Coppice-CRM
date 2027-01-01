@@ -820,7 +820,8 @@
      the stub behind for a moment. A half circle is cut out at each end of the perforation. Yours is
      a moss ticket with the gilt ribbon hanging from the stub. */
   .lg-ticket {
-    --stub: 78px;
+    /* Wide enough for "Claimed", the longest word on it, at every width. */
+    --stub: 84px;
     --t-paper: var(--paper-2);
     --t-edge: var(--edge);
     position: relative;
@@ -1521,12 +1522,6 @@
     .lg-cogrid {
       padding-left: 16px;
       padding-right: 16px;
-    }
-    .lg-ticket {
-      --stub: 78px;
-    }
-    .lg-ticket[data-kind="archived"] {
-      --stub: 80px;
     }
     .lg-ticket-stub {
       min-height: 76px;
