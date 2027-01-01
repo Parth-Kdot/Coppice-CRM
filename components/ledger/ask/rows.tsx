@@ -17,8 +17,8 @@ import { useCardRunner } from "./use-card-runner";
 // The rows an answer found, one ruled line each, in the queue's own way: how late, the company and
 // its stage, who holds it, and one "next best move" chip chosen by code from what is legal for this
 // person right now. A chip makes no AI call. It asks the server for the confirm card of that one move
-// and draws it under the row (or, for Log outreach, opens the app's short log form there). An illegal
-// move is still drawn, with its reason, so the person sees why not.
+// and draws it under the row (or, for Log outreach, opens the app's short log form there). A company
+// someone else holds has no move, so it offers Open instead; the row already says who has it.
 
 type Row = CopilotAnswer["rows"][number];
 
@@ -107,6 +107,11 @@ function AskRow({ row, workspaceId, today, onChanged }: { row: Row; workspaceId:
               {next.label}
               <span className="lg-sr"> for {row.name}</span>
             </button>
+          )}
+          {!next && row.claim.state === "theirs" && (
+            <Link href={row.href} className="lg-btn lg-btn-sm lg-askopen">
+              Open<span className="lg-sr"> {row.name}</span>
+            </Link>
           )}
         </span>
       </div>

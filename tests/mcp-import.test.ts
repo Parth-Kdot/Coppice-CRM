@@ -4,7 +4,7 @@ import { prisma, withTenant } from "@/lib/db";
 import { IMPORT_MAX_ROWS } from "@/lib/limits";
 import { MCP_IMPORT_CSV_MAX, MCP_IMPORT_SEEN_MAX_BYTES } from "@/lib/validation";
 import { activityRows, clearActivity, defineToolTables, OWNER_A, tokenCache, type ToolRow } from "./helpers/mcp-tools";
-import { deleteOAuthClients, mcpClient, mcpPost, resultJson, resultText, restoreFetch, routeAppFetches } from "./helpers/oauth";
+import { deleteOAuthClients, mcpClient, mcpPost, resultJson, refusalText, resultText, restoreFetch, routeAppFetches } from "./helpers/oauth";
 import { resetAndSeed } from "./helpers/seed";
 
 // Group I of the MCP server, CSV import from text, against the real database and the official
@@ -28,7 +28,7 @@ const json = async (userId: string, name: string, args: Record<string, unknown> 
 const said = (result: { content?: unknown; isError?: boolean }) => {
   const text = resultText(result);
   try {
-    return (JSON.parse(text).error?.untrusted_text as string | undefined) ?? text;
+    return refusalText(JSON.parse(text)) ?? text;
   } catch {
     return text;
   }

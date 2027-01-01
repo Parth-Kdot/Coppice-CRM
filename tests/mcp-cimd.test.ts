@@ -7,6 +7,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, test,
 import ConsentPage from "@/app/(auth)/oauth/consent/page";
 import { disconnectAssistant } from "@/app/(app)/[workspaceId]/settings/assistant-actions";
 import { GET as authServerMetadataRoute } from "@/app/.well-known/oauth-authorization-server/[[...path]]/route";
+import { agentCatalog } from "@/lib/agent/catalog";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { CACHE_CEILING_SECONDS, CACHE_FLOOR_SECONDS, CIMD_LIMITS, cacheLifetimeSeconds, createCimdFetch, isUnstorableText, metadataUrlProblem } from "@/lib/mcp/cimd-fetch";
@@ -1605,8 +1606,7 @@ describe("a full connection with a metadata document", () => {
     expect(row).toMatchObject({ clientDiscoveryId: "cimd", tokenEndpointAuthMethod: "none", clientSecret: null, name: "Doc Assistant", redirectUris: [REDIRECT_URI] });
 
     const client = await mcpClient(token.body.access_token);
-    // 51 tools, plus Code Mode's search_tools and call_tool.
-    expect((await client.listTools()).tools).toHaveLength(53);
+    expect((await client.listTools()).tools).toHaveLength(agentCatalog().toolCount);
 
     const renewed = await refresh(url, token.body.refresh_token);
     expect(renewed.status).toBe(200);

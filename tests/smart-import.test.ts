@@ -572,6 +572,17 @@ describe("what column suggestions show Gemini", () => {
 });
 
 describe("cleanSuggestion (column suggestions made safe)", () => {
+  it.each([
+    ["slash dates", ["3/2/2026", "11/14/2025", "1/9/2026"]],
+    ["dotted dates", ["2.3.2026", "14.11.2025", "9.1.26"]],
+  ])("never takes a column of %s as the website", (_name, dates) => {
+    const rows = dates.map((d, i) => ({ cells: [`Company ${i}`, d] }));
+    const none = { name: 0, industry: null, notes: null, contactName: null, contactEmail: null, freeText: [] };
+    expect(cleanSuggestion(["Who", "Last touched"], { ...none, website: 1 }, rows).mapping.website).toBeNull();
+    const sites = ["acme.com", "https://globex.co.uk/about", "initech.io:8080"].map((d, i) => ({ cells: [`Company ${i}`, d] }));
+    expect(cleanSuggestion(["Who", "Where"], { ...none, website: 1 }, sites).mapping.website).toBe(1);
+  });
+
   const headers = ["Sponsor", "Site", "Status", "POC"];
   it("keeps columns inside the file, each once, and always a name", () => {
     expect(

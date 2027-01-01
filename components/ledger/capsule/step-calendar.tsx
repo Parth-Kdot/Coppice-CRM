@@ -11,7 +11,7 @@ import { Disclosure } from "../disclosure";
 import { ErrorLine } from "../shared";
 import { StageChip } from "./card-parts";
 import { plural } from "./format";
-import { unappliedDates } from "./steps";
+import { appliedDates, unappliedDates } from "./steps";
 import { plain, useRun } from "./use-run";
 
 // Step 5, the re-contact calendar. Each approved card proposes a date from its "next" bullets, and
@@ -29,7 +29,10 @@ type Entry = { companyId: string; date: string | null };
 // How many date-less rows it takes before they fold together.
 const QUIET_FOLD = 3;
 
-export function StepCalendar({ workspaceId, view, rows, today, locked }: { workspaceId: string; view: OwnerView | null; rows: CalendarRow[]; today: string; locked: boolean }) {
+// "No dates this year" is the owner's own word that this step is finished with nothing applied.
+type NoDates = { noDates: boolean; onNoDates: (on: boolean) => void };
+
+export function StepCalendar({ workspaceId, view, rows, today, locked, noDates, onNoDates }: { workspaceId: string; view: OwnerView | null; rows: CalendarRow[]; today: string; locked: boolean } & NoDates) {
   if (!view || rows.length === 0) {
     return (
       <div>
@@ -38,7 +41,7 @@ export function StepCalendar({ workspaceId, view, rows, today, locked }: { works
       </div>
     );
   }
-  return <Calendar workspaceId={workspaceId} reportId={view.report.id} rows={rows} today={today} locked={locked} />;
+  return <Calendar workspaceId={workspaceId} reportId={view.report.id} rows={rows} today={today} locked={locked} noDates={noDates} onNoDates={onNoDates} />;
 }
 
 type Report = {
@@ -50,7 +53,7 @@ type Report = {
   setSaveRefused: (value: { companyId: string; reason: string }[]) => void;
 };
 
-function Calendar({ workspaceId, reportId, rows, today, locked }: { workspaceId: string; reportId: string; rows: CalendarRow[]; today: string; locked: boolean }) {
+function Calendar({ workspaceId, reportId, rows, today, locked, noDates, onNoDates }: { workspaceId: string; reportId: string; rows: CalendarRow[]; today: string; locked: boolean } & NoDates) {
   // What happened on the last click is kept here, above the rows: the rows start over each time
   // the saved dates change, so edits made on the page give way to what the server holds.
   const [applied, setApplied] = useState<AppliedDates | null>(null);
@@ -65,12 +68,14 @@ function Calendar({ workspaceId, reportId, rows, today, locked }: { workspaceId:
       rows={rows}
       today={today}
       locked={locked}
+      noDates={noDates}
+      onNoDates={onNoDates}
       report={{ applied, setApplied, note, setNote, saveRefused, setSaveRefused }}
     />
   );
 }
 
-function CalendarRows({ workspaceId, reportId, rows, today, locked, report }: { workspaceId: string; reportId: string; rows: CalendarRow[]; today: string; locked: boolean; report: Report }) {
+function CalendarRows({ workspaceId, reportId, rows, today, locked, noDates, onNoDates, report }: { workspaceId: string; reportId: string; rows: CalendarRow[]; today: string; locked: boolean; report: Report } & NoDates) {
   const router = useRouter();
   const save = useRun(saveRecontactDates);
   const fill = useRun(fillBlankDates);
@@ -222,6 +227,19 @@ function CalendarRows({ workspaceId, reportId, rows, today, locked, report }: { 
               {apply.pending ? "Applying..." : toApply > 0 ? `Apply ${plural(toApply, "date", "dates")} to companies` : "Apply to companies"}
             </button>
             <p className="lg-hint">{toApply > 0 ? "Each date is set one company at a time, and anything refused is listed." : rows.some((r) => !r.closed && r.date) ? "Every saved date is already on its company." : "No date is filled in yet."}</p>
+            {appliedDates(rows) === 0 &&
+              (noDates ? (
+                <p className="lg-hint lg-cap-nodates" role="status">
+                  You said no dates this year.{" "}
+                  <button type="button" className="lg-btn lg-btn-sm lg-btn-quiet" onClick={() => onNoDates(false)}>
+                    Undo
+                  </button>
+                </p>
+              ) : (
+                <button type="button" className="lg-btn lg-btn-sm lg-btn-quiet lg-cap-nodates" disabled={busy} onClick={() => onNoDates(true)}>
+                  No dates this year
+                </button>
+              ))}
           </div>
         </div>
       )}

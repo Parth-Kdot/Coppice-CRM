@@ -1,6 +1,7 @@
 import { McpServer, requireScopes } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import { READ_SCOPE, WRITE_SCOPE } from "@/lib/mcp/config";
+import { features } from "@/lib/features";
 import * as tools from "@/lib/mcp/tools";
 import type { McpPrincipal } from "@/lib/mcp/tools";
 import {
@@ -86,18 +87,19 @@ const needsWrite = requireScopes(READ_SCOPE, WRITE_SCOPE);
 // input schema and hints for the public agent mode page, without running anything.
 export type ToolRegistry = Pick<McpServer, "registerTool">;
 
-// The tool groups, in the order of lib/mcp/tools/: W, C, P, K, S, H, I.
+// The tool groups: W, C, P, K, R (its tools are in lib/mcp/tools/knowledge.ts), S, H, I.
 export const TOOL_GROUPS = [
   { key: "workspace", title: "Workspace", register: registerWorkspaceTools },
   { key: "companies", title: "Companies, claims and outreach", register: registerCompanyTools },
   { key: "contacts", title: "Contacts", register: registerContactTools },
-  { key: "knowledge", title: "Facts, templates and research", register: registerKnowledgeTools },
+  { key: "knowledge", title: "Facts and templates", register: registerKnowledgeTools },
+  { key: "research", title: "Research and prospects", register: registerResearchTools },
   { key: "stats", title: "Stats and experiments", register: registerStatsTools },
   { key: "handoff", title: "Year-end handoff", register: registerHandoffTools },
   { key: "import", title: "CSV import", register: registerImportTools },
 ] as const;
 
-// Every group the server registers: the seven above, then Code Mode, which works over them.
+// Every group the server registers: the eight above, then Code Mode, which works over them.
 export const ALL_TOOL_GROUPS = [
   ...TOOL_GROUPS,
   { key: "code-mode", title: "Code Mode: search and call", register: registerCodeModeTools },
@@ -145,7 +147,7 @@ type RecordedConfig = {
 
 const CODE_MODE_TOOLS = new Set(["search_tools", "call_tool"]);
 
-// Runs the seven register functions against a recorder bound to this person, so each handler
+// Runs the register functions against a recorder bound to this person, so each handler
 // captured here acts as them and nobody else.
 function recordTools(principal: McpPrincipal): Map<string, RecordedTool> {
   const found = new Map<string, RecordedTool>();
@@ -312,8 +314,7 @@ function registerCompanyTools(server: ToolRegistry, principal: McpPrincipal) {
     "get_company",
     {
       title: "Get a company",
-      description:
-        "One company with its notes, contacts, outreach history, stage history, follow-up date history, look-alikes, the values replaced in the last hour (previousVersions) and, while AI is on, its latest stored research brief and your recent drafts.",
+      description: `One company with its notes, contacts, outreach history, stage history, follow-up date history, look-alikes, the values replaced in the last hour (previousVersions) and, while AI is on, ${features().SHOW_RESEARCH_BRIEF ? "its latest stored research brief and " : ""}your recent drafts.`,
       inputSchema: mcpCompanySchema,
       annotations: READ,
     },
@@ -430,7 +431,7 @@ function registerCompanyTools(server: ToolRegistry, principal: McpPrincipal) {
     {
       title: "Log outreach",
       description:
-        "Record that you contacted a company you hold, and set the next follow-up date. Coppice sends nothing itself. Send a clientKey so a retry logs once.",
+        "Record that you contacted a company you hold, and set the next follow-up date. Coppice sends nothing itself. Send a new random UUID as clientKey so a retry logs once.",
       inputSchema: mcpLogOutreachSchema,
       annotations: ACTION,
       scopeChallenge: needsWrite,
@@ -529,21 +530,11 @@ function registerKnowledgeTools(server: ToolRegistry, principal: McpPrincipal) {
     {
       title: "Prepare an email",
       description:
-        "Fill a template, or check your own text, with the contact's first name, your name and the workspace name, then check numbers, links and past-sponsor claims against the verified facts, accepted research and the company's history. Coppice sends nothing: the person sends it, then you log it with log_outreach.",
+        "Fill a template, or check your own text, with the contact's first name, your name and the workspace name, then check numbers, links and past-sponsor claims against the verified facts and the company's history. Coppice sends nothing: the person sends it, then you log it with log_outreach.",
       inputSchema: mcpPrepareEmailSchema,
       annotations: READ,
     },
     (args) => tools.guarded(() => tools.prepareEmailTool(principal, args)),
-  );
-  server.registerTool(
-    "list_research_sources",
-    {
-      title: "List research sources",
-      description: "The approved pages that research briefs may read, with the ones marked for Prospect Scout. Owners always see them; officers only while AI is on. Use cursor for more.",
-      inputSchema: mcpListResearchSourcesSchema,
-      annotations: READ,
-    },
-    (args) => tools.guarded(() => tools.listResearchSourcesTool(principal, args)),
   );
   server.registerTool(
     "save_fact",
@@ -592,64 +583,87 @@ function registerKnowledgeTools(server: ToolRegistry, principal: McpPrincipal) {
     },
     (args) => tools.guarded(() => tools.setTemplateArchivedTool(principal, args)),
   );
-  server.registerTool(
-    "save_research_source",
-    {
-      title: "Add or rename a research source",
-      description:
-        "Owners only. Add a web page that research briefs may read, or rename one when you send sourceId. scoutLane marks it for Prospect Scout too. Coppice will fetch the page whenever a brief or a Scout run uses it. LinkedIn and people-search sites are refused.",
-      inputSchema: mcpSaveResearchSourceSchema,
-      annotations: ACTION,
-      scopeChallenge: needsWrite,
-    },
-    (args) => tools.guarded(() => tools.saveResearchSourceTool(principal, args)),
-  );
-  server.registerTool(
-    "set_research_source_archived",
-    {
-      title: "Archive a research source",
-      description: "Owners only. Remove a page from the approved list. Briefs that already read it keep their copy; adding the same address again brings it back.",
-      inputSchema: mcpSetResearchSourceArchivedSchema,
-      annotations: { ...ACTION, idempotentHint: true },
-      scopeChallenge: needsWrite,
-    },
-    (args) => tools.guarded(() => tools.setResearchSourceArchivedTool(principal, args)),
-  );
-  server.registerTool(
-    "accept_brief_item",
-    {
-      title: "Add a brief item to the notes",
-      description:
-        "Add one item of a research brief that someone already requested in Coppice (a door, campus tie, red flag, the outreach hook or the suggested ask) to the company's notes. A suggested ask whose tier fact changed is refused. Needs AI on, an open company and, for officers, no one else's live claim. You cannot ask for a brief.",
-      inputSchema: mcpAcceptBriefItemSchema,
-      annotations: { ...ACTION, idempotentHint: true },
-      scopeChallenge: needsWrite,
-    },
-    (args) => tools.guarded(() => tools.acceptBriefItemTool(principal, args)),
-  );
-  server.registerTool(
-    "list_prospects",
-    {
-      title: "List Prospect Scout suggestions",
-      description:
-        "Companies that pages an owner marked for Prospect Scout name, each with the quoted line and the page. Shown only while AI is on. They are suggestions, not companies. You cannot run Prospect Scout.",
-      inputSchema: mcpListProspectsSchema,
-      annotations: READ,
-    },
-    (args) => tools.guarded(() => tools.listProspectsTool(principal, args)),
-  );
-  server.registerTool(
-    "decide_prospect",
-    {
-      title: "Add or set aside a Prospect Scout suggestion",
-      description:
-        "add saves a suggestion as a company, after the person agrees, with the same look-alike check as create_company; set_aside hides it and bring_back shows it again. Needs AI on.",
-      inputSchema: mcpDecideProspectSchema,
-      annotations: ACTION,
-      scopeChallenge: needsWrite,
-    },
-    (args) => tools.guarded(() => tools.decideProspectTool(principal, args)),
-  );
+}
+
+// Group R, research: approved pages, the briefs made from them and Prospect Scout's suggestions. Each
+// is registered only while its feature is shown (lib/features.ts), so an agent never offers the person
+// something the app doesn't have.
+function registerResearchTools(server: ToolRegistry, principal: McpPrincipal) {
+  const shown = features();
+  if (shown.SHOW_RESEARCH_BRIEF || shown.SHOW_PROSPECT_SCOUT) {
+    server.registerTool(
+      "list_research_sources",
+      {
+        title: "List research sources",
+        description: "The approved pages that research briefs may read, with the ones marked for Prospect Scout. Owners always see them; officers only while AI is on. Use cursor for more.",
+        inputSchema: mcpListResearchSourcesSchema,
+        annotations: READ,
+      },
+      (args) => tools.guarded(() => tools.listResearchSourcesTool(principal, args)),
+    );
+    server.registerTool(
+      "save_research_source",
+      {
+        title: "Add or rename a research source",
+        description:
+          "Owners only. Add a web page that research briefs may read, or rename one when you send sourceId. scoutLane marks it for Prospect Scout too. Coppice will fetch the page whenever a brief or a Scout run uses it. LinkedIn and people-search sites are refused.",
+        inputSchema: mcpSaveResearchSourceSchema,
+        annotations: ACTION,
+        scopeChallenge: needsWrite,
+      },
+      (args) => tools.guarded(() => tools.saveResearchSourceTool(principal, args)),
+    );
+    server.registerTool(
+      "set_research_source_archived",
+      {
+        title: "Archive a research source",
+        description: "Owners only. Remove a page from the approved list. Briefs that already read it keep their copy; adding the same address again brings it back.",
+        inputSchema: mcpSetResearchSourceArchivedSchema,
+        annotations: { ...ACTION, idempotentHint: true },
+        scopeChallenge: needsWrite,
+      },
+      (args) => tools.guarded(() => tools.setResearchSourceArchivedTool(principal, args)),
+    );
+  }
+  if (shown.SHOW_RESEARCH_BRIEF) {
+    server.registerTool(
+      "accept_brief_item",
+      {
+        title: "Add a brief item to the notes",
+        description:
+          "Add one item of a research brief that someone already requested in Coppice (a door, campus tie, red flag, the outreach hook or the suggested ask) to the company's notes. A suggested ask whose tier fact changed is refused. Needs AI on, an open company and, for officers, no one else's live claim. You cannot ask for a brief.",
+        inputSchema: mcpAcceptBriefItemSchema,
+        annotations: { ...ACTION, idempotentHint: true },
+        scopeChallenge: needsWrite,
+      },
+      (args) => tools.guarded(() => tools.acceptBriefItemTool(principal, args)),
+    );
+  }
+  if (shown.SHOW_PROSPECT_SCOUT) {
+    server.registerTool(
+      "list_prospects",
+      {
+        title: "List Prospect Scout suggestions",
+        description:
+          "Companies that pages an owner marked for Prospect Scout name, each with the quoted line and the page. Shown only while AI is on. They are suggestions, not companies. You cannot run Prospect Scout.",
+        inputSchema: mcpListProspectsSchema,
+        annotations: READ,
+      },
+      (args) => tools.guarded(() => tools.listProspectsTool(principal, args)),
+    );
+    server.registerTool(
+      "decide_prospect",
+      {
+        title: "Add or set aside a Prospect Scout suggestion",
+        description:
+          "add saves a suggestion as a company, after the person agrees, with the same look-alike check as create_company; set_aside hides it and bring_back shows it again. Needs AI on.",
+        inputSchema: mcpDecideProspectSchema,
+        annotations: ACTION,
+        scopeChallenge: needsWrite,
+      },
+      (args) => tools.guarded(() => tools.decideProspectTool(principal, args)),
+    );
+  }
 }
 
 // Group S, stats and the Template Lab. The variants are written by the assistant: Coppice asks no model.

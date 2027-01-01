@@ -169,6 +169,9 @@ export function namesCompany(question: string, name: string): boolean {
 
 const joinAnd = (parts: string[]) => (parts.length <= 1 ? (parts[0] ?? "") : `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`);
 
+// How far back the last reply is looked for.
+const LEAD_TOUCHES = 50;
+
 // The sentence, and the contacts' first names (the demo's script quotes the notes that mention them).
 async function contactLead(tenant: Tenant, question: string, terms: readonly string[]): Promise<{ text: string; people: string[] } | null> {
   const { workspaceId } = tenant;
@@ -178,8 +181,9 @@ async function contactLead(tenant: Tenant, question: string, terms: readonly str
       where: { workspaceId, OR: terms.map((t) => ({ name: { contains: t, mode: "insensitive" as const } })) },
       select: {
         name: true,
+        stage: true,
         contacts: { select: { name: true, title: true }, orderBy: [{ createdAt: "asc" }, { id: "asc" }] },
-        outreach: { select: { sentAt: true, channel: true, gotReply: true, sender: { select: { name: true } } }, orderBy: [{ sentAt: "desc" }, { id: "desc" }], take: 1 },
+        outreach: { select: { sentAt: true, channel: true, gotReply: true, sender: { select: { name: true } } }, orderBy: [{ sentAt: "desc" }, { id: "desc" }], take: LEAD_TOUCHES },
       },
       orderBy: [{ name: "asc" }, { id: "asc" }],
       take: 50,
@@ -199,7 +203,17 @@ async function contactLead(tenant: Tenant, question: string, terms: readonly str
             ? `Your contact at ${c.name} is ${c.contacts[0].name}${c.contacts[0].title ? `, ${c.contacts[0].title}` : ""}.`
             : `Your contacts at ${c.name} are ${joinAnd([...people, ...more])}.`;
       const last = c.outreach[0];
-      const touch = last ? ` ${last.sender.name} last reached out${BY_CHANNEL[last.channel]} on ${day(last.sentAt)}, ${last.gotReply ? "and they replied" : "with no reply yet"}.` : "";
+      // "No reply yet" only for a company that never answered: one that replied earlier, or whose
+      // stage says it did, has answered even when the last message got nothing back.
+      const replied = c.outreach.find((o) => o.gotReply);
+      const answer = last?.gotReply
+        ? ", and they replied."
+        : replied
+          ? `. They last replied to the outreach on ${day(replied.sentAt)}.`
+          : ANSWER_STAGES.includes(c.stage)
+            ? "."
+            : ", with no reply yet.";
+      const touch = last ? ` ${last.sender.name} last reached out${BY_CHANNEL[last.channel]} on ${day(last.sentAt)}${answer}` : "";
       return who + touch;
     })
     .join(" ");

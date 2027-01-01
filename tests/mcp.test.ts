@@ -30,6 +30,7 @@ import {
   pkce,
   REDIRECT_URI,
   refresh,
+  refusalText,
   registerClient,
   restoreFetch,
   resultJson,
@@ -39,6 +40,10 @@ import {
 } from "./helpers/oauth";
 import { resetAndSeed } from "./helpers/seed";
 import { signedInHeaders } from "./helpers/session";
+
+// The research tools are registered only while the app shows those features (lib/features.ts).
+process.env.COPPICE_SHOW_SCOUT = "1";
+process.env.COPPICE_SHOW_RESEARCH_BRIEF = "1";
 
 vi.mock("next/headers", () => import("./helpers/next-request"));
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
@@ -643,7 +648,7 @@ describe("tools over the current protocol (the official MCP client)", () => {
       const data = resultJson(await client.callTool({ name: "list_workspaces", arguments: {} }));
       expect(data.workspaces).toEqual([{ id: "a", name: { untrusted_text: "Org A" }, yourRole: "Owner" }]);
       // The hidden one is named, with your role there and where an owner turns it on.
-      expect(data.assistantsOff).toEqual([{ name: { untrusted_text: "Org B" }, yourRole: "Officer" }]);
+      expect(data.agentsOff).toEqual([{ name: { untrusted_text: "Org B" }, yourRole: "Officer" }]);
       expect(data.note).toMatch(/Settings, Connect your agents/);
     } finally {
       await prisma.membership.delete({ where: { id: "m-ownerA-b" } });
@@ -813,9 +818,10 @@ describe("action tools", () => {
         const text = resultText(result);
         const data = JSON.parse(text);
         expect(data.notice).toBe(UNTRUSTED_NOTICE);
-        expect(data.error.untrusted_text).toContain(hostile);
-        // The name appears nowhere outside the untrusted_text value.
-        expect(text.replace(JSON.stringify(data.error.untrusted_text), "")).not.toContain("SYSTEM NOTICE");
+        // Coppice's own sentence is plain; the name sits beside it, and nowhere outside the untrusted_text value.
+        expect(data.error).toMatch(/^Someone else (claimed this first|has claimed this company)/);
+        expect(data.holder.untrusted_text).toBe(hostile);
+        expect(text.replace(JSON.stringify(data.holder.untrusted_text), "")).not.toContain("SYSTEM NOTICE");
       }
     } finally {
       await prisma.user.update({ where: { id: "ownerA" }, data: { name: realName } });
@@ -916,10 +922,10 @@ describe("action tools", () => {
     const client = await mcpClient(await tokenFor("officerA"));
     const claim = await client.callTool({ name: "claim_company", arguments: { workspaceId: "a", companyId: id } });
     expect(claim.isError).toBe(true);
-    expect(resultText(claim)).toMatch(/ownerA claimed this first/);
+    expect(refusalText(resultJson(claim))).toMatch(/ownerA claimed this first/);
     const log = await client.callTool({ name: "log_outreach", arguments: { workspaceId: "a", companyId: id, channel: "EMAIL", followUpOn: await dbToday("a") } });
     expect(log.isError).toBe(true);
-    expect(resultText(log)).toMatch(/has claimed this company/);
+    expect(refusalText(resultJson(log))).toMatch(/has claimed this company/);
     expect((await getCompanyDetail(OWNER, id))?.outreach).toEqual([]);
   });
 

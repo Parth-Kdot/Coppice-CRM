@@ -5,7 +5,7 @@ import { startExperiment } from "@/lib/template-lab/lab";
 import type { LabVariant } from "@/lib/template-lab/check";
 import { createTemplate } from "@/lib/templates";
 import { activityRows, clearActivity, defineToolTables, OWNER_A, tokenCache, type ToolRow } from "./helpers/mcp-tools";
-import { deleteOAuthClients, mcpClient, resultJson, resultText, restoreFetch, routeAppFetches } from "./helpers/oauth";
+import { deleteOAuthClients, mcpClient, resultJson, refusalText, resultText, restoreFetch, routeAppFetches } from "./helpers/oauth";
 import { resetAndSeed } from "./helpers/seed";
 
 // Group S of the MCP server, stats and the Template Lab, against the real database and the
@@ -41,7 +41,7 @@ async function callAs(userId: string, name: string, args: Record<string, unknown
 const said = (result: { content?: unknown; isError?: boolean }) => {
   const text = resultText(result);
   try {
-    return (JSON.parse(text).error?.untrusted_text as string | undefined) ?? text;
+    return refusalText(JSON.parse(text)) ?? text;
   } catch {
     return text;
   }

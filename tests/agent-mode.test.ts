@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { agentCatalog, agentCatalogText } from "@/lib/agent/catalog";
 import { buildMcpServer } from "@/lib/mcp/server";
 import { GET as getJson } from "@/app/agent.json/route";
@@ -17,6 +17,23 @@ describe("agent mode catalog", () => {
     expect([...names].sort()).toEqual([...live].sort());
     expect(new Set(names).size).toBe(names.length);
     expect(catalog.toolCount).toBe(names.length);
+  });
+
+  it("leaves out research and Prospect Scout while the app hides them, and lists them once it shows them", async () => {
+    const hidden = ["list_research_sources", "save_research_source", "set_research_source_archived", "accept_brief_item", "list_prospects", "decide_prospect"];
+    for (const name of hidden) expect(names, name).not.toContain(name);
+    expect(JSON.stringify(catalog)).not.toMatch(/research|prospect|scout/i);
+    vi.stubEnv("COPPICE_SHOW_SCOUT", "1");
+    vi.stubEnv("COPPICE_SHOW_RESEARCH_BRIEF", "1");
+    vi.resetModules();
+    try {
+      const shown = (await import("@/lib/agent/catalog")).agentCatalog();
+      expect(shown.toolCount).toBe(catalog.toolCount + hidden.length);
+      expect(shown.groups.find((g) => g.key === "research")?.tools.map((t) => t.name).sort()).toEqual([...hidden].sort());
+    } finally {
+      vi.unstubAllEnvs();
+      vi.resetModules();
+    }
   });
 
   it("marks reads, writes and destructive tools from the server's own hints", () => {

@@ -724,7 +724,7 @@ describe("runAi: reserving each call before it is made", () => {
     await turnOn(5000);
     await pastRuns(OFFICER_A, DAILY_DRAFTS_PER_PERSON, { status: "FAILED", error: "rate_limited" });
     await pastRuns(OFFICER_A, 5, { status: "FAILED", error: "unavailable" });
-    await pastRuns(OFFICER_A, DAILY_DRAFTS_PER_PERSON - 2, { status: "FAILED", error: "broke_rules" });
+    await pastRuns(OFFICER_A, DAILY_DRAFTS_PER_PERSON - 2, { status: "FAILED", error: "invalid_output" });
     expect(await draftsToday(OFFICER_A)).toBe(DAILY_DRAFTS_PER_PERSON - 2);
     fakeGemini(answer(JSON.stringify(GOOD)), answer(JSON.stringify(GOOD)));
     expect((await runAi(OFFICER_A, request)).ok).toBe(true);
@@ -790,23 +790,33 @@ describe("runAi: only calls that reached the model count", () => {
   it("a reply that broke Coppice's rules counts, since the model answered", async () => {
     await turnOn(1);
     fakeGemini(answer(JSON.stringify(GOOD)));
-    expect((await runAi(A, request, { accept: () => "broke_rules" })).ok).toBe(false);
+    expect((await runAi(A, claimCheck, { accept: () => "broke_rules" })).ok).toBe(false);
     expect(await aiUsage(A)).toEqual({ enabled: true, limit: 1, used: 1 });
     expect(await aiBreakdown(A)).toMatchObject({ total: 1, failed: 1 });
+    expect(await runAi(A, claimCheck)).toEqual({ ok: false, error: LIMIT_1 });
+  });
+
+  it("a Draft click whose drafts all broke the rules costs no credit and no daily draft", async () => {
+    await turnOn(1);
+    fakeGemini(answer(JSON.stringify(GOOD)), answer(JSON.stringify(GOOD)));
+    expect((await runAi(A, request, { accept: () => "broke_rules" })).ok).toBe(false);
+    expect((await aiUsage(A)).used).toBe(0);
+    expect(await aiBreakdown(A)).toMatchObject({ total: 0, failed: 0 });
+    expect(await draftsToday(A)).toBe(0);
+    expect((await runAi(A, request)).ok).toBe(true);
     expect(await draftsToday(A)).toBe(1);
-    expect(await runAi(A, request)).toEqual({ ok: false, error: LIMIT_1 });
   });
 
   it("an unusable or blocked reply counts; a timeout, a 429, a used-up quota, a bad key or a refused request doesn't", async () => {
     await turnOn(5000);
     const write = (status: "SUCCEEDED" | "FAILED", error: string | null) =>
       withTenant(OFFICER_A, (tx) => tx.aiRun.create({ data: { workspaceId: "a", userId: "officerA", feature: "DRAFT", model: "m", status, error, latencyMs: 1 } }));
-    for (const code of ["invalid_output", "truncated", "blocked", "broke_rules"]) await write("FAILED", code);
+    for (const code of ["invalid_output", "truncated", "blocked"]) await write("FAILED", code);
     await write("SUCCEEDED", "fallback after gemini-3.6-flash timeout 20004ms");
     for (const code of ["timeout", "rate_limited", "quota_exhausted", "unavailable", "bad_key", "rejected", "not_configured"]) await write("FAILED", code);
-    expect((await aiUsage(A)).used).toBe(5);
-    expect(await aiBreakdown(A)).toMatchObject({ total: 5, failed: 4 });
-    expect(await draftsToday(OFFICER_A)).toBe(5);
+    expect((await aiUsage(A)).used).toBe(4);
+    expect(await aiBreakdown(A)).toMatchObject({ total: 4, failed: 3 });
+    expect(await draftsToday(OFFICER_A)).toBe(4);
   });
 
   it("a reservation in flight still blocks a call racing it, and stops counting once it ends without reaching the model", async () => {

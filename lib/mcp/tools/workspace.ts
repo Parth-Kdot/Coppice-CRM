@@ -27,7 +27,7 @@ export async function listWorkspaces(principal: McpPrincipal): Promise<ToolResul
     // Named, with your role, so the person knows which ones and whether they can turn it on.
     ...(rows.length > open.length
       ? {
-          assistantsOff: rows.filter((r) => !r.workspace.mcpEnabled).map((r) => ({ name: untrusted(r.workspace.name), yourRole: roleLabel(toRole(r.role)) })),
+          agentsOff: rows.filter((r) => !r.workspace.mcpEnabled).map((r) => ({ name: untrusted(r.workspace.name), yourRole: roleLabel(toRole(r.role)) })),
           note: OFF_HOW,
         }
       : {}),
@@ -57,7 +57,7 @@ export async function getWorkspace(principal: McpPrincipal, args: z.infer<typeof
       yourRole: roleLabel(member.role),
       claimWindowDays: workspace.claimWindowDays,
       ai: { on: ai.enabled, monthlyLimit: ai.limit, usedLast30Days: ai.used },
-      assistantsOn: workspace.mcpEnabled,
+      agentsOn: workspace.mcpEnabled,
       timeZone: workspace.timeZone,
       stageCounts: Object.fromEntries(Object.values(Stage).map((s) => [s, perStage.get(s) ?? 0])),
       archivedCount: counts.archived,

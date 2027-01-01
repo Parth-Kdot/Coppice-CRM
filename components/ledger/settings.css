@@ -593,12 +593,15 @@
     line-height: 1.4;
     list-style: decimal;
   }
-  .lg-agents-client[data-wide] .lg-agents-client-steps {
-    padding-left: 0;
-    list-style: none;
+  .lg-agents-client-note {
+    color: var(--ink-2);
+    font-size: var(--fs-1);
+    line-height: 1.45;
   }
-  .lg-agents-client-copy {
-    align-self: flex-start;
+  .lg-agents-client-acts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
     margin-top: auto;
   }
   /* The whole command, wrapped after words and slashes inside its box: nothing hidden. */
@@ -612,6 +615,7 @@
     font-size: var(--fs-1);
     line-height: 1.6;
     overflow-wrap: anywhere;
+    white-space: pre-wrap;
     user-select: all;
   }
   /* The example: a question and a reply, drawn as a quiet chat. */

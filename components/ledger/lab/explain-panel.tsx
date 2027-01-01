@@ -4,7 +4,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { explainStats } from "@/app/(app)/[workspaceId]/stats/actions";
 import { AiRefusal } from "@/components/ledger/ai-refusal";
 import { AiWait, useStoppable, type WaitStep } from "@/components/ledger/ai-wait";
-import { DemoAiNote } from "@/components/ledger/demo-note";
+import { DemoAiNote, useInDemo } from "@/components/ledger/demo-note";
 import { focusSoon } from "@/components/ledger/focus";
 import "../pages.css";
 import "../stats.css";
@@ -42,6 +42,7 @@ const WAIT: readonly WaitStep[] = [
 ];
 
 export function ExplainPanel({ workspaceId, paragraphs, written, changed, dropped = 0, canAsk, limitLine }: Props) {
+  const inDemo = useInDemo();
   const id = useId();
   const { state, pending, stopped, start, stop } = useStoppable(explainStats);
   const button = useRef<HTMLButtonElement>(null);
@@ -130,7 +131,7 @@ export function ExplainPanel({ workspaceId, paragraphs, written, changed, droppe
             >
               {pending ? "Explaining..." : label}
             </button>
-            <p className="lg-hint">Uses one AI credit. Sends Google the template names and the numbers on this page, nothing else.</p>
+            <p className="lg-hint">Uses one AI credit.{inDemo ? "" : " Sends Google the template names and the numbers on this page, nothing else."}</p>
             {limitLine && <AiRefusal workspaceId={workspaceId}>{limitLine}</AiRefusal>}
             {state && !state.ok && !pending && !limitLine && <AiRefusal workspaceId={workspaceId}>{state.error}</AiRefusal>}
             {stopped && !pending && <p className="lg-hint" role="status">You can carry on. If the text still gets written, it appears here.</p>}

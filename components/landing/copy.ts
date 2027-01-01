@@ -227,7 +227,7 @@ export const SCREENS = {
 };
 
 // Your agents: connecting Claude, ChatGPT, Cursor or another agent over MCP, then the design
-// philosophy from the launch talk. The tool count is the one /agent shows, and Code Mode's numbers match the Settings page, measured in lib/agent/code-mode.ts (about 14,000 tokens for every tool, about 350 for Code Mode's two).
+// philosophy from the launch talk. The numbers in braces are filled in by components/landing/agents.tsx from lib/agent/code-mode.ts, the same ones /agent and Settings show.
 export const AGENTS = {
   eyebrow: "Connect your agents",
   headline: "Let Claude, ChatGPT or Cursor do the logging",
@@ -237,7 +237,7 @@ export const AGENTS = {
     summary: "How it stays light on your agent",
     items: [
       { title: "Agent mode", body: "The whole site as a list of tools, at /agent, /agent.json and /llms.txt. An agent reads one page and knows how to connect and what each tool takes." },
-      { title: "Code Mode", body: "Two of the 54, search_tools and call_tool, reach all the others with the same checks. Loading every tool definition costs an agent about 14,000 tokens before it does anything. The two Code Mode tools cost about 350, roughly 97% less." },
+      { title: "Code Mode", body: "Two of the {tools}, search_tools and call_tool, reach all the others with the same checks. Loading every tool definition costs an agent about {allTokens} tokens before it does anything. The two Code Mode tools cost about {codeModeTokens}, roughly {percentSaved}% less." },
       { title: "Skills", body: "Four downloadable skills teach an agent the club's habits: claim first, log after sending, ask before marking a sponsor committed or declined." },
       { title: "Short answers", body: "Lists come back 50 at a time with a cursor for the rest, so one answer never floods the agent's context." },
     ],

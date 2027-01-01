@@ -124,12 +124,12 @@ export function stageChoices(company: CompanyState, moves: LegalMoves): { stage:
 
 // The one move shown beside a company in a list. `due` says the company's follow-up date has
 // arrived or isn't set. A company you hold is for logging; one nobody holds is for claiming; one
-// someone else holds shows Claim disabled with the reason (an owner can force-release it from the
-// company's card); a closed or archived one has no next move.
+// someone else holds (the row says who, and an owner can force-release it from the company's card),
+// a closed one and an archived one have no next move.
 export type NextMove = Move & { label: string };
 export function nextBestMove(company: CompanyState, actor: Actor, now: Date): NextMove | null {
   if (company.archived || TERMINAL_STAGES.includes(company.stage)) return null;
   const moves = legalMoves(company, actor, now);
-  const pick = moves.LOG.legal ? moves.LOG : moves.CLAIM;
-  return { ...pick, label: MOVE_LABELS[pick.type] };
+  const pick = [moves.LOG, moves.CLAIM].find((move) => move.legal);
+  return pick ? { ...pick, label: MOVE_LABELS[pick.type] } : null;
 }

@@ -134,7 +134,7 @@ const GUESSES: [ImportField, RegExp][] = [
   ["contactEmail", /\be ?mail\b/],
   ["website", /\b(website|web site|web|www|homepage|home page|url|domain|site|link)\b/],
   ["contactName", /\b(contact|recruiter|poc|point of contact|person|rep)\b/],
-  ["industry", /\b(industry|sector|category|field|vertical|segment)\b|^(company |business |org |sponsor )?(type|kind)( of (company|business|org|organization|sponsor))?$/],
+  ["industry", /\b(industry|sector|category|field|vertical|segment|what they do)\b|^(company |business |org |sponsor )?(type|kind)( of (company|business|org|organization|sponsor))?$/],
   ["notes", /\b(notes?|comments?|status|history|details|remarks)\b/],
   ["name", /\b(company|organization|organisation|org|sponsor|business|employer|name)\b/],
 ];

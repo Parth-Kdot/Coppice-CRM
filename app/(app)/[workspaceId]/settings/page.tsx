@@ -296,6 +296,11 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
               enabled={workspace.mcpEnabled}
               fields={{ workspaceId }}
               action={updateMcpSettings}
+              confirmOn={{
+                title: `Let members connect agents to ${workspace.name}?`,
+                message: "What an agent reads, contact names and emails included, goes to the AI company behind it.",
+                confirmLabel: "Turn agents on",
+              }}
               onText="Agents are on. Members can connect theirs with the steps below."
               offText="Agents are off. Every connected one is blocked here until you turn them back on."
               dataTour="mcp-switch"
@@ -556,8 +561,11 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
                 your verified facts, the company&apos;s name, industry, website and stage, the contact&apos;s job title and any note you add. For a
                 follow-up it also carries the date and channel of each of the last five earlier outreach entries, whether they replied and whether that reply was followed by a decline, and the
                 subject of its AI draft with the names put back to placeholders.
-                {" "}The fact check on a draft also sends the research brief items someone accepted for that company (the brief&apos;s own text,
-                written from public pages an owner approved, never the notes field itself) and a summary of the company&apos;s history by board
+                {" "}The fact check on a draft also sends{" "}
+                {flags.SHOW_RESEARCH_BRIEF
+                  ? "the research brief items someone accepted for that company (the brief's own text, written from public pages an owner approved, never the notes field itself)"
+                  : "anything someone accepted earlier from that company's public pages"}{" "}
+                and a summary of the company&apos;s history by board
                 year: how many outreach entries and replies, and the month of any move to Committed or Declined. Never note text, names or who did what.
               </p>
               {(flags.SHOW_RESEARCH_BRIEF || flags.SHOW_PROSPECT_SCOUT) && (

@@ -17,6 +17,15 @@ describe("groupByPage", () => {
     ]);
   });
 
+  test("facts an agent saved are not filed under Added by hand", () => {
+    const agent = { ...hand("x"), agentLine: "Added by Cleo Adair's agent" };
+    expect(shape(groupByPage([agent, hand("h"), pdf("a", 1)], false))).toEqual([
+      ["Page 1", ["a"]],
+      ["Added by an agent", ["x"]],
+      ["Added by hand", ["h"]],
+    ]);
+  });
+
   test("keeps the order facts arrive in within a group", () => {
     expect(shape(groupByPage([pdf("z", 2), pdf("y", 2), pdf("x", 2)], false))).toEqual([["Page 2", ["z", "y", "x"]]]);
   });
