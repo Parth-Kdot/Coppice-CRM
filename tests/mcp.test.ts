@@ -993,6 +993,57 @@ describe("rate limits", () => {
   });
 });
 
+describe("subscriptions/listen", () => {
+  // The request an agent sends to wait for change notices, as the 2026-07-28 protocol writes it.
+  const listen = (token: string) =>
+    mcpPost(
+      {
+        jsonrpc: "2.0",
+        id: "listen-1",
+        method: "subscriptions/listen",
+        params: {
+          notifications: { toolsListChanged: true },
+          _meta: {
+            "io.modelcontextprotocol/protocolVersion": MODERN_PROTOCOL,
+            "io.modelcontextprotocol/clientInfo": { name: "test", version: "1" },
+            "io.modelcontextprotocol/clientCapabilities": {},
+          },
+        },
+      },
+      token,
+      { "mcp-protocol-version": MODERN_PROTOCOL, "mcp-method": "subscriptions/listen" },
+    );
+
+  it("is acknowledged with nothing to send and ends at once", async () => {
+    const started = Date.now();
+    const response = await listen(await tokenFor("ownerA"));
+    expect(response.status).toBe(200);
+    // mcpPost reads the body to its end, so a stream that was held open would time out above.
+    const text = String(response.json);
+    expect(Date.now() - started).toBeLessThan(5_000);
+    expect(text).toContain("notifications/subscriptions/acknowledged");
+    expect(text).toContain('"notifications":{}');
+    expect(text).toContain('"resultType":"complete"');
+  });
+
+  it("the server says its tool list never changes, so the official client doesn't open one", async () => {
+    const client = await mcpClient(await tokenFor("ownerA"));
+    expect(client.getServerCapabilities()?.tools).toEqual({ listChanged: false });
+  });
+
+  it("an agent that keeps opening it is told how long to wait, and its tools still work", async () => {
+    const token = await tokenFor("ownerA");
+    for (let i = 0; i < MCP_LIMITS.listen; i++) expect((await takeMcpCall("ownerA", "listen")).ok).toBe(true);
+    const response = await listen(token);
+    expect(response.status).toBe(429);
+    const wait = Number(response.headers.get("retry-after"));
+    expect(wait).toBeGreaterThan(0);
+    expect(wait).toBeLessThanOrEqual(60);
+    const read = await (await mcpClient(token)).callTool({ name: "list_workspaces", arguments: {} });
+    expect(read.isError).toBeFalsy();
+  });
+});
+
 describe("older clients (2025 protocol, stateless)", () => {
   it("initialize and a tool call work without a session", async () => {
     const id = await company();

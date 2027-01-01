@@ -106,7 +106,13 @@ export const ALL_TOOL_GROUPS = [
 export const MCP_INSTRUCTIONS = INSTRUCTIONS;
 
 export function buildMcpServer(principal: McpPrincipal): McpServer {
-  const server = new McpServer({ name: "coppice", title: "Coppice", version: "1.0.0" }, { instructions: INSTRUCTIONS });
+  // The tool list never changes while the server runs, so no change notices are offered. Saying so here
+  // (the SDK's default is true) is also what ends a subscriptions/listen request at once: with nothing
+  // to listen for, the SDK acknowledges and closes it instead of holding the function open.
+  const server = new McpServer(
+    { name: "coppice", title: "Coppice", version: "1.0.0" },
+    { instructions: INSTRUCTIONS, capabilities: { tools: { listChanged: false } } },
+  );
   for (const group of ALL_TOOL_GROUPS) group.register(server, principal);
   return server;
 }

@@ -88,7 +88,7 @@ describe("confirm answers", () => {
 
 describe("limits", () => {
   it("allows 60 reads and 30 changes a minute per person", () => {
-    expect(MCP_LIMITS).toEqual({ read: 60, action: 30 });
+    expect(MCP_LIMITS).toEqual({ read: 60, action: 30, listen: 6 });
   });
 });
 
