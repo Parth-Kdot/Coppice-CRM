@@ -120,6 +120,13 @@ export async function dbToday(workspaceId: string): Promise<string> {
   return dayString(await dbNow());
 }
 
+// Asked before a move to another time zone: the day it will be there, when that isn't the day it is now.
+export async function newTodayIn(workspaceId: string, timeZone: string): Promise<string | null> {
+  const now = await dbNow();
+  const there = datesIn(timeZone).dayString(now);
+  return there === (await datesOf(workspaceId)).dayString(now) ? null : there;
+}
+
 // Claims several companies at once, for a demo copy being made (lib/demo/create.ts): the same rule as
 // claimCompany below, as one UPDATE. A company it can't have is left as it is. Returns how many were claimed.
 export function claimCompanies(actor: Tenant, companyIds: string[]): Promise<number> {

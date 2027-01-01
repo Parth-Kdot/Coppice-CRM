@@ -6,8 +6,8 @@ import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { failure } from "@/lib/action-failure";
 import { requireMembership, requireOwner } from "@/lib/authz";
-import { changeTimeZone, dbNow, releaseClaimsOf } from "@/lib/claims";
-import { datesIn, formatYmd } from "@/lib/dates";
+import { changeTimeZone, newTodayIn, releaseClaimsOf } from "@/lib/claims";
+import { formatYmd } from "@/lib/dates";
 import { prisma } from "@/lib/db";
 import { refuseInDemo } from "@/lib/demo/create";
 import { notFound } from "@/lib/messages";
@@ -204,11 +204,9 @@ export async function updateTimeZone(_prev: ActionResult | null, form: FormData)
   try {
     const owner = await requireOwner(workspaceId);
     await limitWrites(owner.userId);
-    const now = await dbNow();
-    const before = (await datesOf(workspaceId)).dayString(now);
+    const day = await newTodayIn(workspaceId, timeZone);
     if (!(await changeTimeZone(owner, timeZone))) return { ok: false, error: "Coppice doesn't know that time zone. Pick another one nearby." };
-    const after = datesIn(timeZone).dayString(now);
-    if (after !== before) today = formatYmd(after, { weekday: "short", month: "short", day: "numeric" });
+    if (day) today = formatYmd(day, { weekday: "short", month: "short", day: "numeric" });
   } catch (e) {
     return refused(e, "updateTimeZone", workspaceId);
   }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, type ReactNode, type SVGProps } from "react";
+import { type ReactNode, type SVGProps } from "react";
 import type { Stage } from "@/generated/prisma/enums";
 
 // The Ledger icon set. Drawn for a 20 px grid with 1.5 px strokes and round caps. Where two lines
