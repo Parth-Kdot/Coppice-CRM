@@ -713,6 +713,9 @@ const decide = (row: number, fields: Partial<SmartDecision> = {}): SmartDecision
   dncAccepted: false,
   ...fields,
 });
+// Row 5 says not to contact them. These tests keep it open to claim, the case that asks for an explicit
+// accept; "as Declined" below is the default.
+const KEPT: ImportMapping = { ...MAPPING, keepDoNotContact: true };
 const commit = (sessionId: string, p: ImportPreview, decisions: SmartDecision[], skip: number[] = p.defaultSkips, user = "ownerA", text = SHEET) =>
   as(user, () =>
     runSmartImport(
@@ -721,7 +724,7 @@ const commit = (sessionId: string, p: ImportPreview, decisions: SmartDecision[],
         workspaceId: "a",
         file: file(text),
         sessionId,
-        mapping: JSON.stringify(MAPPING),
+        mapping: JSON.stringify(KEPT),
         skip: JSON.stringify(skip),
         seen: JSON.stringify(p.seen),
         decisions: JSON.stringify(decisions),
@@ -908,6 +911,17 @@ describe("Smart import, end to end", () => {
     expect((await companies()).find((c) => c.name === "Initech")).toMatchObject({ stage: "NOT_CONTACTED" });
   });
 
+  it("brings a do-not-contact row in as Declined once the person confirms, unless they say otherwise", async () => {
+    const { started } = await readAll();
+    const p = await preview();
+    expect(p.settled).toContain(5);
+    const fields = { workspaceId: "a", file: file(SHEET), sessionId: started.sessionId, skip: JSON.stringify(p.defaultSkips), seen: JSON.stringify(p.seen), decisions: "[]" };
+    const send = (mapping: ImportMapping) => as("ownerA", () => runSmartImport(null, formOf({ ...fields, mapping: JSON.stringify(mapping) })));
+    expect(await send(MAPPING)).toMatchObject({ ok: false, error: expect.stringContaining("Committed or Declined") });
+    expect(await send({ ...MAPPING, closedConfirmed: true })).toMatchObject({ ok: true, data: { imported: 5, stages: { DECLINED: 1, NOT_CONTACTED: 4 } } });
+    expect((await companies()).find((c) => c.name === "Initech")).toMatchObject({ stage: "DECLINED" });
+  });
+
   test.for([
     ["Committed as a stage", [decide(4, { stage: "COMMITTED" as never })]],
     ["a stage the AI didn't propose", [decide(3, { stage: "REPLIED" })]],
@@ -1073,7 +1087,7 @@ describe("Smart import is off with AI off, and says plainly when Groq is missing
     expect(calls).toHaveLength(0);
     expect(await sessions()).toBe(0);
     const p = await preview();
-    expect(await as("ownerA", () => runAction(null, formOf({ workspaceId: "a", file: file(SHEET), mapping: JSON.stringify(MAPPING), skip: JSON.stringify(p.defaultSkips), seen: JSON.stringify(p.seen) })))).toEqual({
+    expect(await as("ownerA", () => runAction(null, formOf({ workspaceId: "a", file: file(SHEET), mapping: JSON.stringify(KEPT), skip: JSON.stringify(p.defaultSkips), seen: JSON.stringify(p.seen) })))).toEqual({
       ok: true,
       data: { imported: 5, skipped: 0, errored: 0, stages: { NOT_CONTACTED: 5 } },
     });
@@ -1092,7 +1106,7 @@ describe("with Smart import off, the importer is unchanged", () => {
           formOf({
             workspaceId: "a",
             file: file(SHEET),
-            mapping: JSON.stringify(MAPPING),
+            mapping: JSON.stringify(KEPT),
             skip: JSON.stringify(p.defaultSkips),
             seen: JSON.stringify(p.seen),
             // Smart import fields sent to the normal action are ignored.

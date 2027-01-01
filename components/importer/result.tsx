@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { decodeCsvBytes } from "@/lib/csv-file";
 import { addDays, formatYmd, type Dates } from "@/lib/dates";
+import { sheetRows } from "@/lib/csv-rows";
 import { formatCount, plural } from "@/lib/format";
 import { Disclosure } from "@/components/ledger/disclosure";
 import { Tick } from "@/components/ledger/marks";
@@ -88,7 +89,7 @@ function NoteList({ notes }: { notes: Failed[] }) {
 async function failedRowsCsv(file: File, headerRow: number, rows: number[]): Promise<string> {
   const { default: Papa } = await import("papaparse");
   const { text } = decodeCsvBytes(new Uint8Array(await file.arrayBuffer()));
-  const parsed = Papa.parse<string[]>(text.replace(/^﻿/, ""), { skipEmptyLines: false });
+  const parsed = sheetRows(Papa, text);
   // Row numbers count every row of the file, the ones above the column names included.
   const headerIndex = headerRow - 1;
   const header = parsed.data[headerIndex] ?? [];

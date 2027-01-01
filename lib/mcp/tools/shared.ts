@@ -69,6 +69,7 @@ const NEXT_STEPS: [RegExp, string][] = [
     /^Some rows would import as Committed or Declined\./,
     "Show the person which rows the preview puts in Committed or Declined. If they agree, call run_import again with mapping.closedConfirmed: true.",
   ],
+  [/^Choose a stage for every status first\./, "Ask the person what each of those statuses means, add them to mapping.stageValues, and call run_import again."],
   [/^The column choices don't match this file\./, "Call preview_import again and send its mapping and seen to run_import unchanged."],
   [/^This company is archived\./, "If the person wants it back, call set_company_archived with archived: false first."],
   [/^This clientKey was already used/, "Make a new clientKey (a fresh UUID) for each new outreach entry."],

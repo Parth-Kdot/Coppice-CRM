@@ -5,7 +5,8 @@ import type { ContactFields, CompanyFields } from "@/lib/companies";
 import { advisoryXactLock, withTenant, type Tenant } from "@/lib/db";
 import { blankRow, findHeaderRow } from "@/lib/csv-header";
 import { findContained, loadSavedNames, type NameLookalike } from "@/lib/csv-contained";
-import { LOOSE_STATUS_HEADER, STATUS_HEADER, statusKey, statusValues } from "@/lib/import-stage";
+import { sheetRows } from "@/lib/csv-rows";
+import { findDoNotContact, LOOSE_STATUS_HEADER, STATUS_HEADER, STATUS_VALUES_MAX, statusKey, statusValues, type StatusValue } from "@/lib/import-stage";
 import { COMPANY_LIMITS, type ImportField } from "@/lib/limits";
 import { domainKey, emailDomainTypo, groupLookAlikes, nameKey, orderedPair, type MatchReason } from "@/lib/duplicates";
 import { nameFromEmail } from "@/lib/placeholders";
@@ -57,7 +58,7 @@ const TOP_COLUMNS = 12;
 // be split into rows past that point. The row is named by its company, since a text editor counts
 // lines and an earlier cell with a line break in it makes the two counts differ.
 export const unclosedQuote = (row: number, name = "") =>
-  `Row ${row}${name ? ` (${name})` : ""} has a quote mark (") that opens but never closes, so Coppice can't tell where that row ends. Find it in your spreadsheet, delete that " or add the closing one, then export and choose the file again. If the sheet looks fine, open the .csv in a text editor and search for ${name ? `“${name}”` : "the quote mark"}.`;
+  `Row ${row}${name ? ` (${name})` : ""} has a quote mark (") that opens but never closes, so Coppice can't tell where that row ends. Find that cell in your sheet, delete the " or add the closing one, then export the file or copy the cells again. If the sheet looks fine, open the .csv in a text editor and search for ${name ? `“${name}”` : "the quote mark"}.`;
 const NOT_UTF8 = "This file isn't UTF-8 text. In Excel choose CSV UTF-8; in Google Sheets, File, Download, Comma-separated values.";
 const short = (cell: string, max: number) => (cell.length > max ? `${cell.slice(0, max - 1).trimEnd()}\u2026` : cell);
 
@@ -69,14 +70,14 @@ const short = (cell: string, max: number) => (cell.length > max ? `${cell.slice(
 export function parseCsv(text: string, headerRow?: number): ActionResult<Table> {
   // A NUL character means binary or UTF-16 text read the wrong way; Postgres would refuse it.
   if (text.includes("\u0000")) return { ok: false, error: NOT_UTF8 };
-  const parsed = Papa.parse<string[]>(text.replace(/^\uFEFF/, ""), { skipEmptyLines: false });
-  const quoteError = parsed.errors.find((e) => e.type === "Quotes");
-  if (quoteError) {
-    // Papa Parse always says which record a quote error is in (0 is the first row). The row can't
-    // be skipped alone: an open quote swallows every line after it, so where the row ends is lost.
-    const at = quoteError.row as number;
-    const first = parsed.data[at]?.[0]?.trim() ?? "";
-    return { ok: false, error: unclosedQuote(at + 1, /[\n"]/.test(first) ? "" : short(first, 80)) };
+  const parsed = sheetRows(Papa, text);
+  if (parsed.quoteErrorAt !== null) {
+    // The row can't be skipped alone: an open quote swallows every line after it, so where it ends is lost.
+    const at = parsed.quoteErrorAt;
+    const before = parsed.data.slice(0, at);
+    const header = before[headerRow === undefined ? findHeaderRow(before) : headerRow - 1] ?? [];
+    const name = (parsed.data[at]?.[header.length > 0 ? guessMapping(header).name : 0] ?? "").trim();
+    return { ok: false, error: unclosedQuote(at + 1, /[\n"]/.test(name) ? "" : short(name, 80)) };
   }
   const headerIndex = headerRow === undefined ? findHeaderRow(parsed.data) : headerRow - 1;
   if (headerIndex < 0) return { ok: false, error: "The file needs a header row with column names." };
@@ -130,9 +131,9 @@ const cleanCell = (cell: string) => unescaped(cell.slice(0, CELL_MAX));
 // contact's email rather than their name, and "Company Name" the company rather than a contact.
 const GUESSES: [ImportField, RegExp][] = [
   ["contactEmail", /\be ?mail\b/],
-  ["website", /\b(website|web site|url|domain|site|link)\b/],
+  ["website", /\b(website|web site|web|www|homepage|home page|url|domain|site|link)\b/],
   ["contactName", /\b(contact|recruiter|poc|point of contact|person|rep)\b/],
-  ["industry", /\b(industry|sector|category|field)\b/],
+  ["industry", /\b(industry|sector|category|field|vertical|segment)\b|^(company |business |org |sponsor )?(type|kind)( of (company|business|org|organization|sponsor))?$/],
   ["notes", /\b(notes?|comments?|status|history|details|remarks)\b/],
   ["name", /\b(company|organization|organisation|org|sponsor|business|employer|name)\b/],
 ];
@@ -163,6 +164,31 @@ function emailColumn(headerCount: number, rows: { cells: string[] }[]): number |
     if (cells.length > 0 && withEmail / cells.length >= 0.5) return c;
   }
   return null;
+}
+
+// A cell that is only a web address, with or without http ("acme.com", "www.acme.com/about").
+const SITE_CELL = /^(?:https?:\/\/)?(?:[a-z0-9-]{1,63}\.){1,8}[a-z]{2,24}(?:[/?#]\S*)?$/i;
+// The column whose filled cells are mostly web addresses, or null. Used when no header says "website".
+function siteColumn(headerCount: number, rows: { cells: string[] }[], used: ReadonlySet<number>): number | null {
+  const sample = rows.slice(0, SAMPLE_ROWS);
+  for (let c = 0; c < headerCount; c++) {
+    if (used.has(c)) continue;
+    const cells = sample.map((r) => (r.cells[c] ?? "").trim()).filter(Boolean);
+    const sites = cells.filter((cell) => cell.length <= COMPANY_LIMITS.website && SITE_CELL.test(cell)).length;
+    if (cells.length > 0 && sites / cells.length > 0.5) return c;
+  }
+  return null;
+}
+
+// The sheet's own row numbers ("#", "No.", "ID" over 1, 2, 3): worth nothing in a company's notes.
+const COUNT_HEADER = /^(#|no\.?|nr\.?|num(ber)?|id|row|s\/?n|index)$/i;
+function rowNumberColumn(header: string, rows: { cells: string[] }[], column: number): boolean {
+  const filled = rows.map((r) => (r.cells[column] ?? "").trim()).filter(Boolean);
+  const numbers = filled.filter((v) => /^\d{1,6}\.?$/.test(v)).map((v) => parseInt(v, 10));
+  // A repeated header row puts one word among the numbers.
+  if (numbers.length === 0 || numbers.length < filled.length * 0.8) return false;
+  if (COUNT_HEADER.test(header.trim())) return true;
+  return numbers.length > 2 && numbers.every((n, i) => n === numbers[0] + i) && numbers[0] <= 1;
 }
 
 // A first guess at which column fills which field, from the headers. Each column is used once;
@@ -198,6 +224,13 @@ export function guessMapping(headers: string[], rows: { cells: string[] }[] = []
       }
     }
   }
+  if (mapping.website === null) {
+    const c = siteColumn(headers.length, rows, used);
+    if (c !== null) {
+      mapping.website = c;
+      used.add(c);
+    }
+  }
   if (mapping.name === -1) {
     const free = [...headers.keys()].find((i) => !used.has(i));
     if (free !== undefined) {
@@ -215,7 +248,7 @@ export function guessMapping(headers: string[], rows: { cells: string[] }[] = []
   if (rows.length > 0) {
     const taken = new Set([...IMPORT_FIELDS.map((f) => mapping[f]), mapping.stage ?? null].filter((c) => c !== null));
     // A yes/no column ("Reached Out: TRUE") says little once stages are read, so it starts unticked.
-    const more = headers.map((_, i) => i).filter((i) => !taken.has(i) && rows.some((r) => (r.cells[i] ?? "").trim() !== "") && !yesNoColumn(rows, i));
+    const more = headers.map((_, i) => i).filter((i) => !taken.has(i) && rows.some((r) => (r.cells[i] ?? "").trim() !== "") && !yesNoColumn(rows, i) && !rowNumberColumn(headers[i], rows, i));
     if (more.length > 0) mapping.moreNotes = more;
   }
   return mapping;
@@ -231,13 +264,17 @@ function yesNoColumn(rows: { cells: string[] }[], column: number): boolean {
 // A spreadsheet's TRUE and FALSE read as Yes and No in the notes.
 const readable = (value: string) => (/^true$/i.test(value) ? "Yes" : /^false$/i.test(value) ? "No" : value);
 
+const UNKNOWN_STATUS_MAX = 12;
 // The first column headed like a status whose values code can read as stages (lib/import-stage.ts).
 function stageColumn(normalized: string[], rows: { cells: string[] }[]): { column: number; values: Record<string, Stage> } | null {
   const read = (column: number, share: number) => {
     const values = statusValues(column, rows);
     if (!values) return null;
     const guessed = values.flatMap((v) => (v.guess ? [[v.key, v.guess] as const] : []));
-    return guessed.length > 0 && guessed.length >= values.length * share ? { column, values: Object.fromEntries(guessed) } : null;
+    // A column headed Status whose few values say nothing code knows is still read as one: the person
+    // says what each means, rather than every company quietly starting at Not contacted.
+    const unknownStatus = share === 0 && values.length > 0 && values.length <= UNKNOWN_STATUS_MAX;
+    return unknownStatus || (guessed.length > 0 && guessed.length >= values.length * share) ? { column, values: Object.fromEntries(guessed) } : null;
   };
   // A header that says status outright first. A looser one ("Where we're at", "Update", "State")
   // only when most of its values read as a status, so a column of US states never does.
@@ -263,6 +300,12 @@ export type CheckedRow = {
   company: CompanyFields;
   // The stage the row's status value maps to, when a stage column is chosen and the value is mapped.
   stage?: Stage;
+  // The status cell, when a stage column is chosen and nobody has said what its value means: the row
+  // can't be imported until someone does (runImport).
+  unread?: string;
+  // What the row says about not contacting the company, as "Header: cell" lines. It comes in as
+  // Declined (mapping.keepDoNotContact turns that off).
+  doNotContact?: string;
   contact: ContactFields | null;
   errors: string[];
   // Never block the row: what was left out of it, and why ("contact left out: no valid email").
@@ -366,6 +409,9 @@ function combinedNotes(notesCell: string, lines: string[]): { notes: string; cut
 // What people type to say a cell is empty: read as empty, not as a bad website or email.
 const FILLER = /^\s*(n\/?a|none|tbd|null|[-\u2013\u2014]+)\s*$/i;
 
+// How much of a do-not-contact cell is repeated on the row it is carried to.
+const DNC_CELL_MAX = 200;
+
 // Checks every row with the same rules as the Add company form. The contact is checked like the
 // Add contact form, but only ever leaves the row with a warning. A website that isn't an address
 // ("ask Sam") doesn't refuse the company either: it goes to the notes, and the warning says so.
@@ -414,7 +460,14 @@ export function checkRows(table: Table, mapping: ImportMapping): ActionResult<Ch
         ...(typoOf ? [`Contact email's domain is close to the website, ${typoOf}, but not the same. Check it isn't a typo.`] : []),
       ];
       const stageCell = mapping.stage === null || mapping.stage === undefined ? "" : at(mapping.stage);
-      const stage = stageCell ? mapping.stageValues?.[statusKey(stageCell)] : undefined;
+      const value = statusKey(stageCell);
+      const mapped = value ? mapping.stageValues?.[value] : undefined;
+      // Do-not-contact lines are looked for in every cell but the name and the email. The status
+      // cell's own meaning is the person's to change, so it alone never overrides their choice.
+      const warned = cells.flatMap((c, i) => (i !== mapping.name && i !== mapping.contactEmail && findDoNotContact(c) ? [i] : []));
+      const dncStage = warned.some((i) => i !== mapping.stage) && !mapping.keepDoNotContact;
+      const stage: Stage | undefined = dncStage ? "DECLINED" : mapped;
+      const doNotContact = warned.map((i) => `${noteLabel(table.headers[i] ?? "") || `Column ${i + 1}`}: ${short(cells[i].replace(/\s+/g, " ").trim(), DNC_CELL_MAX)}`).join(". ");
 
       // Rows with errors show what was typed (trimmed); good rows show the checked values.
       const typed = (value: string) => value.trim() || null;
@@ -422,7 +475,7 @@ export function checkRows(table: Table, mapping: ImportMapping): ActionResult<Ch
         company.success && !unreadable
           ? company.data
           : { name: companyInput.name.trim(), industry: typed(companyInput.industry), website: typed(cell("website")), notes: typed(cell("notes")) };
-      return { row, company: shown, contact, errors, warnings, ...(stage && { stage }) };
+      return { row, company: shown, contact, errors, warnings, ...(stage && { stage }), ...(value && !stage && { unread: short(stageCell.trim(), 80) }), ...(doNotContact && { doNotContact }) };
     }),
   };
 }
@@ -546,21 +599,36 @@ export type ImportPreview = {
   contained: NameLookalike[];
   // Name and website of every row that's in a group, so the choices can say which row is which.
   labels: { row: number; name: string; website: string | null }[];
+  // What else each of those rows (and the ones in `contained`) says, to choose between them.
+  details: RowDetail[];
+  // Rows that say not to contact the company, with the words, in the notes or a cell nobody reads.
+  doNotContact: { row: number; name: string; says: string }[];
   defaultSkips: number[];
   // Existing companies shown as possible duplicates; sent back with the import, so a company
   // added in between is noticed instead of slipping through.
   seen: string[];
   // The name of every row that can be imported, so the result can say which went in.
   names: { row: number; name: string }[];
-  // The stage column's values with how many rows have each and what it maps to (null: Not
-  // contacted), and how many importable rows land in each stage. Empty with no stage column.
-  statuses: { key: string; label: string; count: number; stage: Stage | null }[];
+  // The stage column's values with how many rows have each and what it maps to (null: nobody has said
+  // yet, and its rows can't be imported until someone does), and how many importable rows land in each
+  // stage. Empty with no stage column. `rows`: the importable rows that have it. `aside`: only found in
+  // rows that may not be companies (a repeated header, a total), which start skipped.
+  statuses: { key: string; label: string; count: number; stage: Stage | null; rows: number[]; aside: boolean }[];
   stageCounts: Partial<Record<Stage, number>>;
   // Rows whose own status cell says Committed or Declined: Smart import doesn't hold those back.
   settled: number[];
   // The columns nothing reads: not imported (also returned by the MCP preview).
   notImported: string[];
 };
+
+export type RowDetail = { row: number; status: string | null; contact: string | null; notes: string | null; doNotContact: boolean };
+const DETAIL_MAX = 80;
+function rowDetail(table: Table, mapping: ImportMapping, r: CheckedRow): RowDetail {
+  const cells = table.rows.find((t) => t.row === r.row)?.cells ?? [];
+  const cell = (c: number | null | undefined) => (c === null || c === undefined ? null : short((cells[c] ?? "").replace(/\s+/g, " ").trim(), DETAIL_MAX) || null);
+  const contact = r.contact ? [r.contact.name, r.contact.email].filter((v, i, all) => v && all.indexOf(v) === i).join(", ") : null;
+  return { row: r.row, status: cell(mapping.stage), contact, notes: cell(mapping.notes), doNotContact: Boolean(r.doNotContact) };
+}
 
 const PREVIEW_ROWS = 10;
 
@@ -591,6 +659,7 @@ export async function previewImport(
   const contained = findContained(valid, saved);
   const grouped = new Set(groups.flatMap((g) => g.rows));
   const malformed = malformedRows(table.data, checked.data, workspaceName);
+  const compared = new Set([...grouped, ...contained.flatMap((g) => g.rows.map((r) => r.row))]);
   return {
     ok: true,
     data: {
@@ -609,11 +678,13 @@ export async function previewImport(
       groups,
       contained,
       labels: valid.filter((r) => grouped.has(r.row)).map((r) => ({ row: r.row, name: r.company.name, website: r.company.website ?? null })),
+      details: valid.filter((r) => compared.has(r.row)).map((r) => rowDetail(table.data, chosen, r)),
+      doNotContact: valid.flatMap((r) => (r.doNotContact ? [{ row: r.row, name: r.company.name, says: r.doNotContact }] : [])),
       malformed,
       defaultSkips: [...new Set([...defaultSkips(groups), ...malformed.map((m) => m.row)])].sort((a, b) => a - b),
       seen: groups.flatMap((g) => g.existing.map((c) => c.id)),
       names: valid.map((r) => ({ row: r.row, name: r.company.name })),
-      statuses: statusSummary(table.data, chosen),
+      statuses: statusSummary(table.data, chosen, valid, malformed),
       stageCounts: valid.reduce<Partial<Record<Stage, number>>>((counts, r) => {
         if (r.stage) counts[r.stage] = (counts[r.stage] ?? 0) + 1;
         return counts;
@@ -624,9 +695,23 @@ export async function previewImport(
   };
 }
 
-function statusSummary(table: Table, mapping: ImportMapping): ImportPreview["statuses"] {
-  if (mapping.stage === null || mapping.stage === undefined) return [];
-  return (statusValues(mapping.stage, table.rows) ?? []).map((v) => ({ key: v.key, label: v.label, count: v.count, stage: mapping.stageValues?.[v.key] ?? null }));
+function statusSummary(table: Table, mapping: ImportMapping, valid: CheckedRow[], malformed: ImportPreview["malformed"]): ImportPreview["statuses"] {
+  const column = mapping.stage;
+  if (column === null || column === undefined) return [];
+  const importable = new Set(valid.map((r) => r.row));
+  const aside = new Set(malformed.map((m) => m.row));
+  const rows = table.rows.filter((r) => importable.has(r.row));
+  const has = new Map<string, number[]>();
+  for (const r of rows) {
+    const key = statusKey(r.cells[column] ?? "");
+    has.set(key, [...(has.get(key) ?? []), r.row]);
+  }
+  const counted = (v: StatusValue) => {
+    const all = has.get(v.key) ?? [];
+    const companies = all.filter((row) => !aside.has(row)).length;
+    return { key: v.key, label: v.label, count: companies || all.length, stage: mapping.stageValues?.[v.key] ?? null, rows: all, aside: companies === 0 };
+  };
+  return (statusValues(column, rows) ?? []).map(counted);
 }
 
 // The headers of the columns no field, extra notes or stage reads.
@@ -639,6 +724,37 @@ export function unusedColumns(headers: string[], mapping: ImportMapping): string
 const CLOSED_UNCONFIRMED = "Some rows would import as Committed or Declined. Tick that those are right, then import.";
 export const closedUnconfirmed = (rows: CheckedRow[], mapping: ImportMapping) =>
   !mapping.closedConfirmed && rows.some((r) => r.stage === "COMMITTED" || r.stage === "DECLINED");
+
+// A status value nobody has said the meaning of never goes in as Not contacted by itself.
+function unreadStatuses(rows: CheckedRow[]): string | null {
+  const values = [...new Map(rows.flatMap((r) => (r.unread ? [[statusKey(r.unread), r.unread] as const] : []))).values()];
+  if (values.length === 0) return null;
+  if (values.length > STATUS_VALUES_MAX) return `The status column has more than ${STATUS_VALUES_MAX} different values, so it can't be read as stages. Choose another column for the status, or none.`;
+  const shown = values.slice(0, 5).map((v) => `\u201c${v}\u201d`).join(", ");
+  return `Choose a stage for every status first. Coppice couldn't read ${shown}${values.length > 5 ? ` and ${values.length - 5} more` : ""}.`;
+}
+
+// A do-not-contact row skipped as a duplicate is never lost with it: what it says goes into the notes
+// of the rows kept from its group, and one of those that would still be open to claim is Declined.
+function carryDoNotContact(rows: CheckedRow[], groups: DuplicateGroup[], skipped: ReadonlySet<number>): CheckedRow[] {
+  const byRow = new Map(rows.map((r) => [r.row, r]));
+  const carried = new Map<number, { lines: string[]; decline: boolean }>();
+  for (const g of groups) {
+    const left = g.rows.flatMap((row) => (skipped.has(row) && byRow.get(row)?.doNotContact ? [byRow.get(row) as CheckedRow] : []));
+    if (left.length === 0) continue;
+    const lines = left.map((r) => `Row ${r.row} of the sheet, skipped as a duplicate, says: ${r.doNotContact}`);
+    for (const row of g.rows) if (!skipped.has(row)) carried.set(row, { lines, decline: left.some((r) => r.stage === "DECLINED") });
+  }
+  return rows.flatMap((r) => {
+    if (skipped.has(r.row)) return [];
+    const extra = carried.get(r.row);
+    if (!extra) return [r];
+    const added = extra.lines.join("\n");
+    const notes = [(r.company.notes ?? "").slice(0, Math.max(0, COMPANY_LIMITS.notes - added.length - 1)), added].filter(Boolean).join("\n").slice(0, COMPANY_LIMITS.notes);
+    const stage = extra.decline && r.stage !== "COMMITTED" ? "DECLINED" : r.stage;
+    return [{ ...r, company: { ...r.company, notes }, ...(stage && { stage }) }];
+  });
+}
 
 // `stages` counts the companies written, by the stage each one landed in (a mapped status, else
 // Smart import's reading, else Not contacted), so the result screen describes exactly what went in.
@@ -692,7 +808,9 @@ export async function runImport(
       return { ok: false, error: "A company that looks like rows in this file was added since your preview. Review the duplicates again." };
     }
 
-    const toImport = valid.filter((r) => !skipped.has(r.row));
+    const toImport = carryDoNotContact(valid, groups, skipped);
+    const undecided = unreadStatuses(toImport);
+    if (undecided) return { ok: false, error: undecided };
     if (closedUnconfirmed(toImport, mapping)) return { ok: false, error: CLOSED_UNCONFIRMED };
     await checkCompanyRoom(tx, tenant.workspaceId, toImport.length);
     const idOf = new Map(toImport.map((r) => [r.row, randomUUID()]));
