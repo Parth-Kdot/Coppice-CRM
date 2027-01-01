@@ -94,6 +94,8 @@ export function claimView(claim: { claimedById: string | null; claimExpiresAt: D
 // Query filters for "who holds it", so claim rules stay in this file. `now` comes from dbNow().
 // Companies this person holds with a claim that hasn't expired:
 export const heldBy = (userId: string, now: Date): Prisma.CompanyWhereInput => ({ claimedById: userId, claimExpiresAt: { gt: now } });
+// Companies anyone holds with a claim that hasn't expired:
+export const heldByAnyone = (now: Date): Prisma.CompanyWhereInput => ({ claimedById: { not: null }, claimExpiresAt: { gt: now } });
 // Companies held right now by a member whose name contains `name` ("Riley" finds Riley Chen):
 export const heldByNamed = (name: string, now: Date): Prisma.CompanyWhereInput => ({
   claimedBy: { name: { contains: name, mode: "insensitive" } },
@@ -120,14 +122,16 @@ export async function dbToday(): Promise<string> {
 // Claims a company for the workspace's claim window. Succeeds if nobody holds it, the claim has
 // expired, or you already hold it (which renews it). The whole decision is the WHERE clause of
 // one UPDATE: Postgres locks the row, so of two simultaneous claims the second re-checks the
-// WHERE after the first commits and changes nothing. `via` records whether the person claimed in
+// WHERE after the first commits and changes nothing. Renewing your own claim never shortens it, even
+// after an owner made the claim window shorter (Settings says claims keep the end they were given);
+// logOutreach follows the same rule. `via` records whether the person claimed in
 // the app or through their AI assistant (the MCP server).
 export function claimCompany(actor: Tenant, companyId: string, via: Via = "APP"): Promise<ActionResult<{ claimExpiresAt: Date }>> {
   return withTenant(actor, async (tx) => {
     const won = await tx.$queryRaw<{ claimExpiresAt: Date }[]>`
       UPDATE "Company"
       SET "claimedById" = ${actor.userId},
-          "claimExpiresAt" = now() + make_interval(days => (SELECT "claimWindowDays" FROM public.workspace WHERE id = ${actor.workspaceId})),
+          "claimExpiresAt" = GREATEST(CASE WHEN "claimedById" = ${actor.userId} THEN "claimExpiresAt" END, now() + make_interval(days => (SELECT "claimWindowDays" FROM public.workspace WHERE id = ${actor.workspaceId}))),
           "claimedVia" = ${via}::"Via",
           "updatedAt" = now()
       WHERE id = ${companyId} AND "workspaceId" = ${actor.workspaceId}
@@ -199,7 +203,8 @@ export type ReleasedCompany = { companyId: string; name: string; previousHolderI
 //    same order, so they cannot deadlock), and cleared by one UPDATE joined to it. The holder
 //    reported for each company is the value that was locked, not an earlier read.
 // 3. It clears exactly what releaseClaimsOf clears: claimedById and claimExpiresAt, nothing else,
-//    and no history row (a claim has none).
+//    and no history row (a claim has none). A claim that had already run out is cleared too, but
+//    not reported: nobody held that company any more.
 //
 // With refuseWhenEveryone (the assistant's release), the members of the workspace are counted in the
 // same transaction, after the lock: when the locked marked rows are every member, nothing is freed
@@ -224,17 +229,18 @@ export function releaseMarkedClaims(actor: Tenant, options: { refuseWhenEveryone
       const members = await tx.membership.count({ where: { workspaceId: actor.workspaceId } });
       if (marked.length === members) return { marked, released: [], everyone: true };
     }
-    const released = await tx.$queryRaw<ReleasedCompany[]>`
+    const cleared = await tx.$queryRaw<(ReleasedCompany & { live: boolean })[]>`
       UPDATE "Company" c
       SET "claimedById" = NULL, "claimExpiresAt" = NULL
       FROM (
-        SELECT id, "claimedById" FROM "Company"
+        SELECT id, "claimedById", "claimExpiresAt" > now() AS live FROM "Company"
         WHERE "workspaceId" = ${actor.workspaceId} AND "claimedById" = ANY(${marked.map((m) => m.userId)}::text[])
         ORDER BY id
         FOR UPDATE
       ) before
       WHERE c.id = before.id
-      RETURNING c.id AS "companyId", c.name, before."claimedById" AS "previousHolderId"`;
+      RETURNING c.id AS "companyId", c.name, before."claimedById" AS "previousHolderId", before.live`;
+    const released = cleared.filter((c) => c.live).map(({ companyId, name, previousHolderId }) => ({ companyId, name, previousHolderId }));
     return { marked, released, everyone: false };
   });
 }
@@ -314,7 +320,7 @@ export function logOutreach(actor: Tenant, companyId: string, input: OutreachInp
       UPDATE "Company" c
       SET "lastContactedAt" = now(),
           "nextFollowUpAt" = ${followUpAt(input.followUpOn)},
-          "claimExpiresAt" = now() + make_interval(days => (SELECT "claimWindowDays" FROM public.workspace WHERE id = ${actor.workspaceId})),
+          "claimExpiresAt" = GREATEST(c."claimExpiresAt", now() + make_interval(days => (SELECT "claimWindowDays" FROM public.workspace WHERE id = ${actor.workspaceId}))),
           stage = CASE WHEN c.stage = 'NOT_CONTACTED' THEN 'CONTACTED'::"Stage" ELSE c.stage END,
           "updatedAt" = now()
       FROM (SELECT id, stage FROM "Company" WHERE id = ${companyId} AND "workspaceId" = ${actor.workspaceId} FOR UPDATE) before

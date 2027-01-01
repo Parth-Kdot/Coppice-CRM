@@ -130,6 +130,11 @@ describe("list_members", () => {
     const created = await createCompany(OWNER_A, { name: "Held Co" });
     if (created.status !== "saved") throw new Error("seed");
     await claimCompany({ userId: "officerA", workspaceId: "a" }, created.companyId);
+    // A claim that has run out is no longer held: it isn't counted.
+    const expired = await createCompany(OWNER_A, { name: "Expired Co" });
+    if (expired.status !== "saved") throw new Error("seed");
+    await claimCompany({ userId: "officerA", workspaceId: "a" }, expired.companyId);
+    await withTenant(OWNER_A, (tx) => tx.$executeRaw`UPDATE "Company" SET "claimExpiresAt" = now() - interval '1 minute' WHERE id = ${expired.companyId}`);
     await setDeparting(OWNER_A, "officerA", true);
     await invite({ id: "inv-live", email: "live@example.com", role: "owner" });
     await invite({ id: "inv-old", email: "old@example.com", expiresAt: new Date(Date.now() - 1000) });

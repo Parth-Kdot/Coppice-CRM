@@ -1,4 +1,4 @@
-import { dbNow, releaseMarkedClaims, type ReleasedCompany } from "@/lib/claims";
+import { dbNow, heldByAnyone, releaseMarkedClaims, type ReleasedCompany } from "@/lib/claims";
 import { withTenant } from "@/lib/db";
 import type { Membership } from "@/lib/authz";
 import { fail, isOwner, OWNER_ONLY, type Done } from "./shared";
@@ -14,19 +14,20 @@ export type HandoffMember = {
   email: string;
   role: "owner" | "member";
   departingAt: string | null;
-  // Companies whose claim this person holds (released by "Release their claims").
+  // Companies this person holds with a claim that hasn't run out (released by "Release their claims").
   claims: number;
 };
 
 export async function listMembers(actor: Membership): Promise<Done<HandoffMember[]>> {
   if (!isOwner(actor)) return fail(OWNER_ONLY);
+  const now = await dbNow();
   const rows = await withTenant(actor, async (tx) => {
     const members = await tx.membership.findMany({
       where: { workspaceId: actor.workspaceId },
       select: { userId: true, role: true, departingAt: true, createdAt: true, user: { select: { name: true, email: true } } },
       orderBy: [{ createdAt: "asc" }, { userId: "asc" }],
     });
-    const held = await tx.company.groupBy({ by: ["claimedById"], where: { workspaceId: actor.workspaceId, claimedBy: { isNot: null } }, _count: { _all: true } });
+    const held = await tx.company.groupBy({ by: ["claimedById"], where: { workspaceId: actor.workspaceId, ...heldByAnyone(now) }, _count: { _all: true } });
     return { members, held };
   });
   const claims = new Map(rows.held.map((h) => [h.claimedById, h._count._all]));
@@ -68,9 +69,10 @@ export type DepartingSummary = { marked: number; companies: number; callerMarked
 
 export async function departingSummary(actor: Membership): Promise<Done<DepartingSummary>> {
   if (!isOwner(actor)) return fail(OWNER_ONLY);
+  const now = await dbNow();
   const { members, held } = await withTenant(actor, async (tx) => ({
     members: await tx.membership.findMany({ where: { workspaceId: actor.workspaceId }, select: { userId: true, departingAt: true } }),
-    held: await tx.company.groupBy({ by: ["claimedById"], where: { workspaceId: actor.workspaceId, claimedBy: { isNot: null } }, _count: { _all: true } }),
+    held: await tx.company.groupBy({ by: ["claimedById"], where: { workspaceId: actor.workspaceId, ...heldByAnyone(now) }, _count: { _all: true } }),
   }));
   const marked = members.filter((m) => m.departingAt !== null);
   const markedIds = new Set(marked.map((m) => m.userId));
