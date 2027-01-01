@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { AiRefusal } from "@/components/ledger/ai-refusal";
 import { AiWait, useStoppable, type WaitStep } from "@/components/ledger/ai-wait";
 import { useInDemo } from "@/components/ledger/demo-note";
+import { useEarlyFile } from "@/components/ledger/early-file";
 import { focusSoon } from "@/components/ledger/focus";
 import { Tick } from "@/components/ledger/marks";
 import { celebrate } from "@/components/ledger/motion-kit";
@@ -69,6 +70,7 @@ export function PacketUpload({
   // Once the packet is read, the input lets go of the file, so picking the same file again (fixed
   // and re-exported under the same name) fires a change and is read again.
   const input = useRef<HTMLInputElement>(null);
+  useEarlyFile(`${id}-file`);
   useEffect(() => {
     if (state?.ok && input.current) input.current.value = "";
   }, [state]);

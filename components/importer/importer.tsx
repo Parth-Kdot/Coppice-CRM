@@ -16,13 +16,14 @@ import { SmartColumns } from "@/components/importer/smart/columns";
 import { SmartReview } from "@/components/importer/smart/review";
 import { readingMatches, useSmartImport, type SmartActions } from "@/components/importer/smart/use-smart-import";
 import { Disclosure } from "@/components/ledger/disclosure";
+import { useEarlyFile } from "@/components/ledger/early-file";
 import { focusSoon } from "@/components/ledger/focus";
 import { ImportIcon, WarningIcon } from "@/components/ledger/icons";
 import { prefersReducedMotion } from "@/components/ledger/motion-kit";
 import { useNotify } from "@/components/ledger/providers";
 import { ErrorLine } from "@/components/ledger/shared";
 import type { ImportPreview, ImportResult } from "@/lib/csv";
-import { CONTAINED_WHY, carryDecisions, generations, mergeGroups, previewSources, type ReviewGroup, type ReviewSource } from "@/lib/import-review";
+import { CONTAINED_WHY, carryDecisions, generations, mergeGroups, previewSources, stagesComingIn, type ReviewGroup, type ReviewSource } from "@/lib/import-review";
 import type { Quote } from "@/lib/smart-import";
 import type { ActionResult, ImportField, ImportMapping } from "@/lib/validation";
 import "@/components/ledger/company.css";
@@ -62,6 +63,8 @@ export function CsvImporter({ workspaceId, preview, run, smart, demo = false, st
   const [skips, setSkips] = useState<Set<number>>(new Set());
   // Duplicate groups the person confirmed. Only for the screen: the server gets the skips.
   const [confirmed, setConfirmed] = useState<Set<string>>(new Set());
+  // The Committed and Declined rows the person ticked as right, as closedKey below. Any other set of rows needs a new tick.
+  const [closedTicked, setClosedTicked] = useState<string | null>(null);
   // The group shown in the one-at-a-time review.
   const [current, setCurrent] = useState<string | null>(null);
   const [result, setResult] = useState<Done | null>(null);
@@ -159,6 +162,7 @@ export function CsvImporter({ workspaceId, preview, run, smart, demo = false, st
       setConfirmed(kept.confirmed);
       if (kept.lost > 0) notify(`${kept.lost} decided ${kept.lost === 1 ? "group" : "groups"} changed and need${kept.lost === 1 ? "s" : ""} another look.`);
       if (!carry) {
+        setClosedTicked(null);
         setCurrent(null);
         setGridOpen(data.nameAssumed);
       }
@@ -200,6 +204,11 @@ export function CsvImporter({ workspaceId, preview, run, smart, demo = false, st
   const suggested = new Set([...(view?.defaultSkips ?? []), ...[...doNotContact.keys()].filter((row) => smartState.heldBack.has(row))]);
   const open = groups.filter((g) => !confirmed.has(g.key));
   const importing = view ? view.rowCount - view.errors.length - skips.size : 0;
+  // Only rows that will be imported are counted by stage, so the tick below promises what happens.
+  const coming = view ? stagesComingIn(view, skips) : {};
+  const comingAs = (stage: keyof typeof coming) => coming[stage]?.length ?? 0;
+  const closedKey = JSON.stringify([coming.COMMITTED ?? [], coming.DECLINED ?? []]);
+  const closedConfirmed = closedTicked === closedKey;
   // Rows in groups nobody has decided yet that will be skipped as things stand (the suggestion).
   const undecidedSkips = new Set(open.flatMap((g) => g.rows.map((r) => r.row)).filter((row) => skips.has(row))).size;
 
@@ -240,6 +249,7 @@ export function CsvImporter({ workspaceId, preview, run, smart, demo = false, st
     // Once, on the first render only; pick is a fresh function every render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [startWithSample, sampleFile]);
+  useEarlyFile(inputId);
   const usingSample = file === sampleFile;
   const pasted = file?.name === PASTED_FILE_NAME;
   // The drop zone (and the input in it) gives way to the review, or the review to the drop zone:
@@ -314,7 +324,7 @@ export function CsvImporter({ workspaceId, preview, run, smart, demo = false, st
     // Said the same way as the summary bar: "1 skipped as duplicates" there is "Skipped as duplicates 1" after.
     startTransition(async () => {
       setImportError(null);
-      const fields = { mapping: JSON.stringify({ ...shown.mapping, followUpDays: followUpDays(shown.mapping) }), skip: JSON.stringify([...skips]), seen: JSON.stringify(shown.seen) };
+      const fields = { mapping: JSON.stringify({ ...shown.mapping, closedConfirmed, followUpDays: followUpDays(shown.mapping) }), skip: JSON.stringify([...skips]), seen: JSON.stringify(shown.seen) };
       const nameOf = new Map(shown.names.map((n) => [n.row, n.name]));
       const names = {
         imported: shown.names.filter((n) => !skips.has(n.row)),
@@ -519,7 +529,7 @@ export function CsvImporter({ workspaceId, preview, run, smart, demo = false, st
   const unread = view.statuses.filter((v) => v.stage === null && v.rows.some((row) => !skips.has(row))).length;
   // A status column with too many different values to read (or none at all) can't be imported as one.
   const noStatuses = typeof view.mapping.stage === "number" && view.statuses.length === 0;
-  const closed = [view.stageCounts.COMMITTED ?? 0, view.stageCounts.DECLINED ?? 0] as const;
+  const closed = [comingAs("COMMITTED"), comingAs("DECLINED")] as const;
   // A group where one row says not to contact the company is never decided by the suggestion alone.
   const warnedGroup = open.find((g) => g.rows.some((entry) => saysDoNotContact.has(entry.row) && skips.has(entry.row)));
   const nextGroup = warnedGroup ?? open.find((g) => g.key === current) ?? open[0];
@@ -539,7 +549,7 @@ export function CsvImporter({ workspaceId, preview, run, smart, demo = false, st
         ]
       : []),
     ...(closed[0] + closed[1] > 0
-      ? [{ key: "closed", label: closedCheckLabel(...closed), done: Boolean(view.mapping.closedConfirmed), required: true, go: showConfirm, goLabel: "Go to the tick box" }]
+      ? [{ key: "closed", label: closedCheckLabel(...closed), done: closedConfirmed, required: true, go: showConfirm, goLabel: "Go to the tick box" }]
       : []),
     ...(held.length > 0
       ? [
@@ -659,7 +669,15 @@ export function CsvImporter({ workspaceId, preview, run, smart, demo = false, st
               }}
             />
           </div>
-          <ExtraColumns view={view} skips={skips} disabled={busy} apply={(mapping) => !busy && review(file, mapping, true)} />
+          <ExtraColumns
+            view={view}
+            skips={skips}
+            coming={comingAs}
+            closedConfirmed={closedConfirmed}
+            confirmClosed={(yes) => setClosedTicked(yes ? closedKey : null)}
+            disabled={busy}
+            apply={(mapping) => !busy && review(file, mapping, true)}
+          />
           {pending && (
             <p className="lg-hint mt-2" role="status">
               Working...
@@ -686,7 +704,7 @@ export function CsvImporter({ workspaceId, preview, run, smart, demo = false, st
 
         <Entry n={3} done={open.length === 0} title="Review">
           <RowProblems errors={view.errors} allFail={validRows === 0} />
-          <RowWarnings warnings={view.warnings} />
+          <RowWarnings warnings={view.warnings.filter((w) => !skips.has(w.row))} />
           <MalformedRows rows={view.malformed} skips={skips} choose={choose} />
           <SampleRows sample={view.sample} defaultOpen={Boolean(view.encodingGuess)} />
           <DuplicateGroups

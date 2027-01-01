@@ -21,7 +21,24 @@ const columnName = (headers: string[], index: number) => headers[index]?.trim() 
 export const UNREAD_STATUS = ".lg-impstage[data-unread]";
 export const STATUS_COLUMN_ID = "imp-stage-set";
 
-export function ExtraColumns({ view, skips, disabled, apply }: { view: ImportPreview; skips: ReadonlySet<number>; disabled: boolean; apply: (mapping: ImportMapping) => void }) {
+export function ExtraColumns({
+  view,
+  skips,
+  coming,
+  closedConfirmed,
+  confirmClosed,
+  disabled,
+  apply,
+}: {
+  view: ImportPreview;
+  skips: ReadonlySet<number>;
+  // How many of the rows that will be imported land in each stage (lib/import-review.ts stagesComingIn).
+  coming: (stage: Stage) => number;
+  closedConfirmed: boolean;
+  confirmClosed: (yes: boolean) => void;
+  disabled: boolean;
+  apply: (mapping: ImportMapping) => void;
+}) {
   const { mapping, headers } = view;
   const fieldColumns = new Set(IMPORT_FIELDS.map((f) => mapping[f]).filter((c) => c !== null));
   const more = mapping.moreNotes ?? [];
@@ -29,8 +46,8 @@ export function ExtraColumns({ view, skips, disabled, apply }: { view: ImportPre
   const free = headers.map((_, i) => i).filter((i) => !fieldColumns.has(i));
   const notesCandidates = free.filter((i) => i !== mapping.stage);
   const stageColumn = mapping.stage ?? null;
-  const closed = (view.stageCounts.COMMITTED ?? 0) + (view.stageCounts.DECLINED ?? 0);
-  const open = (view.stageCounts.CONTACTED ?? 0) + (view.stageCounts.REPLIED ?? 0) + (view.stageCounts.IN_CONVERSATION ?? 0);
+  const closed = coming("COMMITTED") + coming("DECLINED");
+  const open = coming("CONTACTED") + coming("REPLIED") + coming("IN_CONVERSATION");
 
   // A repeated header or a total starts skipped, so its status only needs a stage once it is imported.
   // The ones to decide come first.
@@ -39,12 +56,12 @@ export function ExtraColumns({ view, skips, disabled, apply }: { view: ImportPre
   const setStageColumn = (value: string) => {
     const column = value === "" ? null : Number(value);
     apply({ ...mapping, stage: column, // Left out for a new column: the server fills in code's guesses (lib/csv.ts withStageValues).
-      stageValues: column === stageColumn ? mapping.stageValues : undefined, moreNotes: more.filter((c) => c !== column), closedConfirmed: false });
+      stageValues: column === stageColumn ? mapping.stageValues : undefined, moreNotes: more.filter((c) => c !== column) });
   };
   const setValue = (key: string, stage: Stage) => {
     const values = { ...(mapping.stageValues ?? {}) };
     values[key] = stage;
-    apply({ ...mapping, stageValues: values, closedConfirmed: false });
+    apply({ ...mapping, stageValues: values });
   };
 
   return (
@@ -148,7 +165,7 @@ export function ExtraColumns({ view, skips, disabled, apply }: { view: ImportPre
               className="lg-check"
               disabled={disabled}
               checked={!mapping.keepDoNotContact}
-              onChange={(e) => apply({ ...mapping, keepDoNotContact: !e.target.checked, closedConfirmed: false })}
+              onChange={(e) => apply({ ...mapping, keepDoNotContact: !e.target.checked })}
             />
             <span>Bring {view.doNotContact.length === 1 ? "it" : "them"} in as Declined, so nobody claims {view.doNotContact.length === 1 ? "it" : "them"} by mistake.</span>
           </label>
@@ -157,8 +174,8 @@ export function ExtraColumns({ view, skips, disabled, apply }: { view: ImportPre
 
       {closed > 0 && (
         <label className="lg-impcheck lg-impconfirm">
-          <input id={CLOSED_CONFIRM_ID} type="checkbox" className="lg-check" disabled={disabled} checked={Boolean(mapping.closedConfirmed)} onChange={(e) => apply({ ...mapping, closedConfirmed: e.target.checked })} />
-          <span>{closedConfirmLabel(view.stageCounts.COMMITTED ?? 0, view.stageCounts.DECLINED ?? 0)}</span>
+          <input id={CLOSED_CONFIRM_ID} type="checkbox" className="lg-check" disabled={disabled} checked={closedConfirmed} onChange={(e) => confirmClosed(e.target.checked)} />
+          <span>{closedConfirmLabel(coming("COMMITTED"), coming("DECLINED"))}</span>
         </label>
       )}
     </div>
