@@ -28,12 +28,12 @@ export function ExtraColumns({ view, disabled, apply }: { view: ImportPreview; d
 
   const setStageColumn = (value: string) => {
     const column = value === "" ? null : Number(value);
-    apply({ ...mapping, stage: column, stageValues: column === stageColumn ? mapping.stageValues : {}, moreNotes: more.filter((c) => c !== column), closedConfirmed: false });
+    apply({ ...mapping, stage: column, // Left out for a new column: the server fills in code's guesses (lib/csv.ts withStageValues).
+      stageValues: column === stageColumn ? mapping.stageValues : undefined, moreNotes: more.filter((c) => c !== column), closedConfirmed: false });
   };
   const setValue = (key: string, stage: Stage) => {
     const values = { ...(mapping.stageValues ?? {}) };
-    if (stage === NOT_CONTACTED) delete values[key];
-    else values[key] = stage;
+    values[key] = stage;
     apply({ ...mapping, stageValues: values, closedConfirmed: false });
   };
 
@@ -77,12 +77,13 @@ export function ExtraColumns({ view, disabled, apply }: { view: ImportPreview; d
           {stageColumn !== null && view.statuses.length === 0 && <p className="lg-hint">This column has no values Coppice can map (it is empty, or has more than 40 different ones).</p>}
           {stageColumn !== null && view.statuses.length > 0 && (
             <>
-              <p className="lg-hint">What each value means. The cell is also kept in the notes, so nothing is lost.</p>
+              <p className="lg-hint">What each value means. The cell itself is kept in the notes too.</p>
               <ul className="lg-impstages" aria-label="Status values and their stages">
                 {view.statuses.map((s) => (
                   <li key={s.key} className="lg-impstage">
                     <span className="lg-impstage-name lg-wrap-any">
                       “{s.label}” <span className="lg-muted">({s.count.toLocaleString("en-US")} {s.count === 1 ? "row" : "rows"})</span>
+                      {s.stage === null && <span className="lg-impstage-new">Not recognised, please choose</span>}
                     </span>
                     <LedgerMenu
                       block

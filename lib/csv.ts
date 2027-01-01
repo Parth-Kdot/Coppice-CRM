@@ -554,6 +554,8 @@ export type ImportPreview = {
   // contacted), and how many importable rows land in each stage. Empty with no stage column.
   statuses: { key: string; label: string; count: number; stage: Stage | null }[];
   stageCounts: Partial<Record<Stage, number>>;
+  // Rows whose own status cell says Committed or Declined: Smart import doesn't hold those back.
+  settled: number[];
   // The columns nothing reads: not imported (also returned by the MCP preview).
   notImported: string[];
 };
@@ -614,6 +616,7 @@ export async function previewImport(
         if (r.stage) counts[r.stage] = (counts[r.stage] ?? 0) + 1;
         return counts;
       }, {}),
+      settled: valid.filter((r) => r.stage === "COMMITTED" || r.stage === "DECLINED").map((r) => r.row),
       notImported: unusedColumns(table.data.headers, chosen),
     },
   };

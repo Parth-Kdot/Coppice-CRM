@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { matchKey } from "@/lib/ai/text";
 import { addDays, formatYmd } from "@/lib/dates";
-import { CONTACT_LIMITS } from "@/lib/limits";
+import { CONTACT_LIMITS, SMART_CHUNK_ROWS } from "@/lib/limits";
 import { injectionFlags } from "@/lib/research/scan";
 import { contactFieldsSchema, SMART_NOTE_MAX } from "@/lib/validation";
 import { boardYearOf, daysIn, longDay, parseDateText, placeFollowUp, placeLastContacted, resolveDate, yearLabel, type Placed } from "./dates";
@@ -12,7 +12,7 @@ import { boardYearOf, daysIn, longDay, parseDateText, placeFollowUp, placeLastCo
 // against the database's today; Committed and Declined are never set; anything that fails a check
 // or is ambiguous is dropped, not guessed. Pure, so tests can run it directly.
 
-export const CHUNK_ROWS = 15;
+export const CHUNK_ROWS = SMART_CHUNK_ROWS;
 
 // Whether a quote really appears in the cell, ignoring case, spacing and smart quotes.
 export function quoteInCell(quote: string, cell: string): boolean {
@@ -304,6 +304,9 @@ function checkRow({ row, cells }: ReadRow, answer: Answer | undefined, ctx: Cont
     const text = `The ${yearLabel(ctx.cycleStart)} sheet says ${OUTCOME_WORD[status.value]}: "${status.quote.quote}".`;
     proposal.note = { text: text.slice(0, SMART_NOTE_MAX), quotes: [status.quote] };
     proposal.outcome = { value: status.value as "committed" | "declined", ...status.quote };
+    // A yes is the row a club most wants in. It comes in as In conversation with the line above in its
+    // notes, and a person marks it Committed.
+    if (status.value === "committed") proposal.stage = { value: "IN_CONVERSATION", ...status.quote };
   }
   if (last) proposal.lastContactedOn = { date: last.date, ...last.quote };
   if (follow) proposal.followUpOn = { date: follow.date, ...follow.quote };

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import type { ImportResult } from "@/lib/csv";
-import { mappingChanges, revertSmartMapping } from "@/lib/import-review";
+import { mappingChanges, revertSmartMapping, withSuggestion } from "@/lib/import-review";
 import type { ColumnSuggestion, RowProposal, SmartChunk, SmartChunkResult, SmartOptions, SmartStart } from "@/lib/smart-import";
 import { SMART_STAGES } from "@/lib/limits";
 import type { ActionResult, ImportMapping, SmartDecision } from "@/lib/validation";
@@ -107,6 +107,7 @@ export function useSmartImport({
   skips,
   choose,
   release,
+  settled,
 }: {
   // Undefined when Smart import isn't offered (AI off): the hook then does nothing.
   actions: SmartActions | undefined;
@@ -115,6 +116,8 @@ export function useSmartImport({
   skips: Set<number>;
   choose: (row: number, skip: boolean) => void;
   release: (rows: number[]) => void;
+  // Rows the status column already imports as Committed or Declined, which the person confirms there.
+  settled: ReadonlySet<number>;
 }) {
   const [on, setOn] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -132,8 +135,10 @@ export function useSmartImport({
 
   // Rows the sheet says not to contact: found by code when the reading started, or by the reading.
   const doNotContact = new Set([...(session?.doNotContact ?? []).map((d) => d.row), ...reading.proposals.filter((p) => p.doNotContact).map((p) => p.row)]);
-  // Rows this year's sheet says committed or declined: they start skipped too (lib/smart-import/check.ts).
-  const outcomes = new Set(reading.proposals.filter((p) => p.outcome && !p.doNotContact).map((p) => p.row));
+  // Rows this year's sheet says declined start skipped too (lib/smart-import/check.ts). Committed ones
+  // come in, as In conversation, so a sponsor who said yes is never left out.
+  const declined = (p: RowProposal) => p.outcome?.value === "declined" && !settled.has(p.row);
+  const outcomes = new Set(reading.proposals.filter((p) => declined(p) && !p.doNotContact).map((p) => p.row));
   const heldBack = new Set([...doNotContact, ...outcomes]);
 
   const reset = () => {
@@ -162,7 +167,8 @@ export function useSmartImport({
     setMappingNote(null);
     discardReading();
     if (restore && JSON.stringify(restore) !== JSON.stringify(current.mapping)) applyMapping(restore);
-    const form = value && actions?.options.groq ? send({}) : null;
+    const headerRow = current.mapping.headerRow;
+    const form = value && actions?.options.groq ? send(headerRow ? { headerRow: String(headerRow) } : {}) : null;
     if (!actions || !form) return;
     setBusy(true);
     const res = await actions.suggest(null, form);
@@ -174,16 +180,17 @@ export function useSmartImport({
     setFreeText(res.data.freeText);
     setNote(res.data.note);
     setNoteRetryable(res.data.retryable ?? false);
-    const changes = mappingChanges(current.mapping, res.data.mapping, current.headers);
+    const suggested = withSuggestion(current.mapping, res.data.mapping);
+    const changes = mappingChanges(current.mapping, suggested, current.headers);
     if (changes.length > 0) {
       const notes = current.mapping.notes;
       // Notes taken off its column because Smart import reads that column instead.
       const why =
-        notes !== null && res.data.mapping.notes === null && res.data.freeText.includes(notes)
+        notes !== null && suggested.notes === null && res.data.freeText.includes(notes)
           ? `It reads “${current.headers[notes]?.trim() || `Column ${notes + 1}`}” with AI instead and proposes a line for each company's notes from it, which you can use, change or leave out. Undo keeps the column as plain notes.`
           : null;
-      setMappingNote({ changes, why, before: current.mapping, after: res.data.mapping });
-      applyMapping(res.data.mapping);
+      setMappingNote({ changes, why, before: current.mapping, after: suggested });
+      applyMapping(suggested);
     }
   };
   const undoMapping = (current: ImportMapping) => {
@@ -209,7 +216,7 @@ export function useSmartImport({
         break;
       }
       reading.addChunk(res.data);
-      for (const p of res.data.proposals) if (p.doNotContact || p.outcome) choose(p.row, true);
+      for (const p of res.data.proposals) if (p.doNotContact || declined(p)) choose(p.row, true);
       reading.setNext(index + 1);
     }
     setBusy(false);
@@ -267,6 +274,7 @@ export function useSmartImport({
     names: reading.names,
     edits: reading.edits,
     doNotContact,
+    heldBack,
     mappingNote,
     undoMapping,
     heldRows,

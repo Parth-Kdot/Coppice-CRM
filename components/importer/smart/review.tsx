@@ -45,26 +45,32 @@ function DoNotContact({ smart, row, quote }: { smart: SmartState; row: number; q
   );
 }
 
-// This board year's sheet says they committed or declined: skipped unless the person imports it
-// anyway (as Not contacted, with the note), so nobody pitches them again by mistake.
+// This board year's sheet says they committed or declined. A declined row is skipped unless the
+// person imports it anyway (as Not contacted, with the note), so nobody pitches them again by
+// mistake. A committed row comes in as In conversation, with the note.
 function Outcome({ smart, row, outcome }: { smart: SmartState; row: number; outcome: NonNullable<RowProposal["outcome"]> }) {
   const skipped = smart.skipsHas(row);
+  const committed = outcome.value === "committed";
   return (
     <div className="lg-smart-item lg-smart-dnc">
       <p className="lg-tag">{outcome.value === "committed" ? "Committed" : "Declined"}</p>
       <div className="lg-smart-ctl">
-        <p>The sheet says they {outcome.value}, so it is skipped unless you import it anyway.</p>
+        <p>
+          {committed
+            ? "The sheet says they committed. It comes in at In conversation, with that line in its notes: check it, then move it to Committed on the board."
+            : "The sheet says they declined, so it is skipped unless you import it anyway."}
+        </p>
         <Source quotes={[outcome]} />
       </div>
       <ImportChoice
         className="lg-smart-choice"
-        question="Import it anyway?"
+        question={committed ? "Import it?" : "Import it anyway?"}
         value={skipped ? "skip" : "import"}
         onChange={(value) => smart.accept(row, value === "import")}
-        caption={skipped ? "Not imported." : "Imported as Not contacted, with the line below in its notes."}
+        caption={skipped ? "Not imported." : committed ? "Imported, with the readings below." : "Imported as Not contacted, with the line below in its notes."}
         options={[
           { value: "skip", label: "Skip", ariaLabel: `Skip row ${row}` },
-          { value: "import", label: "Import anyway", ariaLabel: `Import row ${row} anyway` },
+          { value: "import", label: committed ? "Import" : "Import anyway", ariaLabel: `Import row ${row}${committed ? "" : " anyway"}` },
         ]}
       />
     </div>
@@ -78,9 +84,11 @@ function RowCard({
   dnc,
   group,
   choose,
+  settled,
 }: {
   smart: SmartState;
   row: number;
+  settled: boolean;
   p: RowProposal | undefined;
   dnc: Quote | null;
   group: GroupRef | undefined;
@@ -90,7 +98,8 @@ function RowCard({
   const skipped = smart.skipsHas(row);
   const name = smart.names.get(row) ?? "";
   const readings = p && hasReading({ ...p, doNotContact: null });
-  const outcome = !dnc && p?.outcome ? p.outcome : null;
+  // A row whose own status cell is read as Committed or Declined is settled there.
+  const outcome = !dnc && p?.outcome && !settled ? p.outcome : null;
   return (
     <div className="lg-group lg-smart-row" role="group" aria-labelledby={`smart-row-${row}`}>
       <div className="lg-group-head">
@@ -180,7 +189,7 @@ export function SmartReview({
           : `${rows.length} ${rows.length === 1 ? "row has" : "rows have"} something to review. Every reading starts as Use and is applied when you import: leave out or change any that are wrong.`}
         {nothing > 0 && ` ${nothing} ${nothing === 1 ? "row" : "rows"} said nothing Coppice could check.`}
         {dropped > 0 && ` ${dropped} ${dropped === 1 ? "reading" : "readings"} Coppice couldn't verify ${dropped === 1 ? "is" : "are"} listed under ${dropped === 1 ? "its row" : "their rows"} and won't be imported.`}{" "}
-        Coppice never imports Committed or Declined, and never logs outreach or claims a company.
+        Smart import never sets Committed or Declined by itself: a yes comes in at In conversation. It never logs outreach or claims a company.
       </p>
       {hint && (
         <p className="lg-smart-yearhint" role="note">
@@ -201,7 +210,7 @@ export function SmartReview({
       {rows.map((row) => {
         const p = byRow.get(row);
         const dnc = p?.doNotContact ?? session.doNotContact.find((d) => d.row === row) ?? null;
-        return <RowCard key={row} smart={smart} row={row} p={p} dnc={dnc} group={groupOf(row)} choose={choose} />;
+        return <RowCard key={row} smart={smart} row={row} p={p} dnc={dnc} group={groupOf(row)} choose={choose} settled={view.settled.includes(row)} />;
       })}
     </div>
   );

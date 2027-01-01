@@ -100,7 +100,7 @@ export function ImportSummary({
             disabled={disabled}
             // Held, the button stays pressable (it looks muted): a press shows what is holding it.
             aria-disabled={hold ? true : undefined}
-            title={hold ? "Finish the checks below first" : undefined}
+            title={hold ? "Finish the checks listed here first" : undefined}
             data-held={hold ? "" : undefined}
             onClick={hold ? onHold : onImport}
             data-tour="import-submit"
