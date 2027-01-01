@@ -403,7 +403,7 @@ describe("set_fact_verified", () => {
     expect(said(refused)).toMatch(/holds \[email\] or \[phone\]/);
     expect(said(await callAs("ownerA", "set_fact_verified", { factId: "nope", verified: true, confirm: true }))).toBe("Fact not found.");
     const plain = await waiting();
-    expect(resultText(await callAs("officerA", "set_fact_verified", { factId: plain, verified: true, confirm: true }))).toBe("Only the workspace owner can do that.");
+    expect(resultText(await callAs("officerA", "set_fact_verified", { factId: plain, verified: true, confirm: true }))).toBe("Only owners can do that.");
     expect((await factRows()).every((f) => f.verifiedAt === null)).toBe(true);
     expect(await activityRows("a")).toEqual([]);
   });

@@ -17,10 +17,12 @@ import {
 import { searchCompanies } from "@/app/(app)/[workspaceId]/search-actions";
 import type { FoundCompany } from "@/lib/search";
 import { STAGE_LABELS, TERMINAL_STAGES } from "@/lib/stages";
+import { signOut } from "@/components/auth-buttons";
 import { AiDraftIcon, BoardIcon, CapsuleIcon, FactsIcon, ImportIcon, PlusIcon, QueueIcon, SearchIcon, SettingsIcon, SproutIcon, StageGlyph, StatsIcon, UserIcon } from "./icons";
 import { asksQuestion } from "./ask/question";
 import { SampleTag } from "./sample-tag";
 import { OverdueMark } from "./overdue";
+import { paletteEntries, type PaletteEntry, type PaletteIcon } from "./palette-pages";
 
 // The command palette: an index card on paper with ruled lines. Results are grouped under two
 // headers, Companies (found on the server, in this workspace) and Go to (the pages of the app).
@@ -55,20 +57,21 @@ const isTyping = (target: EventTarget | null) => {
 // When the palette sends you somewhere on the page you are already on, focus goes to that page's
 // heading, or to the part a hash names ("#yours", "#fresh"), so keyboard and screen reader users
 // start at what they asked for. The page is told about the hash with an "lg-hash" event (a
-// same-page push fires no hashchange), so Fresh leads can open. A move to another page is the
+// same-page push fires no hashchange), so Fresh leads or a part of Settings can open. A move to another page is the
 // shell's job (WorkspaceShell focuses the new page's h1 or hash target once it has loaded).
 function focusPageStart(hash = "") {
   const main = document.getElementById("main");
   if (hash) window.dispatchEvent(new CustomEvent("lg-hash", { detail: hash }));
   const anchor = hash ? document.getElementById(hash) : null;
   const heading = main?.querySelector<HTMLElement>("h1");
-  const target = anchor ?? heading ?? main;
+  // A folded part of Settings: its own line, which opens and closes it.
+  const target = (anchor instanceof HTMLDetailsElement ? anchor.querySelector("summary") : anchor) ?? heading ?? main;
   if (!target) return;
-  if (!target.hasAttribute("tabindex")) target.tabIndex = -1;
+  if (target.tabIndex < 0 && !target.hasAttribute("tabindex")) target.tabIndex = -1;
   target.focus({ preventScroll: true });
 }
 
-export function PaletteProvider({ workspaceId, askOn = false, scoutOn = false, demo = false, children }: { workspaceId: string; askOn?: boolean; scoutOn?: boolean; demo?: boolean; children: ReactNode }) {
+export function PaletteProvider({ workspaceId, isOwner = false, askOn = false, scoutOn = false, demo = false, children }: { workspaceId: string; isOwner?: boolean; askOn?: boolean; scoutOn?: boolean; demo?: boolean; children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const opener = useRef<HTMLElement | null>(null);
   const router = useRouter();
@@ -118,7 +121,7 @@ export function PaletteProvider({ workspaceId, askOn = false, scoutOn = false, d
   return (
     <PaletteContext.Provider value={api}>
       {children}
-      {open && <CommandPalette workspaceId={workspaceId} askOn={askOn} scoutOn={scoutOn} demo={demo} onClose={close} onNavigate={navigate} />}
+      {open && <CommandPalette workspaceId={workspaceId} isOwner={isOwner} askOn={askOn} scoutOn={scoutOn} demo={demo} onClose={close} onNavigate={navigate} />}
     </PaletteContext.Provider>
   );
 }
@@ -130,7 +133,7 @@ export function SearchBar({ className = "" }: { className?: string }) {
   return (
     <button type="button" className={`lg-searchbar ${className}`} onClick={open} aria-haspopup="dialog" aria-keyshortcuts="/ Meta+K Control+K" data-tour="search">
       <SearchIcon size={18} />
-      <span className="lg-searchbar-text">Search companies or pages</span>
+      <span className="lg-searchbar-text">Search companies or settings</span>
       <span className="lg-keycaps" aria-hidden="true">
         <kbd>/</kbd>
         <kbd>{shortcut}</kbd>
@@ -141,55 +144,49 @@ export function SearchBar({ className = "" }: { className?: string }) {
 
 // ----- What the palette lists -----
 
-type PageItem = { kind: "page"; key: string; label: string; hint: string; href: string; words: string; icon: ReactNode };
+type PageItem = { kind: "page"; key: string; label: string; hint: string; href: string; icon: ReactNode; run?: () => void };
 type CompanyItem = { kind: "company"; key: string; company: FoundCompany; href: string };
 type Item = PageItem | CompanyItem;
 type Group = { id: "ask" | "companies" | "pages" | "filter"; title: string; items: Item[] };
 
-// With nothing typed, only these three; the rest are found by typing.
-const SUGGESTED = ["yours", "board", "new"];
+const ICONS: Record<PaletteIcon, (props: { size?: number }) => ReactNode> = {
+  queue: QueueIcon,
+  board: BoardIcon,
+  plus: PlusIcon,
+  sprout: SproutIcon,
+  import: ImportIcon,
+  facts: FactsIcon,
+  stats: StatsIcon,
+  ask: AiDraftIcon,
+  capsule: CapsuleIcon,
+  settings: SettingsIcon,
+  person: UserIcon,
+};
 
-function pageItems(workspaceId: string, query: string, askOn: boolean, scoutOn: boolean, demo: boolean): PageItem[] {
-  const base = `/${workspaceId}`;
-  const pages: PageItem[] = [
-    { kind: "page", key: "yours", label: "My follow-ups", hint: "Due companies you claimed", href: `${base}#yours`, words: "my mine yours follow-ups due claimed queue", icon: <QueueIcon size={18} /> },
-    { kind: "page", key: "board", label: "Board", hint: "Companies by stage", href: `${base}/board`, words: "board stages companies pipeline", icon: <BoardIcon size={18} /> },
-    { kind: "page", key: "new", label: "Add a company", hint: "New company", href: `${base}/companies/new`, words: "add new create company", icon: <PlusIcon size={18} /> },
-    { kind: "page", key: "queue", label: "Queue", hint: "Follow-ups that are due", href: base, words: "queue home due follow-ups today", icon: <QueueIcon size={18} /> },
-    { kind: "page", key: "fresh", label: "Fresh leads", hint: "Never contacted", href: `${base}#fresh`, words: "fresh leads never contacted new uncontacted", icon: <SproutIcon size={18} /> },
-    ...(askOn && scoutOn
-      ? [{ kind: "page" as const, key: "prospects", label: "Find prospects", hint: "Companies named on Scout pages", href: `${base}/prospects`, words: "find prospects scout new companies sponsors leads suggestions", icon: <SproutIcon size={18} /> }]
-      : []),
-    { kind: "page", key: "import", label: "Import", hint: "Bring in a spreadsheet", href: `${base}/import`, words: "import csv spreadsheet upload sheet", icon: <ImportIcon size={18} /> },
-    { kind: "page", key: "facts", label: "Fact sheet", hint: "What drafts may say", href: `${base}/facts`, words: "facts fact sheet packet pdf ai verify", icon: <FactsIcon size={18} /> },
-    { kind: "page", key: "stats", label: "Stats", hint: "Which templates get replies", href: `${base}/stats`, words: "stats templates reply rate", icon: <StatsIcon size={18} /> },
-    ...(askOn
-      ? [{ kind: "page" as const, key: "ask", label: "Ask Coppice", hint: "Ask about your pipeline", href: `${base}/ask`, words: "ask coppice question copilot assistant ai help how", icon: <AiDraftIcon size={18} /> }]
-      : []),
-    { kind: "page", key: "capsule", label: "Time Capsule", hint: "Your year, and the handoff", href: `${base}/capsule`, words: "time capsule year recap wrapped handoff turnover archive playbook", icon: <CapsuleIcon size={18} /> },
-    { kind: "page", key: "settings", label: "Settings", hint: "Members and claim window", href: `${base}/settings`, words: "settings members invite claim window ai owner", icon: <SettingsIcon size={18} /> },
-    // A demo visitor has the one workspace.
-    ...(demo ? [] : [{ kind: "page" as const, key: "workspaces", label: "Switch workspace", hint: "Your workspaces", href: "/workspaces?list=1", words: "switch workspace workspaces club team", icon: <UserIcon size={18} /> }]),
-  ];
-  const tokens = query.toLowerCase().split(/\s+/).filter(Boolean);
-  const found =
-    tokens.length === 0
-      ? SUGGESTED.map((key) => pages.find((p) => p.key === key) as PageItem)
-      : pages.filter((p) => tokens.every((t) => `${p.label} ${p.words}`.toLowerCase().includes(t)));
-  const text = query.trim().slice(0, 100);
-  // Filtering the board is a real thing the board does with ?q=.
-  if (text) {
-    found.push({
-      kind: "page",
-      key: "board-filter",
-      label: `Filter the board for \u201c${text}\u201d`,
-      hint: "Board search",
-      href: `${base}/board?q=${encodeURIComponent(text)}`,
-      words: "",
-      icon: <BoardIcon size={18} />,
-    });
-  }
-  return found;
+function pageItem(workspaceId: string, entry: PaletteEntry): PageItem {
+  const Icon = ICONS[entry.icon];
+  return {
+    kind: "page",
+    key: entry.key,
+    label: entry.label,
+    hint: entry.hint,
+    href: "path" in entry ? `/${workspaceId}${entry.path}` : "href" in entry ? entry.href : "",
+    icon: <Icon size={18} />,
+    ...("run" in entry ? { run: () => void signOut() } : {}),
+  };
+}
+
+// Filtering the board is a real thing the board does with ?q=.
+function filterItem(workspaceId: string, text: string): PageItem {
+  const short = text.slice(0, 100);
+  return {
+    kind: "page",
+    key: "board-filter",
+    label: `Filter the board for \u201c${short}\u201d`,
+    hint: "Board search",
+    href: `/${workspaceId}/board?q=${encodeURIComponent(short)}`,
+    icon: <BoardIcon size={18} />,
+  };
 }
 
 // The first row for a question: Enter opens Ask Coppice with it in the question box, ready to ask.
@@ -201,7 +198,6 @@ function askItem(workspaceId: string, query: string): PageItem {
     label: `Ask Coppice: ${text.slice(0, 100)}`,
     hint: "Ask a question",
     href: `/${workspaceId}/ask?q=${encodeURIComponent(text.slice(0, 500))}`,
-    words: "",
     icon: <AiDraftIcon size={18} />,
   };
 }
@@ -232,7 +228,7 @@ function countOpen(): number {
   }
 }
 
-function CommandPalette({ workspaceId, askOn, scoutOn, demo, onClose, onNavigate }: { workspaceId: string; askOn: boolean; scoutOn: boolean; demo: boolean; onClose: () => void; onNavigate: (href: string) => void }) {
+function CommandPalette({ workspaceId, isOwner, askOn, scoutOn, demo, onClose, onNavigate }: { workspaceId: string; isOwner: boolean; askOn: boolean; scoutOn: boolean; demo: boolean; onClose: () => void; onNavigate: (href: string) => void }) {
   const shortcut = useShortcutLabel();
   const coarse = useCoarsePointer();
   // Read once when the palette opens (it only ever renders in the browser).
@@ -279,21 +275,28 @@ function CommandPalette({ workspaceId, askOn, scoutOn, demo, onClose, onNavigate
       text && found?.query === text
         ? found.companies.map((company) => ({ kind: "company", key: `c-${company.id}`, company, href: `/${workspaceId}/companies/${company.id}` }))
         : [];
-    const pages = pageItems(workspaceId, query, askOn, scoutOn, demo);
+    const pages = paletteEntries(text, { isOwner, askOn, scoutOn, demo });
+    const goTo = pages.map(({ entry }) => pageItem(workspaceId, entry));
     // "Filter the board for ..." is its own group. On the board it is the first thing offered for
-    // typed text, except when no company matches and a page does ("sett" means Settings, not an
-    // empty board); elsewhere it comes after the pages.
-    const filter = pages.filter((p) => p.key === "board-filter");
-    const goTo = pages.filter((p) => p.key !== "board-filter");
+    // typed text; elsewhere it comes after the pages. Not offered when no company matches and a page
+    // does ("sett" means Settings, not an empty board).
+    const pageMeant = goTo.length > 0 && found?.query === text && found.companies.length === 0;
+    const filter = text && !pageMeant ? [filterItem(workspaceId, text)] : [];
     const out: Group[] = [];
     if (askOn && asksQuestion(query)) out.push({ id: "ask", title: "Ask", items: [askItem(workspaceId, query)] });
-    const filterFirst = onBoard && !(goTo.length > 0 && found?.query === text && found.companies.length === 0);
+    const filterFirst = onBoard;
     if (filterFirst && filter.length > 0) out.push({ id: "filter", title: "On the board", items: filter });
-    if (companies.length > 0) out.push({ id: "companies", title: "Companies", items: companies });
-    if (goTo.length > 0) out.push({ id: "pages", title: "Go to", items: goTo });
+    const lists: Group[] = [
+      { id: "companies", title: "Companies", items: companies },
+      { id: "pages", title: "Go to", items: goTo },
+    ];
+    // A page named in full comes before companies that only mention the word somewhere ("export" is
+    // Export your data, not a firm whose contact writes from export@).
+    if (pages[0]?.named && !companies.some((c) => c.company.matchedOn === "name")) lists.reverse();
+    out.push(...lists.filter((g) => g.items.length > 0));
     if (!filterFirst && filter.length > 0) out.push({ id: "filter", title: "On the board", items: filter });
     return out;
-  }, [found, text, query, workspaceId, onBoard, askOn, scoutOn, demo]);
+  }, [found, text, query, workspaceId, onBoard, isOwner, askOn, scoutOn, demo]);
 
   const flat = useMemo(() => groups.flatMap((g) => g.items), [groups]);
   const optionId = (index: number) => `${id}-opt-${index}`;
@@ -306,12 +309,15 @@ function CommandPalette({ workspaceId, askOn, scoutOn, demo, onClose, onNavigate
     if (waited === null || searching) return;
     waitEnter.current = null;
     if (waited !== text) return;
-    const item = flat.find((i) => i.kind === "company") ?? flat[0];
+    // The first company, or the page that outranks it; a question with no company goes to Ask.
+    const asked = groups[0]?.id === "ask" && !groups.some((g) => g.id === "companies");
+    const item = (asked ? undefined : groups.find((g) => g.id === "companies" || g.id === "pages")?.items[0]) ?? flat[0];
     if (item) {
       onClose();
-      onNavigate(item.href);
+      if (item.kind === "page" && item.run) item.run();
+      else onNavigate(item.href);
     }
-  }, [searching, flat, text, onClose, onNavigate]);
+  }, [searching, groups, flat, text, onClose, onNavigate]);
 
   useEffect(() => {
     const el = dialog.current;
@@ -325,7 +331,8 @@ function CommandPalette({ workspaceId, askOn, scoutOn, demo, onClose, onNavigate
 
   const run = (item: Item) => {
     onClose();
-    onNavigate(item.href);
+    if (item.kind === "page" && item.run) item.run();
+    else onNavigate(item.href);
   };
 
   const onKey = (event: KeyboardEvent) => {
@@ -365,6 +372,7 @@ function CommandPalette({ workspaceId, askOn, scoutOn, demo, onClose, onNavigate
     }
   };
 
+  const pagesFound = groups.find((g) => g.id === "pages")?.items.length ?? 0;
   const total = flat.length;
   const starts = groups.map((_, g) => groups.slice(0, g).reduce((n, x) => n + x.items.length, 0));
   return (
@@ -385,7 +393,7 @@ function CommandPalette({ workspaceId, askOn, scoutOn, demo, onClose, onNavigate
         <div className="lg-pal-field">
           <SearchIcon size={20} />
           <label className="lg-sr" htmlFor={`${id}-input`}>
-            Search companies or pages
+            Search companies, contacts or settings
           </label>
           <input
             ref={input}
@@ -393,7 +401,7 @@ function CommandPalette({ workspaceId, askOn, scoutOn, demo, onClose, onNavigate
             type="text"
             role="combobox"
             className="lg-pal-input"
-            placeholder={coarse ? "Search" : "Search companies or pages"}
+            placeholder={coarse ? "Search" : "Search companies, contacts or settings"}
             autoComplete="off"
             autoCorrect="off"
             spellCheck={false}
@@ -448,7 +456,7 @@ function CommandPalette({ workspaceId, askOn, scoutOn, demo, onClose, onNavigate
                           </span>
                           <span className="lg-pal-sub">
                             {STAGE_LABELS[item.company.stage]}
-                            {item.company.matchedOn === "name" ? "" : `, matched on ${item.company.matchedOn === "contact" ? "a contact" : item.company.matchedOn}`}
+                            {item.company.matchedOn === "name" ? "" : `, ${item.company.contact ? `contact ${item.company.contact}` : `matched on ${item.company.matchedOn}`}`}
                           </span>
                         </>
                       ) : (
@@ -469,13 +477,13 @@ function CommandPalette({ workspaceId, askOn, scoutOn, demo, onClose, onNavigate
             </p>
           )}
           {failed && <p className="lg-pal-none">Company search did not answer. The pages above still work.</p>}
-          {!searching && !failed && text !== "" && found?.query === text && found.companies.length === 0 && (
-            <p className="lg-pal-none">No company matches &ldquo;{text}&rdquo;. Try part of a name, a website, an industry or a contact.</p>
+          {!searching && !failed && text !== "" && found?.query === text && found.companies.length === 0 && !groups.some((g) => g.id === "pages") && (
+            <p className="lg-pal-none">No company matches &ldquo;{text}&rdquo;. Try part of a name, a website, an industry, a contact, or a page like Templates.</p>
           )}
         </div>
 
         <p className="lg-sr" role="status" aria-live="polite">
-          {text && found?.query === text ? `${found.companies.length} ${found.companies.length === 1 ? "company" : "companies"} found` : ""}
+          {text && found?.query === text ? `${found.companies.length} ${found.companies.length === 1 ? "company" : "companies"} found${pagesFound > 0 ? `, ${pagesFound} ${pagesFound === 1 ? "page" : "pages"}` : ""}` : ""}
         </p>
 
         {showLegend && (

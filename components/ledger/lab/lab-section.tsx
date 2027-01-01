@@ -1,5 +1,5 @@
 import { Disclosure } from "@/components/ledger/disclosure";
-import { RangeBar } from "@/components/ledger/stats-blocks";
+import { RangeBar } from "@/components/ledger/bars";
 import { datesIn } from "@/lib/dates";
 import { formatCount, formatPct, formatRange, MATURITY_DAYS, MIN_SENDS, type Rated } from "@/lib/stats-math";
 import type { ArmView, ExperimentView } from "@/lib/template-lab/experiment";

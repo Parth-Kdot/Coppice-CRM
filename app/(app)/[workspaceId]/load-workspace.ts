@@ -1,7 +1,6 @@
-import { notFound } from "next/navigation";
 import { cache } from "react";
 import type { WorkspaceChoice } from "@/components/ledger/workspace-switcher";
-import { AuthzError, checkMembership, requireUser, workspaceExists } from "@/lib/authz";
+import { requireMemberPage } from "@/lib/authz";
 import { dbNow } from "@/lib/claims";
 import { withTenant } from "@/lib/db";
 import { roleLabel, toRole } from "@/lib/roles";
@@ -11,17 +10,8 @@ import { listMyWorkspaces, workspaceRow } from "@/lib/workspaces";
 // stranger gets the same 404 as a workspace that does not exist, and nothing else is read for them.
 // An address that is no workspace at all (a typo, /anything) is a 404 before sign-in comes up, so a
 // signed-out visitor sees "page not found" instead of a sign-in page with no explanation. A real
-// workspace still sends them to sign in, so an invite link works (lib/authz.ts workspaceExists).
-export const signedInMember = cache(async (workspaceId: string) => {
-  if (!(await workspaceExists(workspaceId))) notFound();
-  const user = await requireUser();
-  try {
-    return { user, membership: await checkMembership(user.id, workspaceId) };
-  } catch (e) {
-    if (e instanceof AuthzError) notFound();
-    throw e;
-  }
-});
+// workspace still sends them to sign in, so an invite link works (lib/authz.ts requireMemberPage).
+export const signedInMember = cache(requireMemberPage);
 
 // The workspace's name for a tab title: the membership check and the one row, nothing else. A page's
 // title is read on every navigation, so it must not load the whole workspace (loadWorkspace).

@@ -1043,7 +1043,7 @@ describe("release_claim", () => {
     const id = await company("Acme");
     await claimCompany(OFFICER, id);
     const officer = await callAs("officerA", "release_claim", { companyId: id, force: true, confirm: true });
-    expect(resultText(officer)).toBe("Only the workspace owner can do that.");
+    expect(resultText(officer)).toBe("Only owners can do that.");
 
     const asking = await callAs("ownerA", "release_claim", { companyId: id, force: true });
     expect(asking.isError).toBe(true);

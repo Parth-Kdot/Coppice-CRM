@@ -215,6 +215,14 @@
     color: var(--paper);
     font-weight: 600;
   }
+  .lg-cal-clear {
+    display: block;
+    width: 100%;
+    min-height: 40px;
+    margin-top: 4px;
+    border-top: 1px solid var(--rule);
+    text-align: center;
+  }
   .lg-cal-foot {
     margin-top: 6px;
     padding-top: 6px;

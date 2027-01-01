@@ -180,6 +180,12 @@
   .lg-qrow[data-logging] {
     background: rgb(239 231 214 / 0.55);
   }
+  /* Pressed, and lit until the company's page arrives. */
+  .lg-qrow:has(.lg-qopen:active, [data-going]),
+  .lg-qlater-row:active,
+  .lg-qlater-row:has([data-going]) {
+    background: var(--moss-wash);
+  }
   /* "Log outreach" on a row of yours: the short log form, under the row. */
   .lg-qlogpanel {
     position: relative;

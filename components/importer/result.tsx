@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { decodeCsvBytes } from "@/lib/csv-file";
+import { decodeCsvBytes, FORMULA_START } from "@/lib/csv-file";
 import { addDays, formatYmd, type Dates } from "@/lib/dates";
 import { sheetRows } from "@/lib/csv-rows";
 import { formatCount, plural } from "@/lib/format";
@@ -98,7 +98,7 @@ async function failedRowsCsv(file: File, headerRow: number, rows: number[]): Pro
   const picked = records.filter((_, i) => wanted.has(headerIndex + i + 2));
   // A cell that starts like a formula gets an apostrophe, so opening the file never runs it. The
   // import takes the apostrophe off again (lib/csv.ts).
-  return `\uFEFF${Papa.unparse([header, ...picked], { escapeFormulae: true })}`;
+  return `\uFEFF${Papa.unparse([header, ...picked], { escapeFormulae: FORMULA_START })}`;
 }
 
 function FailedList({ failed, file, headerRow }: { failed: Failed[]; file: File; headerRow: number }) {

@@ -120,6 +120,13 @@ export async function dbToday(workspaceId: string): Promise<string> {
   return dayString(await dbNow());
 }
 
+// Asked before a move to another time zone: the day it will be there, when that isn't the day it is now.
+export async function newTodayIn(workspaceId: string, timeZone: string): Promise<string | null> {
+  const now = await dbNow();
+  const there = datesIn(timeZone).dayString(now);
+  return there === (await datesOf(workspaceId)).dayString(now) ? null : there;
+}
+
 // Claims several companies at once, for a demo copy being made (lib/demo/create.ts): the same rule as
 // claimCompany below, as one UPDATE. A company it can't have is left as it is. Returns how many were claimed.
 export function claimCompanies(actor: Tenant, companyIds: string[]): Promise<number> {
@@ -426,16 +433,19 @@ export function logOutreach(actor: Tenant, companyId: string, input: OutreachInp
 // refusal, writes no row. changedAt is Postgres's clock_timestamp() at the moment of the UPDATE, not
 // the transaction's now(): a move that waited for the lock gets a later time than the move it waited
 // for, so the history lists them in the order they happened. `changed` says whether a row was written.
-export function setFollowUp(actor: Tenant, companyId: string, followUpOn: string, via: Via = "APP"): Promise<ActionResult<{ nextFollowUpAt: Date; changed: boolean }>> {
+//
+// followUpOn null takes the date off ("we'll contact you"). toAt can't be empty, so a removal is the row
+// whose toAt is its own fromAt, which no move can write; lib/companies.ts reads it back as "to: null".
+export function setFollowUp(actor: Tenant, companyId: string, followUpOn: string | null, via: Via = "APP"): Promise<ActionResult<{ nextFollowUpAt: Date | null; changed: boolean }>> {
   return withTenant(actor, async (tx) => {
-    if (!isCalendarDate(followUpOn) || !(await followUpInRange(tx, actor.workspaceId, followUpOn))) return { ok: false, error: FOLLOW_UP_RANGE_MESSAGE };
+    if (followUpOn !== null && (!isCalendarDate(followUpOn) || !(await followUpInRange(tx, actor.workspaceId, followUpOn)))) return { ok: false, error: FOLLOW_UP_RANGE_MESSAGE };
     const [before] = await tx.$queryRaw<{ nextFollowUpAt: Date | null }[]>`
       SELECT "nextFollowUpAt" FROM "Company"
       WHERE id = ${companyId} AND "workspaceId" = ${actor.workspaceId}
       FOR UPDATE`;
-    const updated = await tx.$queryRaw<{ nextFollowUpAt: Date; at: Date }[]>`
+    const updated = await tx.$queryRaw<{ nextFollowUpAt: Date | null; at: Date }[]>`
       UPDATE "Company"
-      SET "nextFollowUpAt" = ${followUpAt(actor.workspaceId, followUpOn)},
+      SET "nextFollowUpAt" = ${followUpOn === null ? Prisma.sql`NULL` : followUpAt(actor.workspaceId, followUpOn)},
           "updatedAt" = now()
       WHERE id = ${companyId} AND "workspaceId" = ${actor.workspaceId}
         AND "archivedAt" IS NULL
@@ -444,10 +454,11 @@ export function setFollowUp(actor: Tenant, companyId: string, followUpOn: string
       RETURNING "nextFollowUpAt", clock_timestamp() AS at`;
     if (updated.length === 1) {
       const { nextFollowUpAt, at } = updated[0];
-      const changed = before.nextFollowUpAt?.getTime() !== nextFollowUpAt.getTime();
-      if (changed) {
+      const toAt = nextFollowUpAt ?? before.nextFollowUpAt;
+      const changed = before.nextFollowUpAt?.getTime() !== nextFollowUpAt?.getTime();
+      if (changed && toAt) {
         await tx.followUpChange.create({
-          data: { workspaceId: actor.workspaceId, companyId, changedById: actor.userId, fromAt: before.nextFollowUpAt, toAt: nextFollowUpAt, via, changedAt: at },
+          data: { workspaceId: actor.workspaceId, companyId, changedById: actor.userId, fromAt: before.nextFollowUpAt, toAt, via, changedAt: at },
         });
       }
       return { ok: true, data: { nextFollowUpAt, changed } };

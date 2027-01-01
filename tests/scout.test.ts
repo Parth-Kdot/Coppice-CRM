@@ -187,7 +187,7 @@ describe("who may run it, and when", () => {
   it("refuses an officer before any page is fetched or any run is written", async () => {
     fakeGemini();
     const net = web();
-    expect(await run(OFFICER, [wallId], net)).toEqual({ ok: false, error: "Only the workspace owner can do that." });
+    expect(await run(OFFICER, [wallId], net)).toEqual({ ok: false, error: "Only owners can do that." });
     expect(net.requests).toEqual([]);
     expect(await runRows()).toEqual([]);
   });
@@ -320,7 +320,7 @@ describe("the page's actions", () => {
   };
 
   it("lets only owners start a run, and members of other workspaces nothing", async () => {
-    expect(await asUser("officerA", () => startAction(null, startForm("a", [wallId])))).toEqual({ ok: false, error: "Only the workspace owner can do that." });
+    expect(await asUser("officerA", () => startAction(null, startForm("a", [wallId])))).toEqual({ ok: false, error: "Only owners can do that." });
     expect(await asUser("ownerB", () => startAction(null, startForm("a", [wallId])))).toEqual({ ok: false, error: "You are not a member of this workspace." });
     await expect(signedOut(() => startAction(null, startForm("a", [wallId])))).rejects.toEqual(redirectTo("/signin"));
     expect(await asUser("ownerA", () => startAction(null, startForm("a", [])))).toEqual({ ok: false, error: "Pick at least one Scout page." });

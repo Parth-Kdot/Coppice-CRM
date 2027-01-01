@@ -534,6 +534,11 @@
     position: absolute;
     inset: 0;
   }
+  /* Pressed, and lit until the company's page arrives. */
+  .lg-slipcard:has(.lg-slip-link:active, [data-going]) {
+    border-color: var(--moss);
+    background: var(--moss-wash);
+  }
   .lg-slip-link:focus-visible {
     outline: none;
   }
@@ -1392,17 +1397,6 @@
   @media (pointer: coarse), (max-width: 760px) {
     .lg-slip-claim span.lg-chipbody {
       min-height: 24px;
-    }
-  }
-}
-
-/* Notes sit where they do on every page: at the foot, clear of the toolbar and the stage strip
-   (providers.tsx placeLane steps them aside from the slip that just moved). */
-@layer components {
-  @media (max-width: 760px) {
-    /* One note at a time here, the newest, so the pair never reaches up over the slips. */
-    .lg-pagecol:has(.lg-board) .lg-notes-lane > .lg-note:not(:last-child) {
-      display: none;
     }
   }
 }

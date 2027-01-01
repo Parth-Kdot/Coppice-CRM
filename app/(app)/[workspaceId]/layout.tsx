@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { boardYear } from "@/components/ledger/board-year";
 import { NavProgress } from "@/components/ledger/nav-progress";
 import { WorkspaceShell } from "@/components/ledger/shell";
+import { RestoredNote } from "@/components/ledger/restored-note";
 import { TourGate } from "@/components/ledger/tour-gate";
 import { TimeZoneProvider } from "@/components/ledger/time-zone";
 import { TourMenuItems } from "@/components/ledger/user-menu";
@@ -67,6 +68,7 @@ export default async function WorkspaceLayout({ children, params }: LayoutProps<
       demo={demo}
       askOn={workspace.aiEnabled}
       scoutOn={flags.SHOW_PROSPECT_SCOUT}
+      isOwner={membership.role === "owner"}
       me={{ name: user.name, email: user.email, roleLabel: roleLabel(membership.role), claimWindowDays: workspace.claimWindowDays }}
       // The AI tour is recommended only while AI works here; with it off, most cards would be about
       // features nobody can use yet.
@@ -102,6 +104,7 @@ export default async function WorkspaceLayout({ children, params }: LayoutProps<
         </Suspense>
       }
     >
+      <RestoredNote name={workspace.name} />
       <DemoProvider demo={demo}>{children}</DemoProvider>
     </WorkspaceShell>
     </TimeZoneProvider>

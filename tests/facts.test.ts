@@ -356,7 +356,7 @@ describe("uploadFactSheet", () => {
 
   it("is owners only", async () => {
     fakeGemini();
-    expect(await facts.uploadFactSheet(OFFICER, "packet.pdf", PACKET)).toEqual({ ok: false, error: "Only the workspace owner can do that." });
+    expect(await facts.uploadFactSheet(OFFICER, "packet.pdf", PACKET)).toEqual({ ok: false, error: "Only owners can do that." });
     expect(calls).toHaveLength(0);
   });
 
@@ -473,7 +473,7 @@ describe("managing facts", () => {
 
   it("verifies every fact whose quote was found in one go, owners only", async () => {
     const { ids } = await uploaded();
-    expect(await facts.verifyQuotedFacts(OFFICER)).toEqual({ ok: false, error: "Only the workspace owner can do that." });
+    expect(await facts.verifyQuotedFacts(OFFICER)).toEqual({ ok: false, error: "Only owners can do that." });
     expect(await facts.verifyQuotedFacts(OTHER_ORG)).toEqual({ ok: true, data: { verified: 0 } });
     const found = (await items()).filter((f) => f.quoteFound).length;
     expect(await facts.verifyQuotedFacts(OWNER)).toEqual({ ok: true, data: { verified: found } });
@@ -481,7 +481,7 @@ describe("managing facts", () => {
     expect(after.filter((f) => f.verifiedAt !== null).map((f) => f.quoteFound)).toEqual(Array(found).fill(true));
     expect(after.filter((f) => !f.quoteFound).every((f) => f.verifiedAt === null)).toBe(true);
     expect(ids).toHaveLength(6);
-    expect(await asUser("officerA", () => actions.verifyQuotedFacts(null, form({ workspaceId: "a" })))).toEqual({ ok: false, error: "Only the workspace owner can do that." });
+    expect(await asUser("officerA", () => actions.verifyQuotedFacts(null, form({ workspaceId: "a" })))).toEqual({ ok: false, error: "Only owners can do that." });
     expect(await asUser("ownerA", () => actions.verifyQuotedFacts(null, form({ workspaceId: "a" })))).toEqual({ ok: true, data: undefined });
   });
 
@@ -500,7 +500,7 @@ describe("managing facts", () => {
 
   it("everything but reading is owners only", async () => {
     const { sheetId, ids } = await uploaded();
-    const refused = { ok: false, error: "Only the workspace owner can do that." };
+    const refused = { ok: false, error: "Only owners can do that." };
     expect(await facts.setFactVerified(OFFICER, ids[0], true)).toEqual(refused);
     expect(await facts.updateFact(OFFICER, ids[0], "x")).toEqual(refused);
     expect(await facts.addFact(OFFICER, "x")).toEqual(refused);
@@ -569,7 +569,7 @@ describe("fact sheet actions", () => {
 
   it("refuses an officer, another workspace and a signed-out visitor", async () => {
     fakeGemini();
-    expect(await upload("officerA")).toEqual({ ok: false, error: "Only the workspace owner can do that." });
+    expect(await upload("officerA")).toEqual({ ok: false, error: "Only owners can do that." });
     expect(await upload("ownerB")).toEqual({ ok: false, error: expect.any(String) });
     await expect(signedOut(() => actions.addFact(null, form({ workspaceId: "a", text: "x" })))).rejects.toEqual(redirectTo("/signin"));
     expect(calls).toHaveLength(0);
@@ -611,7 +611,7 @@ describe("fact sheet actions", () => {
   });
 
   it("refuses an officer on every fact action", async () => {
-    const owner = "Only the workspace owner can do that.";
+    const owner = "Only owners can do that.";
     for (const run of [
       () => actions.setFactVerified(null, form({ workspaceId: "a", factId: "f", verified: "1" })),
       () => actions.updateFact(null, form({ workspaceId: "a", factId: "f", text: "x" })),

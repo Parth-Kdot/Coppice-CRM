@@ -4,7 +4,7 @@ import { updateTimeZone } from "@/app/(app)/[workspaceId]/settings/actions";
 import type { Membership } from "@/lib/authz";
 import { changeTimeZone, claimCompany, dbNow, dbToday, logOutreach, setFollowUp } from "@/lib/claims";
 import { createCompany } from "@/lib/companies";
-import { addDays, datesIn, DEFAULT_TIME_ZONE, isTimeZone } from "@/lib/dates";
+import { addDays, datesIn, DEFAULT_TIME_ZONE, formatYmd, isTimeZone } from "@/lib/dates";
 import { prisma, withTenant } from "@/lib/db";
 import { getQueueHome } from "@/lib/queue";
 import { guessedZone, zoneLabel } from "@/lib/time-zones";
@@ -121,6 +121,20 @@ describe("changing it", () => {
     expect(await zoneOf()).toBe(DEFAULT_TIME_ZONE);
     expect((await asUser("ownerA", () => save("America/Chicago"))).ok).toBe(true);
     expect(await zoneOf()).toBe("America/Chicago");
+  });
+
+  it("says what day it is now when the move changes it", async () => {
+    // Kiritimati and Pago Pago are 25 hours apart, so never on the same day.
+    await changeTimeZone(OWNER, "Pacific/Pago_Pago");
+    const moved = await asUser("ownerA", () => updateTimeZone(null, form({ workspaceId: "a", timeZone: "Pacific/Kiritimati" })));
+    expect(moved).toEqual({ ok: true, data: { today: formatYmd(await dbToday("a"), { weekday: "short", month: "short", day: "numeric" }) } });
+    const same = await asUser("ownerA", () => updateTimeZone(null, form({ workspaceId: "a", timeZone: "Pacific/Kiritimati" })));
+    expect(same).toEqual({ ok: true, data: { today: null } });
+  });
+
+  it("is listed by the name people use now, not the one the browser kept", () => {
+    expect(zoneLabel("Asia/Calcutta")).toContain("Kolkata");
+    expect(zoneLabel("America/Coral_Harbour")).toContain("Atikokan");
   });
 
   it("can never store a name Postgres can't convert with", async () => {

@@ -113,7 +113,7 @@ describe("the AI switch: one workspace with AI on per owner", () => {
   });
 
   it("refuses an officer and an owner of another workspace before any rule is read", async () => {
-    expect(await turnOn("officerA", "a")).toEqual({ ok: false, error: "Only the workspace owner can do that." });
+    expect(await turnOn("officerA", "a")).toEqual({ ok: false, error: "Only owners can change this, and your role here is Officer now." });
     expect(await turnOn("ownerB", "a")).toEqual({ ok: false, error: expect.any(String) });
     expect(await aiOn("a")).toBe(false);
   });

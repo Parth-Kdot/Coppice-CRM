@@ -447,7 +447,7 @@ describe("claim actions", () => {
     await claimCompany(OWNER, id);
     expect(await asUser("officerA", () => forceReleaseAction(null, form(ref(id))))).toEqual({
       ok: false,
-      error: "Only the workspace owner can do that.",
+      error: "Only owners can do that.",
     });
     expect((await row(id)).claimedById).toBe("ownerA");
   });

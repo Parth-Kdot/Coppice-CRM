@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { SCREENS } from "@/components/landing/copy";
 import { Shot } from "@/components/landing/shot";
 import { isConfigured } from "@/lib/ai/client";
+import { Bars } from "./bars";
 import { CheckIcon } from "./icons";
 import "./empty-state.css";
 
@@ -186,27 +187,14 @@ function StatsPreview() {
               <td className="lg-num">{r.sent}</td>
               <td>
                 <span className="lg-num">{r.rate}%</span>
-                <svg
+                <Bars
                   className="lg-blank-bar"
                   viewBox="0 0 100 6"
-                  preserveAspectRatio="none"
-                  focusable="false"
-                >
-                  <rect
-                    x="0"
-                    y="0"
-                    width="100"
-                    height="6"
-                    className="lg-blank-bar-bg"
-                  />
-                  <rect
-                    x="0"
-                    y="0"
-                    width={r.rate * 2}
-                    height="6"
-                    className="lg-blank-bar-fg"
-                  />
-                </svg>
+                  bars={[
+                    { width: 100, height: 6, className: "lg-blank-bar-bg" },
+                    { width: r.rate * 2, height: 6, className: "lg-blank-bar-fg" },
+                  ]}
+                />
               </td>
             </tr>
           ))}

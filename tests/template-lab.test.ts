@@ -221,7 +221,7 @@ describe("proposeVariants", () => {
 
   it("refuses an officer, another workspace's template and an archived one, before any AI call", async () => {
     fakeGemini(recorded(B));
-    expect(await proposeVariants(OFFICER, base)).toEqual({ ok: false, error: "Only the workspace owner can do that." });
+    expect(await proposeVariants(OFFICER, base)).toEqual({ ok: false, error: "Only owners can do that." });
     await prisma.workspace.update({ where: { id: "b" }, data: { aiEnabled: true } });
     expect(await proposeVariants(OTHER_ORG, base)).toEqual({ ok: false, error: TEMPLATE_GONE });
     expect(await proposeVariants(OWNER, "nope")).toEqual({ ok: false, error: TEMPLATE_GONE });
@@ -420,7 +420,7 @@ describe("startExperiment", () => {
   });
 
   it("refuses an officer, another workspace's template and an archived one", async () => {
-    expect(await startExperiment(OFFICER, base, [B])).toEqual({ ok: false, error: "Only the workspace owner can do that." });
+    expect(await startExperiment(OFFICER, base, [B])).toEqual({ ok: false, error: "Only owners can do that." });
     expect(await startExperiment(OTHER_ORG, base, [B])).toEqual({ ok: false, error: TEMPLATE_GONE });
     await templates.archiveTemplate(OWNER, base);
     expect(await startExperiment(OWNER, base, [B])).toEqual({ ok: false, error: TEMPLATE_GONE });
@@ -532,7 +532,7 @@ describe("endExperiment", () => {
   it("refuses an officer, a template that isn't an arm, an experiment already ended, and another workspace's", async () => {
     const started = await start(base);
     const other = await template(OWNER, "Career fair");
-    expect(await endExperiment(OFFICER, started.experimentId, base)).toEqual({ ok: false, error: "Only the workspace owner can do that." });
+    expect(await endExperiment(OFFICER, started.experimentId, base)).toEqual({ ok: false, error: "Only owners can do that." });
     expect(await endExperiment(OWNER, started.experimentId, other)).toEqual({ ok: false, error: "Pick one of the experiment's templates." });
     expect(await endExperiment(OWNER, started.experimentId, "nope")).toEqual({ ok: false, error: "Pick one of the experiment's templates." });
     expect(await endExperiment(OTHER_ORG, started.experimentId, base)).toEqual({ ok: false, error: "That experiment isn't running." });
@@ -771,10 +771,10 @@ describe("the Template Lab actions", () => {
 
   it("refuses an officer on every one of them, and another workspace's owner, and a signed-out visitor", async () => {
     fakeGemini(recorded(B));
-    expect(await propose("officerA")).toEqual({ ok: false, error: "Only the workspace owner can do that." });
-    expect(await asUser("officerA", () => startAction(null, startForm([B])))).toEqual({ ok: false, error: "Only the workspace owner can do that." });
+    expect(await propose("officerA")).toEqual({ ok: false, error: "Only owners can do that." });
+    expect(await asUser("officerA", () => startAction(null, startForm([B])))).toEqual({ ok: false, error: "Only owners can do that." });
     const started = await start(base);
-    expect(await end("officerA", started.experimentId, base)).toEqual({ ok: false, error: "Only the workspace owner can do that." });
+    expect(await end("officerA", started.experimentId, base)).toEqual({ ok: false, error: "Only owners can do that." });
 
     expect(await propose("ownerB")).toEqual({ ok: false, error: "You are not a member of this workspace." });
     expect(await asUser("ownerB", () => startAction(null, startForm([B])))).toEqual({ ok: false, error: "You are not a member of this workspace." });

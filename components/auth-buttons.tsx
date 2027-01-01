@@ -56,24 +56,27 @@ export function GoogleSignInButton({ className = "", next = "/workspaces" }: { c
   );
 }
 
+// Also what "Sign out" in the command palette does.
+export async function signOut() {
+  const { authClient } = await import("@/lib/auth-client");
+  await authClient.signOut();
+  // Nothing of this account stays in the tab: not a note typed and never logged (kept-note.tsx),
+  // nor the pages the router keeps for quick switching, which a full page load drops.
+  try {
+    window.sessionStorage.clear();
+  } catch {
+    // Storage blocked: nothing was kept.
+  }
+  // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- a full page load, on purpose
+  window.location.assign("/signin");
+}
+
 export function SignOutButton({ label = "Sign out", className = "lg-btn" }: { label?: string; className?: string }) {
   return (
     <button
       type="button"
       className={className}
-      onClick={async () => {
-        const { authClient } = await import("@/lib/auth-client");
-        await authClient.signOut();
-        // Nothing of this account stays in the tab: not a note typed and never logged (kept-note.tsx),
-        // nor the pages the router keeps for quick switching, which a full page load drops.
-        try {
-          window.sessionStorage.clear();
-        } catch {
-          // Storage blocked: nothing was kept.
-        }
-        // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- a full page load, on purpose
-        window.location.assign("/signin");
-      }}
+      onClick={signOut}
     >
       {label}
     </button>

@@ -7,13 +7,13 @@ import { describeChange, type Change } from "@/lib/template-lab/change";
 import { checkContext, checkVariants, normaliseVariant, templateProblem, type LabVariant } from "@/lib/template-lab/check";
 import { LAB_FACTS_SHOWN, LAB_SYSTEM, labPrompt } from "@/lib/template-lab/prompt";
 import { labReplySchema, type ActionResult, type LabReply } from "@/lib/validation";
+import { OWNERS_ONLY } from "@/lib/messages";
 
 // "Try a variant" (AI feature 7, part 2): the model proposes 2 or 3 one-change variants of a
 // template and code checks every one (lib/template-lab/check.ts). Nothing is saved here: the
 // variants are shown read-only, and the owner starts an experiment with the ones they pick
 // (lib/template-lab/lab.ts), which checks them again.
 
-const ownersOnly = { ok: false, error: "Only the workspace owner can do that." } as const;
 export const TEMPLATE_GONE = "Template not found, or it's archived.";
 export const EXPERIMENT_ALREADY_RUNNING = "An experiment is already running. End it first.";
 
@@ -37,7 +37,7 @@ export type Proposal = {
 export const restore = (original: string) => (text: string) => (/[‹›]/.test(original) ? text : text.replace(/‹/g, "<").replace(/›/g, ">"));
 
 export async function proposeVariants(owner: Membership, templateId: string): Promise<ActionResult<Proposal>> {
-  if (owner.role !== "owner") return ownersOnly;
+  if (owner.role !== "owner") return OWNERS_ONLY;
   const found = await withTenant(owner, async (tx) => ({
     template: await tx.template.findFirst({ where: { id: templateId, workspaceId: owner.workspaceId, archivedAt: null }, select: { name: true, body: true } }),
     running: await tx.templateExperiment.findFirst({ where: { workspaceId: owner.workspaceId, status: "RUNNING" }, select: { id: true } }),

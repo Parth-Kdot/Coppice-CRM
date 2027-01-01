@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
 import { AskScreen } from "@/components/ledger/ask/ask-screen";
 import { AskOffState } from "@/components/ledger/empty-state";
+import { TemplateNamesProvider } from "@/components/ledger/log-form";
 import { PageHead } from "@/components/ledger/shared";
 import { requireMembershipOr404 } from "@/lib/authz";
 import { dbToday } from "@/lib/claims";
 import { copilotStatus, openThread, STARTER_CHIPS, STARTER_QUICK } from "@/lib/copilot";
+import { activeTemplates } from "@/lib/templates";
 import "@/components/ledger/ask.css";
 import { pageTitle } from "../page-title";
 
@@ -36,8 +38,9 @@ export default async function AskPage({ params }: PageProps<"/[workspaceId]/ask"
     );
   }
 
-  const [opened, today] = await Promise.all([openThread(member), dbToday(workspaceId)]);
+  const [opened, today, templates] = await Promise.all([openThread(member), dbToday(workspaceId), activeTemplates(member)]);
   return (
+    <TemplateNamesProvider templates={templates.map(({ id, name, arm }) => ({ id, name, arm }))}>
     <AskScreen
       workspaceId={workspaceId}
       today={today}
@@ -48,5 +51,6 @@ export default async function AskPage({ params }: PageProps<"/[workspaceId]/ask"
       starters={STARTER_CHIPS}
       quick={STARTER_QUICK}
     />
+    </TemplateNamesProvider>
   );
 }

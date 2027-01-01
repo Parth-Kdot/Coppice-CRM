@@ -51,6 +51,25 @@ describe("the owner's CSV export", () => {
     ]);
   });
 
+  it("defuses a formula with a line break in it, and sorts by name or by date", async () => {
+    await withTenant(A, async (tx) => {
+      const zinc = { name: "Zinc", notes: "=1+1\nx" };
+      for (const data of [zinc, { name: "Birch", notes: null }]) {
+        const { id } = await tx.company.create({ data: { workspaceId: "a", nameKey: data.name.toLowerCase(), ...data } });
+        for (const name of ["Uma", "Ada"]) await tx.contact.create({ data: { workspaceId: "a", companyId: id, name } });
+        await tx.outreach.create({ data: { workspaceId: "a", companyId: id, senderId: "officerA", note: "+1 line\nsecond", sentAt: new Date(data === zinc ? "2026-10-01T17:00:00Z" : "2026-12-01T17:00:00Z") } });
+      }
+    });
+    const companies = await rowsOf(await get("ownerA", "a", "companies"));
+    expect(companies.map((r) => r.Name).filter((n) => !n.startsWith("'"))).toEqual(["Birch", "Zinc"]);
+    expect(companies.find((r) => r.Name === "Zinc")?.Notes).toBe("'=1+1\nx");
+    const contacts = (await rowsOf(await get("ownerA", "a", "contacts"))).map((r) => `${r.Company} ${r.Name}`);
+    expect(contacts.filter((c) => !c.startsWith("'"))).toEqual(["Birch Ada", "Birch Uma", "Zinc Ada", "Zinc Uma"]);
+    const outreach = await rowsOf(await get("ownerA", "a", "outreach"));
+    expect(outreach.map((r) => r.Sent)).toEqual(["2026-10-01", "2026-11-02", "2026-12-01"]);
+    expect(outreach[0].Note).toBe("'+1 line\nsecond");
+  });
+
   it("carries on past one page of rows without losing or repeating any", async () => {
     await withTenant(A, (tx) =>
       tx.company.createMany({ data: Array.from({ length: EXPORT_PAGE * 2 - 1 }, (_, i) => ({ workspaceId: "a", name: `Company ${i}`, nameKey: `company ${i}` })) }),
@@ -58,6 +77,14 @@ describe("the owner's CSV export", () => {
     const names = (await rowsOf(await get("ownerA", "a", "companies"))).map((r) => r.Name);
     expect(names).toHaveLength(EXPORT_PAGE * 2);
     expect(new Set(names).size).toBe(EXPORT_PAGE * 2);
+    // Two contacts at every company, so the pages break in the middle of a company's.
+    await withTenant(A, async (tx) => {
+      const companies = await tx.company.findMany({ select: { id: true } });
+      await tx.contact.createMany({ data: companies.flatMap(({ id }) => ["Ada", "Uma"].map((name) => ({ workspaceId: "a", companyId: id, name }))) });
+    });
+    const contacts = (await rowsOf(await get("ownerA", "a", "contacts"))).map((r) => `${r.Company} ${r.Name}`);
+    expect(new Set(contacts).size).toBe(EXPORT_PAGE * 4 + 1);
+    expect(contacts).toHaveLength(EXPORT_PAGE * 4 + 1);
   });
 
   it("answers 404 to an officer and to another club, and 400 to a file that isn't one", async () => {

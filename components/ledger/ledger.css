@@ -904,17 +904,19 @@
     gap: 8px;
     max-width: min(360px, 100%);
     padding: 9px 14px 10px 12px;
-    background: var(--sheet);
-    border: 1px solid var(--edge);
+    /* Dark on the light page, so a note never reads as part of what it lies over, and clicks go
+       through it to what is underneath (all but its own button). */
+    background: var(--ink);
+    border: 1px solid var(--ink);
     border-radius: 2px;
-    box-shadow: 0 12px 26px rgb(31 27 20 / 0.22);
-    color: var(--ink);
+    box-shadow: 0 12px 26px rgb(31 27 20 / 0.3);
+    color: var(--sheet);
     font-size: var(--fs-2);
     font-weight: 500;
     line-height: 1.4;
     overflow-wrap: anywhere;
     text-wrap: pretty;
-    pointer-events: auto;
+    pointer-events: none;
     animation:
       lg-note-in var(--dur-base) var(--ease-out) both,
       lg-note-out var(--dur-slow) ease 2200ms forwards;
@@ -924,9 +926,11 @@
       lg-note-in var(--dur-base) var(--ease-out) both,
       lg-note-out var(--dur-slow) ease 5500ms forwards;
   }
-  .lg-note-act {
+  .lg-note .lg-note-act {
     flex: none;
     margin-left: 4px;
+    color: inherit;
+    pointer-events: auto;
   }
   .lg-notes[data-at="end"] {
     left: auto;
@@ -937,12 +941,9 @@
     flex: none;
     margin-top: 2px;
   }
-  .lg-note-ok svg {
-    color: var(--moss);
-  }
   .lg-note-error {
+    background: var(--rust);
     border-color: var(--rust);
-    color: var(--rust);
   }
   @media (max-width: 760px) {
     .lg-notes,
@@ -1184,6 +1185,15 @@
     cursor: not-allowed;
   }
   .lg-omenu-label {
+    overflow-wrap: anywhere;
+  }
+  .lg-omenu-note {
+    max-width: 280px;
+    margin-bottom: 4px;
+    padding: 8px 14px 10px;
+    border-bottom: 1px solid var(--rule);
+    color: var(--ink-2);
+    font-size: var(--fs-1);
     overflow-wrap: anywhere;
   }
   .lg-omenu-hint {

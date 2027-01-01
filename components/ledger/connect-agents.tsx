@@ -4,6 +4,7 @@ import { AGENT_ICON_PATHS } from "@/components/landing/agent-icons";
 import { AGENT_SKILLS } from "@/lib/agent/catalog";
 import { codeModeCost } from "@/lib/agent/code-mode";
 import { MCP_LIMITS } from "@/lib/mcp/rate-limit";
+import { Bars, PathMark } from "./bars";
 import { CopyButton, CopyField } from "./copy-field";
 
 // "Connect your agents" in Settings: open on the page, right under Members, for officers and owners
@@ -71,14 +72,6 @@ function Command({ text }: { text: string }) {
   );
 }
 
-function Mark({ path }: { path: string }) {
-  return (
-    <svg className="lg-agents-mark" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false">
-      <path d={path} fill="currentColor" />
-    </svg>
-  );
-}
-
 // The token comparison drawn as two bars on one scale, each named on its left and counted on its
 // right: every tool, and Code Mode's two. SVG widths, so no inline style is needed.
 function TokenBars({ all, code, tools, percent }: { all: number; code: number; tools: number; percent: number }) {
@@ -96,9 +89,7 @@ function TokenBars({ all, code, tools, percent }: { all: number; code: number; t
         {rows.map((r) => (
           <div key={r.name} className="lg-agents-barrow" aria-hidden="true">
             <span className="lg-agents-barname">{r.name}</span>
-            <svg className="lg-agents-bar" viewBox={`0 0 ${scale} 16`} preserveAspectRatio="none" focusable="false">
-              <rect x="0" y="0" width={r.width} height="16" rx="2" className={r.cls} />
-            </svg>
+            <Bars className="lg-agents-bar" viewBox={`0 0 ${scale} 16`} bars={[{ width: r.width, height: 16, rx: 2, className: r.cls }]} />
             <span className="lg-agents-barval">about {r.tokens.toLocaleString("en-US")} tokens</span>
           </div>
         ))}
@@ -180,7 +171,7 @@ export function ConnectAgents({
               {clients(address).map((client) => (
                 <li key={client.key} className="lg-agents-client" data-wide={client.command ? true : undefined}>
                   <p className="lg-agents-client-name">
-                    <Mark path={client.mark} />
+                    <PathMark className="lg-agents-mark" path={client.mark} />
                     {client.name}
                   </p>
                   <ol className="lg-agents-client-steps">

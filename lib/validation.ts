@@ -41,6 +41,7 @@ export {
   AI_LIMIT_MAX,
   BOARD_QUERY_MAX,
   BRIEF_SOURCES_MAX,
+  FRESH_PAGE,
   LANE_LABELS,
   PROSPECT_LANES,
   SCOUT_PAGES_MAX,
@@ -1061,8 +1062,8 @@ export const tourProgressSchema = z.object({
 // ----- Follow-up dates (lib/claims.ts setFollowUp) -----
 
 // A calendar date ("2026-11-21"); lib/claims.ts checks it is from today to a year out, by the
-// database's idea of "today".
-export const setFollowUpSchema = companyRefSchema.extend({ followUpOn: z.iso.date("Pick a follow-up date.") });
+// database's idea of "today". Empty takes the date off.
+export const setFollowUpSchema = companyRefSchema.extend({ followUpOn: z.literal("").transform(() => null).or(z.iso.date("Pick a follow-up date.")) });
 
 // ----- Ask Coppice (AI feature 6, lib/copilot) -----
 

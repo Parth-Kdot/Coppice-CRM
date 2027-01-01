@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { createContext, useActionState, useCallback, useContext, useEffect, useMemo, useOptimistic, useRef, useState, type ReactNode } from "react";
 import { claimCompany, logOutreach } from "@/app/(app)/[workspaceId]/companies/actions";
 import { loadFreshLeads, type FreshRow } from "@/app/(app)/[workspaceId]/queue-actions";
+import { FRESH_PAGE } from "@/lib/limits";
 import type { ActionResult } from "@/lib/validation";
 import { ClaimChip, type ClaimView } from "./claim-chip";
 import { Disclosure } from "./disclosure";
@@ -27,7 +28,8 @@ import "./queue.css";
 //   grabs    "Claim", which becomes "Log outreach" in the same slot once it is yours (stamped, so the
 //            eye finds it), with focus moved to it so a keyboard user carries straight on
 //   held     the holder's chip, read only ("Priya N."); the claim's end is in its tooltip
-//   fresh    a never-contacted lead: name, industry and Claim
+//   fresh    a never-contacted lead: name, industry and Claim. A company that needs an owner looks the
+//            same, with its stage and date in place of the industry
 // A refusal (someone claimed first) is written under the row and the page is refreshed, so the row
 // shows the winner's chip instead of a Claim button that would only fail again. Refusals are kept
 // in QueueProvider by company id, so the note follows the row into "Held by others".
@@ -372,7 +374,8 @@ export function QueueRow({
           error={refused}
           onDismiss={() => {
             refusals.set(row.id, null);
-            focusSoon(() => companyLink.current);
+            // A fresh lead that is someone else's now leaves with its sentence.
+            focusSoon(() => companyLink.current ?? document.querySelector<HTMLElement>("#fresh-title"));
           }}
         />
       )}
@@ -396,13 +399,38 @@ export function HeldByOthers({ count, ids, children }: { count: number; ids: str
   );
 }
 
+// ----- Needs an owner: what nobody holds and someone should -----
+
+// One click claims it, as on a fresh lead; it then flies up to Yours.
+export function NeedsOwner({ workspaceId, rows, windowDays }: { workspaceId: string; rows: QueueRowData[]; windowDays?: number }) {
+  const claimed = useCallback((id: string, li: HTMLLIElement | null, keyboard: boolean) => {
+    const target = document.querySelector("#yours") ?? document.querySelector("#main h1");
+    void sendTo(li, target).then(() => {
+      const mine = () => document.querySelector<HTMLElement>(`[data-later-id="${CSS.escape(id)}"]`);
+      focusSoon(() => mine() ?? document.querySelector<HTMLElement>("#main h1"), { preventScroll: !keyboard });
+    });
+  }, []);
+  return (
+    <ul className="lg-qlist" aria-labelledby="needs-owner-title">
+      {rows.map((row) => (
+        <QueueRow key={row.id} workspaceId={workspaceId} row={row} variant="fresh" windowDays={windowDays} onClaimed={claimed} />
+      ))}
+    </ul>
+  );
+}
+
 // ----- Fresh leads: a client-side disclosure that loads 20 at a time when opened -----
 
 const toRow = (r: FreshRow): QueueRowData => ({ id: r.id, name: r.name, industry: r.industry, noteLine: r.noteLine, days: null, dueOn: null, note: null, claim: r.claim, duplicate: r.duplicate, sample: r.sample });
 
-export function FreshLeads({ workspaceId, count, defaultOpen = false, windowDays }: { workspaceId: string; count: number; defaultOpen?: boolean; windowDays?: number }) {
+type Listed = FreshRow & { gone?: true };
+
+// `drawnAt`: when the server drew this page. Each newer drawing (a claim here, the freshness check, the
+// tab coming back) reads the open list again too, so its rows never disagree with its count.
+export function FreshLeads({ workspaceId, count, drawnAt, defaultOpen = false, windowDays }: { workspaceId: string; count: number; drawnAt: number; defaultOpen?: boolean; windowDays?: number }) {
+  const refusals = useContext(RefusalContext);
   const [open, setOpen] = useState(false);
-  const [rows, setRows] = useState<FreshRow[] | null>(null);
+  const [rows, setRows] = useState<Listed[] | null>(null);
   const [more, setMore] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -415,6 +443,8 @@ export function FreshLeads({ workspaceId, count, defaultOpen = false, windowDays
   if (taken.count !== count) setTaken({ count, ids: new Set() });
   const shownCount = Math.max(0, count - taken.ids.size);
 
+  const flight = useRef<Promise<unknown> | null>(null);
+
   // A lead claimed here is yours now: it flies up toward Yours (where the queue lists it, the
   // latest claim first) and leaves this list. Focus goes to its line under Yours once the fresh
   // queue draws it, else stays on this list's button.
@@ -423,7 +453,7 @@ export function FreshLeads({ workspaceId, count, defaultOpen = false, windowDays
     // A keyboard user follows the lead up to Yours; someone clicking down the list keeps their place
     // (focus still moves, but the page doesn't scroll away from the rows they were working through).
     const target = document.querySelector('#yours') ?? document.querySelector('#main h1');
-    void sendTo(li, target, { focus: button.current }).then(() => {
+    flight.current = sendTo(li, target, { focus: button.current }).then(() => {
       setRows((current) => current?.filter((r) => r.id !== id) ?? current);
       focusSoon(() => document.querySelector<HTMLElement>(`[data-later-id="${CSS.escape(id)}"]`) ?? null, { preventScroll: !keyboard });
     });
@@ -458,6 +488,44 @@ export function FreshLeads({ workspaceId, count, defaultOpen = false, windowDays
     },
     [workspaceId],
   );
+
+  // The list read again from the top, as far as it was shown, keeping what is on screen meanwhile. A row
+  // it no longer lists goes too, unless a refusal stands under it ("Taken"): that one waits in its old
+  // place until it is dismissed.
+  const reread = useCallback(async () => {
+    if (busy.current) return;
+    busy.current = true;
+    try {
+      await flight.current;
+      const shown = list.current?.childElementCount ?? 0;
+      const fresh = new Map<string, Listed>();
+      let further = true;
+      for (let offset = 0; further && (offset === 0 || offset < shown); offset += FRESH_PAGE) {
+        const result = await loadFreshLeads(workspaceId, offset);
+        if (!result.ok) return;
+        for (const r of result.data.rows) fresh.set(r.id, r);
+        further = result.data.more;
+      }
+      setMore(further);
+      setRows((current) => {
+        const next = [...fresh.values()];
+        (current ?? []).forEach((r, i) => !fresh.has(r.id) && next.splice(i, 0, { ...r, gone: true }));
+        return next;
+      });
+    } catch {
+      // The rows stay as they are; the next drawing tries again.
+    } finally {
+      busy.current = false;
+    }
+  }, [workspaceId]);
+  const readAt = useRef(drawnAt);
+  useEffect(() => {
+    if (rows === null) readAt.current = drawnAt;
+    if (readAt.current === drawnAt || !open) return;
+    readAt.current = drawnAt;
+    void reread();
+  }, [drawnAt, open, rows, reread]);
+  const listed = rows?.filter((r) => !r.gone || refusals.get(r.id)) ?? null;
 
   const show = useCallback(() => {
     setOpen(true);
@@ -511,14 +579,14 @@ export function FreshLeads({ workspaceId, count, defaultOpen = false, windowDays
       </button>
       <div id={panelId} className="lg-disc-body" hidden={!open}>
         <p className="lg-muted lg-qhint">Never contacted, and nobody holds them yet. Claim one and it moves up to Yours.</p>
-        {rows !== null && rows.length > 0 && (
+        {listed !== null && listed.length > 0 && (
           <ul ref={list} className="lg-qlist" aria-label="Fresh leads">
-            {rows.map((r) => (
+            {listed.map((r) => (
               <QueueRow key={r.id} workspaceId={workspaceId} row={toRow(r)} variant="fresh" windowDays={windowDays} onClaimed={claimed} />
             ))}
           </ul>
         )}
-        {rows !== null && rows.length === 0 && !loading && <p className="lg-muted">No fresh leads right now.</p>}
+        {listed !== null && listed.length === 0 && !loading && <p className="lg-muted">No fresh leads right now.</p>}
         {loading && (
           <p className="lg-muted" role="status">
             Loading...
@@ -530,16 +598,16 @@ export function FreshLeads({ workspaceId, count, defaultOpen = false, windowDays
             <span>{error}</span>
           </p>
         )}
-        {rows !== null && !loading && more && (
+        {listed !== null && !loading && more && (
           <p className="lg-morelink">
-            <button type="button" className="lg-linkbtn" onClick={() => void load(rows.length, true)}>
+            <button type="button" className="lg-linkbtn" onClick={() => void load(listed.length, true)}>
               Show 20 more
             </button>
           </p>
         )}
-        {rows !== null && !more && rows.length >= 100 && shownCount > rows.length && (
+        {listed !== null && !more && listed.length >= 100 && shownCount > listed.length && (
           <p className="lg-morelink lg-muted">
-            Showing {rows.length} of {shownCount.toLocaleString("en-US")}.{" "}
+            Showing {listed.length} of {shownCount.toLocaleString("en-US")}.{" "}
             <HoverLink href={`/${workspaceId}/board`} className="lg-link">
               See them all on the board
             </HoverLink>

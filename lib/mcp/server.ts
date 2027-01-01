@@ -323,7 +323,7 @@ function registerCompanyTools(server: ToolRegistry, principal: McpPrincipal) {
     "get_follow_up_queue",
     {
       title: "Follow-up queue",
-      description: "Open companies whose follow-up date has arrived (today included), most overdue first, optionally with never-contacted leads, plus needsAnOwner: Replied or In conversation companies nobody holds. Use cursor for more.",
+      description: "Open companies whose follow-up date has arrived (today included), most overdue first, optionally with never-contacted leads, plus needsAnOwner: companies nobody holds that replied, are in conversation, or were contacted by someone who has left. Use cursor for more.",
       inputSchema: mcpQueueSchema,
       annotations: READ,
     },

@@ -185,11 +185,11 @@ export async function getCompany(principal: McpPrincipal, args: z.infer<typeof m
     })),
     stageChanges: c.stageChanges.map((s) => ({ changedAt: iso(s.changedAt), from: s.fromStage, to: s.toStage, by: untrusted(s.changedBy.name), via: s.via })),
     // Moves of the next follow-up date, newest first. from and to are calendar days in the
-    // workspace's time zone ("2026-12-04"), the same form set_follow_up takes; from is null for a first date.
+    // workspace's time zone ("2026-12-04"), the same form set_follow_up takes; from is null for a first date, to when the date was taken off.
     followUpChanges: c.followUpChanges.map((f) => ({
       changedAt: iso(f.changedAt),
       from: f.fromAt ? dates.followUpDay(f.fromAt) : null,
-      to: dates.followUpDay(f.toAt),
+      to: f.toAt ? dates.followUpDay(f.toAt) : null,
       by: untrusted(f.changedBy.name),
       via: f.via,
     })),
@@ -278,7 +278,7 @@ export async function getFollowUpQueue(principal: McpPrincipal, args: z.infer<ty
       ? {
           needsAnOwner: needsOwner.rows.map((c) => ({ id: c.id, name: untrusted(c.name), stage: c.stage, ...followUpFields(c.nextFollowUpAt, dates) })),
           needsAnOwnerCount: needsOwner.count,
-          needsAnOwnerNote: "Replied or In conversation companies nobody holds and that aren't due yet. Someone should claim them so the conversation isn't dropped.",
+          needsAnOwnerNote: "Companies nobody holds and that aren't due yet: Replied or In conversation, or Contacted by someone who has left. Someone should claim them so the conversation isn't dropped.",
         }
       : {}),
     ...moreFields(more, offset, MCP_LIST_LIMIT, "Both lists move on together."),

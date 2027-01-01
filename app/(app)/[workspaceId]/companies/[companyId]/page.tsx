@@ -454,7 +454,7 @@ export default async function CompanyPage({ params, searchParams }: PageProps<"/
               {canLog && (
                 // The queue's "Log outreach" links jump here (and LogHashFocus readies the form).
                 <Block id="log-outreach" title="Log outreach" data-tour="log-outreach" className="lg-logcard">
-                  <LogOutreachForm workspaceId={workspaceId} companyId={company.id} action={logOutreach} today={today} templates={templates} fillIns={fillIns} settleInto="#outreach .lg-entries" />
+                  <LogOutreachForm workspaceId={workspaceId} companyId={company.id} action={logOutreach} today={today} templates={templates} fillIns={fillIns} pickFirst={company.outreachTotal === 0} settleInto="#outreach .lg-entries" />
                   <LogHashFocus />
                 </Block>
               )}

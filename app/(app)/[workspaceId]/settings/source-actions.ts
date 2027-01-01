@@ -1,12 +1,12 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { failure } from "@/lib/action-failure";
 import { requireOwner } from "@/lib/authz";
 import { notFound } from "@/lib/messages";
 import * as sources from "@/lib/research/sources";
 import { addResearchSourceSchema, renameResearchSourceSchema, researchSourceRefSchema, setResearchSourceLaneSchema, type ActionResult } from "@/lib/validation";
 import { limitWrites } from "@/lib/write-limits";
+import { refused } from "./refused";
 
 // Approved research sources (Settings). Owner only: checked here, again in lib/research/sources.ts,
 // and by the database's row-level security.
@@ -24,7 +24,7 @@ export async function addResearchSource(_prev: ActionResult | null, form: FormDa
     const result = await sources.addSource(owner, url, label, lane);
     if (!result.ok) return result;
   } catch (e) {
-    return failure(e);
+    return refused(e, "addResearchSource", workspaceId);
   }
   revalidatePath(settingsPath(workspaceId));
   return { ok: true, data: undefined };
@@ -40,7 +40,7 @@ export async function renameResearchSource(_prev: ActionResult | null, form: For
     const result = await sources.renameSource(owner, sourceId, label);
     if (!result.ok) return result;
   } catch (e) {
-    return failure(e);
+    return refused(e, "renameResearchSource", workspaceId);
   }
   revalidatePath(settingsPath(workspaceId));
   return { ok: true, data: undefined };
@@ -57,7 +57,7 @@ export async function setResearchSourceLane(_prev: ActionResult | null, form: Fo
     const result = await sources.setSourceLane(owner, sourceId, lane);
     if (!result.ok) return result;
   } catch (e) {
-    return failure(e);
+    return refused(e, "setResearchSourceLane", workspaceId);
   }
   revalidatePath(settingsPath(workspaceId));
   revalidatePath(`/${workspaceId}/prospects`);
@@ -74,7 +74,7 @@ export async function archiveResearchSource(_prev: ActionResult | null, form: Fo
     const result = await sources.archiveSource(owner, sourceId);
     if (!result.ok) return result;
   } catch (e) {
-    return failure(e);
+    return refused(e, "archiveResearchSource", workspaceId);
   }
   revalidatePath(settingsPath(workspaceId));
   return { ok: true, data: undefined };

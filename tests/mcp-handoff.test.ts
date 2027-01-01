@@ -916,7 +916,7 @@ describe("the steps keep their order, and stay inside the workspace", () => {
     for (const [name, args] of calls) {
       const result = await callAs("officerA", name, args);
       expect(result.isError, name).toBe(true);
-      expect(resultText(result), name).toBe("Only the workspace owner can do that.");
+      expect(resultText(result), name).toBe("Only owners can do that.");
     }
     expect((await cardOf(reportId, "co-cedar")).approvedAt).toBeNull();
     expect(await departingOf("officerA")).toBeNull();

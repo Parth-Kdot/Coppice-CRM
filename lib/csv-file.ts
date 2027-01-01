@@ -46,3 +46,8 @@ export async function readFile(form: FormData): Promise<ActionResult<string>> {
   const read = await readCsvFile(form);
   return read.ok ? { ok: true, data: read.data.text } : read;
 }
+
+// A cell starting with one of these would run as a formula in a spreadsheet, so our downloads put an
+// apostrophe before it. Only the first character counts: papaparse's own pattern also has to match up
+// to the end of the cell, so it misses a cell with a line break in it.
+export const FORMULA_START = /^[=+\-@\t\r]/;
