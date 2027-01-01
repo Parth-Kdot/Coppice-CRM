@@ -13,6 +13,11 @@
 html {
   scroll-padding-top: 72px;
 }
+/* The Features link opens its list as it scrolls there. Without this, a jump from further down the
+     page is thrown off by the height the list gains. */
+html:has(.ld) {
+  overflow-anchor: none;
+}
 
 /* Lenis */
 html.lenis,
@@ -440,38 +445,32 @@ html.lenis body {
   height: auto;
   aspect-ratio: 16 / 9;
 }
-/* A light veil in the lower right corner, so the play mark reads against the screenshot while the
-   text of the brief stays clear. */
-.ld-vid-frame::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: radial-gradient(circle at 100% 100%, rgb(30 36 28 / 0.22), rgb(30 36 28 / 0) 34%);
-}
-/* The play mark sits in the corner, over the end of the rows, not over the words. */
+/* The play mark: paper with a thin rule, in the middle, so it reads as a control and not as part of
+   the app behind it. */
 .ld-vid-play {
   position: absolute;
-  z-index: 1;
-  right: 18px;
-  bottom: 18px;
+  top: 50%;
+  left: 50%;
   display: grid;
   place-items: center;
-  width: 68px;
-  height: 68px;
+  width: 56px;
+  height: 56px;
+  border: 1px solid var(--ink);
   border-radius: 999px;
-  background: var(--moss);
-  color: #fff;
-  box-shadow: 0 10px 30px -8px rgb(20 30 20 / 0.6);
-  transition: transform var(--dur-base) var(--ease-out);
+  background: var(--sheet);
+  color: var(--ink);
+  transform: translate(-50%, -50%);
+  transition: background-color var(--dur-base) var(--ease-out), color var(--dur-base) var(--ease-out);
 }
 .ld-vid-play svg {
-  width: 28px;
-  height: 28px;
-  margin-left: 4px;
+  width: 24px;
+  height: 24px;
+  margin-left: 3px;
   fill: currentColor;
 }
 .ld-vid:hover .ld-vid-play {
-  transform: scale(1.06);
+  background: var(--moss);
+  color: #fff;
 }
 .ld-vid:hover .ld-vid-frame {
   box-shadow: 4px 4px 0 var(--moss);
@@ -508,26 +507,15 @@ html.lenis body {
   .ld-vid-frame {
     transition: none;
   }
-  .ld-vid:hover .ld-vid-play {
-    transform: none;
-  }
 }
-/* A phone's poster is a tighter crop whose top bar is empty on the right, so the play mark sits there. */
+/* A phone's poster is a crop of the phone layout, a little taller than the wide one. */
 @media (max-width: 640px) {
-  .ld-vid-frame::after {
-    background: radial-gradient(circle at 100% 0%, rgb(30 36 28 / 0.16), rgb(30 36 28 / 0) 30%);
+  .ld-vid-img {
+    aspect-ratio: 375 / 265;
   }
-  .ld-vid .ld-vid-play {
-    top: 7px;
-    right: 9px;
-    bottom: auto;
-    width: 42px;
-    height: 42px;
-  }
-  .ld-vid .ld-vid-play svg {
-    width: 18px;
-    height: 18px;
-    margin-left: 3px;
+  .ld-vid-play {
+    width: 48px;
+    height: 48px;
   }
 }
 @media (max-width: 1100px) {
@@ -554,16 +542,6 @@ html.lenis body {
   .ld-hero-side {
     margin: 28px 0 0;
   }
-  .ld-vid-play {
-    right: 12px;
-    bottom: 12px;
-    width: 52px;
-    height: 52px;
-  }
-  .ld-vid-play svg {
-    width: 22px;
-    height: 22px;
-  }
 }
 
 /* ---------- Coming from a spreadsheet: the problem, then three answers across ---------- */
@@ -575,8 +553,20 @@ html.lenis body {
 .ld-sheet .ld-h2 {
   margin-top: 10px;
 }
+/* The heading and what goes wrong, side by side on a wide screen. */
 .ld-sheet-problem {
   margin-top: 14px;
+}
+@media (min-width: 1001px) {
+  .ld-sheet-head {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 40px;
+    align-items: end;
+  }
+  .ld-sheet-problem {
+    padding-bottom: 4px;
+  }
 }
 .ld-sheet-answers {
   list-style: none;
@@ -618,6 +608,13 @@ html.lenis body {
 }
 .ld-screens-head .ld-sub {
   margin-top: 12px;
+}
+.ld-screens-try {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-top: 16px;
 }
 .ld-screen {
   margin: 0;
@@ -706,39 +703,26 @@ html.lenis body {
 .ld-swipe-hint {
   display: none;
 }
-/* The Time Capsule: its caption beside three recap cards, fanned a little the way the cards sit in
-   the reader's deck. */
+/* The Time Capsule: laid out like the board, its caption beside three recap cards in a row. */
 .ld-screen-capsule {
   display: grid;
-  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  grid-template-columns: repeat(12, minmax(0, 1fr));
   column-gap: 24px;
-  align-items: center;
+  align-items: start;
   margin-top: clamp(40px, 5vw, 56px);
 }
+.ld-screen-capsule .ld-screen-cap {
+  grid-column: 1 / span 3;
+  padding-top: 4px;
+}
 .ld-cards {
-  display: flex;
-  justify-content: center;
-  padding: 8px 0 12px;
+  display: grid;
+  grid-column: 4 / -1;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
 }
-.ld-card {
-  flex: 0 1 190px;
-  min-width: 0;
-  border-radius: 14px;
-  overflow: hidden;
-  box-shadow: 0 18px 36px -20px rgb(20 24 20 / 0.55);
-}
-.ld-card + .ld-card {
-  margin-left: -6%;
-}
-.ld-card:nth-child(1) {
-  transform: rotate(-5deg) translateY(10px);
-}
-.ld-card:nth-child(2) {
-  position: relative;
-  z-index: 1;
-}
-.ld-card:nth-child(3) {
-  transform: rotate(5deg) translateY(10px);
+.ld-cards .ld-card {
+  margin-top: 0;
 }
 @media (max-width: 960px) {
   .ld-screen-board .ld-screen-cap,
@@ -753,9 +737,13 @@ html.lenis body {
   .ld-screen-ask {
     margin-top: 40px;
   }
-  .ld-screen-capsule {
-    grid-template-columns: minmax(0, 1fr);
-    row-gap: 10px;
+  .ld-screen-capsule .ld-screen-cap,
+  .ld-cards {
+    grid-column: 1 / -1;
+  }
+  .ld-cards {
+    gap: clamp(8px, 2vw, 20px);
+    margin-top: 14px;
   }
 }
 /* On a phone: the wide board scrolls sideways inside its frame at a readable size, and the draft and
@@ -1477,6 +1465,9 @@ html.lenis body {
 }
 
 /* ---------- Final call and footer ---------- */
+.ld-final-terms {
+  margin-top: 12px;
+}
 .ld-final-name {
   max-width: 34em;
   margin-top: 28px;
@@ -1690,27 +1681,11 @@ html.lenis body {
   white-space: nowrap;
 }
 
-/* The loop fades out at both edges, so a name leaving or entering is never seen cut off mid-word.
-   The band is measured in pixels (up to 30% of the strip on a phone): the outer part is fully
-   clear and the ramp is eased, so the last letters at an edge are too faint to read as a word. */
+/* The loop fades out at both edges. The fade is short, so about three names can be read at once. */
 .ld-marquee {
-  --fade: min(170px, 30%);
+  --fade: min(44px, 12%);
   overflow: hidden;
-  mask-image: linear-gradient(
-    to right,
-    transparent 0,
-    transparent calc(var(--fade) * 0.3),
-    rgb(0 0 0 / 0.06) calc(var(--fade) * 0.5),
-    rgb(0 0 0 / 0.3) calc(var(--fade) * 0.72),
-    rgb(0 0 0 / 0.7) calc(var(--fade) * 0.88),
-    #000 var(--fade),
-    #000 calc(100% - var(--fade)),
-    rgb(0 0 0 / 0.7) calc(100% - var(--fade) * 0.88),
-    rgb(0 0 0 / 0.3) calc(100% - var(--fade) * 0.72),
-    rgb(0 0 0 / 0.06) calc(100% - var(--fade) * 0.5),
-    transparent calc(100% - var(--fade) * 0.3),
-    transparent 100%
-  );
+  mask-image: linear-gradient(to right, transparent 0, #000 var(--fade), #000 calc(100% - var(--fade)), transparent 100%);
 }
 .ld-marquee-track {
   display: flex;
@@ -1723,9 +1698,9 @@ html.lenis body {
 .ld-marquee-item {
   display: flex;
   align-items: center;
-  padding: 0 14px;
+  padding: 0 9px;
   font-family: var(--font-display);
-  font-size: var(--fs-3);
+  font-size: 1.0625rem;
   line-height: 1.2;
   white-space: nowrap;
   color: var(--ink);
@@ -1734,7 +1709,7 @@ html.lenis body {
   content: "";
   width: 5px;
   height: 5px;
-  margin-left: 28px;
+  margin-left: 18px;
   border-radius: 999px;
   background: var(--moss-2);
 }

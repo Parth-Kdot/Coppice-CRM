@@ -10,7 +10,8 @@ import { completeStamp, removeAway } from "@/components/ledger/motion-kit";
 import { useNotify } from "@/components/ledger/providers";
 import { Count } from "@/components/ledger/shared";
 import { ShowMore } from "@/components/ledger/show-more";
-import { bulkAnswers, chosenOption, choiceEffects, groupOptions, groupOutcome, groupsLeft, kindOf, nameIn, type ReviewGroup } from "@/lib/import-review";
+import type { RowDetail } from "@/lib/csv";
+import { bulkAnswers, chosenOption, choiceEffects, groupOptions, groupOutcome, groupsLeft, kindOf, leftBehind, nameIn, type ReviewGroup } from "@/lib/import-review";
 import type { Quote } from "@/lib/smart-import";
 
 // The import's duplicate review (components/importer/importer.tsx), one group at a time: "Group 2 of 6",
@@ -39,6 +40,8 @@ type Props = {
   setCurrent: (key: string | null) => void;
   // Rows the sheet says not to contact (Smart import), shown on their card.
   doNotContact: Map<number, Quote>;
+  // What else each row says (its status, contact and notes), by row.
+  details: Map<number, RowDetail>;
 };
 
 const groupDomId = (idPrefix: string, key: string) => `${idPrefix}-grp-${key}`;
@@ -54,11 +57,12 @@ function GroupCard({
   suggested,
   choose,
   doNotContact,
+  details,
   rise,
   onConfirm,
   onBack,
   onNext,
-}: Pick<Props, "idPrefix" | "workspaceId" | "skips" | "suggested" | "choose" | "doNotContact"> & {
+}: Pick<Props, "idPrefix" | "workspaceId" | "skips" | "suggested" | "choose" | "doNotContact" | "details"> & {
   group: ReviewGroup;
   position: number;
   total: number;
@@ -73,6 +77,7 @@ function GroupCard({
   const chosen = chosenOption(group, skips);
   const suggestedValue = chosenOption(group, suggested);
   const heading = groupHeading(group);
+  const lost = leftBehind(group, skips, details);
   return (
     <div
       id={groupDomId(idPrefix, group.key)}
@@ -96,9 +101,16 @@ function GroupCard({
           <ExistingCard key={company.id} workspaceId={workspaceId} company={company} />
         ))}
         {group.rows.map((entry) => (
-          <RowCard key={entry.row} group={group} entry={entry} skipped={skips.has(entry.row)} choose={choose} dnc={doNotContact.get(entry.row)} withSwitch={kind === "rows"} />
+          <RowCard key={entry.row} group={group} entry={entry} skipped={skips.has(entry.row)} choose={choose} dnc={doNotContact.get(entry.row)} detail={details.get(entry.row)} withSwitch={kind === "rows"} />
         ))}
       </div>
+      {lost.length > 0 && (
+        <ul className="lg-duplost">
+          {lost.map((line) => (
+            <li key={line}>{line}</li>
+          ))}
+        </ul>
+      )}
       {kind !== "rows" && chosen !== null && (
         <ImportChoice
           layout="list"
@@ -133,7 +145,7 @@ function GroupCard({
 // How far into the old card's slide the next card takes its place.
 const SWAP_MS = 140;
 
-export function DuplicateGroups({ idPrefix, workspaceId, groups, skips, suggested, choose, chooseMany, confirmed, confirm, reopen, current, setCurrent, doNotContact }: Props) {
+export function DuplicateGroups({ idPrefix, workspaceId, groups, skips, suggested, choose, chooseMany, confirmed, confirm, reopen, current, setCurrent, doNotContact, details }: Props) {
   const notify = useNotify();
   const doneId = `${idPrefix}-groups-done`;
   // Positions by key, so nothing searches the whole list per group.
@@ -235,6 +247,7 @@ export function DuplicateGroups({ idPrefix, workspaceId, groups, skips, suggeste
           suggested={suggested}
           choose={choose}
           doNotContact={doNotContact}
+          details={details}
           onConfirm={() => void onConfirm(shown)}
           onBack={at > 0 ? () => show(open[at - 1].key) : null}
           onNext={at < open.length - 1 ? () => show(open[at + 1].key) : null}

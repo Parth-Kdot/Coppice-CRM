@@ -6,7 +6,7 @@ import type { ActionResult } from "@/lib/validation";
 // same checks and decoding before it uploads (components/importer/importer.tsx), so a refusal shows at
 // once; the server checks again, because the browser's word counts for nothing.
 
-const CHOOSE_CSV = "Choose a .csv file. In Google Sheets: File, Download, Comma-separated values.";
+const CHOOSE_CSV = "Choose a .csv file, or copy the cells in your sheet and paste them here instead. To get a .csv: in Google Sheets, File, Download, Comma-separated values. In Excel, File, Save a Copy, CSV UTF-8.";
 const TOO_BIG = "The file is over 3 MB. Split it into smaller files.";
 
 // Why a file can't be imported before it is even read (name and size only), or null.

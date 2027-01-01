@@ -11,7 +11,9 @@ import { isConfigured } from "@/lib/ai/client";
 import { liveSampleCompanies } from "@/lib/import-sample-server";
 import { getProgress } from "@/lib/onboarding";
 import { hasInvited, setupLeft } from "@/lib/setup";
-import { SETUP_COOKIE, setupHidden } from "@/lib/setup-steps";
+import { toRole } from "@/lib/roles";
+import { SampleTag } from "@/components/ledger/sample-tag";
+import { SETUP_COOKIE, setupHidden, SETUP_DONE_DAYS } from "@/lib/setup-steps";
 import { removeSampleCompanies } from "./import/actions";
 import { PlusIcon, StageGlyph } from "@/components/ledger/icons";
 import { Ribbon } from "@/components/ledger/marks";
@@ -120,9 +122,14 @@ export default async function QueuePage({ params, searchParams }: PageProps<"/[w
   const mineOrFree = home.yours.count + home.grabs.count;
   const total = mineOrFree + home.heldByOthers.count;
   const sampleIds = sampleRows.map((c) => c.id);
+  const sampleSet = new Set(sampleIds);
   const samples = sampleIds.length;
   // An owner's setup steps stay above the queue until they are done or hidden.
-  const setup = membership.role === "owner" && !setupHidden((await cookies()).get(SETUP_COOKIE)?.value, workspaceId) ? await setupLeft(membership, sampleIds, now) : null;
+  const owner = membership.role === "owner";
+  const showSetup = owner && !setupHidden((await cookies()).get(SETUP_COOKIE)?.value, workspaceId);
+  const setup = showSetup ? await setupLeft(membership, sampleIds, now) : null;
+  const young = now.getTime() - workspace.createdAt.getTime() < SETUP_DONE_DAYS * 86_400_000;
+  const waiting = setup?.waiting ? { email: setup.waiting.email, role: toRole(setup.waiting.role ?? "member"), until: day(setup.waiting.expiresAt) } : null;
   const windowDays = workspace.claimWindowDays;
 
   const toRow = (row: QueueRecord): QueueRowData => ({
@@ -132,6 +139,7 @@ export default async function QueuePage({ params, searchParams }: PageProps<"/[w
     dueOn: row.nextFollowUpAt ? dayMaybeYear(row.nextFollowUpAt, now) : null,
     note: row.lastNote,
     duplicate: duplicates.has(row.id),
+    sample: sampleSet.has(row.id),
     claim: {
       state: claimState(row, now, membership.userId),
       holderName: row.claimedBy?.name ?? null,
@@ -172,7 +180,10 @@ export default async function QueuePage({ params, searchParams }: PageProps<"/[w
           {home.yoursNotDueRows.map((row) => (
             <li key={row.id}>
               <HoverLink href={`${base}/companies/${row.id}${row.nextFollowUpAt ? "" : "#follow-up"}`} className="lg-qlater-row" data-later-id={row.id}>
-                <span className="lg-qlater-name">{row.name}</span>
+                <span className="lg-qlater-name">
+                  {row.name}
+                  {sampleSet.has(row.id) && <SampleTag />}
+                </span>
                 <span className="lg-qlater-stage">
                   <StageGlyph stage={row.stage} size={14} aria-hidden="true" />
                   {STAGE_LABELS[row.stage]}
@@ -225,16 +236,28 @@ export default async function QueuePage({ params, searchParams }: PageProps<"/[w
           </Suspense>
         )}
 
-        {setup && <SetupStrip workspaceId={workspaceId} steps={setup} />}
+        {showSetup && (setup || young) && (
+          <SetupStrip workspaceId={workspaceId} workspaceName={workspace.name} steps={setup?.steps ?? null} samples={samples} waiting={waiting} removeSamples={removeSampleCompanies} />
+        )}
 
-        {/* Still trying it with the sample sheet (first-run.tsx): one line saying so, and the way out. */}
-        {samples > 0 && (
+        {/* Still trying it with the sample sheet (first-run.tsx): one line saying so, and the owner's way
+            out, unless the setup steps above already offer it. */}
+        {samples > 0 && !setup?.steps.some((s) => s.key === "samples") && (
           <div className="lg-qsamples" role="note">
-            <p>
-              {samples === 1 ? "1 sample company is" : `${samples.toLocaleString("en-US")} sample companies are`} on your board: made up, to try things on.
-              Remove them when your own list is in.
-            </p>
-            <RemoveSamples workspaceId={workspaceId} remove={removeSampleCompanies} />
+            {owner ? (
+              <>
+                <p>
+                  {samples === 1 ? "1 sample company is" : `${samples.toLocaleString("en-US")} sample companies are`} on your board: made up, to try things on.
+                  Remove {samples === 1 ? "it" : "them"} when your own list is in.
+                </p>
+                <RemoveSamples workspaceId={workspaceId} remove={removeSampleCompanies} count={samples} />
+              </>
+            ) : (
+              <p>
+                {samples === 1 ? "1 company here is" : `${samples.toLocaleString("en-US")} companies here are`} made up, left from setup and marked Sample. Skip{" "}
+                {samples === 1 ? "it" : "them"}: an owner can remove {samples === 1 ? "it" : "them"}.
+              </p>
+            )}
           </div>
         )}
 
@@ -303,7 +326,10 @@ export default async function QueuePage({ params, searchParams }: PageProps<"/[w
                 {home.needsOwnerRows.map((row) => (
                   <li key={row.id}>
                     <HoverLink href={`${base}/companies/${row.id}${row.nextFollowUpAt ? "" : "#follow-up"}`} className="lg-qlater-row" data-needs-owner-id={row.id}>
-                      <span className="lg-qlater-name">{row.name}</span>
+                      <span className="lg-qlater-name">
+                  {row.name}
+                  {sampleSet.has(row.id) && <SampleTag />}
+                </span>
                       <span className="lg-qlater-stage">
                         <StageGlyph stage={row.stage} size={14} aria-hidden="true" />
                         {STAGE_LABELS[row.stage]}

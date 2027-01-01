@@ -991,7 +991,7 @@
   /* One line: bold name and title, the email with a copy button, the ⋯ menu. */
   .lg-contact-line {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-columns: minmax(8rem, 1fr) minmax(0, auto) auto;
     align-items: center;
     gap: 4px 12px;
     min-height: 44px;

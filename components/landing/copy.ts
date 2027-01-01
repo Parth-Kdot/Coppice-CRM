@@ -2,8 +2,8 @@ import askImage from "@/public/landing/ask.webp";
 import boardImage from "@/public/landing/board.webp";
 import draftImage from "@/public/landing/draft.webp";
 import factCheckImage from "@/public/landing/fact-check.webp";
-import posterPhone from "@/public/landing/poster-brief-phone.webp";
-import posterWide from "@/public/landing/poster-brief.webp";
+import posterPhone from "@/public/landing/poster-queue-phone.webp";
+import posterWide from "@/public/landing/poster-queue.webp";
 import recapMonth from "@/public/landing/recap-busiest-month.webp";
 import recapReplies from "@/public/landing/recap-replies.webp";
 import recapSaidYes from "@/public/landing/recap-said-yes.webp";
@@ -183,7 +183,9 @@ export const SEASONS = {
 export const SCREENS = {
   eyebrow: "The app",
   headline: "What your officers open",
-  sub: "Screenshots from the demo workspace of a made-up race car club. Open your own copy, no sign-up.",
+  sub: "Screenshots from the demo workspace of a made-up race car club.",
+  tryIt: "Open your own copy",
+  tryNote: "No sign-up.",
   board: {
     title: "The board",
     body: "Every company in six stages, with who holds it and when it is due on the card.",
@@ -191,7 +193,7 @@ export const SCREENS = {
     ...picture(boardImage),
   },
   drafts: {
-    title: "Two drafts, then a fact check",
+    title: "A draft, then a fact check",
     body: "An owner verifies the facts in your sponsorship packet. The AI drafts from those facts only, and the check marks anything they don't back up before you send it from your own inbox.",
     optional: "AI is optional. An owner switches it on and sets a monthly limit.",
     shots: [
@@ -490,8 +492,8 @@ export const PROOF = {
 /* The launch video behind the hero's poster. To ship a new cut, replace the file at
    public/video/coppice-launch.mp4 and keep this path, and write its captions again beside it
    (coppice-launch.en.vtt: the spoken words, timed to the audio). The poster is a close crop of the demo
-   workspace's queue (public/landing/poster-brief.webp, and a tighter one for phones), taken at a zoom
-   where its text reads at hero size, so the first thing a visitor sees is made-up data. */
+   workspace's queue (public/landing/poster-queue.webp, and a tighter one for phones), taken at 3x
+   and about the size it is shown, so its text stays sharp, so the first thing a visitor sees is made-up data. */
 export const DEMO = {
   label: "Watch Coppice in action",
   length: "77 seconds",

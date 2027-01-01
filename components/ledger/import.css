@@ -864,6 +864,14 @@
       margin-top: 14px;
       padding: 8px 12px;
     }
+    /* With checks left the list would cover most of a phone, so it stays at the top of the page; once
+       they are done the short bar follows the review down. */
+    .lg-importbar:has(.lg-importchecks li:not([data-done])) {
+      position: static;
+    }
+    .lg-importchecks:not(:has(li:not([data-done]))) .lg-importchecks-list {
+      display: none;
+    }
     .lg-importbar-line {
       font-size: var(--fs-1);
     }
@@ -1008,10 +1016,53 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  /* A status value the word list can't read. */
-  .lg-impstage-new {
+  /* A status value the word list can't read, or a suggestion worth a second look. */
+  .lg-impstage-new,
+  .lg-impstage-why {
     display: block;
     color: var(--rust);
     font-size: 0.875rem;
+  }
+  .lg-impstage-why {
+    color: var(--ink-2);
+  }
+  .lg-impstage[data-unread] {
+    padding: 8px 10px;
+    border-left: 3px solid var(--rust);
+    background: var(--sheet);
+  }
+  .lg-impdnc {
+    display: grid;
+    gap: 8px;
+    max-width: 640px;
+    padding: 12px 14px;
+    border: 1px solid var(--rule);
+    background: var(--sheet);
+  }
+  /* What a look-alike row says, on its card. */
+  .lg-dupsays {
+    display: grid;
+    gap: 2px;
+    margin-bottom: 8px;
+    font-size: 0.875rem;
+  }
+  .lg-dupsays > div {
+    display: grid;
+    grid-template-columns: 64px minmax(0, 1fr);
+    gap: 8px;
+  }
+  .lg-dupsays dt {
+    color: var(--ink-2);
+  }
+  .lg-dupsays[data-warn] dd {
+    color: var(--rust);
+  }
+  .lg-duplost {
+    margin-top: 10px;
+    color: var(--ink-2);
+    font-size: 0.875rem;
+  }
+  .lg-paste {
+    width: min(100%, 460px);
   }
 }

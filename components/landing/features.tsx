@@ -1,9 +1,10 @@
 import { Entry } from "./feature-entry";
 import { FEATURES } from "./copy";
+import { OpenFeatures } from "./open-features";
 
 // Every feature, folded under the screenshots of the app: one ruled line with the heading and the
-// toggle. "See all features" is a plain details element, so it needs no script; opened, it is a
-// ruled grid of cards, each with its detail behind a button.
+// toggle. "See all features" is a plain details element, so it needs no script (with script, the nav's
+// Features link opens it too); opened, it is a ruled grid of cards, each with its detail behind a button.
 export function Features() {
   return (
     <div id="features" className="ld-features">
@@ -13,6 +14,7 @@ export function Features() {
         </h3>
         <p>{FEATURES.sub}</p>
       </div>
+      <OpenFeatures />
       <details className="ld-more">
         <summary className="ld-more-toggle">
           <span className="ld-more-closed">

@@ -173,7 +173,7 @@ export function SmartReview({
   const errored = new Set(view.errors.map((e) => e.row));
   const byRow = new Map(smart.proposals.map((p) => [p.row, p]));
   // Rows with something to review: readings, or a do-not-contact line code found.
-  const rows = [...new Set([...smart.proposals.filter(hasReading).map((p) => p.row), ...session.doNotContact.map((d) => d.row)])]
+  const rows = [...new Set([...smart.proposals.filter(hasReading).map((p) => p.row), ...session.doNotContact.map((d) => d.row).filter((row) => !view.settled.includes(row))])]
     .filter((row) => !errored.has(row))
     .sort((a, b) => a - b);
   const dropped = smart.proposals.reduce((n, p) => n + p.dropped.length, 0);
@@ -209,7 +209,8 @@ export function SmartReview({
       )}
       {rows.map((row) => {
         const p = byRow.get(row);
-        const dnc = p?.doNotContact ?? session.doNotContact.find((d) => d.row === row) ?? null;
+        // One that already comes in as Declined has nothing left to decide here.
+        const dnc = view.settled.includes(row) ? null : (p?.doNotContact ?? session.doNotContact.find((d) => d.row === row) ?? null);
         return <RowCard key={row} smart={smart} row={row} p={p} dnc={dnc} group={groupOf(row)} choose={choose} settled={view.settled.includes(row)} />;
       })}
     </div>

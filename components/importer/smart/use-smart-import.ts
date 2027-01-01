@@ -134,7 +134,8 @@ export function useSmartImport({
   const { session, clearReading } = reading;
 
   // Rows the sheet says not to contact: found by code when the reading started, or by the reading.
-  const doNotContact = new Set([...(session?.doNotContact ?? []).map((d) => d.row), ...reading.proposals.filter((p) => p.doNotContact).map((p) => p.row)]);
+  // The ones the normal import already brings in as Declined aren't held back.
+  const doNotContact = new Set([...(session?.doNotContact ?? []).map((d) => d.row), ...reading.proposals.filter((p) => p.doNotContact).map((p) => p.row)].filter((row) => !settled.has(row)));
   // Rows this year's sheet says declined start skipped too (lib/smart-import/check.ts). Committed ones
   // come in, as In conversation, so a sponsor who said yes is never left out.
   const declined = (p: RowProposal) => p.outcome?.value === "declined" && !settled.has(p.row);

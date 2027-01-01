@@ -21,6 +21,15 @@ describe("the setup checklist's steps", () => {
     expect(setupSteps({ companies: SETUP_COMPANIES, invited: true }).every((s) => s.done)).toBe(true);
   });
 
+  it("puts removing the samples before inviting, once the club's own companies are in, and waits for someone to join", () => {
+    expect(setupSteps({ companies: 0, samples: 10, invited: false }).map((s) => s.key)).toEqual(["companies", "invite"]);
+    expect(setupSteps({ companies: 9, samples: 10, invited: false, waiting: "robin@example.org" })).toMatchObject([
+      { key: "companies", done: true },
+      { key: "samples", title: "Remove the 10 sample companies", done: false },
+      { key: "invite", title: "robin@example.org is invited and has not joined yet", done: false },
+    ]);
+  });
+
   it("remembers Hide per workspace", () => {
     const cookie = withSetupHidden(withSetupHidden(undefined, "one"), "two");
     expect(setupHidden(cookie, "one")).toBe(true);
@@ -52,14 +61,20 @@ describe("what an owner has left", () => {
     expect(await asUser("ownerA", () => runImport(null, form))).toMatchObject({ ok: true, data: { imported: 10 } });
     const samples = (await liveSampleCompanies(OWNER)).map((c) => c.id);
     expect(await onlySamples(OWNER)).toBe(true);
-    expect(await setupLeft(OWNER, samples, now)).toMatchObject([{ key: "companies", title: "Add your own companies", done: false }, { key: "invite", done: false }]);
+    expect(await setupLeft(OWNER, samples, now)).toMatchObject({ waiting: null, steps: [{ key: "companies", title: "Add your own companies", done: false }, { key: "invite", done: false }] });
 
     for (let i = 0; i < SETUP_COMPANIES; i++) await createCompany(OWNER, { name: `Real Company ${i}` });
     expect(await onlySamples(OWNER)).toBe(false);
-    expect(await setupLeft(OWNER, samples, now)).toMatchObject([{ done: true }, { done: false }]);
+    expect(await setupLeft(OWNER, samples, now)).toMatchObject({ steps: [{ key: "companies", done: true }, { key: "samples", done: false }, { key: "invite", done: false }] });
+
+    // An invitation keeps the step open until the person joins.
+    await prisma.invitation.create({ data: { id: "fresh-invite", workspaceId: "fresh", email: "robin@example.org", role: "member", status: "pending", inviterId: "ownerA", createdAt: now, expiresAt: new Date(now.getTime() + 86_400_000) } });
+    expect(await hasInvited("fresh", now)).toBe(true);
+    expect(await setupLeft(OWNER, [], now)).toMatchObject({ waiting: { email: "robin@example.org" }, steps: [{ done: true }, { key: "invite", done: false }] });
 
     await prisma.membership.create({ data: { id: "fresh-officer", workspaceId: "fresh", userId: "officerA", role: "member", createdAt: now } });
     expect(await hasInvited("fresh", now)).toBe(true);
-    expect(await setupLeft(OWNER, samples, now)).toBeNull();
+    expect(await setupLeft(OWNER, samples, now)).toMatchObject({ waiting: null, steps: [{}, { key: "samples", done: false }, { done: true }] });
+    expect(await setupLeft(OWNER, [], now)).toBeNull();
   });
 });
