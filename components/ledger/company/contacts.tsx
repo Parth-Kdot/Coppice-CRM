@@ -23,7 +23,7 @@ function ContactInputs({ name, email, title }: { name?: string; email?: string |
     <div className="lg-row3">
       <label className="lg-label">
         Name
-        <input name="name" required maxLength={CONTACT_LIMITS.name} defaultValue={name} className="lg-input mt-1" />
+        <input name="name" required data-empty="Enter the contact's name." maxLength={CONTACT_LIMITS.name} defaultValue={name} className="lg-input mt-1" />
       </label>
       <label className="lg-label">
         Title

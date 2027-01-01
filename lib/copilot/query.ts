@@ -3,7 +3,7 @@ import type { Prisma } from "@/generated/prisma/client";
 import type { Membership } from "@/lib/authz";
 import { literal } from "@/lib/board";
 import { claimEndingBefore, claimEndingFirst, claimState, dbNow, dbToday, heldBy, heldByNamed, notHeldByOthers, type ClaimState } from "@/lib/claims";
-import { addDays, daysBetween, day, localMidnight, overdueText } from "@/lib/dates";
+import { addDays, daysBetween, day, dayMaybeYear, localMidnight, overdueText } from "@/lib/dates";
 import { companiesInOpenPairs } from "@/lib/company-pairs";
 import { withTenant } from "@/lib/db";
 import { nextBestMove, type CompanyState, type NextMove } from "@/lib/copilot/moves";
@@ -70,7 +70,7 @@ export function dueText(next: Date | null, now: Date): { label: string; overdue:
   if (!next) return { label: "No follow-up date", overdue: false };
   const days = daysBetween(next, now);
   if (days >= 0) return { label: overdueText(days), overdue: days > 0 };
-  return { label: `Due ${day(next)}`, overdue: false };
+  return { label: `Due ${dayMaybeYear(next, now)}`, overdue: false };
 }
 
 const claimLabel = (state: ClaimState, source: RowSource): string => {

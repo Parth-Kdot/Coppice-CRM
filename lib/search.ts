@@ -1,16 +1,16 @@
 import type { Stage } from "@/generated/prisma/enums";
 import { literal } from "@/lib/board";
 import { dbNow } from "@/lib/claims";
-import { day, daysBetween } from "@/lib/dates";
+import { dayMaybeYear, daysBetween } from "@/lib/dates";
 import { withTenant, type Tenant } from "@/lib/db";
 
 // The command palette's company search. A read only: it finds active companies of the workspace
-// whose name, website or industry contains the text, inside withTenant so row-level security
+// whose name, website, industry or a contact's name or email contains the text, inside withTenant so row-level security
 // applies. The caller has already checked membership (app/(app)/[workspaceId]/search-actions.ts).
 //
-// Ranking happens in the database, before the limit, in up to three small queries that stop once
+// Ranking happens in the database, before the limit, in up to four small queries that stop once
 // 8 are found: names that start with the text, then names that contain it, then website or industry
-// matches. (Taking the first 40 by name and ranking afterwards lost the best matches in a big
+// matches, then contacts. (Taking the first 40 by name and ranking afterwards lost the best matches in a big
 // workspace: "st" returned eight "Acme Health" rows matched on "Testing" and no "Stark ...".) Ties
 // sort like people read numbers: "Stark 9" before "Stark 10".
 
@@ -19,8 +19,8 @@ export type FoundCompany = {
   name: string;
   stage: Stage;
   industry: string | null;
-  // Which field matched, in words: "name", "website" or "industry".
-  matchedOn: "name" | "website" | "industry";
+  // Which field matched, in words: "name", "website", "industry", or "contact" (a contact's name or email).
+  matchedOn: "name" | "website" | "industry" | "contact";
   // Whole days the follow-up is overdue (negative when it is still ahead), counted from the
   // database clock like the queue rows, so a wrong browser clock can't change it. Null with no follow-up.
   days: number | null;
@@ -44,6 +44,7 @@ export async function searchCompanies(tenant: Tenant, text: string): Promise<Fou
       { name: { startsWith: literal(text), mode: "insensitive" as const } },
       { name: contains },
       { NOT: { name: contains }, OR: [{ website: contains }, { industry: contains }] },
+      { contacts: { some: { OR: [{ name: contains }, { email: contains }] } } },
     ];
     // One query per tier, one at a time (never Promise.all inside withTenant), stopping once full.
     for (const tier of tiers) {
@@ -55,7 +56,8 @@ export async function searchCompanies(tenant: Tenant, text: string): Promise<Fou
         take: LIMIT - found.length,
       });
       for (const row of rows.sort(byName)) {
-        const matchedOn: FoundCompany["matchedOn"] = row.name.toLowerCase().includes(needle) ? "name" : row.website?.toLowerCase().includes(needle) ? "website" : "industry";
+        const has = (text: string | null) => text?.toLowerCase().includes(needle);
+        const matchedOn: FoundCompany["matchedOn"] = has(row.name) ? "name" : has(row.website) ? "website" : has(row.industry) ? "industry" : "contact";
         found.push({
           id: row.id,
           name: row.name,
@@ -63,7 +65,7 @@ export async function searchCompanies(tenant: Tenant, text: string): Promise<Fou
           industry: row.industry,
           matchedOn,
           days: row.nextFollowUpAt ? daysBetween(row.nextFollowUpAt, now) : null,
-          dueOn: row.nextFollowUpAt ? day(row.nextFollowUpAt) : null,
+          dueOn: row.nextFollowUpAt ? dayMaybeYear(row.nextFollowUpAt, now) : null,
         });
       }
     }

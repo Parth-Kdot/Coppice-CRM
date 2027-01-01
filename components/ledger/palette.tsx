@@ -279,15 +279,17 @@ function CommandPalette({ workspaceId, askOn, scoutOn, onClose, onNavigate }: { 
         : [];
     const pages = pageItems(workspaceId, query, askOn, scoutOn);
     // "Filter the board for ..." is its own group. On the board it is the first thing offered for
-    // typed text; elsewhere it comes after the pages.
+    // typed text, except when no company matches and a page does ("sett" means Settings, not an
+    // empty board); elsewhere it comes after the pages.
     const filter = pages.filter((p) => p.key === "board-filter");
     const goTo = pages.filter((p) => p.key !== "board-filter");
     const out: Group[] = [];
     if (askOn && asksQuestion(query)) out.push({ id: "ask", title: "Ask", items: [askItem(workspaceId, query)] });
-    if (onBoard && filter.length > 0) out.push({ id: "filter", title: "On the board", items: filter });
+    const filterFirst = onBoard && !(goTo.length > 0 && found?.query === text && found.companies.length === 0);
+    if (filterFirst && filter.length > 0) out.push({ id: "filter", title: "On the board", items: filter });
     if (companies.length > 0) out.push({ id: "companies", title: "Companies", items: companies });
     if (goTo.length > 0) out.push({ id: "pages", title: "Go to", items: goTo });
-    if (!onBoard && filter.length > 0) out.push({ id: "filter", title: "On the board", items: filter });
+    if (!filterFirst && filter.length > 0) out.push({ id: "filter", title: "On the board", items: filter });
     return out;
   }, [found, text, query, workspaceId, onBoard, askOn, scoutOn]);
 
@@ -441,7 +443,7 @@ function CommandPalette({ workspaceId, askOn, scoutOn, onClose, onNavigate }: { 
                           <span className="lg-pal-title">{item.company.name}</span>
                           <span className="lg-pal-sub">
                             {STAGE_LABELS[item.company.stage]}
-                            {item.company.matchedOn === "name" ? "" : `, matched on ${item.company.matchedOn}`}
+                            {item.company.matchedOn === "name" ? "" : `, matched on ${item.company.matchedOn === "contact" ? "a contact" : item.company.matchedOn}`}
                           </span>
                         </>
                       ) : (
@@ -463,7 +465,7 @@ function CommandPalette({ workspaceId, askOn, scoutOn, onClose, onNavigate }: { 
           )}
           {failed && <p className="lg-pal-none">Company search did not answer. The pages above still work.</p>}
           {!searching && !failed && text !== "" && found?.query === text && found.companies.length === 0 && (
-            <p className="lg-pal-none">No company matches &ldquo;{text}&rdquo;. Try part of a name, a website or an industry.</p>
+            <p className="lg-pal-none">No company matches &ldquo;{text}&rdquo;. Try part of a name, a website, an industry or a contact.</p>
           )}
         </div>
 

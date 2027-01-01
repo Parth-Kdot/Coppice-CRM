@@ -310,6 +310,20 @@ describe("contacts", () => {
     expect(await withTenant(A, (tx) => tx.contact.count())).toBe(0);
   });
 
+  it("refuses the same email twice on one company, whatever its capitals", async () => {
+    const company = saved(await createCompany(A, { name: "Acme" }));
+    const other = saved(await createCompany(A, { name: "Globex" }));
+    const sam = await addContact(A, company, { name: "Sam Lee", email: "sam@acme.com" });
+    const jo = await addContact(A, company, { name: "Jo" });
+    if (!sam.ok || !jo.ok) throw new Error("seed contact refused");
+    const taken = { ok: false, error: "Sam Lee already has that email on this company. Nothing was saved." };
+    expect(await addContact(A, company, { name: "Sam L", email: "SAM@acme.com" })).toEqual(taken);
+    expect(await updateContact(A, jo.data.contactId, { email: "sam@acme.com" })).toEqual(taken);
+    // Their own email again, and the same person at another company, are fine.
+    expect((await updateContact(A, sam.data.contactId, { email: "sam@acme.com", title: "Recruiter" })).ok).toBe(true);
+    expect((await addContact(A, other, { name: "Sam Lee", email: "sam@acme.com" })).ok).toBe(true);
+  });
+
   it("can't add a contact to, or edit/remove contacts of, another workspace", async () => {
     const theirs = saved(await createCompany(B, { name: "Hooli" }));
     const theirContact = await addContact(B, theirs, { name: "Gavin" });
