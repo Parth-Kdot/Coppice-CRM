@@ -5,7 +5,8 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { buildCodeCards, readHandoffChunk, startHandoff } from "@/app/(app)/[workspaceId]/capsule/actions";
 import type { ChunkRead, OwnerView, ReportStart } from "@/lib/capsule";
-import { CARD_AI_COMPANIES } from "@/lib/capsule/limits";
+import { CARD_AI_COMPANIES, CARD_COMPANIES_PER_CALL } from "@/lib/capsule/limits";
+import { DemoAiNote } from "../demo-note";
 import { focusSoon } from "../focus";
 import { Meter } from "../meter";
 import { ErrorLine } from "../shared";
@@ -62,7 +63,7 @@ function outsideLine(outside: OwnerView["outside"] | undefined): string {
 const keptIn = (chunk: ChunkRead) => chunk.cards.reduce((sum, c) => sum + c.bullets, 0);
 const droppedIn = (chunk: ChunkRead) => Object.values(chunk.dropped).reduce<number>((sum, n) => sum + (n ?? 0), 0);
 
-export function StepReading({ workspaceId, year, view, locked }: { workspaceId: string; year: { start: number; label: string }; view: OwnerView | null; locked: boolean }) {
+export function StepReading({ workspaceId, year, view, aiReads, locked }: { workspaceId: string; year: { start: number; label: string }; view: OwnerView | null; aiReads: boolean; locked: boolean }) {
   const router = useRouter();
   const start = useRun<ReportStart>(startHandoff);
   const skip = useRun<{ created: number }>(buildCodeCards);
@@ -74,6 +75,7 @@ export function StepReading({ workspaceId, year, view, locked }: { workspaceId: 
   const [started, setStarted] = useState<ReportStart | null>(null);
   const [skipped, setSkipped] = useState<number | null>(null);
   const stop = useRef(false);
+  const [pausing, setPausing] = useState(false);
   // Where a failed reading stopped, so Continue picks up there even before the page has refreshed.
   const [resumeAt, setResumeAt] = useState<number | null>(null);
 
@@ -95,11 +97,15 @@ export function StepReading({ workspaceId, year, view, locked }: { workspaceId: 
 
   const total = view?.chunks.total ?? 0;
   const ai = view?.ai;
-  const canRead = !!ai && ai.on && ai.configured;
+  const canRead = ai ? ai.on && ai.configured : aiReads;
+  // Progress in companies, the unit of the cards: each call reads a few of them at once.
+  const toRead = Math.min(view?.report.companies ?? 0, CARD_AI_COMPANIES);
+  const readSoFar = Math.min(doneChunks * CARD_COMPANIES_PER_CALL, toRead);
   const remaining = view?.chunks.next !== null && view?.chunks.next !== undefined;
 
   const readFrom = async (reportId: string, from: number) => {
     stop.current = false;
+    setPausing(false);
     setBusy(true);
     setReadError(null);
     let paused = false;
@@ -203,7 +209,7 @@ export function StepReading({ workspaceId, year, view, locked }: { workspaceId: 
         {started && started.callsLeft !== null && started.callsLeft < total && ` The workspace has ${plural(started.callsLeft, "AI credit", "AI credits")} left in its 30 days, fewer than the ${total} this takes.`}
       </p>
 
-      {/* With AI, progress is summaries written; without, cards made. Once "Skip the AI" has
+      {/* With AI, progress is companies whose notes were read; without, cards made. Once "Skip the AI" has
           finished the job, the line under the buttons says it, so this one steps aside. */}
       {finished && skipped !== null ? null : canRead ? (
         <div className="lg-usage lg-cap-progress">
@@ -213,10 +219,11 @@ export function StepReading({ workspaceId, year, view, locked }: { workspaceId: 
                 ? `All ${plural(view.counts.cards, "card", "cards")} are made: ${formatCount(aiCards)} read by AI, ${formatCount(view.counts.cards - aiCards)} from facts.`
                 : `All ${plural(view.counts.cards, "card", "cards")} are made, from facts.`
               : busy && current !== null
-                ? `Writing summary ${current + 1} of ${total}...`
-                : `${doneChunks} of ${plural(total, "summary", "summaries")} written.`}
+                ? `Reading notes: ${formatCount(readSoFar)} of ${plural(toRead, "company", "companies")}...`
+                : `Notes read for ${formatCount(readSoFar)} of ${plural(toRead, "company", "companies")}.`}
           </p>
-          <Meter value={finished ? total : doneChunks} max={total} />
+          <Meter value={finished ? toRead : readSoFar} max={Math.max(1, toRead)} />
+          <DemoAiNote />
         </div>
       ) : (
         // Without AI the progress is cards made out of the companies in the handoff.
@@ -243,8 +250,13 @@ export function StepReading({ workspaceId, year, view, locked }: { workspaceId: 
           {canRead ? (
             <>
               {busy ? (
-                <button type="button" className="lg-btn" onClick={() => (stop.current = true)}>
-                  Pause after this call
+                <button type="button" className="lg-btn" disabled={pausing}
+                  onClick={() => {
+                    stop.current = true;
+                    setPausing(true);
+                  }}
+                >
+                  {pausing ? "Pausing..." : "Pause"}
                 </button>
               ) : (
                 !retryHere && (

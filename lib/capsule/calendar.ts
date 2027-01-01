@@ -37,6 +37,14 @@ export function proposeRecontact(bullets: readonly Pick<CardBullet, "section" | 
   return dates.length > 0 ? dates.sort()[0] : null;
 }
 
+// The date a card starts with when it is approved: its proposal, unless the company already has an
+// upcoming follow-up before that, which applying the proposal would push back. The calendar still
+// shows such a proposal, for the owner to pick. A follow-up day that has passed holds nothing back.
+export function startingDate(proposed: string | null, nextFollowUpAt: Date | null, today: string): string | null {
+  const followUp = nextFollowUpAt ? dayString(nextFollowUpAt) : null;
+  return proposed && followUp && followUp >= today && followUp < proposed ? null : proposed;
+}
+
 // Why a date can't be saved, or null. A calendar date from today to a year out, like any follow-up.
 export function dateProblem(date: string, today: string): string | null {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(`${date}T00:00:00Z`)) || new Date(`${date}T00:00:00Z`).toISOString().slice(0, 10) !== date) {

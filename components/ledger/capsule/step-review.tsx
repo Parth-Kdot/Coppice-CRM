@@ -179,11 +179,15 @@ export function StepReview({ workspaceId, view, locked }: { workspaceId: string;
     <div>
       <h3 className="lg-cap-steph">Review</h3>
       <p className="lg-muted lg-cap-stepsub">
-        Approve the cards that are right, hide a bullet or a card that should not be handed on. Officers see only approved cards and bullets you left visible. You can undo a hide until you publish.
+        Approve the cards that are right, hide a bullet or a card that should not be handed on. Officers see only approved cards and bullets you left visible. Approving can&apos;t be undone, but you can still hide an approved card, and undo a hide, until you publish.
       </p>
       <div className="lg-cap-actionrow">
         {!locked && counts.pending > 0 ? (
-          <ActionForm action={plain(approveRest)} submitLabel={approveLabel(counts)} primary successMessage={counts.approved + counts.hidden === 0 ? "Approved every card." : "Approved the rest."} className="lg-cap-inline" focusAfter="#cap-next">
+          <ActionForm action={plain(approveRest)} submitLabel={approveLabel(counts)}
+            // The main button only once the owner has decided at least one card by itself.
+            primary={counts.approved + counts.hidden > 0}
+            confirmMessage={`Approve ${plural(counts.pending, "card", "cards")} without reading each one? Officers can read approved cards once you publish. Approved cards can be hidden later but not un-approved.`}
+            successMessage={counts.approved + counts.hidden === 0 ? "Approved every card." : "Approved the rest."} className="lg-cap-inline" focusAfter="#cap-next">
             <Fields workspaceId={workspaceId}>
               <input type="hidden" name="reportId" value={view.report.id} />
             </Fields>

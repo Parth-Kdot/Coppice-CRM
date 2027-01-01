@@ -45,6 +45,12 @@ export function bySection<T extends Pick<CardBullet, "section">>(bullets: readon
   return [...bullets].sort((a, b) => SECTIONS.indexOf(a.section) - SECTIONS.indexOf(b.section));
 }
 
+// A bullet that repeats its quote word for word is shown once, as the note it is.
+const sameWords = (a: string, b: string) => {
+  const plain = (text: string) => text.trim().replace(/[.!?]+$/, "").replace(/\s+/g, " ").toLowerCase();
+  return plain(a) === plain(b);
+};
+
 export function BulletBody({ bullet, workspaceId, companyId }: { bullet: CardBullet; workspaceId: string; companyId: string }) {
   const month = bullet.section === "next" && bullet.month ? monthName(bullet.month) : null;
   const where = bullet.source.kind === "company" ? "the company's notes" : `an outreach note on ${formatYmd(bullet.source.sentAt.slice(0, 10))}`;
@@ -56,7 +62,7 @@ export function BulletBody({ bullet, workspaceId, companyId }: { bullet: CardBul
         {month && <span className="lg-cap-month"> {month}</span>}
       </p>
       <p className="lg-cap-quote">
-        <q className="lg-quote">{bullet.quote}</q>
+        {!sameWords(bullet.text, bullet.quote) && <q className="lg-quote">{bullet.quote}</q>}
         <span className="lg-hint">
           {" "}
           From {where}.{" "}
