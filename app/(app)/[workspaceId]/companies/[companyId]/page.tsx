@@ -69,7 +69,7 @@ import "@/components/ledger/company.css";
 export const maxDuration = 240;
 
 // The company and what its page needs, read once per request: generateMetadata and the page share
-// it (React cache), and it is one transaction (lib/companies.ts getCompanyPage). Not found and "in
+// it (React cache; lib/companies.ts getCompanyPage). Not found and "in
 // another workspace" look the same, so ids can't be probed. `older` loads up to 500 entries instead
 // of the latest 100 outreach and 50 stage moves.
 const loadPage = cache(async (workspaceId: string, companyId: string, olderOutreach: boolean, olderHistory: boolean) => {

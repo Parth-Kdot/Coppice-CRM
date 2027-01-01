@@ -3,6 +3,7 @@ import type { Channel, Stage } from "@/generated/prisma/enums";
 import { dbNow, heldBy } from "@/lib/claims";
 import { datesIn } from "@/lib/dates";
 import { withTenant, type Tenant } from "@/lib/db";
+import { allOutreach } from "@/lib/stats";
 import { datesOf } from "@/lib/workspace-row";
 import { scorecard, tally, type OutreachRow, type TemplateInfo } from "@/lib/stats-math";
 import { currentBoardYear, monthOf, yearWindow, type YearWindow } from "./year";
@@ -60,11 +61,8 @@ const readYear = cache(async (userId: string, workspaceId: string, start: number
   const now = await dbNow();
   const window = yearWindow(start, await datesOf(workspaceId));
   const inYear = { gte: window.from, lt: window.to };
-  const data = await withTenant(tenant, async (tx) => {
-    const outreach = await tx.outreach.findMany({
-      where: { workspaceId, sentAt: { lt: window.to } },
-      select: { id: true, companyId: true, senderId: true, templateId: true, channel: true, sentAt: true, gotReply: true, aiDraftId: true },
-    });
+  // Two transactions, so they run side by side.
+  const [outreach, data] = await Promise.all([allOutreach(userId, workspaceId), withTenant(tenant, async (tx) => {
     const changes = await tx.stageChange.findMany({
       where: { workspaceId, toStage: { in: MOVES_READ }, changedAt: inYear },
       select: { companyId: true, changedById: true, toStage: true, changedAt: true },
@@ -92,12 +90,12 @@ const readYear = cache(async (userId: string, workspaceId: string, start: number
     const held = await tx.company.count({ where: { workspaceId, archivedAt: null, ...heldBy(tenant.userId, now) } });
     const open = await tx.company.count({ where: { workspaceId, archivedAt: null, stage: { in: OPEN_STAGES } } });
     const arrived = committedOnArrival.map((c) => ({ companyId: c.id, changedById: "", toStage: "COMMITTED" as Stage, changedAt: c.createdAt }));
-    return { outreach, changes: [...changes, ...arrived], companies, templates, held, open };
-  });
+    return { changes: [...changes, ...arrived], companies, templates, held, open };
+  })]);
   return {
     now,
     window,
-    outreach: data.outreach.map(({ aiDraftId, ...o }) => ({ ...o, aiDrafted: aiDraftId !== null })),
+    outreach: outreach.filter((o) => o.sentAt < window.to).map(({ aiDraftId, ...o }) => ({ ...o, aiDrafted: aiDraftId !== null })),
     changes: data.changes,
     companies: new Map(data.companies.map((c) => [c.id, c.name])),
     templates: data.templates.map((t) => ({ id: t.id, name: t.name, archived: t.archivedAt !== null })),

@@ -90,7 +90,7 @@ export type Playbook = YearFigures & {
 
 export async function loadPlaybook(tenant: Tenant, start?: number): Promise<Playbook> {
   const year = start ?? (await currentBoardYear(tenant.workspaceId));
-  const [stats, data] = [await workspaceStats(tenant), await loadYearData(tenant, year)];
+  const [stats, data] = await Promise.all([workspaceStats(tenant), loadYearData(tenant, year)]);
   const line = (key: string | null) => stats.templates.find((t) => t.key === key) ?? null;
   return {
     year: { start: data.window.start, label: data.window.label },
