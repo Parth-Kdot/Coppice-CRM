@@ -58,7 +58,7 @@ export async function readSmartChunk(tenant: Tenant, text: string, sessionId: st
   const { session, staged } = loaded.data;
   if (index >= session.chunkCount) return fail(REVIEW_AGAIN);
 
-  const table = parseCsv(text);
+  const table = parseCsv(text, session.mapping.headerRow);
   if (!table.ok) return fail(table.error);
   const checked = checkRows(table.data, session.mapping);
   if (!checked.ok) return fail(checked.error);

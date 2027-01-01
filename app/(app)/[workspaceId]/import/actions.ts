@@ -18,9 +18,9 @@ import { previewImportSchema, runImportSchema, workspaceIdSchema, type ActionRes
 // from outside, so a visitor can run the whole flow without a file of their own.
 
 export async function previewImport(_prev: ActionResult<csv.ImportPreview> | null, form: FormData): Promise<ActionResult<csv.ImportPreview>> {
-  const parsed = previewImportSchema.safeParse({ workspaceId: form.get("workspaceId"), mapping: form.get("mapping") });
+  const parsed = previewImportSchema.safeParse({ workspaceId: form.get("workspaceId"), mapping: form.get("mapping"), headerRow: form.get("headerRow") });
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message };
-  const { workspaceId, mapping } = parsed.data;
+  const { workspaceId, mapping, headerRow } = parsed.data;
 
   try {
     const { userId } = await requireMembership(workspaceId);
@@ -28,7 +28,7 @@ export async function previewImport(_prev: ActionResult<csv.ImportPreview> | nul
     await refuseInDemo(workspaceId);
     const read = await readCsvFile(form);
     if (!read.ok) return read;
-    return await csv.previewImport({ userId, workspaceId }, read.data.text, mapping, read.data.encoding === "windows-1252" ? "windows-1252" : undefined);
+    return await csv.previewImport({ userId, workspaceId }, read.data.text, mapping, read.data.encoding === "windows-1252" ? "windows-1252" : undefined, headerRow ?? undefined);
   } catch (e) {
     return failure(e);
   }

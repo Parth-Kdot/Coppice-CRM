@@ -47,7 +47,7 @@ export async function startSmartRead(
   if (!gate.ok) return gate;
   const today = await dbToday();
 
-  const table = parseCsv(text);
+  const table = parseCsv(text, choices.mapping.headerRow);
   if (!table.ok) return table;
   const refused = checkChoices(table.data.headers, choices, today);
   if (refused) return { ok: false, error: refused };

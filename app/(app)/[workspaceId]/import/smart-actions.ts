@@ -14,16 +14,16 @@ import { smartChunkSchema, smartImportSchema, smartStartSchema, smartSuggestSche
 // server refuses every step when it's off.
 
 export async function suggestColumns(_prev: ActionResult<smart.ColumnSuggestion> | null, form: FormData): Promise<ActionResult<smart.ColumnSuggestion>> {
-  const parsed = smartSuggestSchema.safeParse({ workspaceId: form.get("workspaceId") });
+  const parsed = smartSuggestSchema.safeParse({ workspaceId: form.get("workspaceId"), headerRow: form.get("headerRow") });
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message };
-  const { workspaceId } = parsed.data;
+  const { workspaceId, headerRow } = parsed.data;
 
   try {
     const { userId } = await requireMembership(workspaceId);
     await refuseInDemo(workspaceId);
     const text = await readFile(form);
     if (!text.ok) return text;
-    return await smart.suggestColumns({ userId, workspaceId }, text.data);
+    return await smart.suggestColumns({ userId, workspaceId }, text.data, headerRow ?? undefined);
   } catch (e) {
     return failure(e);
   }
