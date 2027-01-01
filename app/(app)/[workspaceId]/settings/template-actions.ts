@@ -7,6 +7,7 @@ import * as claimCheck from "@/lib/claim-check";
 import { notFound } from "@/lib/messages";
 import * as templates from "@/lib/templates";
 import { createTemplateSchema, templateRefSchema, updateTemplateSchema, type ActionResult } from "@/lib/validation";
+import { limitWrites } from "@/lib/write-limits";
 
 // Templates in Settings. Owners only: checked here (requireOwner) and again in lib/templates.ts,
 // which runs inside withTenant. A template is archived, never deleted, so its stats survive.
@@ -25,6 +26,7 @@ export async function createTemplate(_prev: ActionResult | null, form: FormData)
 
   try {
     const owner = await requireOwner(workspaceId);
+    await limitWrites(owner.userId);
     const result = await templates.createTemplate(owner, fields);
     if (!result.ok) return result;
   } catch (e) {
@@ -46,6 +48,7 @@ export async function updateTemplate(_prev: ActionResult | null, form: FormData)
 
   try {
     const owner = await requireOwner(workspaceId);
+    await limitWrites(owner.userId);
     const result = await templates.updateTemplate(owner, templateId, fields);
     if (!result.ok) return result;
   } catch (e) {

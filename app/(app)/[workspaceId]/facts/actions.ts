@@ -15,6 +15,7 @@ import {
   workspaceIdSchema,
   type ActionResult,
 } from "@/lib/validation";
+import { limitWrites } from "@/lib/write-limits";
 
 // The fact sheet is the owners': every action is owner only (checked here and again in lib/facts).
 
@@ -29,6 +30,7 @@ export async function uploadFactSheet(_prev: ActionResult<{ leftOut: number }> |
   let leftOut = 0;
   try {
     const owner = await requireOwner(workspaceId);
+    await limitWrites(owner.userId, "pdf");
     const file = form.get("file");
     if (!(file instanceof File)) return { ok: false, error: "Choose a PDF file." };
     const problem = pdfFileProblem(file);
@@ -69,6 +71,7 @@ export async function updateFact(_prev: ActionResult<{ verified: boolean }> | nu
   let result: ActionResult<{ verified: boolean }>;
   try {
     const owner = await requireOwner(workspaceId);
+    await limitWrites(owner.userId);
     result = await facts.updateFact(owner, factId, text);
     if (!result.ok) return result;
   } catch (e) {
@@ -102,6 +105,7 @@ export async function addFact(_prev: ActionResult | null, form: FormData): Promi
 
   try {
     const owner = await requireOwner(workspaceId);
+    await limitWrites(owner.userId);
     const result = await facts.addFact(owner, text);
     if (!result.ok) return result;
   } catch (e) {

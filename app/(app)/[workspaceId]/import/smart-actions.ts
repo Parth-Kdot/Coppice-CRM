@@ -8,6 +8,7 @@ import type { ImportResult } from "@/lib/csv";
 import { readFile } from "@/lib/csv-file";
 import * as smart from "@/lib/smart-import";
 import { smartChunkSchema, smartImportSchema, smartStartSchema, smartSuggestSchema, type ActionResult } from "@/lib/validation";
+import { limitWrites } from "@/lib/write-limits";
 
 // Smart import (lib/smart-import/): the same file is sent with every step and parsed again on
 // the server, like the normal import. Any member may use it while AI is on for the workspace; the
@@ -20,6 +21,7 @@ export async function suggestColumns(_prev: ActionResult<smart.ColumnSuggestion>
 
   try {
     const { userId } = await requireMembership(workspaceId);
+    await limitWrites(userId, "import");
     await refuseInDemo(workspaceId);
     const text = await readFile(form);
     if (!text.ok) return text;
@@ -41,6 +43,7 @@ export async function startSmartRead(_prev: ActionResult<smart.SmartStart> | nul
 
   try {
     const { userId } = await requireMembership(workspaceId);
+    await limitWrites(userId, "import");
     await refuseInDemo(workspaceId);
     const text = await readFile(form);
     if (!text.ok) return text;
@@ -80,6 +83,7 @@ export async function runSmartImport(_prev: ActionResult<ImportResult> | null, f
 
   try {
     const { userId } = await requireMembership(workspaceId);
+    await limitWrites(userId, "import");
     await refuseInDemo(workspaceId);
     const text = await readFile(form);
     if (!text.ok) return text;

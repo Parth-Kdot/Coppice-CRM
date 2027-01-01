@@ -9,6 +9,7 @@ import { readCsvFile, readFile } from "@/lib/csv-file";
 import { SAMPLE_CSV, sampleFlagSchema } from "@/lib/import-sample";
 import { archiveSamples } from "@/lib/import-sample-server";
 import { previewImportSchema, runImportSchema, workspaceIdSchema, type ActionResult } from "@/lib/validation";
+import { limitWrites } from "@/lib/write-limits";
 
 // Both steps send the file itself; the server parses and checks it again every time (lib/csv.ts).
 // Any member may import.
@@ -24,6 +25,7 @@ export async function previewImport(_prev: ActionResult<csv.ImportPreview> | nul
 
   try {
     const { userId } = await requireMembership(workspaceId);
+    await limitWrites(userId, "import");
     if (sampleFlagSchema.parse(form.get("sample")) === "1") return await csv.previewImport({ userId, workspaceId }, SAMPLE_CSV, mapping);
     await refuseInDemo(workspaceId);
     const read = await readCsvFile(form);
@@ -46,6 +48,7 @@ export async function runImport(_prev: ActionResult<csv.ImportResult> | null, fo
 
   try {
     const { userId } = await requireMembership(workspaceId);
+    await limitWrites(userId, "import");
     const sample = sampleFlagSchema.parse(form.get("sample")) === "1";
     if (!sample) await refuseInDemo(workspaceId);
     const text = sample ? ({ ok: true, data: SAMPLE_CSV } as const) : await readFile(form);

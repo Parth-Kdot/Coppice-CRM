@@ -4,6 +4,7 @@ import { failure } from "@/lib/action-failure";
 import { requireMembership } from "@/lib/authz";
 import { askCopilot, previewMove, rerunTurn, runStarter, startThread, withoutChip, type ActionCard, type CopilotAnswer, type CopilotResult } from "@/lib/copilot";
 import { askCopilotSchema, copilotChipSchema, copilotMoveSchema, copilotStarterSchema, rerunTurnSchema, workspaceIdSchema, type ActionResult } from "@/lib/validation";
+import { limitWrites } from "@/lib/write-limits";
 
 // The actions behind the Ask Coppice screen. Each checks the input, then membership (every server
 // action starts with requireMembership or requireOwner), then calls lib/copilot, which does the
@@ -33,6 +34,7 @@ export async function chooseStarter(input: unknown): Promise<ActionResult<Copilo
   const { workspaceId, ...pick } = parsed.data;
   try {
     const member = await requireMembership(workspaceId);
+    await limitWrites(member.userId);
     return await runStarter(member, pick);
   } catch (e) {
     return failure(e, "chooseStarter");
@@ -58,6 +60,7 @@ export async function removeChip(input: unknown): Promise<ActionResult<CopilotAn
   const { workspaceId, turnId, filter, remove } = parsed.data;
   try {
     const member = await requireMembership(workspaceId);
+    await limitWrites(member.userId);
     return await rerunTurn(member, turnId, withoutChip(filter, remove));
   } catch (e) {
     return failure(e, "removeChip");
@@ -70,6 +73,7 @@ export async function startConversation(workspaceId: string): Promise<ActionResu
   if (!parsed.success) return { ok: false, error: BAD_INPUT };
   try {
     const member = await requireMembership(parsed.data);
+    await limitWrites(member.userId);
     return await startThread(member);
   } catch (e) {
     return failure(e, "startConversation");

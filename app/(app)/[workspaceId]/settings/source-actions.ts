@@ -6,6 +6,7 @@ import { requireOwner } from "@/lib/authz";
 import { notFound } from "@/lib/messages";
 import * as sources from "@/lib/research/sources";
 import { addResearchSourceSchema, renameResearchSourceSchema, researchSourceRefSchema, setResearchSourceLaneSchema, type ActionResult } from "@/lib/validation";
+import { limitWrites } from "@/lib/write-limits";
 
 // Approved research sources (Settings). Owner only: checked here, again in lib/research/sources.ts,
 // and by the database's row-level security.
@@ -19,6 +20,7 @@ export async function addResearchSource(_prev: ActionResult | null, form: FormDa
 
   try {
     const owner = await requireOwner(workspaceId);
+    await limitWrites(owner.userId);
     const result = await sources.addSource(owner, url, label, lane);
     if (!result.ok) return result;
   } catch (e) {

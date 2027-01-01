@@ -138,6 +138,23 @@ export async function purgeExpiredPreviousVersions(): Promise<number> {
   return row.purged;
 }
 
+// Counts one call of `kind` by this person in the current minute (by the database clock) and returns
+// how many that makes, and how many seconds are left in the minute. One statement, so calls at the
+// same moment are each counted and it costs one round trip; it also deletes the person's rows from
+// more than ten minutes ago, so the table stays small. The limits themselves are in
+// lib/mcp/rate-limit.ts and lib/write-limits.ts.
+export async function countCall(userId: string, kind: string): Promise<{ count: number; secondsLeft: number }> {
+  const [row] = await prisma.$queryRaw<{ count: number; secondsLeft: number }[]>`
+    WITH swept AS (
+      DELETE FROM "McpRateLimit" WHERE "userId" = ${userId} AND "windowStart" < date_trunc('minute', now()) - interval '10 minutes'
+    )
+    INSERT INTO "McpRateLimit" ("userId", "kind", "windowStart", "count")
+    VALUES (${userId}, ${kind}, date_trunc('minute', now()), 1)
+    ON CONFLICT ("userId", "kind", "windowStart") DO UPDATE SET "count" = "McpRateLimit"."count" + 1
+    RETURNING "count", ceil(60 - extract(second FROM now()))::int AS "secondsLeft"`;
+  return row;
+}
+
 // For /api/health: whether the database answers a trivial query. Any failure (paused Supabase,
 // bad credentials, a full pool past CONNECT_TIMEOUT_MS) counts as down; the reason is logged, not returned.
 export async function databaseIsUp(): Promise<boolean> {

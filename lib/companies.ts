@@ -6,6 +6,7 @@ import { notFound } from "@/lib/messages";
 import { COMPANY_VERSION_FIELDS, CONTACT_VERSION_FIELDS, purgeQuietly, readPreviousVersions, savePreviousVersions, type ContactKey } from "@/lib/previous-versions";
 import { activeTemplatesIn } from "@/lib/templates";
 import { lf, type ActionResult } from "@/lib/validation";
+import { checkCompanyRoom } from "@/lib/write-limits";
 import type { Channel, Prisma, Via } from "@/generated/prisma/client";
 
 // Company and contact logic. Every function runs inside withTenant, so row-level security limits
@@ -121,6 +122,7 @@ export function createCompany(tenant: Tenant, fields: CompanyFields, separateFro
     const keys = keysFor(fields);
     const { unresolved, unresolvedTotal, confirmedSeparate } = await resolveMatches(tx, tenant.workspaceId, keys, separateFrom);
     if (unresolved.length > 0) return { status: "possible-duplicates", matches: unresolved, total: unresolvedTotal };
+    await checkCompanyRoom(tx, tenant.workspaceId, 1);
     const company = await tx.company.create({
       data: { workspaceId: tenant.workspaceId, ...fields, ...keys },
       select: { id: true },

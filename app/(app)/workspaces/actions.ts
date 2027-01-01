@@ -10,6 +10,7 @@ import { notFound } from "@/lib/messages";
 import { createWorkspaceSchema, invitationIdSchema, type ActionResult } from "@/lib/validation";
 import { OWNED_LIMIT_MESSAGE, createRefusal, undoCreateOverLimit } from "@/lib/workspace-rules";
 import { workspaceAlreadyJoined } from "@/lib/workspaces";
+import { limitWrites } from "@/lib/write-limits";
 
 export async function createWorkspace(_prev: ActionResult | null, form: FormData): Promise<ActionResult> {
   const user = await requireUser();
@@ -21,6 +22,7 @@ export async function createWorkspace(_prev: ActionResult | null, form: FormData
 
   let workspaceId: string;
   try {
+    await limitWrites(user.id);
     // Better Auth checks allowUserToCreateOrganization (lib/workspace-rules.ts) and makes the creator the owner.
     // The slug is required by Better Auth but unused: we always look workspaces up by id.
     const workspace = await auth.api.createOrganization({

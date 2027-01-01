@@ -10,6 +10,7 @@ import { domainKey, emailDomainTypo, groupLookAlikes, nameKey, orderedPair, type
 import { nameFromEmail } from "@/lib/placeholders";
 import { dbNow } from "@/lib/claims";
 import { addDays, dayString, localMidnight } from "@/lib/dates";
+import { checkCompanyRoom } from "@/lib/write-limits";
 import {
   companyFieldsSchema,
   contactFieldsSchema,
@@ -575,6 +576,7 @@ export async function runImport(
 
     const toImport = valid.filter((r) => !skipped.has(r.row));
     if (closedUnconfirmed(toImport, mapping)) return { ok: false, error: CLOSED_UNCONFIRMED };
+    await checkCompanyRoom(tx, tenant.workspaceId, toImport.length);
     const idOf = new Map(toImport.map((r) => [r.row, randomUUID()]));
     const extras = smart ? await smart(tx, toImport) : null;
     if (extras && !extras.ok) return extras;
