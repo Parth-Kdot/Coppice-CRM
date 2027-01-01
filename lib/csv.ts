@@ -161,7 +161,7 @@ function emailColumn(headerCount: number, rows: { cells: string[] }[]): number |
     const cells = sample.map((r) => (r.cells[c] ?? "").trim()).filter(Boolean);
     // Half the filled cells holding an address is enough: trackers mix in portal links and
     // cells with two addresses (splitEmailCell takes the first).
-    const withEmail = cells.filter((cell) => EMAIL_CELL.test(cell) || (cell.match(EMAILS)?.length ?? 0) > 0).length;
+    const withEmail = cells.filter((cell) => EMAIL_CELL.test(cell) || emailsIn(cell).length > 0).length;
     if (cells.length > 0 && withEmail / cells.length >= 0.5) return c;
   }
   return null;
@@ -379,11 +379,23 @@ function extraLines(headers: string[], mapping: ImportMapping, at: (c: number) =
 }
 
 // Every email address in a cell, wherever it sits ("a@x.com & b@x.com", "apply at x.com/jobs or a@x.com").
-// Each part has its longest real length, so a long cell with no address in it is read in one pass.
-const EMAILS = /[^\s@,;:<>()&"'/]{1,64}@[^\s@,;:<>()&"'/]{1,190}\.[^\s@,;:<>()&"'/]{0,62}[a-z0-9]/gi;
+// The pattern only splits at the "@", so it never goes back over a cell: one pattern for the whole
+// address took a tenth of a second on a long cell built to fool it, and a sheet holds 150 of those.
+const AROUND_AT = /([^\s@,;:<>()&"'/]{1,64})@(?=([^\s@,;:<>()&"'/]{1,254}))/g;
+function emailsIn(text: string): string[] {
+  // Nothing before the "@" to match costs the most, so a cell with none is never searched.
+  if (!text.includes("@")) return [];
+  return [...text.matchAll(AROUND_AT)].flatMap(([, local, domain]) => {
+    let end = domain.length;
+    while (end > 0 && !/[a-z0-9]/i.test(domain[end - 1])) end--;
+    const host = domain.slice(0, end);
+    const dot = host.lastIndexOf(".");
+    return dot > 0 && host.length - dot <= 64 ? [`${local}@${host}`] : [];
+  });
+}
 export function splitEmailCell(cell: string): { email: string; rest: string | null } {
   const text = cell.trim();
-  const [first, ...others] = text.match(EMAILS) ?? [];
+  const [first, ...others] = emailsIn(text);
   // No address at all, only an application portal link: kept in the notes, no contact.
   // A link only goes to the notes; any other text is checked as an email as before (and reported).
   if (first === undefined) return /^(https?:\/\/|www\.)\S+$/i.test(text) ? { email: "", rest: text } : { email: text, rest: null };

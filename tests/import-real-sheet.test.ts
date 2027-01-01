@@ -156,11 +156,20 @@ describe("status words", () => {
   });
 });
 
+test("finds the addresses in a cell, wherever they sit", () => {
+  expect(splitEmailCell("Sam@Acme.com & jo@b.co.uk")).toEqual({ email: "Sam@Acme.com", rest: "Sam@Acme.com & jo@b.co.uk" });
+  expect(splitEmailCell("write to (sam@acme.com).")).toEqual({ email: "sam@acme.com", rest: "write to (sam@acme.com)." });
+  expect(splitEmailCell("sam@acme.com.")).toEqual({ email: "sam@acme.com", rest: "sam@acme.com." });
+  expect(splitEmailCell("sam@acme")).toEqual({ email: "sam@acme", rest: null });
+  expect(splitEmailCell("sam@.com")).toEqual({ email: "sam@.com", rest: null });
+});
+
 describe("huge cells can't hold up the server", () => {
   test.each([
     ["letters", "a".repeat(200_000)],
     ["at signs", "a@".repeat(100_000)],
     ["dots after an at sign", `a@${".".repeat(200_000)}@`],
+    ["addresses that almost match", `${"!".repeat(64)}@${"!.".repeat(95)}`.repeat(800)],
     ["brackets", "(".repeat(200_000)],
     ["exclamation marks", `a${"!".repeat(200_000)}a`],
   ])("%s", (_, cell) => {
