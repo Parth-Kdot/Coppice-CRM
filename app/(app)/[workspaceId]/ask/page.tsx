@@ -32,7 +32,7 @@ export default async function AskPage({ params }: PageProps<"/[workspaceId]/ask"
   if (!status.aiOn) {
     return (
       <div className="lg-page-ask">
-        <PageHead title="Ask Coppice" sub="Ask about your pipeline or how Coppice works. Answers are read from your workspace." />
+        <PageHead title="Ask Coppice" sub="The chatbot that knows all your sponsors." />
         <AskOffState isOwner={member.role === "owner"} workspaceId={workspaceId} />
       </div>
     );

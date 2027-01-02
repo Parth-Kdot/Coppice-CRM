@@ -92,7 +92,7 @@ export function recapPages(recap: Recap): RecapPage[] {
         kicker: `Board of ${year.label}`,
         value: "Your year fills in as you log",
         word: true,
-        line: `${plural(team.outreachLogged, "outreach entry", "outreach entries")} so far. Once the team has logged ${RECAP_MIN_ENTRIES}, this turns into story cards about the year.`,
+        line: `${plural(team.outreachLogged, "email or call", "emails and calls")} so far. Log ${RECAP_MIN_ENTRIES} and your story starts here.`,
       },
     ];
   }
@@ -107,7 +107,7 @@ export function recapPages(recap: Recap): RecapPage[] {
       kicker: "Your year in Coppice",
       value: year.label,
       word: true,
-      line: `${plural(team.companiesContacted, "company", "companies")} contacted, ${plural(team.outreachLogged, "outreach entry", "outreach entries")} and ${plural(team.companiesCommitted, "sponsor", "sponsors")} this year. Here is how this board got there.`,
+      line: `${plural(team.companiesContacted, "company", "companies")} contacted. ${plural(team.companiesCommitted, "new sponsor", "new sponsors")}. Here's how you did it.`,
     },
     {
       key: "contacted",
@@ -116,7 +116,6 @@ export function recapPages(recap: Recap): RecapPage[] {
       kicker: "The team reached out",
       value: n(team.companiesContacted),
       line: `${team.companiesContacted === 1 ? "company" : "companies"} heard from this board this year.`,
-      note: `${plural(team.outreachLogged, "outreach entry", "outreach entries")} from ${plural(story.people, "person", "people")}. A sponsorship takes many first emails: this is where they led.`,
       // Where the year's outreach led, step by step, so the sponsors read as what the reaching out
       // turned into rather than a share of dots left empty. A step with nobody in it is left out.
       viz: {
@@ -139,7 +138,8 @@ export function recapPages(recap: Recap): RecapPage[] {
       kicker: "The busiest month",
       value: month,
       word: true,
-      line: `${plural(team.busiestMonth.count, "outreach entry", "outreach entries")} went out in ${month} this year, more than in any other month.`,
+      // Two months can tie: then neither is called the most.
+      line: `${plural(team.busiestMonth.count, "email, call or message", "emails, calls and messages")} in ${month}${story.months.filter((m) => m.count === team.busiestMonth?.count).length > 1 ? "" : ", your most in any month"}.`,
       note: story.busiestWeekday ? `Most of it went out on ${DAYS[story.busiestWeekday.day]}.` : undefined,
       viz: { type: "bars", bars: story.months.map((m) => ({ label: (monthName(m.month) ?? "").slice(0, 3), value: m.count, peak: m.month === peak })) },
     });
@@ -159,14 +159,20 @@ export function recapPages(recap: Recap): RecapPage[] {
   }
 
   if (team.longestThread && team.longestThread.count >= MIN_THREAD) {
+    const most = team.longestThread.count;
+    // Everyone level at the top is named, so nobody reads as the winner of a tie.
+    const level = story.topThreads.filter((t) => t.count === most).map((t) => t.name);
     pages.push({
       key: "longest",
       kind: "figure",
       theme: "paper",
       kicker: "The longest thread",
       value: n(team.longestThread.count),
-      line: `${team.longestThread.name} got the most outreach this year: ${plural(team.longestThread.count, "entry", "entries")}.`,
-      viz: story.topThreads.length > 1 ? { type: "list", items: story.topThreads.map((t) => ({ label: t.name, value: plural(t.count, "entry", "entries") })) } : undefined,
+      line:
+        level.length > 1
+          ? `times each. ${level.slice(0, -1).join(", ")} and ${level[level.length - 1]} heard from you the most.`
+          : `times. You contacted ${team.longestThread.name} more than anyone else.`,
+      viz: story.topThreads.length > 1 ? { type: "list", items: story.topThreads.map((t) => ({ label: t.name, value: plural(t.count, "time", "times") })) } : undefined,
     });
   }
 
@@ -179,7 +185,7 @@ export function recapPages(recap: Recap): RecapPage[] {
       kicker: "The fastest reply",
       value: `${value} ${value === 1 ? unit : `${unit}s`}`,
       word: true,
-      line: `after our outreach, ${team.fastestReply.name} moved to Replied. That was the fastest this year.`,
+      line: `is all it took ${team.fastestReply.name} to write back.`,
     });
   }
 
@@ -197,7 +203,7 @@ export function recapPages(recap: Recap): RecapPage[] {
       line: `carried ${shares[0]}% of the outreach this year.`,
       note:
         story.aiDrafted > 0
-          ? `${plural(story.aiDrafted, "entry", "entries")} started from an AI draft that an officer checked and sent.`
+          ? `${plural(story.aiDrafted, "email", "emails")} started as an AI draft.`
           : undefined,
       viz: parts.length > 1 ? { type: "split", parts } : undefined,
     });
@@ -211,9 +217,8 @@ export function recapPages(recap: Recap): RecapPage[] {
           theme: "ink",
           kicker: "The best template",
           value: `${pct(team.bestTemplate.rate)}%`,
-          line: `${team.bestTemplate.name} got a reply on ${pct(team.bestTemplate.rate)}% of its counted sends this board year.`,
-          // Stats counts every board year, so its rate for the same template can differ: say which is which.
-          note: `${plural(team.bestTemplate.replies, "reply", "replies")} from ${plural(team.bestTemplate.counted, "counted send", "counted sends")} this board year. Stats shows all time, so its rate for this template can differ.`,
+          line: `of the time, ${team.bestTemplate.name} got a reply.`,
+          note: `${plural(team.bestTemplate.replies, "reply", "replies")} from ${plural(team.bestTemplate.counted, "email", "emails")} this year.`,
         }
       : {
           key: "template",
@@ -222,7 +227,7 @@ export function recapPages(recap: Recap): RecapPage[] {
           kicker: "The best template",
           value: "Too early",
           word: true,
-          line: "to say which template is best this board year. Stats names one once the numbers can tell them apart.",
+          line: "to say which email works best. Send a few more and it will show up here.",
         },
   );
 
@@ -233,7 +238,7 @@ export function recapPages(recap: Recap): RecapPage[] {
       theme: "rust",
       kicker: "The ones that said yes",
       value: n(team.companiesCommitted),
-      line: `${team.companiesCommitted === 1 ? "company" : "companies"} moved to Committed this year.`,
+      line: `${team.companiesCommitted === 1 ? "company" : "companies"} said yes this year.`,
       viz: story.wins.length > 0 ? { type: "names", names: story.wins.map((w) => w.name), more: Math.max(0, team.companiesCommitted - story.wins.length) } : undefined,
     });
   }
@@ -241,7 +246,7 @@ export function recapPages(recap: Recap): RecapPage[] {
   // Zero tiles say nothing; the person's page shows only what they have.
   const yourTiles = [
     { label: you.repliesOnYours === 1 ? "reply on yours" : "replies on yours", value: you.repliesOnYours },
-    { label: "you moved to Committed", value: you.committed },
+    { label: "said yes to you", value: you.committed },
     { label: you.holding === 1 ? "company yours right now" : "companies yours right now", value: you.holding },
   ].filter((t) => t.value > 0);
   if (you.outreachLogged > 0) {
@@ -253,8 +258,8 @@ export function recapPages(recap: Recap): RecapPage[] {
       value: n(you.outreachLogged),
       line:
         story.yourShare !== null && you.outreachLogged > 0
-          ? `${you.outreachLogged === 1 ? "outreach entry was" : "outreach entries were"} logged by you this year, ${pct(story.yourShare)}% of the team's.`
-          : `${you.outreachLogged === 1 ? "outreach entry was" : "outreach entries were"} logged by you this year.`,
+          ? `${you.outreachLogged === 1 ? "time" : "times"} you reached out this year, ${pct(story.yourShare)}% of the team's total.`
+          : `${you.outreachLogged === 1 ? "time" : "times"} you reached out this year.`,
       viz: yourTiles.length > 0 ? { type: "tiles", tiles: yourTiles.map((t) => ({ label: t.label, value: n(t.value) })) } : undefined,
     });
   }

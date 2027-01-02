@@ -5,7 +5,7 @@ import { publicPageMetadata } from "@/lib/page-metadata";
 
 export const metadata = publicPageMetadata(
   "Privacy",
-  "What Coppice stores, where it lives, what its optional AI sends to Google and Groq, and how to have your data deleted.",
+  "What Coppice stores, who sees it and how to delete it.",
   "/privacy",
 );
 
@@ -14,7 +14,7 @@ export const metadata = publicPageMetadata(
 const sentences = (body: string): string[] => body.split(/(?<=[.?!])\s+(?=[A-Z\u201C"])/);
 
 // Plain-language privacy page. Kept in step with the landing page's privacy notes
-// (components/landing/copy.ts) and the "What is sent to Google and Groq" panel in Settings.
+// (components/landing/copy.ts). Settings links here, and this is the one place the AI providers are named.
 export default function PrivacyPage() {
   return (
     <LegalPage
@@ -22,7 +22,7 @@ export default function PrivacyPage() {
       title="Privacy"
       intro={
         <p>
-          This page says in plain words what Coppice keeps, who else sees it, and how to have it deleted.
+          What Coppice keeps, who else sees it, and how to have it deleted.
         </p>
       }
     >
@@ -69,34 +69,13 @@ export default function PrivacyPage() {
 
       <LegalSection title="AI is off until an owner turns it on">
         <p>
-          AI is off by default for every workspace. The workspace owner decides whether to turn it on and how many AI credits the team may
-          make in 30 days. With AI off, nothing is sent to an AI provider.
+          When it&apos;s on, the text a feature needs goes to our AI providers. That can include notes, packets and your questions. Email
+          addresses and phone numbers in common formats are hidden first. Names you type can still get through, so leave them out.
         </p>
         <p>
-          When it is on, Coppice uses two providers. It is built so that the text most likely to hold people&apos;s names goes to Groq,
-          and Gemini drafts use placeholders for names:
-        </p>
-        <ul>
-          <li>
-            <strong>Google Gemini</strong> writes drafts and reads public pages. It gets your verified facts, the company&apos;s name,
-            industry, website and stage, the contact&apos;s job title, the text of a packet you upload, any note you add to a draft request,
-            the dates and channels of recent outreach, and the public text of web pages an owner approved for research. Contact names, your
-            name and your club&apos;s name are written as placeholders and filled in after the draft comes back, and email addresses and
-            phone numbers are masked. Gemini&apos;s free tier may use what it receives to improve Google&apos;s products.
-          </li>
-          <li>
-            <strong>Groq</strong> handles the text most likely to include names: the Time Capsule and Ask the Archive (company names and
-            notes), free-text cells in a smart CSV import, questions you ask Ask Coppice, and the weekly counts in the Monday brief. Email
-            addresses and phone numbers are masked first. Groq says it doesn&apos;t keep what it&apos;s sent, apart from logs it may hold for
-            up to 30 days to look into errors or abuse. When Gemini&apos;s free daily quota runs out, the shorter Gemini features go to
-            Groq instead, with the same text.
-          </li>
-        </ul>
-        <p>
-          Masking can&apos;t catch a name you type yourself. A name written into a packet, a note on a draft request, a template or a draft
-          you edit and check again can reach Gemini, so leave names out of those. The full, detailed list is at the end of this page, under{" "}
-          <a href="#every-detail-by-feature">Every detail, by feature</a>. Owners also find it in Settings under AI features, in &ldquo;What is sent to
-          Google and Groq&rdquo;.
+          Our AI providers are Google and Groq. Google may use what it receives to improve its products. Groq says it doesn&apos;t keep
+          what it&apos;s sent, apart from logs it may hold for up to 30 days to look into errors or abuse. What each feature sends is listed
+          under <a href="#every-detail-by-feature">Every detail, by feature</a>.
         </p>
         <p>
           An AI agent a member connects to Coppice is separate, with its own switch in Settings that is also off by default. Whatever

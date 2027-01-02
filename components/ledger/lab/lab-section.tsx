@@ -1,9 +1,10 @@
 import { Disclosure } from "@/components/ledger/disclosure";
 import { RangeBar } from "@/components/ledger/bars";
 import { datesIn } from "@/lib/dates";
-import { formatCount, formatPct, formatRange, MATURITY_DAYS, MIN_SENDS, type Rated } from "@/lib/stats-math";
+import { formatCount, formatPct, formatRange, MIN_SENDS, type Rated } from "@/lib/stats-math";
 import type { ArmView, ExperimentView } from "@/lib/template-lab/experiment";
 import { EndExperiment } from "./end-experiment";
+import { StartTest } from "./start-test";
 import "../pages.css";
 import "../stats.css";
 import "./lab.css";
@@ -108,10 +109,10 @@ function ArmLine({ arm }: { arm: ArmView }) {
   );
 }
 
-export function TemplateLab({ timeZone, view, isOwner, canStart, workspaceId }: { timeZone: string; view: ExperimentView | null; isOwner: boolean; canStart: boolean; workspaceId: string }) {
+export function TemplateLab({ timeZone, view, isOwner, canStart, templates, workspaceId }: { timeZone: string; view: ExperimentView | null; isOwner: boolean; canStart: boolean; templates: { id: string; name: string }[]; workspaceId: string }) {
   const { day } = datesIn(timeZone);
   // Officers have nothing to read until an experiment exists; an owner with AI off has nothing to do.
-  if (!view && !(isOwner && canStart)) return null;
+  if (!view && !(isOwner && canStart && templates.length > 0)) return null;
 
   const running = view?.status === "RUNNING";
   const count = !view ? "None yet" : running ? `Running · ${view.verdict.text}` : `Ended ${day(view.endedAt ?? view.startedAt)}`;
@@ -119,9 +120,10 @@ export function TemplateLab({ timeZone, view, isOwner, canStart, workspaceId }: 
   return (
     <Disclosure summary="Template Lab" count={count} className="lg-stats-more lg-lab" id="template-lab">
       {!view && (
-        <p className="lg-hint lg-lab-empty">
-          No experiment yet. To start one, open the ⋯ menu on a template and choose Try a variant.
-        </p>
+        <div className="lg-lab-empty">
+          <p>Test two versions of an email and see which gets more replies.</p>
+          <StartTest workspaceId={workspaceId} templates={templates} />
+        </div>
       )}
       {view && (
         <div className="lg-lab-body" data-status={view.status.toLowerCase()}>
@@ -134,8 +136,7 @@ export function TemplateLab({ timeZone, view, isOwner, canStart, workspaceId }: 
             {view.verdict.text}
           </p>
           <p className="lg-hint lg-lab-rule">
-            Only sends logged while the experiment ran count. A send counts once it is {MATURITY_DAYS} days old, and an arm is rated after {MIN_SENDS}{" "}
-            counted sends. One arm is called ahead only when its whole likely range sits above every other arm&apos;s.
+            We name a winner once the gap is clear.
           </p>
           {running ? (
             <div className="lg-arms" data-arms={view.arms.length}>

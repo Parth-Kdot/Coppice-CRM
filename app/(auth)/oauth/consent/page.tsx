@@ -174,7 +174,7 @@ export default async function ConsentPage({ searchParams }: PageProps<"/oauth/co
               {workspaces.length === 0
                 ? "None of your workspaces allow agents yet, so it can't see any workspace data until an owner turns agents on in Settings."
                 : `It can reach ${workspaces.map((w) => w.workspace.name).join(", ")}, where an owner turned agents on.`}{" "}
-              What it reads, contact names and emails included, goes to the AI company behind the agent. You can disconnect it in Settings at any time.
+              You can disconnect it in Settings at any time.
             </p>
             <ConsentButtons clientName={name} />
             <Disclosure variant="inline" summary="Everything it asks for, in full" className="lg-consent-full">
@@ -187,8 +187,8 @@ export default async function ConsentPage({ searchParams }: PageProps<"/oauth/co
                 ))}
               </dl>
               <p>
-                What goes to the AI company also covers company notes, the values a change replaced in the last hour, outreach, facts and templates. If you allow
-                changes, it acts as you and every change it makes is listed in Settings for the whole workspace (lines about who is leaving show to owners only).
+                It can read company notes, the values a change replaced in the last hour, outreach, facts and templates.
+                If you allow changes, it acts as you and every change it makes is listed in Settings for the whole workspace (lines about who is leaving show to owners only).
                 Claims, outreach and stage moves are also marked &ldquo;via agent&rdquo; in the history.
               </p>
             </Disclosure>

@@ -426,9 +426,7 @@ export function CsvImporter({ workspaceId, preview, run, smart, demo = false, st
           <p className="lg-dropzone-text">
             {pending && file ? (
               <span role="status">Reading {fileLabel(file, usingSample)}...</span>
-            ) : demo ? (
-              <span className="lg-dropwords-demo">Try the import with a sample sheet of {SAMPLE_COUNT} made-up companies.</span>
-            ) : (
+            ) : demo ? null : (
               <>
                 {/* A touch screen has nothing to drop from: only the button shows there (import.css). */}
                 <span className="lg-dropwords">Drop a .csv here or </span>
@@ -445,17 +443,11 @@ export function CsvImporter({ workspaceId, preview, run, smart, demo = false, st
           {!(pending && file) && (
             <div className="lg-dropzone-sample" data-demo={demo || undefined}>
               <button type="button" className={`lg-btn${demo ? " lg-btn-primary" : ""}`} disabled={busy} onClick={() => pick(sampleFile)} data-tour="import-sample">
-                Use a sample sheet
+                {demo ? "Try it with a sample sheet" : "Use a sample sheet"}
               </button>
-              <p className="lg-hint">
-                {demo
-                  ? "You'll check the columns, see what the review catches and import, like with your own file. Importing your own sheet works once you sign in with Google."
-                  : `No sheet to hand? Try it with ${SAMPLE_COUNT} made-up companies, marked as samples. You can remove them in one step later.`}
-              </p>
+              {demo && <p className="lg-hint">Sign in to use your own sheet.</p>}
+              {!demo && <p className="lg-hint">No sheet yet? Try {SAMPLE_COUNT} sample companies. You can remove them later.</p>}
             </div>
-          )}
-          {smart && !(pending && file) && (
-            <p className="lg-hint lg-dropzone-hint">Messy notes or a status column? Smart import can read them once you choose a file.</p>
           )}
           <ErrorLine>{pickError ?? previewError?.text}</ErrorLine>
           {previewError?.retry && file && (
@@ -538,12 +530,12 @@ export function CsvImporter({ workspaceId, preview, run, smart, demo = false, st
   const nextGroup = warnedGroup ?? open.find((g) => g.key === current) ?? open[0];
   const checks: ImportCheck[] = [
     ...(view.headerUnsure ? [{ key: "header", label: "Choose the row that has your column names.", done: false, required: true, go: showHeaderRow, goLabel: "Choose" }] : []),
-    ...(noStatuses ? [{ key: "status-column", label: "Choose another status column, or none: this one can't be read as stages.", done: false, required: true, go: showStatus, goLabel: "Choose" }] : []),
+    ...(noStatuses ? [{ key: "status-column", label: "Pick another column for where each company stands, or none.", done: false, required: true, go: showStatus, goLabel: "Choose" }] : []),
     ...(view.statuses.some((v) => !v.aside)
       ? [
           {
             key: "statuses",
-            label: unread > 0 ? `Choose a stage for ${unread === 1 ? "1 status" : `${formatCount(unread)} statuses`} Coppice could not read.` : "Every status has a stage.",
+            label: unread > 0 ? `Say where ${unread === 1 ? "1 answer" : `${formatCount(unread)} answers`} from your sheet should go.` : "Every company has a place on the board.",
             done: unread === 0,
             required: true,
             go: showStatus,

@@ -11,12 +11,12 @@ import { MOTION_OK, setupGsap } from "./motion";
 
 // The hero: the headline and the main button are on the page from the first paint. The engraved
 // stool beside them draws itself once in about two seconds (the stump strokes in, three shoots
-// grow, leaves open along the stems) and then stays. On the right, the launch video as a large
-// poster (a still of the demo workspace's queue) that opens the player. Under it sits whatever the
+// grow, leaves open along the stems) and then stays. On the right, the launch film, already playing.
+// Under it sits whatever the
 // page passes in (the agents and schools strip), so the whole first screen fits without scrolling.
 //
-// The buttons follow who is visiting: a stranger gets sign-in and the demo, someone already in a
-// demo copy gets sign-in and a way back to it, and a signed-in member gets their workspaces.
+// The buttons follow who is visiting: a guest gets sign-in and the demo, and a signed-in member gets
+// their workspaces.
 export function Hero({ visitor, demoBusy = null, children }: { visitor: Visitor; demoBusy?: string | null; children?: ReactNode }) {
   const root = useRef<HTMLElement>(null);
   const stool = useRef<SVGSVGElement>(null);
@@ -78,22 +78,16 @@ export function Hero({ visitor, demoBusy = null, children }: { visitor: Visitor;
               ) : (
                 <>
                   <GoogleLink className="lg-btn lg-btn-primary ld-btn-lg" />
-                  {visitor === "demo" ? (
-                    <Link href="/workspaces" className="lg-btn ld-btn-lg">
-                      {HERO.backToDemo}
-                    </Link>
-                  ) : (
-                    // A private copy of a made-up workspace, no sign-up (app/try/route.ts).
-                    <form action="/try" method="post" className="ld-cta-demo">
-                      <button type="submit" className="lg-btn ld-btn-lg">
-                        {HERO.tryDemo}
-                      </button>
-                    </form>
-                  )}
+                  {/* A private demo workspace (app/try/route.ts), which also finds the one a visitor already has. */}
+                  <form action="/try" method="post" className="ld-cta-demo">
+                    <button type="submit" className="lg-btn ld-btn-lg">
+                      {HERO.tryDemo}
+                    </button>
+                  </form>
                 </>
               )}
             </div>
-            {visitor !== "member" && (
+            {visitor === "guest" && (
               <p className="ld-micro">
                 {HERO.micro} <SignInTerms />
               </p>

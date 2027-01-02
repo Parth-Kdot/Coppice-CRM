@@ -33,7 +33,7 @@ type Props = {
 // stub says whose it is in one word ("Yours", "Claimed", "Open", "Lapsed"); a claim that is yours is a
 // moss ticket with the gilt ribbon hanging from the stub. The body carries the "Claim" eyebrow, one
 // line in the display serif saying who holds the company and until when, and the one button that
-// fits: Claim it, Release, or for an owner Force release. Your own claim that ran out says so and
+// fits: Claim this company, Release, or for an owner Force release. Your own claim that ran out says so and
 // offers Claim again (the log form still shows, since logging renews it). A closed company
 // (Committed, Declined) has no ticket: it can't be claimed and the header says why.
 //
@@ -114,7 +114,8 @@ export function ClaimPanel(props: Props) {
     stub = state === "expired-mine" ? "Lapsed" : "Open";
     text = state === "expired-mine" ? <>Your claim expired {date}.</> : state === "expired" ? <>{holder}&rsquo;s claim expired {date}.</> : <>Nobody has claimed this.</>;
     if (state === "expired-mine") hint = <>Claim it again, or log outreach and it is yours again.</>;
-    action = <ClaimButton action={actions.claim} {...ids} companyName={props.companyName} label={state === "expired-mine" ? "Claim again" : "Claim it"} />;
+    else hint = <>Then log your first email or call.</>;
+    action = <ClaimButton action={actions.claim} {...ids} companyName={props.companyName} label={state === "expired-mine" ? "Claim again" : "Claim this company"} />;
   }
 
   return (

@@ -96,7 +96,7 @@ export function TemplateInputs({ idPrefix, name = "", body = "", bodyLocked = fa
         {checking && bodyValue.trim() !== "" && (
           <div id={`${idPrefix}-check`} className="lg-tplcheck" aria-live="polite">
             <p className="lg-tplcheck-title">Before you save</p>
-            {findings.length > 0 ? <FindingList findings={findings} /> : <p className="lg-hint">No numbers, links or &ldquo;we worked together before&rdquo; lines that your fact sheet can&apos;t back up.</p>}
+            {findings.length > 0 ? <FindingList findings={findings} /> : <p className="lg-hint">Nothing flagged.</p>}
           </div>
         )}
       </div>

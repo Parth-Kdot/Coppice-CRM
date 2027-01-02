@@ -101,8 +101,7 @@ export function WeeklyBrief({ workspaceId, initial, defaultOpen }: Props) {
             )}
             <div className="lg-wbrief-foot">
               <p className="lg-hint lg-wbrief-meta">
-                {view.writtenAt && <>{demo ? "Sample text, written" : "Written by AI"} {view.writtenAt}. </>}
-                The numbers come straight from your log.
+                {demo ? "Example for the demo." : "Written by AI."}
                 {view.dropped > 0 && <> {view.dropped === 1 ? "1 sentence was left out by the checks." : `${view.dropped} sentences were left out by the checks.`}</>}
               </p>
               <Disclosure summary="The numbers" variant="inline" className="lg-wbrief-numbers">
@@ -115,10 +114,10 @@ export function WeeklyBrief({ workspaceId, initial, defaultOpen }: Props) {
             {lines}
             <p className="lg-hint lg-wbrief-meta" role="status">
               {writing
-                ? "Coppice is writing this week's brief. The numbers are here meanwhile."
+                ? "Writing this week's brief..."
                 : asked === "failed"
-                  ? "The brief couldn't be written just now. These numbers come straight from your log."
-                  : "These numbers come straight from your log."}
+                  ? "Couldn't write the brief. Here are the numbers."
+                  : null}
             </p>
           </>
         )}

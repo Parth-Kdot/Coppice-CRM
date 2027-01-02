@@ -313,7 +313,7 @@ html.lenis body {
   align-items: start;
 }
 .ld-hero-copy {
-  grid-column: 1 / span 6;
+  grid-column: 1 / span 5;
   min-width: 0;
   padding-bottom: 32px;
 }
@@ -357,6 +357,7 @@ html.lenis body {
 }
 .ld-hero-copy .ld-micro {
   margin-top: 12px;
+  font-size: var(--fs-1);
 }
 @media (max-width: 520px) {
   .ld-cta-block {
@@ -409,115 +410,6 @@ html.lenis body {
   }
 }
 
-/* The launch video sits on the right as a large poster: a still of the demo queue, a play mark in
-   the middle, and the label and length under it. Its top edge lines up with the eyebrow beside it:
-   the stool above the eyebrow is 82 px tall with 12 px under it. */
-.ld-hero-side {
-  grid-column: 7 / -1;
-  min-width: 0;
-  margin-top: 94px;
-}
-.ld-vid {
-  display: block;
-  width: 100%;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--ink);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-.ld-vid-frame {
-  position: relative;
-  display: block;
-  border: 1px solid var(--edge);
-  border-radius: 6px;
-  overflow: hidden;
-  background: var(--paper);
-  /* The one hard offset on the page. */
-  box-shadow: 3px 3px 0 var(--edge);
-  transition: box-shadow var(--dur-base) var(--ease-out), transform var(--dur-base) var(--ease-out);
-}
-.ld-vid-img {
-  display: block;
-  width: 100%;
-  height: auto;
-  aspect-ratio: 16 / 9;
-}
-/* The play mark: paper with a thin rule, in the middle, so it reads as a control and not as part of
-   the app behind it. */
-.ld-vid-play {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  display: grid;
-  place-items: center;
-  width: 56px;
-  height: 56px;
-  border: 1px solid var(--ink);
-  border-radius: 999px;
-  background: var(--sheet);
-  color: var(--ink);
-  transform: translate(-50%, -50%);
-  transition: background-color var(--dur-base) var(--ease-out), color var(--dur-base) var(--ease-out);
-}
-.ld-vid-play svg {
-  width: 24px;
-  height: 24px;
-  margin-left: 3px;
-  fill: currentColor;
-}
-.ld-vid:hover .ld-vid-play {
-  background: var(--moss);
-  color: #fff;
-}
-.ld-vid:hover .ld-vid-frame {
-  box-shadow: 4px 4px 0 var(--moss);
-}
-.ld-vid:focus-visible {
-  outline: none;
-}
-.ld-vid:focus-visible .ld-vid-frame {
-  outline: 2px solid var(--moss);
-  outline-offset: 4px;
-}
-.ld-vid-label {
-  display: flex;
-  align-items: baseline;
-  gap: 10px;
-  margin-top: 12px;
-  font-weight: 600;
-}
-.ld-vid-label > span:first-child {
-  text-decoration: underline;
-  text-decoration-color: var(--edge);
-  text-underline-offset: 4px;
-}
-.ld-vid:hover .ld-vid-label > span:first-child {
-  text-decoration-color: currentColor;
-}
-.ld-vid-time {
-  color: var(--ink-2);
-  font-size: var(--fs-2);
-  font-weight: 400;
-}
-@media (prefers-reduced-motion: reduce) {
-  .ld-vid-play,
-  .ld-vid-frame {
-    transition: none;
-  }
-}
-/* A phone's poster is a crop of the phone layout, a little taller than the wide one. */
-@media (max-width: 640px) {
-  .ld-vid-img {
-    aspect-ratio: 375 / 265;
-  }
-  .ld-vid-play {
-    width: 48px;
-    height: 48px;
-  }
-}
 @media (max-width: 1100px) {
   /* The fixed nav is 64px tall; this keeps the top of the drawing clear of it. */
   .ld-hero {
@@ -544,246 +436,7 @@ html.lenis body {
   }
 }
 
-/* ---------- Coming from a spreadsheet: the problem, then three answers across ---------- */
-.ld-sheet {
-  background: var(--paper-2);
-  border-top: 1px solid var(--edge);
-  border-bottom: 1px solid var(--edge);
-}
-.ld-sheet .ld-h2 {
-  margin-top: 10px;
-}
-/* The heading and what goes wrong, side by side on a wide screen. */
-.ld-sheet-problem {
-  margin-top: 14px;
-}
-@media (min-width: 1001px) {
-  .ld-sheet-head {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    column-gap: 40px;
-    align-items: end;
-  }
-  .ld-sheet-problem {
-    padding-bottom: 4px;
-  }
-}
-.ld-sheet-answers {
-  list-style: none;
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 40px;
-  margin-top: 28px;
-}
-.ld-sheet-answers li {
-  padding-top: 16px;
-  border-top: 1px solid var(--ink-2);
-}
-.ld-sheet-answers p {
-  margin-top: 6px;
-  color: var(--ink-2);
-  text-wrap: pretty;
-}
-.ld-sheet-bring {
-  margin-top: 24px;
-  font-weight: 600;
-  text-wrap: pretty;
-}
-@media (max-width: 800px) {
-  .ld-sheet-answers {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 18px;
-  }
-}
-
-/* ---------- The app: real screenshots of the demo workspace ---------- */
-.ld-screens {
-  background: var(--paper-2);
-  border-top: 1px solid var(--edge);
-  border-bottom: 1px solid var(--edge);
-}
-.ld-screens-head .ld-h2 {
-  margin-top: 10px;
-  max-width: 18em;
-}
-.ld-screens-head .ld-sub {
-  margin-top: 12px;
-}
-.ld-screens-try {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 12px;
-  margin-top: 16px;
-}
-.ld-screen {
-  margin: 0;
-  min-width: 0;
-}
-.ld-screen-board {
-  margin-top: 32px;
-}
-.ld-screen-cap .ld-h3 {
-  font-size: var(--fs-4);
-}
-.ld-screen-cap p {
-  margin-top: 4px;
-  max-width: 36em;
-  color: var(--ink-2);
-  text-wrap: pretty;
-}
-.ld-screen-cap .ld-screen-note {
-  margin-top: 12px;
-  font-size: var(--fs-2);
-}
-/* A frame around each screenshot: a thin rule and a soft drop, like a sheet laid on the desk. */
-.ld-shotframe {
-  margin-top: 14px;
-  min-width: 0;
-  border: 1px solid var(--edge);
-  border-radius: 6px;
-  background: var(--paper);
-  overflow: hidden;
-  box-shadow: 0 1px 0 rgb(40 36 26 / 0.06), 0 18px 40px -24px rgb(40 36 26 / 0.45);
-}
-.ld-shot {
-  display: block;
-  width: 100%;
-  height: auto;
-}
-.ld-shotframe:focus-visible,
-.ld-swipe:focus-visible {
-  outline: 2px solid var(--moss);
-  outline-offset: 3px;
-}
-/* The board: the caption on the left, the screenshot on the right. */
-.ld-screen-board {
-  display: grid;
-  grid-template-columns: repeat(12, minmax(0, 1fr));
-  column-gap: 24px;
-  align-items: start;
-}
-.ld-screen-board .ld-screen-cap {
-  grid-column: 1 / span 3;
-  padding-top: 4px;
-}
-.ld-screen-board .ld-shotframe {
-  grid-column: 4 / -1;
-  margin-top: 0;
-}
-/* Under the board: a draft and its fact check on the left, Ask Coppice on the right, each with its
-   caption above it, every picture at about the size the app draws it. */
-.ld-screens-grid {
-  display: grid;
-  grid-template-columns: repeat(12, minmax(0, 1fr));
-  column-gap: 24px;
-  align-items: start;
-  margin-top: clamp(40px, 5vw, 56px);
-}
-.ld-screen-drafts {
-  grid-column: 1 / span 7;
-}
-.ld-screen-ask {
-  grid-column: 8 / -1;
-  max-width: 430px;
-}
-.ld-screen-drafts .ld-swipe {
-  margin-top: 14px;
-}
-.ld-swipe {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 20px;
-  align-items: start;
-  min-width: 0;
-}
-.ld-swipe .ld-shotframe {
-  margin-top: 0;
-}
-.ld-swipe-hint {
-  display: none;
-}
-/* The Time Capsule: laid out like the board, its caption beside three recap cards in a row. */
-.ld-screen-capsule {
-  display: grid;
-  grid-template-columns: repeat(12, minmax(0, 1fr));
-  column-gap: 24px;
-  align-items: start;
-  margin-top: clamp(40px, 5vw, 56px);
-}
-.ld-screen-capsule .ld-screen-cap {
-  grid-column: 1 / span 3;
-  padding-top: 4px;
-}
-.ld-cards {
-  display: grid;
-  grid-column: 4 / -1;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 20px;
-}
-.ld-cards .ld-card {
-  margin-top: 0;
-}
-@media (max-width: 960px) {
-  .ld-screen-board .ld-screen-cap,
-  .ld-screen-board .ld-shotframe,
-  .ld-screen-drafts,
-  .ld-screen-ask {
-    grid-column: 1 / -1;
-  }
-  .ld-screen-board .ld-screen-cap {
-    margin-bottom: 14px;
-  }
-  .ld-screen-ask {
-    margin-top: 40px;
-  }
-  .ld-screen-capsule .ld-screen-cap,
-  .ld-cards {
-    grid-column: 1 / -1;
-  }
-  .ld-cards {
-    gap: clamp(8px, 2vw, 20px);
-    margin-top: 14px;
-  }
-}
-/* On a phone: the wide board scrolls sideways inside its frame at a readable size, and the draft and
-   its check become a row you swipe through, one and a bit on screen. */
-@media (max-width: 640px) {
-  .ld-shotframe-wide {
-    overflow-x: auto;
-    overscroll-behavior-x: contain;
-  }
-  .ld-shotframe-wide .ld-shot {
-    width: 900px;
-    max-width: none;
-  }
-  .ld-screen-drafts .ld-swipe {
-    display: flex;
-    gap: 14px;
-    margin-inline: -18px;
-    padding: 0 18px 6px;
-    overflow-x: auto;
-    scroll-snap-type: x mandatory;
-    scroll-padding-inline: 18px;
-    overscroll-behavior-x: contain;
-  }
-  .ld-screen-drafts .ld-swipe-item {
-    flex: 0 0 86%;
-    scroll-snap-align: start;
-  }
-  .ld-swipe-hint {
-    display: block;
-    margin-top: 8px;
-    color: var(--ink-2);
-    font-size: var(--fs-1);
-  }
-}
-
-/* ---------- Your agents: MCP beside an example exchange, then the design philosophy ---------- */
-.ld-ai-label {
-  color: var(--ink-2);
-  font-size: var(--fs-2);
-}
+/* ---------- Your agents: MCP beside an example exchange ---------- */
 .ld-panel {
   padding: 18px 20px 20px;
   border: 1px solid var(--edge);
@@ -808,64 +461,12 @@ html.lenis body {
   margin-top: 16px;
   color: var(--ink);
 }
-.ld-agents-more {
-  margin-top: 24px;
-  border-top: 1px solid var(--edge);
-  border-bottom: 1px solid var(--edge);
-}
-.ld-agents-more summary {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  min-height: 48px;
-  padding: 12px 0;
-  cursor: pointer;
-  list-style: none;
-  font-weight: 600;
-  color: var(--moss);
-}
-.ld-agents-more summary::-webkit-details-marker {
-  display: none;
-}
-.ld-agents-more summary:hover {
-  color: var(--ink);
-}
-.ld-agents-more summary:focus-visible {
-  outline: 2px solid var(--moss);
-  outline-offset: 3px;
-}
-.ld-agents-more[open] .ld-more-chevron {
-  transform: rotate(180deg);
-}
-.ld-agents-more dl {
-  display: grid;
-  gap: 14px;
-  padding: 4px 0 20px;
-}
-.ld-agents-more dl > div {
-  display: grid;
-  grid-template-columns: 112px minmax(0, 1fr);
-  column-gap: 16px;
-}
-.ld-agents-more dt {
-  font-weight: 600;
-  font-size: var(--fs-2);
-}
-.ld-agents-more dd {
-  color: var(--ink-2);
-  font-size: var(--fs-2);
-}
 .ld-agents-link {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 14px;
   margin-top: 24px;
-}
-.ld-agents-link-hint {
-  color: var(--ink-2);
-  font-size: var(--fs-2);
 }
 .ld-agents-mock {
   grid-column: 8 / -1;
@@ -897,20 +498,14 @@ html.lenis body {
 }
 .ld-chat-calls li {
   display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px 10px;
+  align-items: center;
+  gap: 8px;
   padding: 8px 12px;
-  border-left: 2px solid var(--moss);
+  border-radius: 6px;
   background: var(--paper);
-  font-size: var(--fs-1);
-  color: var(--ink-2);
-}
-.ld-chat-calls code {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: var(--fs-1);
-  font-weight: 600;
   color: var(--moss);
+  font-size: var(--fs-2);
+  font-weight: 600;
 }
 .ld-chat-reply p {
   margin-top: 6px;
@@ -964,29 +559,6 @@ html.lenis body {
   transition-delay: 880ms;
 }
 
-.ld-philo {
-  margin-top: clamp(40px, 5vw, 64px);
-  padding-top: clamp(28px, 3vw, 40px);
-  border-top: 1.5px dotted var(--moss-2);
-  display: grid;
-  grid-template-columns: repeat(12, minmax(0, 1fr));
-  column-gap: 24px;
-}
-.ld-philo > .ld-eyebrow {
-  grid-column: 1 / -1;
-  margin-bottom: 10px;
-}
-.ld-philo-title {
-  grid-column: 1 / span 6;
-}
-.ld-philo-title span {
-  display: block;
-}
-.ld-philo-body {
-  grid-column: 8 / -1;
-  color: var(--ink-2);
-  text-wrap: pretty;
-}
 @media (max-width: 960px) {
   .ld-agents-copy,
   .ld-agents-mock {
@@ -995,215 +567,6 @@ html.lenis body {
   .ld-agents-mock {
     position: static;
     margin-top: 32px;
-  }
-  .ld-philo {
-    margin-top: 40px;
-  }
-  .ld-philo-title,
-  .ld-philo-body {
-    grid-column: 1 / -1;
-  }
-  .ld-philo-body {
-    margin-top: 12px;
-  }
-}
-@media (max-width: 520px) {
-  .ld-agents-more dl > div {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .ld-agents-more dd {
-    margin-top: 2px;
-  }
-}
-
-/* ---------- Features: a grid of short cards, each detail opening on request ---------- */
-/* The last part of the app section: one ruled line with the heading, a line and the toggle, with the
-   grid folded under them. */
-.ld-features {
-  margin-top: 48px;
-  padding-top: 22px;
-  border-top: 1px solid var(--edge);
-  scroll-margin-top: 88px;
-}
-.ld-features-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px 16px;
-}
-.ld-features-head p {
-  color: var(--ink-2);
-  font-size: var(--fs-2);
-}
-.ld-features .ld-more {
-  margin-top: 6px;
-}
-.ld-features .ld-index {
-  margin-top: 16px;
-}
-.ld-index {
-  margin-top: 16px;
-}
-.ld-index {
-  list-style: none;
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  grid-auto-flow: dense;
-  border-top: 1px solid var(--edge);
-  border-left: 1px solid var(--edge);
-}
-/* The card and its paragraph are two cells of the grid. Packed densely, the paragraph takes the full
-   row below and the next cards fill the row it opened from. */
-.ld-entry-item {
-  display: contents;
-}
-.ld-entry {
-  display: grid;
-  grid-template-columns: 44px minmax(0, 1fr);
-  column-gap: 16px;
-  align-content: start;
-  padding: 20px 20px 16px;
-  border-right: 1px solid var(--edge);
-  border-bottom: 1px solid var(--edge);
-}
-.ld-entry-icon {
-  margin-top: 2px;
-  color: var(--moss);
-}
-.ld-entry-title {
-  font-size: var(--fs-4);
-}
-.ld-entry-short {
-  margin-top: 4px;
-  color: var(--ink-2);
-  font-size: var(--fs-2);
-}
-.ld-entry-tag {
-  display: block;
-  margin-top: 8px;
-  color: var(--moss);
-  font-size: var(--fs-1);
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-.ld-entry-long {
-  grid-column: 1 / -1;
-  padding: 14px 20px 16px;
-  border-right: 1px solid var(--edge);
-  border-bottom: 1px solid var(--edge);
-  background: var(--sheet);
-  color: var(--ink-2);
-  font-size: var(--fs-2);
-}
-.ld-entry-long[hidden] {
-  display: none;
-}
-.ld-entry-long b {
-  color: var(--ink);
-  font-weight: 600;
-}
-.ld-entry[data-open="true"] {
-  background: var(--sheet);
-}
-.ld-entry-toggle {
-  display: inline-flex;
-  align-items: center;
-  min-height: 36px;
-  margin-top: 4px;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--moss);
-  font: inherit;
-  font-size: var(--fs-2);
-  font-weight: 600;
-  text-decoration: underline;
-  text-decoration-color: var(--edge);
-  text-underline-offset: 4px;
-  cursor: pointer;
-}
-.ld-entry-toggle:hover {
-  text-decoration-color: currentColor;
-}
-.ld-entry-toggle:focus-visible {
-  outline: 2px solid var(--moss);
-  outline-offset: 3px;
-}
-.ld-entry-link {
-  color: var(--ink);
-  font-weight: 600;
-  text-decoration: underline;
-  text-decoration-color: var(--edge);
-  text-underline-offset: 4px;
-  white-space: nowrap;
-}
-.ld-entry-link:hover {
-  text-decoration-color: currentColor;
-}
-/* "See all features": a quiet text control at the right edge of the band. */
-.ld-more-toggle {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: fit-content;
-  min-height: 44px;
-  color: var(--moss);
-  font-weight: 600;
-  text-decoration: underline;
-  text-underline-offset: 4px;
-  cursor: pointer;
-  list-style: none;
-}
-.ld-more-toggle::-webkit-details-marker {
-  display: none;
-}
-.ld-more-toggle:hover {
-  color: var(--ink);
-}
-.ld-more-toggle:focus-visible {
-  outline: 2px solid var(--moss);
-  outline-offset: 3px;
-}
-.ld-more-chevron {
-  width: 16px;
-  height: 16px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.6;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  transition: transform var(--dur-base) var(--ease-out);
-}
-.ld-more[open] .ld-more-chevron {
-  transform: rotate(180deg);
-}
-.ld-more-open,
-.ld-more[open] .ld-more-closed {
-  display: none;
-}
-.ld-more[open] .ld-more-open {
-  display: inline;
-}
-
-@media (max-width: 960px) {
-  .ld-index {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-@media (max-width: 600px) {
-  /* One column: the paragraph sits right under its own card. */
-  .ld-entry-long b {
-    display: none;
-  }
-  .ld-entry-long {
-    padding-inline: 14px;
-  }
-  .ld-index {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .ld-entry {
-    padding: 16px 14px 12px;
   }
 }
 
@@ -1249,14 +612,6 @@ html.lenis body {
 }
 .ld-priv {
   border-bottom: 1px solid var(--edge);
-}
-.ld-priv-note {
-  display: block;
-  margin-top: 2px;
-  color: var(--ink-2);
-  font-family: var(--font-sans);
-  font-size: var(--fs-2);
-  font-weight: 400;
 }
 .ld-priv-q {
   display: flex;
@@ -1312,32 +667,6 @@ html.lenis body {
 }
 .ld-priv-more a:hover {
   text-decoration-thickness: 2px;
-}
-.ld-coming {
-  list-style: none;
-  padding: 4px 0 20px;
-}
-.ld-coming li {
-  display: grid;
-  grid-template-columns: 72px minmax(0, 1fr);
-  column-gap: 14px;
-  padding: 10px 0;
-  border-top: 1px solid var(--rule);
-}
-.ld-coming-tag {
-  color: var(--ink-2);
-  font-size: var(--fs-1);
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  padding-top: 4px;
-}
-.ld-coming-title {
-  font-weight: 600;
-}
-.ld-coming p:last-child {
-  color: var(--ink-2);
-  font-size: var(--fs-2);
 }
 @media (max-width: 900px) {
   .ld-trust-list {

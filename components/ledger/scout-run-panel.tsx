@@ -50,8 +50,7 @@ export function RunPanel<R>({ workspaceId, scoutPages, runsLeft, callsLeft, star
           Look on Scout pages
         </h2>
         <p className="lg-hint">
-          Coppice reads only pages you marked for Scout in Settings, masks emails and phone numbers, and asks Google&apos;s AI which
-          organizations they name. Uses one AI credit per run. {plural(runsLeft, "run", "runs")} left for you today.
+          Coppice reads the pages you marked for Scout in Settings and lists the organizations they name. Uses one AI credit per run. {plural(runsLeft, "run", "runs")} left for you today.
         </p>
       </div>
       {scoutPages.length === 0 ? (

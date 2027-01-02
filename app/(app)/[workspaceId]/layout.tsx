@@ -52,6 +52,8 @@ export default async function WorkspaceLayout({ children, params }: LayoutProps<
   const flags = features();
   // One of the try-it copies: a strip over every page says so, and the tour's first card explains it.
   const demo = await isDemoWorkspace(workspaceId);
+  // The demo's AI answers from a script, so it needs no key.
+  const aiReady = demo || isConfigured();
   const demoMinutes = Math.round(DEMO_TTL_MS / 60_000);
   const demoLifetime = demoMinutes % 60 === 0 ? `${demoMinutes / 60} hours` : `${demoMinutes} minutes`;
   // Only asked while the intro tour is due: its last card then points an owner at their own list.
@@ -73,7 +75,7 @@ export default async function WorkspaceLayout({ children, params }: LayoutProps<
       me={{ name: user.name, email: user.email, roleLabel: roleLabel(membership.role), claimWindowDays: workspace.claimWindowDays }}
       // The AI tour is recommended only while AI works here; with it off, most cards would be about
       // features nobody can use yet.
-      accountItems={<TourMenuItems aiOn={isConfigured() && workspace.aiEnabled} aiRecommended={!progress?.aiDoneAt && isConfigured() && workspace.aiEnabled} />}
+      accountItems={<TourMenuItems aiOn={aiReady && workspace.aiEnabled} aiRecommended={!progress?.aiDoneAt && aiReady && workspace.aiEnabled} />}
       overlay={
         // useSearchParams inside (the ?tour= request, and the address the page-change bar watches);
         // the boundary keeps the rest of the page static-safe.
@@ -88,7 +90,7 @@ export default async function WorkspaceLayout({ children, params }: LayoutProps<
             demoLifetime={demo ? demoLifetime : undefined}
             role={membership.role}
             empty={counts.companies === 0}
-            aiConfigured={isConfigured()}
+            aiConfigured={aiReady}
             aiOn={workspace.aiEnabled}
             mcpOn={workspace.mcpEnabled}
             researchOn={flags.SHOW_RESEARCH_BRIEF}

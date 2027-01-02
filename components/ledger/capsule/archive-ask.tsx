@@ -24,7 +24,7 @@ const WAIT: readonly WaitStep[] = [
   { from: 12, say: "Still reading. The AI is slow right now, and Coppice gives up at 45 seconds." },
 ];
 
-export function ArchiveAsk({ workspaceId, perDay }: { workspaceId: string; perDay: number }) {
+export function ArchiveAsk({ workspaceId }: { workspaceId: string }) {
   const id = useId();
   const { run, stop, pending, error } = useRun<ArchiveAnswer>(askArchive);
   const [answer, setAnswer] = useState<{ question: string; data: ArchiveAnswer } | null>(null);
@@ -57,8 +57,7 @@ export function ArchiveAsk({ workspaceId, perDay }: { workspaceId: string; perDa
           rows={2}
           maxLength={ARCHIVE_QUESTION_MAX}
           value={text}
-          placeholder="For example: when do companies answer about the career fair?"
-          aria-describedby={`${id}-hint`}
+          placeholder="e.g. When do companies answer about the career fair?"
           onChange={(event) => setText(event.target.value)}
           onKeyDown={(event) => {
             if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
@@ -71,9 +70,6 @@ export function ArchiveAsk({ workspaceId, perDay }: { workspaceId: string; perDa
           <button type="submit" className="lg-btn" disabled={pending || text.trim().length < 3}>
             {pending ? "Looking..." : "Ask"}
           </button>
-          <p id={`${id}-hint`} className="lg-hint">
-            Answers come only from your companies&apos; notes, with the quote that backs each one. Each person can ask up to {perDay} questions a day.
-          </p>
         </div>
       </form>
       <div className="lg-cap-answer-slot">{pending && <AiWait steps={WAIT} onStop={stop} />}</div>

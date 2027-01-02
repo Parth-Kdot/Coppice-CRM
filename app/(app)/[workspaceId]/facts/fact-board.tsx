@@ -364,7 +364,7 @@ export function FactBoard({
               {verified.length}
             </span>
           </h2>
-          <span className="lg-panel-aside">The drafter can use these.</span>
+          <span className="lg-panel-aside">Used in your emails.</span>
         </div>
         <div className="lg-panel-body">
           {verified.length === 0 ? <p className="lg-muted">None yet. Drafts say nothing about your org until you verify a fact.</p> : list(verified)}

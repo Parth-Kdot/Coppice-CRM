@@ -315,4 +315,4 @@ export async function openThread(member: Membership, threadId: string | null = n
   return { threadId: thread.threadId, turns: thread.turns.map(turnView), latest };
 }
 
-export const STARTER_CHIPS = STARTERS.map(({ id, label, blurb }) => ({ id, label, blurb }));
+export const STARTER_CHIPS = STARTERS.map(({ id, label }) => ({ id, label }));

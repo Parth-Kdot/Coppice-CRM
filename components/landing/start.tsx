@@ -3,7 +3,7 @@
 import { useId, useState } from "react";
 import { FAQ, START } from "./copy";
 
-// Get started and the FAQ, side by side: four numbered steps on the left and the questions on the
+// Get started and the FAQ, side by side: three numbered steps on the left and the questions on the
 // right. Each answer opens like a folded page: the height animates over 220 ms.
 function FaqItem({ q, a, open, onToggle }: { q: string; a: string; open: boolean; onToggle: () => void }) {
   const id = useId();
@@ -43,7 +43,6 @@ export function GetStarted() {
           <h2 id="start-title" className="ld-h2">
             {START.headline}
           </h2>
-          <p className="ld-sub">{START.note}</p>
           <ol className="ld-start-steps">
             {START.steps.map((step, i) => (
               <li key={step.title}>

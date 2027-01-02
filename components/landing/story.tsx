@@ -5,17 +5,14 @@ import { useId, useState, type ReactNode } from "react";
 import { TRUST } from "./copy";
 
 // A closed accordion in the trust section. The panel is inert while closed, so nothing in it can take focus.
-function Accordion({ title, note, children }: { title: string; note?: string; children: ReactNode }) {
+function Accordion({ title, children }: { title: string; children: ReactNode }) {
   const id = useId();
   const [open, setOpen] = useState(false);
   return (
     <div className="ld-priv">
       <h3 className="ld-priv-h">
         <button type="button" className="ld-priv-q" aria-expanded={open} aria-controls={`${id}-p`} onClick={() => setOpen((v) => !v)}>
-          <span>
-            {title}
-            {note && <span className="ld-priv-note">{note}</span>}
-          </span>
+          <span>{title}</span>
           <span className="ld-faq-plus" aria-hidden="true" />
         </button>
       </h3>
@@ -31,8 +28,7 @@ function Accordion({ title, note, children }: { title: string; note?: string; ch
 }
 
 // Trust: the heading across the top, the four choices the team made two to a row under it, and
-// the privacy notes under them. The notes open on request so the section stays short. A body may hold blank lines, which become
-// separate paragraphs.
+// the privacy notes under them. The notes open on request so the section stays short.
 export function Trust() {
   return (
     <section id="trust" className="ld-sec ld-trust" aria-labelledby="trust-title">
@@ -48,9 +44,7 @@ export function Trust() {
               {TRUST.items.map((item) => (
                 <li key={item.title}>
                   <h3 className="ld-h3">{item.title}</h3>
-                  {item.body.split("\n\n").map((para) => (
-                    <p key={para}>{para}</p>
-                  ))}
+                  <p>{item.body}</p>
                 </li>
               ))}
             </ul>
@@ -70,21 +64,6 @@ export function Trust() {
                 </p>
               </Accordion>
 
-              {TRUST.coming.length > 0 && (
-                <Accordion title={TRUST.comingTitle} note={TRUST.comingNote}>
-                  <ul className="ld-coming">
-                    {TRUST.coming.map((item) => (
-                      <li key={item.title}>
-                        <span className="ld-coming-tag">{item.tag}</span>
-                        <div>
-                          <p className="ld-coming-title">{item.title}</p>
-                          <p>{item.body}</p>
-                        </div>
-                      </li>
-                    ))}
-                  </ul>
-                </Accordion>
-              )}
             </div>
           </div>
         </div>

@@ -598,9 +598,9 @@ export function WorkspaceShell({ workspaceId, workspaceName, workspaces, volume,
           {demo && (
             // Every page of a try-it copy says so, on a phone too, with the way to a real workspace.
             <div className="lg-demo-strip" role="note">
-              <p>Demo workspace with made-up companies. Nothing here is kept.</p>
+              <p>Demo. Nothing here is kept.</p>
               <Link href="/signin" className="lg-demo-strip-link">
-                Sign in with Google to start yours
+                Sign in to start yours
               </Link>
             </div>
           )}

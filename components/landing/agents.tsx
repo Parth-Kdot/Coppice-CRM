@@ -2,23 +2,19 @@
 
 import Link from "next/link";
 import { useRef } from "react";
+import { Tick } from "../ledger/marks";
 import { AGENT_ICON_PATHS } from "./agent-icons";
-import type { CodeModeCost } from "@/lib/agent/code-mode";
-import { AGENTS, PHILOSOPHY } from "./copy";
+import { AGENTS } from "./copy";
 import { useReveal } from "./reveal";
 
 // Your agents: connecting an AI agent over MCP, told beside an exchange set in the made-up
-// demo workspace (one request, the two tool calls it makes, and the row it leaves in the queue). A folded "How it stays light"
-// part covers agent mode, Code Mode, skills and paging for readers who care about context size.
-// The section closes on the design philosophy from the launch talk, with the rules an agent works
-// under.
+// demo workspace (one request, the two tool calls it makes, and the row it leaves in the queue).
 // Nothing here is a live control; the example lines appear one after another once scrolled to,
 // and are simply there under reduced motion or without script.
-export function AgentsSection({ cost }: { cost: CodeModeCost }) {
+export function AgentsSection() {
   const root = useRef<HTMLElement>(null);
   useReveal(root);
   const { mock } = AGENTS;
-  const counted = (text: string) => text.replace(/\{(\w+)\}/g, (_, key: keyof CodeModeCost) => cost[key].toLocaleString("en-US"));
   return (
     <section ref={root} id="agents" className="ld-sec ld-agents" aria-labelledby="agents-title">
       <div className="ld-wrap ld-grid ld-agents-grid">
@@ -28,39 +24,21 @@ export function AgentsSection({ cost }: { cost: CodeModeCost }) {
             {AGENTS.headline}
           </h2>
           <p className="ld-sub">{AGENTS.body}</p>
-          <details className="ld-agents-more">
-            <summary>
-              <span>{AGENTS.more.summary}</span>
-              <svg className="ld-more-chevron" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
-                <path d="M3.5 6l4.5 4.5L12.5 6" />
-              </svg>
-            </summary>
-            <dl>
-              {AGENTS.more.items.map((item) => (
-                <div key={item.title}>
-                  <dt>{item.title}</dt>
-                  <dd>{counted(item.body)}</dd>
-                </div>
-              ))}
-            </dl>
-          </details>
           <p className="ld-agents-link">
             <Link href={AGENTS.link.href} className="lg-btn">
               {AGENTS.link.label}
             </Link>
-            <span className="ld-agents-link-hint">{AGENTS.link.hint}</span>
           </p>
         </div>
 
         <div className="ld-agents-mock">
-          <p className="ld-ai-label">{mock.label}</p>
           <div className="ld-panel ld-chat" aria-hidden="true">
             <p className="ld-chat-you ld-reveal">{mock.ask}</p>
             <ol className="ld-chat-calls">
               {mock.calls.map((call) => (
-                <li key={call.tool} className="ld-reveal">
-                  <code>{call.tool}</code>
-                  <span>{call.detail}</span>
+                <li key={call} className="ld-reveal">
+                  <Tick size={16} auto={false} className="lg-tick-draw" />
+                  {call}
                 </li>
               ))}
             </ol>
@@ -82,18 +60,6 @@ export function AgentsSection({ cost }: { cost: CodeModeCost }) {
               <span className="ld-chat-via">{mock.row.via}</span>
             </p>
           </div>
-        </div>
-      </div>
-
-      <div className="ld-wrap">
-        <div className="ld-philo">
-          <p className="ld-eyebrow">{PHILOSOPHY.eyebrow}</p>
-          <h2 id="philo-title" className="ld-h2 ld-philo-title">
-            {PHILOSOPHY.headline.map((line) => (
-              <span key={line}>{line} </span>
-            ))}
-          </h2>
-          <p className="ld-philo-body">{PHILOSOPHY.body}</p>
         </div>
       </div>
     </section>

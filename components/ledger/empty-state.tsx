@@ -1,86 +1,101 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { SCREENS } from "@/components/landing/copy";
-import { Shot } from "@/components/landing/shot";
 import { isConfigured } from "@/lib/ai/client";
 import { Bars } from "./bars";
-import { CheckIcon } from "./icons";
+import { HeroDeck } from "./capsule/hero-deck";
+import type { RecapPage } from "./capsule/recap-pages";
+import { AiDraftIcon, CheckIcon, HourglassIcon } from "./icons";
 import "./empty-state.css";
 
 // What a page shows before it has anything to show: Ask Coppice with AI off, Stats before any
 // outreach, the Time Capsule before anything is logged this year, the fact sheet before any fact.
 // One shape everywhere, so a new workspace never meets a title and one grey line:
 //   what the page does, in one sentence;
-//   a small picture of the page with data in it (a real screenshot of the made-up demo club where
-//   there is one, otherwise a small example drawn in HTML and labelled as an example);
-//   the one thing that unlocks it, for this person (an owner gets the link, an officer who to ask);
-//   and where to see it filled in.
+//   a small example of the page with data in it, drawn in HTML so it is sharp at any size, hidden
+//   from screen readers;
+//   and the one thing that unlocks it, for this person (an owner gets the link, an officer who to ask).
 // Server components only; the pages pass in who is looking and what the workspace has.
 
 type Props = {
-  kicker: string;
   title: string;
   body: ReactNode;
   preview: ReactNode;
-  // Under the preview: where it comes from ("Example, made-up numbers").
-  caption: string;
   // The one action that unlocks the page (a link styled as the primary button), or null when only
   // someone else can (the note then says who).
   action?: ReactNode;
   note?: ReactNode;
-  // Where to see the page filled in.
-  more?: { href: string; label: string };
   tour?: string;
   labelId: string;
 };
 
 export function EmptyState({
-  kicker,
   title,
   body,
   preview,
-  caption,
   action,
   note,
-  more,
   tour,
   labelId,
 }: Props) {
   return (
     <section className="lg-blank" aria-labelledby={labelId} data-tour={tour}>
       <div className="lg-blank-text">
-        <p className="lg-blank-kicker">{kicker}</p>
         <h2 id={labelId} className="lg-blank-title">
           {title}
         </h2>
         <div className="lg-blank-body">{body}</div>
         {action && <div className="lg-blank-act">{action}</div>}
         {note && <div className="lg-blank-note">{note}</div>}
-        {more && (
-          <p className="lg-blank-more">
-            <Link href={more.href} className="lg-link">
-              {more.label}
-            </Link>
-          </p>
-        )}
       </div>
-      <figure className="lg-blank-preview">
+      <div className="lg-blank-preview">
         <div className="lg-blank-frame" aria-hidden="true">
           {preview}
         </div>
-        <figcaption className="lg-blank-cap">{caption}</figcaption>
-      </figure>
+      </div>
     </section>
   );
 }
 
-// The landing page's screenshots of the demo workspace: the homepage section where they sit.
-const SEE_FILLED = {
-  href: "/#app",
-  label: "See it filled in, on the Coppice homepage",
-};
-
 // ----- Ask Coppice, with AI off or not available -----
+
+// Three made-up companies that are due, as the queue would show them. Also beside a new club's first steps.
+export function DueRows() {
+  return (
+    <ul className="lg-duerows">
+      {SCREENS.ask.questions[0].rows.map((row) => (
+        <li key={row.name}>
+          <span className="lg-duerows-co">
+            <b>{row.name}</b>
+            <small>
+              <HourglassIcon size={13} /> {row.note}
+            </small>
+          </span>
+          {"held" in row ? <em>{row.held} has it</em> : <em className="lg-duerows-claim">{SCREENS.ask.claim}</em>}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+// One question and its answer, the same ones the landing page plays.
+function AskPreview() {
+  const { ask, answer } = SCREENS.ask.questions[0];
+  return (
+    <div className="lg-askpic">
+      <p className="lg-askpic-you">{ask}</p>
+      <div className="lg-askpic-reply">
+        <span className="lg-askpic-who">
+          <AiDraftIcon size={18} />
+        </span>
+        <div className="lg-askpic-card">
+          <p className="lg-askpic-say">{answer}</p>
+          <DueRows />
+        </div>
+      </div>
+    </div>
+  );
+}
 
 export function AskOffState({
   workspaceId,
@@ -95,26 +110,11 @@ export function AskOffState({
   return (
     <EmptyState
       labelId="ask-off-h"
-      kicker={
-        unavailable ? "Not available right now" : "One of Coppice's AI features"
-      }
-      title="Ask about your pipeline in plain words"
-      body={
-        <p>
-          Type a question like &ldquo;Who&apos;s overdue?&rdquo; or &ldquo;Which
-          companies replied but have no follow-up?&rdquo; and the answer comes
-          back as rows read straight from your workspace, with Claim and Log
-          outreach one press away.
-        </p>
-      }
+      title="Meet the chatbot that knows all your sponsors"
+      body={<p>Ask who&apos;s overdue, who replied, or what to do next.</p>}
       preview={
-        <Shot
-          image={SCREENS.ask}
-          sizes="(max-width: 760px) 92vw, 420px"
-          className="lg-blank-shot"
-        />
+        <AskPreview />
       }
-      caption="Ask Coppice in the demo workspace, a made-up club."
       action={
         !unavailable && isOwner ? (
           <Link
@@ -132,20 +132,13 @@ export function AskOffState({
             still finds any company.
           </p>
         ) : isOwner ? (
-          <p>
-            AI features are off until an owner turns them on, for everyone in
-            this workspace. Nothing is sent to an AI provider while they&apos;re
-            off.
-          </p>
+          <p>Turn on AI to use it. Your whole team gets it.</p>
         ) : (
           <p>
-            AI features are off for this workspace.{" "}
-            <strong>Ask an owner</strong> to turn them on in Settings. Until
-            then, search (Ctrl K or /) finds any company.
+            <strong>Ask an owner</strong> to turn AI on in Settings.
           </p>
         )
       }
-      more={SEE_FILLED}
     />
   );
 }
@@ -217,17 +210,9 @@ export function StatsEmptyState({
   return (
     <EmptyState
       labelId="stats-empty-h"
-      kicker="Fills in as you log outreach"
       title="See which emails get replies"
-      body={
-        <p>
-          Pick a template when you log outreach, and Stats shows which ones
-          sponsors answer, with a likely range instead of a guess. A template is
-          named best or worst only once the numbers can tell them apart.
-        </p>
-      }
+      body={<p>Pick a template when you log an email. Coppice shows you which ones sponsors answer.</p>}
       preview={<StatsPreview />}
-      caption="Example with made-up numbers."
       action={
         companies === 0 ? (
           <Link href={`${base}/import`} className="lg-btn lg-btn-primary">
@@ -246,12 +231,11 @@ export function StatsEmptyState({
             <Link href={`${base}/settings#templates`} className="lg-link">
               Add one in Settings
             </Link>
-            , then pick it when you log an email.
+            .
           </p>
         ) : (
           <p>
-            Owners add templates in Settings; you pick one each time you log an
-            email.
+            Owners add templates in Settings.
           </p>
         )
       }
@@ -261,39 +245,36 @@ export function StatsEmptyState({
 
 // ----- The Time Capsule, before anything is logged this year -----
 
+// The story cards of a made-up year, drawn by the same component as the real ones.
+const MONTHS: [string, number][] = [["J", 0], ["A", 4], ["S", 26], ["O", 73], ["N", 58], ["D", 31], ["J", 40], ["F", 35], ["M", 22], ["A", 12], ["M", 5], ["J", 0]];
+const SAMPLE_RECAP: RecapPage[] = [
+  {
+    key: "reached", kind: "figure", theme: "paper", kicker: "The team reached out", value: "54", line: "companies heard from this board this year.",
+    viz: { type: "steps", steps: [{ label: "Reached out to", value: 54 }, { label: "Wrote back", value: 36 }, { label: "Became sponsors", value: 10 }] },
+  },
+  {
+    key: "month", kind: "figure", theme: "ink", kicker: "The busiest month", value: "October", word: true, line: "73 emails and calls, your most in any month.",
+    viz: { type: "bars", bars: MONTHS.map(([label, value]) => ({ label, value, peak: value === 73 })) },
+  },
+  { key: "replies", kind: "figure", theme: "moss", kicker: "The replies", value: "67%", line: "of the companies contacted this year replied.", viz: { type: "ring", pct: 67 } },
+];
+
 export function CapsuleEmptyState({
   workspaceId,
-  yearLabel,
 }: {
   workspaceId: string;
-  yearLabel: string;
 }) {
   return (
     <EmptyState
       labelId="cap-hero-h"
       tour="capsule-recap-card"
-      kicker={`Board of ${yearLabel}`}
-      title="Your year in Coppice, as a dozen story cards"
-      body={
-        <p>
-          As your team logs outreach, this turns the year into cards: the
-          busiest month, who replied, the sponsors who said yes. When your board
-          steps down, it walks you through handing everything to the next one.
-        </p>
-      }
+      title="Your year, wrapped"
+      body={<p>See your biggest month, your best replies and who said yes. Then pass it all to the next board.</p>}
       preview={
-        <div className="lg-blank-cards">
-          {SCREENS.capsule.shots.map((shot) => (
-            <Shot
-              key={shot.src}
-              image={shot}
-              sizes="(max-width: 760px) 30vw, 140px"
-              className="lg-blank-shot"
-            />
-          ))}
+        <div className="lg-blank-deck">
+          <HeroDeck pages={SAMPLE_RECAP} label="" />
         </div>
       }
-      caption="Cards from the demo workspace, a made-up club."
       action={
         <Link href={`/${workspaceId}`} className="lg-btn lg-btn-primary">
           Log outreach from the queue
@@ -301,11 +282,9 @@ export function CapsuleEmptyState({
       }
       note={
         <p>
-          Nothing is logged yet this year. The cards open once the team has
-          logged a few emails.
+          Log a few emails to unlock it.
         </p>
       }
-      more={SEE_FILLED}
     />
   );
 }
@@ -339,27 +318,17 @@ function FactsPreview() {
 
 export function FactsEmptyState({
   isOwner,
-  aiReady,
   note,
 }: {
   isOwner: boolean;
-  aiReady: boolean;
   note?: ReactNode;
 }) {
   return (
     <EmptyState
       labelId="facts-empty-h"
-      kicker={isOwner ? (aiReady ? "Start here before drafting" : "Start here") : "Nothing verified yet"}
-      title="The facts your sponsor emails can stand on"
-      body={
-        <p>
-          Write down the true numbers about your club once: members, reach,
-          results, sponsor tiers. AI drafts only state facts an owner verified,
-          and the fact check flags anything else.
-        </p>
-      }
+      title="Write it once, use it in every email"
+      body={<p>Add your members, reach, results and sponsor tiers.</p>}
       preview={<FactsPreview />}
-      caption="Example facts for a made-up club."
       action={
         isOwner ? (
           <a href="#facts-new" className="lg-btn lg-btn-primary">
@@ -371,8 +340,7 @@ export function FactsEmptyState({
         note ??
         (isOwner ? null : (
           <p>
-            An owner adds and verifies facts here. Ask one to start with your
-            sponsorship packet.
+            An owner adds facts here. Ask one to start.
           </p>
         ))
       }

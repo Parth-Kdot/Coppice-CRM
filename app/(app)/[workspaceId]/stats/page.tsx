@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
+import type { ReactNode } from "react";
 import Link from "next/link";
+import { Bars } from "@/components/ledger/bars";
 import { Disclosure } from "@/components/ledger/disclosure";
 import { Freshness } from "@/components/ledger/freshness";
 import { OverflowMenu } from "@/components/ledger/overflow-menu";
@@ -37,7 +39,7 @@ import {
 } from "@/lib/stats-math";
 import { getExperimentView } from "@/lib/template-lab/lab";
 import { statsFiltersSchema } from "@/lib/validation";
-import { authorshipWords, pairWords, replyWords } from "@/components/ledger/stats-words";
+import { authorshipWords, pairWords, shareWords } from "@/components/ledger/stats-words";
 import "@/components/ledger/pages.css";
 import "@/components/ledger/stats.css";
 import { pageTitle } from "../page-title";
@@ -50,11 +52,9 @@ export async function generateMetadata({ params }: PageProps<"/[workspaceId]/sta
 // Template stats, for every member (owner decision). One screen answers "which template works best,
 // and which worst?" without reading more into small numbers than they hold: every rate has its likely
 // range, thin or young samples say "too few yet", and best or worst is named only when the ranges
-// allow it, among the templates people can still use (the rules are in lib/stats-math.ts and behind
-// "How to read this"). Everything past the verdict and the table sits one click away. A workspace
+// allow it, among the templates people can still use (the rules are in lib/stats-math.ts). It
+// leads with the winner and a bar per template; the ranges, chances and splits sit behind "See the math". A workspace
 // with no outreach yet gets the empty state: what the page does, an example and how to start.
-
-const sentenceCase = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 // The exact figures behind a named template's plain sentence: "67% of 27 sends got a reply; the real
 // rate is likely 48% to 81%".
@@ -64,19 +64,83 @@ const figures = (stat: Rated) =>
 // When in a company's outreach a template was mostly sent, in plain words.
 const TOUCH_WORDS: Record<Touch, string> = { "1": "mostly sent as a first email", "2": "mostly sent as a first follow-up", "3+": "mostly sent as a later follow-up" };
 
-function Verdict({
-  templates,
-  verdict,
-  pair,
-  mainTouch,
-  touchHref,
-}: {
-  templates: TemplateLine[];
-  verdict: ActiveVerdict;
-  pair: LeadingPair | null;
-  mainTouch: Record<string, Touch>;
-  touchHref: string;
-}) {
+// The one answer the page is for: the template that gets the most replies, big, with every template in
+// use as a bar under it. Best is named only by the rules in lib/stats-math.ts. The ranges, the chances
+// and the splits wait behind "See the math" (TheMath below).
+function Winner({ templates, verdict, menu }: { templates: TemplateLine[]; verdict: ActiveVerdict; menu: (line: TemplateLine) => ReactNode }) {
+  const inUse = templates.filter((t) => !t.archived);
+  const best = inUse.find((t) => t.key === verdict.best);
+  const share = (rate: number) => {
+    const words = shareWords(rate);
+    return words.charAt(0).toUpperCase() + words.slice(1);
+  };
+  return (
+    <section className="lg-winner" aria-labelledby="stats-verdict" data-tour="stats-verdict">
+      <div className="lg-winner-head" data-best={best ? "" : undefined}>
+        {best ? (
+          <>
+            <div>
+              <h2 id="stats-verdict" className="lg-winner-title">
+                <strong className="lg-wrap-any">{best.name}</strong> gets the most replies
+              </h2>
+              <p>{share(best.stat.rate ?? 0)} emails get a reply. Send more of this one.</p>
+            </div>
+            <p className="lg-winner-big" aria-hidden="true">
+              {formatPct(best.stat.rate ?? 0)}
+            </p>
+          </>
+        ) : (
+          <div>
+            <h2 id="stats-verdict" className="lg-winner-title">
+              {verdict.rated < 2 ? "No winner yet" : "Too close to call"}
+            </h2>
+            <p>
+              {verdict.rated < 2
+                ? `Send at least two templates ${MIN_SENDS} times each. A reply gets ${MATURITY_DAYS} days to arrive before an email counts.`
+                : "Keep sending. The winner shows up here."}
+            </p>
+          </div>
+        )}
+      </div>
+      {inUse.length > 0 && (
+        <ul className="lg-winner-rows" aria-label="Replies by template">
+          {inUse.map((line) => {
+            const rated = line.stat.status === "rated" && line.stat.rate !== null;
+            return (
+              <li key={line.key} data-best={line.key === verdict.best || undefined}>
+                <span className="lg-winner-name lg-wrap-any">
+                  <span>{line.name}</span>
+                  {menu(line)}
+                </span>
+                {rated ? (
+                  <>
+                    <Bars
+                      className="lg-winner-bar"
+                      viewBox="0 0 100 10"
+                      bars={[
+                        { width: 100, height: 10, className: "lg-winner-track" },
+                        { width: Math.max(1, (line.stat.rate ?? 0) * 100), height: 10, className: "lg-winner-fill" },
+                      ]}
+                    />
+                    <span className="lg-winner-pct lg-num">{formatPct(line.stat.rate ?? 0)}</span>
+                  </>
+                ) : (
+                  <span className="lg-winner-wait">
+                    {formatCount(line.stat.counted)} of {MIN_SENDS} emails so far
+                  </span>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+// The figures behind the winner, in words: best, worst, how the two leaders compare, and a retired
+// template that did better.
+function VerdictMath({ templates, verdict, pair, mainTouch, touchHref }: { templates: TemplateLine[]; verdict: ActiveVerdict; pair: LeadingPair | null; mainTouch: Record<string, Touch>; touchHref: string }) {
   const find = (key: string | null) => templates.find((t) => t.key === key);
   const b = find(verdict.best);
   const w = find(verdict.worst);
@@ -84,79 +148,41 @@ function Verdict({
   // named that chance is nearly always over 99%, so it adds nothing there.
   const first = pair && !b ? find(pair.first) : undefined;
   const second = pair && !b ? find(pair.second) : undefined;
-  const { rated } = verdict;
-  const inUse = templates.filter((t) => !t.archived).length;
   // Each named template says when it was mostly sent, so a follow-up and a first email aren't read
   // as like for like: follow-ups usually get fewer replies whatever the wording.
-  // Each leads with one plain sentence; the figures follow, smaller.
   const named = (label: "Best" | "Worst", line: TemplateLine) => (
-    <div className="lg-verdict-line" data-standing={label === "Best" ? "best" : "worst"}>
-      <span className={`lg-badge ${label === "Best" ? "lg-best" : "lg-worst"}`}>{label}</span>
-      <div>
-        <p>
-          <strong className="lg-verdict-name">{line.name}</strong> {label === "Best" ? "gets the most replies" : "gets the fewest replies"}:{" "}
-          {replyWords(line.stat.rate ?? 0).replace(/^./, (c) => c.toLowerCase())}.
-        </p>
-        <p className="lg-hint lg-verdict-math">
-          {mainTouch[line.key] && <>{sentenceCase(TOUCH_WORDS[mainTouch[line.key]])}. </>}
-          {figures(line.stat)}.
-        </p>
-      </div>
-    </div>
+    <p>
+      <span className={`lg-badge ${label === "Best" ? "lg-best" : "lg-worst"}`}>{label}</span> <strong>{line.name}</strong>
+      {mainTouch[line.key] && <>, {TOUCH_WORDS[mainTouch[line.key]]}</>}. {figures(line.stat)}.
+    </p>
   );
   const mixed = b && w && mainTouch[b.key] && mainTouch[w.key] && mainTouch[b.key] !== mainTouch[w.key];
-  let why: string | null = null;
-  if (rated < 2) {
-    why =
-      rated === 0
-        ? `Not enough emails yet. Each template needs ${MIN_SENDS} that are at least ${MATURITY_DAYS} days old.`
-        : `Only one template has enough emails so far. Each template needs ${MIN_SENDS} that are at least ${MATURITY_DAYS} days old.`;
-  } else if (!b && !w) {
-    why = "No clear best or worst yet: the likely ranges overlap, so the data can't tell the templates apart.";
-  }
   return (
-    <section className="lg-panel lg-verdict" aria-labelledby="stats-verdict" data-tour="stats-verdict">
-      <div className="lg-panel-head">
-        <h2 id="stats-verdict" className="lg-panel-title">
-          Best and worst
-          {/* The Time Capsule recap rates one board year; this page counts every send. */}
-          <span className="lg-panel-scope">All time</span>
-        </h2>
-        {inUse > 0 && (
-          <span className="lg-panel-count">
-            {rated} of {inUse} {inUse === 1 ? "template" : "templates"} rated so far
+    <div className="lg-stats-figures">
+      {b && named("Best", b)}
+      {w && named("Worst", w)}
+      {mixed && (
+        <p>
+          Follow-ups usually get fewer replies than first emails.{" "}
+          <Link href={touchHref} className="lg-link">
+            Split by attempt
+          </Link>{" "}
+          to compare like with like.
+        </p>
+      )}
+      {pair && first && second && (
+        <p>
+          {pairWords(first.name, second.name, pair.chance)}. <span className="lg-hint" title={pairText(first.name, second.name, pair.chance)}>
+            ({formatChance(pair.chance)})
           </span>
-        )}
-      </div>
-      <div className="lg-panel-body">
-        {b && named("Best", b)}
-        {w && named("Worst", w)}
-        {mixed && (
-          <p className="lg-hint">
-            These two were sent at different points, and follow-ups usually get fewer replies than first emails.{" "}
-            <Link href={touchHref} className="lg-link">
-              Split the table by attempt
-            </Link>{" "}
-            to compare like with like.
-          </p>
-        )}
-        {rated >= 2 && b && !w && <p className="lg-muted">No clear worst: the others&apos; ranges overlap each other, so none stands out as the lowest.</p>}
-        {rated >= 2 && w && !b && <p className="lg-muted">No clear best: the others&apos; ranges overlap each other, so none stands out as the highest.</p>}
-        {why && <p>{why}</p>}
-        {pair && first && second && (
-          <p>
-            {pairWords(first.name, second.name, pair.chance)}. <span className="lg-hint" title={pairText(first.name, second.name, pair.chance)}>
-              ({formatChance(pair.chance)})
-            </span>
-          </p>
-        )}
-        {verdict.retiredBetter && (
-          <p className="lg-hint">
-            A retired template did better: {verdict.retiredBetter.name} ({formatPct(verdict.retiredBetter.rate)}).
-          </p>
-        )}
-      </div>
-    </section>
+        </p>
+      )}
+      {verdict.retiredBetter && (
+        <p>
+          A retired template did better: {verdict.retiredBetter.name} ({formatPct(verdict.retiredBetter.rate)}).
+        </p>
+      )}
+    </div>
   );
 }
 
@@ -173,7 +199,9 @@ export default async function StatsPage({ params, searchParams }: PageProps<"/[w
   const pipelinePanel = <PipelinePanel counts={pipeline} boardHref={`/${workspaceId}/board`} />;
   // The stored explanation is read, never written, here: the AI is only ever asked by its button.
   const explained = await readNarrative(tenant, split === "none" ? stats : undefined);
-  const aiOn = isConfigured() && usage.enabled;
+  const demo = await isDemoWorkspace(workspaceId);
+  // The demo's AI answers from a script, so it needs no key.
+  const aiOn = (demo || isConfigured()) && usage.enabled;
   const { day, timeZone } = await datesOf(workspaceId);
   const base = `/${workspaceId}/stats`;
   const { ai, hand, lead } = stats.authorship;
@@ -192,7 +220,7 @@ export default async function StatsPage({ params, searchParams }: PageProps<"/[w
     return (
       <div className="lg-page-stats">
         <Freshness at={renderedAt()} />
-        <PageHead title="Stats" sub="Where the pipeline stands, and which templates get replies.">
+        <PageHead title="Stats" sub="See which emails get replies.">
           {more}
         </PageHead>
         {companies > 0 && pipelinePanel}
@@ -206,38 +234,33 @@ export default async function StatsPage({ params, searchParams }: PageProps<"/[w
       ? "AI-drafted emails get replies more often than hand-written ones."
       : lead === "hand"
         ? "Hand-written emails get replies more often than AI-drafted ones."
-        : ai.status === "rated" && hand.status === "rated"
-          ? "AI-drafted and hand-written emails: no clear difference yet."
-          : "AI-drafted and hand-written emails: too few sends yet to compare.";
+        : "AI-drafted and hand-written emails: no clear difference yet.";
   const { gaps } = stats;
-  const gapParts = [
-    gaps.repliedUnmarked > 0 && `${formatCount(gaps.repliedUnmarked)} replied ${gaps.repliedUnmarked === 1 ? "company has" : "companies have"} no reply marked`,
-    gaps.noTemplate > 0 && `${formatCount(gaps.noTemplate)} ${gaps.noTemplate === 1 ? "send has" : "sends have"} no template`,
-    gaps.maturing > 0 && `${formatCount(gaps.maturing)} too new to count yet`,
-  ].filter((part): part is string => typeof part === "string");
-
   return (
     <div className="lg-page-stats">
       <Freshness at={renderedAt()} />
-      <PageHead title="Stats" sub="Where the pipeline stands, and which templates get replies.">
+      <PageHead title="Stats" sub="See which emails get replies.">
         {more}
       </PageHead>
       {pipelinePanel}
-      <Disclosure variant="inline" summary="How to read this" className="lg-stats-how">
-        <ul className="lg-rules">
-          {RULES_NOTE.map((rule) => (
-            <li key={rule}>{rule}</li>
-          ))}
-        </ul>
-      </Disclosure>
 
-      <Verdict templates={stats.templates} verdict={stats.activeVerdict} pair={stats.chances.pair} mainTouch={stats.mainTouch} touchHref={`${base}?by=touch`} />
+      <Winner
+        templates={stats.templates}
+        verdict={stats.activeVerdict}
+        menu={(line) =>
+          role === "owner" && aiOn ? (
+            <span className="lg-rowmenu">
+              <TryVariantMenu workspaceId={workspaceId} templateId={line.key} templateName={line.name} running={experiment?.status === "RUNNING"} />
+            </span>
+          ) : null
+        }
+      />
 
       {(aiOn || explained.narrative) && (
         <ExplainPanel
           workspaceId={workspaceId}
           paragraphs={explained.narrative?.paragraphs ?? null}
-          written={explained.narrative ? `${(await isDemoWorkspace(workspaceId)) ? "Sample text from" : "Written by AI on"} ${day(explained.narrative.createdAt)}, asked for by ${explained.narrative.createdByName}` : null}
+          written={explained.narrative ? `${demo ? "Sample text from" : "Written by AI on"} ${day(explained.narrative.createdAt)}, asked for by ${explained.narrative.createdByName}` : null}
           changed={explained.changed}
           dropped={explained.narrative?.dropped ?? 0}
           canAsk={aiOn}
@@ -245,51 +268,32 @@ export default async function StatsPage({ params, searchParams }: PageProps<"/[w
         />
       )}
 
-      <section className="lg-panel" aria-labelledby="stats-templates">
-        <div className="lg-panel-head">
-          <h2 id="stats-templates" className="lg-panel-title">
-            Templates
-            <span className="lg-panel-scope">All time</span>
-          </h2>
-          <Segmented
-            label="Split each template"
-            value={split}
-            options={[
-              { value: "none", label: "All", href: base },
-              { value: "industry", label: "By industry", href: `${base}?by=industry` },
-              { value: "touch", label: "By attempt", href: `${base}?by=touch` },
-            ]}
-          />
-        </div>
-        <div className="lg-panel-body">
-          <TemplatesTable
-            lines={stats.templates}
-            noTemplate={stats.noTemplate}
-            best={stats.activeVerdict.best}
-            worst={stats.activeVerdict.worst}
-            split={split}
-            chances={stats.chances.vsOthers}
-            rowMenu={
-              role === "owner" && aiOn
-                ? (line) =>
-                    line.archived ? null : (
-                      <span className="lg-rowmenu">
-                        <TryVariantMenu workspaceId={workspaceId} templateId={line.key} templateName={line.name} running={experiment?.status === "RUNNING"} />
-                      </span>
-                    )
-                : undefined
-            }
-          />
-          {split === "touch" && <p className="lg-hint mt-2">Split by attempt: the 1st, 2nd, or 3rd-or-later outreach to that company.</p>}
-        </div>
-      </section>
+      <Disclosure summary="See the math" className="lg-stats-more" defaultOpen={split !== "none"} id="math">
+        <ul className="lg-rules">
+          {RULES_NOTE.map((rule) => (
+            <li key={rule}>{rule}</li>
+          ))}
+        </ul>
+        <VerdictMath templates={stats.templates} verdict={stats.activeVerdict} pair={stats.chances.pair} mainTouch={stats.mainTouch} touchHref={`${base}?by=touch`} />
+        <Segmented
+          label="Split each template"
+          value={split}
+          options={[
+            { value: "none", label: "All", href: base },
+            { value: "industry", label: "By industry", href: `${base}?by=industry` },
+            { value: "touch", label: "By attempt", href: `${base}?by=touch` },
+          ]}
+        />
+        <TemplatesTable lines={stats.templates} noTemplate={stats.noTemplate} best={stats.activeVerdict.best} worst={stats.activeVerdict.worst} split={split} chances={stats.chances.vsOthers} />
+        {split === "touch" && <p className="lg-hint mt-2">By attempt: the 1st, 2nd, or 3rd-or-later outreach to that company.</p>}
+      </Disclosure>
 
-      <TemplateLab timeZone={timeZone} view={experiment} isOwner={role === "owner"} canStart={aiOn} workspaceId={workspaceId} />
+      <TemplateLab timeZone={timeZone} view={experiment} isOwner={role === "owner"} canStart={aiOn} templates={stats.templates.map((t) => ({ id: t.key, name: t.name }))} workspaceId={workspaceId} />
 
-      {ai.sent + hand.sent > 0 && (
+      {/* Only once both sides have enough emails to say something. */}
+      {ai.status === "rated" && hand.status === "rated" && (
         <Disclosure summary="AI vs hand-written" className="lg-stats-more">
           <p>{authorship}</p>
-          <p className="lg-hint">Emails only, since an AI draft is always an email.</p>
           {stats.chances.authorship !== null && (
             <p>
               {authorshipWords(stats.chances.authorship)}. <span className="lg-hint" title={authorshipChanceText(stats.chances.authorship)}>
@@ -307,26 +311,11 @@ export default async function StatsPage({ params, searchParams }: PageProps<"/[w
         </Disclosure>
       )}
 
-      {gapParts.length > 0 && (
-        <Disclosure summary="Missing data" count={gaps.repliedUnmarked > 0 ? `${formatCount(gaps.repliedUnmarked)} to fix` : undefined} className="lg-stats-more">
-          <p className="lg-hint">{sentenceCase(gapParts.join(", "))}.</p>
-          <dl className="lg-tally lg-gaps">
-            <div>
-              <dt>Outreach with no template</dt>
-              <dd>{formatCount(gaps.noTemplate)}</dd>
-            </div>
-            <div>
-              <dt>Replied companies with no reply marked</dt>
-              <dd data-tone={gaps.repliedUnmarked > 0 ? "bad" : undefined}>{formatCount(gaps.repliedUnmarked)}</dd>
-            </div>
-            <div>
-              <dt>Sends too new to count yet</dt>
-              <dd>{formatCount(gaps.maturing)}</dd>
-            </div>
-          </dl>
-          <p className="lg-hint mt-2">
-            A replied company with no reply marked counts as a miss for every template it got. Open it, press &ldquo;Mark which one got the reply&rdquo; and pick
-            the right entry.
+      {gaps.repliedUnmarked > 0 && (
+        <Disclosure summary="Mark who replied" count={`${formatCount(gaps.repliedUnmarked)} to fix`} className="lg-stats-more">
+          <p>
+            {formatCount(gaps.repliedUnmarked)} replied {gaps.repliedUnmarked === 1 ? "company needs" : "companies need"} a reply marked. Open one and press
+            &ldquo;Mark which one got the reply&rdquo;.
           </p>
         </Disclosure>
       )}

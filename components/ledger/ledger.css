@@ -879,8 +879,7 @@
     flex: 0 1 auto;
   }
   .lg-hint.lg-demoai {
-    padding-left: 10px;
-    border-left: 2px solid var(--gilt);
+    font-size: var(--fs-1);
   }
 
   /* ---------- Margin notes: the one place feedback is written ---------- */

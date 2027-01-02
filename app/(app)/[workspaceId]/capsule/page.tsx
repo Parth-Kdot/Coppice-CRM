@@ -8,16 +8,15 @@ import { firstStep } from "@/components/ledger/capsule/steps";
 import { PlaybookView } from "@/components/ledger/capsule/playbook-view";
 import { PublishedCapsule } from "@/components/ledger/capsule/published";
 import { RecapReader } from "@/components/ledger/capsule/recap-reader";
-import { RECAP_MIN_ENTRIES, recapPages, recapReady, replyPct } from "@/components/ledger/capsule/recap-pages";
-import { CapsuleStamp } from "@/components/ledger/capsule/stamp";
+import { RECAP_MIN_ENTRIES, recapPages, recapReady } from "@/components/ledger/capsule/recap-pages";
+import { HeroDeck } from "@/components/ledger/capsule/hero-deck";
 import { YearMenu } from "@/components/ledger/capsule/year-menu";
-import { plural } from "@/components/ledger/capsule/format";
 import { Freshness } from "@/components/ledger/freshness";
 import { PageHead } from "@/components/ledger/shared";
 import { CapsuleEmptyState } from "@/components/ledger/empty-state";
 import { isConfigured } from "@/lib/ai/client";
 import { isDemoWorkspace } from "@/lib/demo/create";
-import { aiUsage, DAILY_ARCHIVE_QUESTIONS_PER_PERSON } from "@/lib/ai/run";
+import { aiUsage } from "@/lib/ai/run";
 import { requireMembershipOr404, type Membership } from "@/lib/authz";
 import { currentBoardYear, listMembers, listYears, loadCalendar, loadPlaybook, loadRecap, memberView, ownerView, PAST_YEARS } from "@/lib/capsule";
 import { yearLabel } from "@/lib/smart-import/dates";
@@ -65,65 +64,39 @@ export default async function CapsulePage({ params, searchParams }: PageProps<"/
   const recap = await loadRecap(member, current);
   const pages = recapPages(recap);
   const ready = recapReady(recap);
-  const rate = replyPct(recap);
   const { team } = recap;
 
   return (
     <div className="lg-page-capsule">
       <Freshness at={renderedAt()} />
-      <PageHead title="Time Capsule" sub="Look back on this year and prepare the handoff for next year's board." />
+      <PageHead title="Time Capsule" />
 
       {recap.empty ? (
         // Nothing logged this year: what the capsule becomes, with cards from the demo club.
-        <CapsuleEmptyState workspaceId={workspaceId} yearLabel={recap.year.label} />
+        <CapsuleEmptyState workspaceId={workspaceId} />
       ) : (
         <section className="lg-panel lg-cap-hero" aria-labelledby="cap-hero-h" data-tour="capsule-recap-card">
-          <div className="lg-cap-herostamp" aria-hidden="true">
-            <CapsuleStamp label={recap.year.label} size={112} />
-          </div>
           <div className="lg-cap-herobody">
             <p className="lg-cap-kicker">Board of {recap.year.label}</p>
             <h2 id="cap-hero-h" className="lg-cap-herotitle">
-              Your year in Coppice
+              Your year, played back
             </h2>
-            <p className="lg-muted">
-              {recap.empty
-                ? "Nothing is logged yet this year, so there is nothing to look back on. Log outreach and this fills in."
-                : !ready
-                  ? `Your year fills in as you log. ${plural(team.outreachLogged, "outreach entry", "outreach entries")} so far; the story cards open once the team has logged ${RECAP_MIN_ENTRIES}.`
-                  : `${plural(team.outreachLogged, "outreach entry", "outreach entries")} to ${plural(team.companiesContacted, "company", "companies")} this year. A dozen story cards: the busiest month, the replies, the sponsors who said yes and what the next board picks up.`}
+            <p className="lg-cap-herolead">
+              {!ready
+                  ? `It opens once your team has logged ${RECAP_MIN_ENTRIES} emails or calls. ${team.outreachLogged} so far.`
+                  : "Your biggest month, your best replies and every sponsor who said yes."}
             </p>
-            {ready && (
-              // Only the figures the year has: a 0% or a 0 committed reads as a verdict, not a story.
-              <dl className="lg-cap-teaser">
-                <div>
-                  <dt>{team.companiesContacted === 1 ? "company contacted this year" : "companies contacted this year"}</dt>
-                  <dd className="lg-num">{team.companiesContacted.toLocaleString("en-US")}</dd>
-                </div>
-                {rate !== null && (
-                  <div>
-                    <dt>replied</dt>
-                    <dd className="lg-num">{`${rate}%`}</dd>
-                  </div>
-                )}
-                {team.companiesCommitted > 0 && (
-                  <div>
-                    <dt>committed</dt>
-                    <dd className="lg-num">{team.companiesCommitted.toLocaleString("en-US")}</dd>
-                  </div>
-                )}
-              </dl>
-            )}
             <div className="lg-cap-heroact">
               {!ready ? (
                 <Link href={`/${workspaceId}`} className={`lg-btn ${owner ? "" : "lg-btn-primary"}`}>
                   Go to the queue
                 </Link>
               ) : (
-                <RecapReader pages={pages} label={recap.year.label} primary={!owner} />
+                <RecapReader pages={pages} label={recap.year.label} primary />
               )}
             </div>
           </div>
+          <HeroDeck pages={pages} label={recap.year.label} />
         </section>
       )}
 
@@ -141,14 +114,6 @@ export default async function CapsulePage({ params, searchParams }: PageProps<"/
         <CapsuleRest member={member} current={current} requested={requested} recapEmpty={recap.empty} />
       </Suspense>
 
-      <Disclosure variant="inline" summary="How the capsule is made" className="lg-cap-how">
-        <ul className="lg-rules">
-          <li>The recap and playbook are counted straight from your outreach log, with no AI.</li>
-          <li>Each card starts with facts from your records: stage, outreach, replies, who logged it and the contacts. Its bullets are written by AI from the notes, and each one is kept only if its quote is really in the note.</li>
-          <li>Officers see a handoff only after an owner publishes it, and only the cards and bullets the owner approved.</li>
-          <li>The capsule never changes a company until an owner presses Apply or Reopen for next year.</li>
-        </ul>
-      </Disclosure>
     </div>
   );
 }
@@ -230,8 +195,7 @@ async function CapsuleRest({ member, current, requested, recapEmpty }: { member:
               // Nothing to hand off yet: the six steps wait behind one line instead of filling the page.
               <>
                 <p className="lg-muted lg-cap-dormant">
-                  Not needed until the end of your year. When your board is about to step down, this walks you through passing your companies,
-                  notes and dates to the next one.
+                  When your board steps down, this passes your companies, notes and dates to the next one.
                 </p>
                 <Disclosure variant="inline" summary="Look at the six steps now" className="lg-cap-dormant-open">
                   {handoff}
@@ -256,7 +220,7 @@ async function CapsuleRest({ member, current, requested, recapEmpty }: { member:
             {published ? (
               <PublishedCapsule workspaceId={workspaceId} view={published} playbook={playbook} />
             ) : (
-              <p className="lg-muted">Nothing has been handed off yet. When an owner publishes a handoff, the approved cards, the playbook and the re-contact calendar appear here.</p>
+              <p className="lg-muted">Nothing has been handed off yet.</p>
             )}
           </div>
         </section>
@@ -267,14 +231,14 @@ async function CapsuleRest({ member, current, requested, recapEmpty }: { member:
         <section className="lg-panel lg-cap-section" aria-labelledby="ask-h">
           <div className="lg-panel-head">
             <h2 id="ask-h" className="lg-panel-title">
-              Ask the Archive
+              Ask past boards
             </h2>
           </div>
           <div className="lg-panel-body">
             {archiveOn ? (
-              <ArchiveAsk workspaceId={workspaceId} perDay={DAILY_ARCHIVE_QUESTIONS_PER_PERSON} />
+              <ArchiveAsk workspaceId={workspaceId} />
             ) : (
-              <p className="lg-hint">Ask the Archive isn&apos;t working right now. Everything else on this page works as usual.</p>
+              <p className="lg-hint">This isn&apos;t working right now. Everything else on this page works as usual.</p>
             )}
           </div>
         </section>

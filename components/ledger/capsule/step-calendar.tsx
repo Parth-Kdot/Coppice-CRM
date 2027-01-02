@@ -36,7 +36,7 @@ export function StepCalendar({ workspaceId, view, rows, today, locked, noDates, 
   if (!view || rows.length === 0) {
     return (
       <div>
-        <h3 className="lg-cap-steph">Re-contact calendar</h3>
+        <h3 className="lg-cap-steph">When to write again</h3>
         <p className="lg-muted">No card is approved yet, so there is nothing to schedule. Approve cards on the Review step first.</p>
       </div>
     );
@@ -204,9 +204,9 @@ function CalendarRows({ workspaceId, reportId, rows, today, locked, noDates, onN
 
   return (
     <div>
-      <h3 className="lg-cap-steph">Re-contact calendar</h3>
+      <h3 className="lg-cap-steph">When to write again</h3>
       <p className="lg-muted lg-cap-stepsub">
-        A card with a next step that names a month proposes the first day of that month, and the proposal is filled in unless the company already has an earlier follow-up coming up. Change any date, or leave it blank. Apply puts each date on its company as its next follow-up. Nothing else about the company changes.
+        Pick when to contact each sponsor again. Apply sets it as their next follow-up.
       </p>
 
       {!locked && (
@@ -226,7 +226,7 @@ function CalendarRows({ workspaceId, reportId, rows, today, locked, noDates, onN
             <button type="button" className={`lg-btn ${toApply > 0 ? "lg-btn-primary" : ""}`} disabled={busy || toApply === 0} onClick={onApply}>
               {apply.pending ? "Applying..." : toApply > 0 ? `Apply ${plural(toApply, "date", "dates")} to companies` : "Apply to companies"}
             </button>
-            <p className="lg-hint">{toApply > 0 ? "Each date is set one company at a time, and anything refused is listed." : rows.some((r) => !r.closed && r.date) ? "Every saved date is already on its company." : "No date is filled in yet."}</p>
+            {toApply === 0 && <p className="lg-hint">{rows.some((r) => !r.closed && r.date) ? "Every saved date is already on its company." : "No date is filled in yet."}</p>}
             {appliedDates(rows) === 0 &&
               (noDates ? (
                 <p className="lg-hint lg-cap-nodates" role="status">

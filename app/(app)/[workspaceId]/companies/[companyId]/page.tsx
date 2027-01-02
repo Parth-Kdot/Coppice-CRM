@@ -159,7 +159,9 @@ export default async function CompanyPage({ params, searchParams }: PageProps<"/
   // Drafting claims the company, so it's offered only when that could work.
   const showAi = !archived && !closed && !heldByOther;
   const canDraft = showAi && claim !== "theirs";
-  const configured = isConfigured();
+  // The demo's AI answers from a script (lib/demo/scripts/), so it needs no key.
+  const inDemo = await isDemoWorkspace(workspaceId);
+  const configured = inDemo || isConfigured();
   // Read only when the AI tools will show. The usage comes first (it says whether AI is on); then
   // the drafting reads together, then the research reads together, so at most three run at once.
   const ai = showAi && configured ? await aiUsage(tenant) : null;
@@ -253,11 +255,9 @@ export default async function CompanyPage({ params, searchParams }: PageProps<"/
   // is nothing to open: an owner gets one line with the way to turn it on, an officer (who can't)
   // sees no AI section at all.
   const aiOff = showAi && configured && !(ai?.enabled ?? (await workspaceRow(workspaceId)).aiEnabled);
-  // A try-it copy shows no AI section when AI can't run, rather than a line that reads as broken.
-  const demoAiOff = !configured && (await isDemoWorkspace(workspaceId));
   // The "AI is off" line only stands under a log form (you hold the company and could draft): on
   // a company you don't hold it would float under the ticket with nothing it explains.
-  const aiTools = !(showAi && (canDraft || researchOn)) || demoAiOff ? null : !configured ? (
+  const aiTools = !(showAi && (canDraft || researchOn)) ? null : !configured ? (
     // Said once, to an owner who could act on it; an officer just doesn't see AI tools here.
     isOwner && canLog ? <AiOffNotice isOwner workspaceId={workspaceId} className="lg-hint lg-aitools-off" id="draft-email" /> : null
   ) : aiOff ? (
@@ -279,6 +279,7 @@ export default async function CompanyPage({ params, searchParams }: PageProps<"/
             contacts={company.contacts}
             hasOutreach={company.outreachTotal > 0}
             factCount={drafterFacts.length}
+            held={claim === "mine"}
             usage={{ used: ai.used, limit: ai.limit }}
             daily={{ used: draftedToday, limit: DAILY_DRAFTS_PER_PERSON }}
             initialDrafts={drafts}
@@ -313,7 +314,7 @@ export default async function CompanyPage({ params, searchParams }: PageProps<"/
   );
 
   // "Draft an email" near the top jumps down to the drafter, when there is one to jump to.
-  const canJumpToDraft = canDraft && configured && !aiOff && !demoAiOff && Boolean(ai?.enabled);
+  const canJumpToDraft = canDraft && configured && !aiOff && Boolean(ai?.enabled);
   const showMove = canControl && !closed && claim !== "theirs";
 
   const history = (
@@ -469,18 +470,6 @@ export default async function CompanyPage({ params, searchParams }: PageProps<"/
                 </Block>
               )}
               {!canLog && <KeptNote companyId={company.id} />}
-              {!canLog && !closed && claim !== "theirs" && (
-                // Nobody holds it: the log form's place shows what claiming opens, greyed, so the
-                // right page is never an empty column.
-                <Block title="Log outreach" className="lg-logcard lg-loglocked">
-                  <div className="lg-loglocked-fields" aria-hidden="true">
-                    <span>Email or call</span>
-                    <span>Date</span>
-                    <span className="lg-loglocked-wide">What happened</span>
-                  </div>
-                  <p className="lg-hint">Claim it to log your emails and calls here.</p>
-                </Block>
-              )}
             </>
           )}
         </div>

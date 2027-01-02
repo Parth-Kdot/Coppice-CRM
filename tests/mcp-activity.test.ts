@@ -49,7 +49,7 @@ const page = async (userId: string, workspaceId = "a") =>
 const section = (markup: string) => {
   const start = markup.indexOf("What agents changed");
   expect(start).toBeGreaterThan(-1);
-  const end = markup.indexOf("How it works under the hood", start);
+  const end = markup.indexOf("For developers", start);
   return markup.slice(start, end === -1 ? undefined : end);
 };
 
@@ -85,10 +85,9 @@ describe("the list on the Settings page", () => {
       const text = section(await page(user));
       expect(text).toContain("Nothing yet. Changes an agent makes will be listed here.");
       expect(text).not.toContain("<ul");
-      expect(text).toContain("Every member sees this list, with each agent&#x27;s name.");
     }
-    // Your own connections keep their own line.
-    expect(await page("ownerA")).toContain("Only you see this list.");
+    // Your own connections are a separate list, above it.
+    expect(await page("ownerA")).toContain("Your connected agents");
   });
 
   it("lists what assistants did, newest first, as the person and the assistant, with the company as a link and every name in <bdi>", async () => {

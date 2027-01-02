@@ -141,7 +141,7 @@ export function ResearchSourcesSection({
                 maxLength={SOURCE_URL_MAX}
                 inputMode="url"
                 autoComplete="off"
-                placeholder="careers.acme.com/students"
+                placeholder="e.g. careers.acme.com/students"
                 className="lg-input"
               />
             </div>
@@ -149,7 +149,7 @@ export function ResearchSourcesSection({
               <label className="lg-label" htmlFor="source-label">
                 Label (optional)
               </label>
-              <input id="source-label" name="label" maxLength={SOURCE_LABEL_MAX} placeholder="Acme students" className="lg-input" />
+              <input id="source-label" name="label" maxLength={SOURCE_LABEL_MAX} placeholder="e.g. Acme students" className="lg-input" />
             </div>
             {scoutOn && (
               <div>
