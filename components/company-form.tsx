@@ -167,7 +167,7 @@ export function CompanyForm(props: Props) {
             name="website"
             className="lg-input"
             inputMode="url"
-            placeholder="example.com"
+            placeholder="e.g. acme.com"
             maxLength={COMPANY_LIMITS.website}
             value={values.website}
             onChange={(e) => set("website")(e.target.value)}

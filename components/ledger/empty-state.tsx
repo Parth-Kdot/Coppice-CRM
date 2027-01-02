@@ -1,18 +1,19 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { APP_SHOTS } from "@/components/landing/copy";
-import { Shot } from "@/components/landing/shot";
+import { SCREENS } from "@/components/landing/copy";
 import { isConfigured } from "@/lib/ai/client";
 import { Bars } from "./bars";
-import { CheckIcon } from "./icons";
+import { HeroDeck } from "./capsule/hero-deck";
+import type { RecapPage } from "./capsule/recap-pages";
+import { AiDraftIcon, CheckIcon, HourglassIcon } from "./icons";
 import "./empty-state.css";
 
 // What a page shows before it has anything to show: Ask Coppice with AI off, Stats before any
 // outreach, the Time Capsule before anything is logged this year, the fact sheet before any fact.
 // One shape everywhere, so a new workspace never meets a title and one grey line:
 //   what the page does, in one sentence;
-//   a small picture of the page with data in it (a screenshot of the demo club where there is one,
-//   otherwise a small example drawn in HTML), hidden from screen readers;
+//   a small example of the page with data in it, drawn in HTML so it is sharp at any size, hidden
+//   from screen readers;
 //   and the one thing that unlocks it, for this person (an owner gets the link, an officer who to ask).
 // Server components only; the pages pass in who is looking and what the workspace has.
 
@@ -58,6 +59,37 @@ export function EmptyState({
 
 // ----- Ask Coppice, with AI off or not available -----
 
+// One question and its answer, the same ones the landing page plays.
+function AskPreview() {
+  const { ask, answer, rows } = SCREENS.ask.questions[0];
+  return (
+    <div className="lg-askpic">
+      <p className="lg-askpic-you">{ask}</p>
+      <div className="lg-askpic-reply">
+        <span className="lg-askpic-who">
+          <AiDraftIcon size={18} />
+        </span>
+        <div className="lg-askpic-card">
+          <p className="lg-askpic-say">{answer}</p>
+          <ul>
+            {rows.map((row) => (
+              <li key={row.name}>
+                <span className="lg-askpic-co">
+                  <b>{row.name}</b>
+                  <small>
+                    <HourglassIcon size={13} /> {row.note}
+                  </small>
+                </span>
+                {"held" in row ? <em>{row.held} has it</em> : <em className="lg-askpic-claim">{SCREENS.ask.claim}</em>}
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function AskOffState({
   workspaceId,
   isOwner,
@@ -74,11 +106,7 @@ export function AskOffState({
       title="Meet the chatbot that knows all your sponsors"
       body={<p>Ask who&apos;s overdue, who replied, or what to do next.</p>}
       preview={
-        <Shot
-          image={APP_SHOTS.ask}
-          sizes="(max-width: 760px) 92vw, 420px"
-          className="lg-blank-shot"
-        />
+        <AskPreview />
       }
       action={
         !unavailable && isOwner ? (
@@ -210,6 +238,20 @@ export function StatsEmptyState({
 
 // ----- The Time Capsule, before anything is logged this year -----
 
+// The story cards of a made-up year, drawn by the same component as the real ones.
+const MONTHS: [string, number][] = [["J", 0], ["A", 4], ["S", 26], ["O", 73], ["N", 58], ["D", 31], ["J", 40], ["F", 35], ["M", 22], ["A", 12], ["M", 5], ["J", 0]];
+const SAMPLE_RECAP: RecapPage[] = [
+  {
+    key: "reached", kind: "figure", theme: "paper", kicker: "The team reached out", value: "54", line: "companies heard from this board this year.",
+    viz: { type: "steps", steps: [{ label: "Reached out to", value: 54 }, { label: "Wrote back", value: 36 }, { label: "Became sponsors", value: 10 }] },
+  },
+  {
+    key: "month", kind: "figure", theme: "ink", kicker: "The busiest month", value: "October", word: true, line: "73 emails and calls, your most in any month.",
+    viz: { type: "bars", bars: MONTHS.map(([label, value]) => ({ label, value, peak: value === 73 })) },
+  },
+  { key: "replies", kind: "figure", theme: "moss", kicker: "The replies", value: "67%", line: "of the companies contacted this year replied.", viz: { type: "ring", pct: 67 } },
+];
+
 export function CapsuleEmptyState({
   workspaceId,
 }: {
@@ -222,15 +264,8 @@ export function CapsuleEmptyState({
       title="Your year, wrapped"
       body={<p>See your biggest month, your best replies and who said yes. Then pass it all to the next board.</p>}
       preview={
-        <div className="lg-blank-cards">
-          {APP_SHOTS.capsule.map((shot) => (
-            <Shot
-              key={shot.src}
-              image={shot}
-              sizes="(max-width: 760px) 30vw, 140px"
-              className="lg-blank-shot"
-            />
-          ))}
+        <div className="lg-blank-deck">
+          <HeroDeck pages={SAMPLE_RECAP} label="" />
         </div>
       }
       action={

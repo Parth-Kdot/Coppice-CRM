@@ -161,7 +161,7 @@ export function InviteForm({ workspaceId, action, demo = false }: { workspaceId:
             type="email"
             required
             maxLength={254}
-            placeholder="name@gmail.com"
+            placeholder="e.g. sam@gmail.com"
             autoComplete="off"
             className="lg-input"
             aria-describedby={`${problem ? `${id}-err ` : ""}${id}-any${demo ? ` ${id}-help` : ""}`}

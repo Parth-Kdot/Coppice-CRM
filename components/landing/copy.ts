@@ -1,8 +1,4 @@
-import askImage from "@/public/landing/ask.webp";
 import filmPoster from "@/public/landing/poster-film.webp";
-import recapMonth from "@/public/landing/recap-busiest-month.webp";
-import recapReplies from "@/public/landing/recap-replies.webp";
-import recapSaidYes from "@/public/landing/recap-said-yes.webp";
 import { CAPSULE_PRIVACY } from "@/lib/capsule/limits";
 import { DEMO_LIMITS } from "@/lib/demo/limits";
 import { WEEKLY_BRIEF_PRIVACY } from "@/lib/weekly-brief/privacy";
@@ -170,20 +166,6 @@ export const SEASONS = {
 // What the asterisk beside an AI feature's title says when it is pressed (components/landing/ai-note.tsx).
 export const AI_NOTE = "AI is a configurable option in the workspace.";
 
-// Real screenshots of the demo workspace, in public/landing/. The app's own empty pages show them
-// (components/ledger/empty-state.tsx); the landing page draws its scenes in HTML instead.
-export const APP_SHOTS = {
-  ask: {
-    alt: "Ask Coppice answering \"Who's overdue?\": 10 companies are overdue and 3 are free to claim. The first three are listed with how late each is, who holds it, and a Claim button.",
-    ...picture(askImage),
-  },
-  capsule: [
-    { ...picture(recapMonth), alt: "Recap card: the busiest month was October, with 73 outreach entries." },
-    { ...picture(recapReplies), alt: "Recap card: 67% of the companies contacted this year replied, 36 of 54." },
-    { ...picture(recapSaidYes), alt: "Recap card: 10 companies moved to Committed this year." },
-  ],
-};
-
 // The app, one moving scene per feature. Each scene zooms in on one thing and plays it, so a visitor
 // knows where to look.
 export const SCREENS = {
@@ -325,8 +307,8 @@ export const TRUST = {
   // The short notes shown on the landing page. Each one is a summary of the full notes in `privacy`
   // below, which the Privacy page prints under "Every detail, by feature".
   privacyShort: [
-    { title: "AI is your call", body: "It stays off until an owner turns it on. Then the text a feature needs goes to an outside AI provider, and that company may use it to improve its products." },
-    { title: "Contact details are hidden from it", body: "Email addresses and phone numbers are masked first. Names you type into notes can still get through, so leave them out." },
+    { title: "AI is your call", body: "It stays off until an owner turns it on." },
+    { title: "Contact details are hidden from it", body: "Email addresses and phone numbers are masked before AI sees anything." },
     { title: "Sponsors never hear from Coppice", body: "Your contacts don't get an account, an email or anything else from us." },
     { title: "You can leave any time", body: "Download your companies, contacts and outreach as spreadsheets, or delete it all." },
   ],

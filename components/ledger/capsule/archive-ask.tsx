@@ -57,7 +57,7 @@ export function ArchiveAsk({ workspaceId }: { workspaceId: string }) {
           rows={2}
           maxLength={ARCHIVE_QUESTION_MAX}
           value={text}
-          placeholder="For example: when do companies answer about the career fair?"
+          placeholder="e.g. When do companies answer about the career fair?"
           onChange={(event) => setText(event.target.value)}
           onKeyDown={(event) => {
             if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {

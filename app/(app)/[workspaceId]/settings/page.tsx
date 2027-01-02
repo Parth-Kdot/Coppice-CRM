@@ -300,7 +300,7 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
               action={updateMcpSettings}
               confirmOn={{
                 title: `Let members connect agents to ${workspace.name}?`,
-                message: "What an agent reads, contact names and emails included, goes to the AI company behind it.",
+                message: "Each member connects their own, and you can turn this off at any time.",
                 confirmLabel: "Turn agents on",
               }}
               onText="Agents are on. Members can connect theirs with the steps below."
@@ -317,7 +317,6 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
               <li>An agent can read your sponsors, log outreach and edit companies, as you.</li>
               <li>It can&apos;t delete contacts or facts, or change members and settings.</li>
             </ul>
-            <p className="lg-mcp-privacy max-w-[66ch]">Your agent&apos;s AI company sees what it reads, including contact names and emails.</p>
             <h3 className="lg-h3 mt-4" id="set-mcp-mine">
               Your connected agents
             </h3>
@@ -408,7 +407,7 @@ export default async function SettingsPage({ params }: PageProps<"/[workspaceId]
                   : {
                       title: `Turn AI on for everyone in ${workspace.name}?`,
                       message:
-                        "Notes, packets and questions your team gives to AI go to outside AI companies. One may use them to improve its products.",
+                        "Your whole team gets it, and you can turn it off at any time.",
                       confirmLabel: "Turn AI on",
                     }
               }

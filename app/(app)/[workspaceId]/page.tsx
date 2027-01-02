@@ -66,7 +66,8 @@ function BriefPlaceholder({ today, open }: { today: string; open: boolean }) {
 }
 
 // Workspace home: the follow-up queue. Due companies in groups, so a newcomer sees at once what is
-// theirs to do: Yours (due, held by you), Up for grabs (due, nobody holds them), then two collapsed
+// theirs to do: Yours (due, held by you), Needs an owner (they answered and nobody holds them), Up for
+// grabs (due, nobody holds them), then two collapsed
 // lists, Held by others and Fresh leads. Each group shows 10, then the rest of the 50 it loaded,
 // then "Show 50 more" (?upto=) up to 200. A workspace with no companies gets the first-run panel.
 // The clock, the membership and the company count come from the layout's cached loadWorkspace.
@@ -332,14 +333,6 @@ export default async function QueuePage({ params, searchParams }: PageProps<"/[w
               {notDueLine}
             </section>
           )}
-          {home.grabs.count > 0 && (
-            <section id="grabs" className="lg-qgroup" aria-labelledby="grabs-title">
-              <h2 id="grabs-title" className="lg-qgroup-title">
-                Up for grabs <span className="lg-qgroup-n">{home.grabs.count.toLocaleString("en-US")}</span>
-              </h2>
-              {group(home.grabs, "grabs", "Up for grabs")}
-            </section>
-          )}
           {home.needsOwner > 0 && (
             <section id="needs-owner" className="lg-qgroup" aria-labelledby="needs-owner-title">
               <h2 id="needs-owner-title" className="lg-qgroup-title">
@@ -356,6 +349,14 @@ export default async function QueuePage({ params, searchParams }: PageProps<"/[w
                   </HoverLink>
                 </p>
               )}
+            </section>
+          )}
+          {home.grabs.count > 0 && (
+            <section id="grabs" className="lg-qgroup" aria-labelledby="grabs-title">
+              <h2 id="grabs-title" className="lg-qgroup-title">
+                Up for grabs <span className="lg-qgroup-n">{home.grabs.count.toLocaleString("en-US")}</span>
+              </h2>
+              {group(home.grabs, "grabs", "Up for grabs")}
             </section>
           )}
         </div>

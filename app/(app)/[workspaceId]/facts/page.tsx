@@ -99,7 +99,7 @@ export default async function FactSheetPage({ params }: PageProps<"/[workspaceId
         <label className="lg-label" htmlFor="facts-new">
           New fact
         </label>
-        <input id="facts-new" name="text" required maxLength={FACT_MAX} placeholder="We reach 900 students at 6 schools each season." className="lg-input" />
+        <input id="facts-new" name="text" required maxLength={FACT_MAX} placeholder="e.g. We reach 900 students at 6 schools each season." className="lg-input" />
       </div>
     </ActionForm>
   );
@@ -123,7 +123,7 @@ export default async function FactSheetPage({ params }: PageProps<"/[workspaceId
       <PacketUpload workspaceId={workspaceId} action={uploadFactSheet} />
       {!inDemo && (
         <p className="lg-uploadnote">
-          AI reads this file, so only upload what you&apos;d show a sponsor. A text PDF, up to 3.5 MB and 40 pages.
+          A text PDF, up to 3.5 MB and 40 pages.
         </p>
       )}
     </>

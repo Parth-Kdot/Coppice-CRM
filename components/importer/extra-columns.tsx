@@ -1,5 +1,8 @@
 "use client";
 
+import { useState } from "react";
+import { Disclosure } from "@/components/ledger/disclosure";
+import { StageGlyph } from "@/components/ledger/icons";
 import { LedgerMenu } from "@/components/ledger/ledger-menu";
 import { ShowMore } from "@/components/ledger/show-more";
 import type { Stage } from "@/generated/prisma/enums";
@@ -11,8 +14,9 @@ import type { ImportMapping } from "@/lib/validation";
 
 // Step 2's extra choices (components/importer/importer.tsx): the columns kept in the notes as
 // "Header: value" lines, and a Status column read as stages. Every change asks for a new preview,
-// the same as a column change. Code makes the first guess (lib/csv.ts guessMapping); the person sees
-// every value and what it maps to, and Committed or Declined rows need their tick to import.
+// the same as a column change. Code makes the first guess (lib/csv.ts guessMapping). The person sees how
+// many companies land in each stage, is asked only about the answers code can't place, and can open the
+// full list. Committed or Declined rows need their tick to import.
 
 const columnName = (headers: string[], index: number) => headers[index]?.trim() || `Column ${index + 1}`;
 
@@ -40,6 +44,7 @@ export function ExtraColumns({
   apply: (mapping: ImportMapping) => void;
 }) {
   const { mapping, headers } = view;
+  const [asked, setAsked] = useState<string[]>([]);
   const fieldColumns = new Set(IMPORT_FIELDS.map((f) => mapping[f]).filter((c) => c !== null));
   const more = mapping.moreNotes ?? [];
   // Columns no field reads: candidates for the notes and for the stage.
@@ -59,9 +64,52 @@ export function ExtraColumns({
       stageValues: column === stageColumn ? mapping.stageValues : undefined, moreNotes: more.filter((c) => c !== column) });
   };
   const setValue = (key: string, stage: Stage) => {
+    // An answer that was asked about stays where it is once it is given.
+    if (toAsk.some((s) => s.key === key)) setAsked((keys) => (keys.includes(key) ? keys : [...keys, key]));
     const values = { ...(mapping.stageValues ?? {}) };
     values[key] = stage;
     apply({ ...mapping, stageValues: values });
+  };
+
+  const readable = stageColumn !== null && view.statuses.length > 0;
+  // Only what code couldn't place, or placed with a doubt, is put in front of the person. Everything
+  // else is counted by stage, with the full list a press away.
+  const toAsk = statuses.filter((s) => s.stage === null || guessNote(s.label, s.stage) || asked.includes(s.key));
+  const settled = statuses.filter((s) => !toAsk.includes(s));
+  const unread = statuses.filter((s) => s.stage === null).length;
+  const groups = STAGES.map((stage) => {
+    const here = settled.filter((s) => s.stage === stage);
+    return { stage, count: coming(stage), words: here.map((s) => s.label).filter((l) => l.trim().toLowerCase() !== STAGE_LABELS[stage].toLowerCase()) };
+  }).filter((g) => g.count > 0);
+
+  const columnPicker = (
+    <LedgerMenu
+      block
+      hideLabel
+      label="Which column says where each company stands"
+      value={stageColumn === null ? "" : String(stageColumn)}
+      options={[{ value: "", label: "No column: everyone starts at Not contacted" }, ...free.map((i) => ({ value: String(i), label: columnName(headers, i) }))]}
+      onChange={(value) => !disabled && setStageColumn(value)}
+    />
+  );
+  const row = (s: (typeof statuses)[number]) => {
+    const note = guessNote(s.label, s.stage);
+    return (
+      <li key={s.key} className="lg-impstage" data-unread={(s.stage === null && s.rows.some((r) => !skips.has(r))) || undefined}>
+        <span className="lg-impstage-name lg-wrap-any">
+          “{s.label}” <span className="lg-muted">{s.count === 1 ? "1 company" : `${s.count.toLocaleString("en-US")} companies`}</span>
+          {note && <span className="lg-impstage-why">{note}</span>}
+        </span>
+        <LedgerMenu
+          block
+          hideLabel
+          label={`Where companies marked “${s.label}” go`}
+          value={s.stage ?? ""}
+          options={[...(s.stage === null ? [{ value: "", label: "Pick where they stand" }] : []), ...STAGES.map((stage) => ({ value: stage, label: STAGE_LABELS[stage] }))]}
+          onChange={(stage) => !disabled && stage !== "" && setValue(s.key, stage as Stage)}
+        />
+      </li>
+    );
   };
 
   return (
@@ -69,7 +117,7 @@ export function ExtraColumns({
       {notesCandidates.length > 0 && (
         <fieldset className="lg-impextra-set" disabled={disabled}>
           <legend className="lg-maplabel">Also keep in the notes</legend>
-          <p className="lg-hint">Each ticked column is added to the company&apos;s notes as a line like “Liaison: Sam”.</p>
+          <p className="lg-hint">Untick anything you don&apos;t need.</p>
           <ul className="lg-impextra-list">
             {notesCandidates.map((i) => (
               <li key={i}>
@@ -91,53 +139,73 @@ export function ExtraColumns({
       {free.length > 0 && (
         <div className="lg-impextra-set" id={STATUS_COLUMN_ID}>
           <p className="lg-maplabel" id="imp-stage-col">
-            What does each status mean?
+            Where does each company stand?
           </p>
-          <LedgerMenu
-            block
-            hideLabel
-            label="Which column holds each company's status"
-            value={stageColumn === null ? "" : String(stageColumn)}
-            options={[{ value: "", label: "None: every company starts at Not contacted" }, ...free.map((i) => ({ value: String(i), label: columnName(headers, i) }))]}
-            onChange={(value) => !disabled && setStageColumn(value)}
-          />
-          {stageColumn !== null && view.statuses.length === 0 && <p className="lg-hint">This column can&apos;t be read as stages: it is empty, or has more than 40 different values. Choose another one, or none.</p>}
-          {stageColumn !== null && statuses.length > 0 && (
+          {!readable && (
             <>
-              <p className="lg-hint">What each value means. The cell itself is kept in the notes too.</p>
-              <ul className="lg-impstages" aria-label="Status values and their stages">
-                {statuses.map((s) => (
-                  <li key={s.key} className="lg-impstage" data-unread={(s.stage === null && s.rows.some((row) => !skips.has(row))) || undefined}>
-                    <span className="lg-impstage-name lg-wrap-any">
-                      “{s.label}” <span className="lg-muted">({s.count.toLocaleString("en-US")} {s.count === 1 ? "row" : "rows"})</span>
-                      {s.stage === null && <span className="lg-impstage-new">Coppice can&apos;t read this one. Choose its stage.</span>}
-                      {guessNote(s.label, s.stage) && <span className="lg-impstage-why">{guessNote(s.label, s.stage)}</span>}
-                    </span>
-                    <LedgerMenu
-                      block
-                      hideLabel
-                      label={`Stage for “${s.label}”`}
-                      value={s.stage ?? ""}
-                      options={[...(s.stage === null ? [{ value: "", label: "Choose a stage" }] : []), ...STAGES.map((stage) => ({ value: stage, label: STAGE_LABELS[stage] }))]}
-                      onChange={(stage) => !disabled && stage !== "" && setValue(s.key, stage as Stage)}
-                    />
-                  </li>
-                ))}
-              </ul>
+              <p className="lg-hint">
+                {stageColumn === null
+                  ? "If a column in your sheet says who replied or said yes, pick it. If not, everyone starts at Not contacted."
+                  : `“${columnName(headers, stageColumn)}” is empty or has too many different answers. Pick another column, or none.`}
+              </p>
+              {columnPicker}
+            </>
+          )}
+          {readable && (
+            <>
+              <p className="lg-hint">Your “{columnName(headers, stageColumn)}” column already says, so Coppice put each company in the right place on your board.</p>
+              {toAsk.length > 0 && (
+                <div className="lg-impask">
+                  <p className="lg-impask-h">{unread > 0 ? `${unread === 1 ? "One answer" : `${unread} answers`} Coppice wasn't sure about:` : "Check these:"}</p>
+                  <ul className="lg-impstages" aria-label="Answers to check">
+                    {toAsk.map((s) => row(s))}
+                  </ul>
+                </div>
+              )}
+              {groups.length > 0 && (
+                <ul className="lg-impgroups" aria-label="Where your companies go">
+                  {groups.map((g) => (
+                    <li key={g.stage}>
+                      <StageGlyph stage={g.stage} size={18} aria-hidden="true" />
+                      <span>
+                        <b>{g.count.toLocaleString("en-US")}</b> {STAGE_LABELS[g.stage]}
+                      </span>
+                      {g.words.length > 0 && <span className="lg-muted lg-wrap-any">your sheet says {g.words.map((w) => `“${w}”`).join(", ")}</span>}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <Disclosure variant="inline" summary="Something's wrong? Change it" className="lg-impfix">
+                <div className="lg-impfix-body">
+                  <p className="lg-maplabel">Read this from</p>
+                  {columnPicker}
+                  {settled.length > 0 && (
+                    <>
+                      <div className="lg-impstage lg-impstage-heads" aria-hidden="true">
+                        <span>When your sheet says</span>
+                        <span>Put the company in</span>
+                      </div>
+                      <ul className="lg-impstages" aria-label="What your sheet says and where the company goes">
+                        {settled.map((s) => row(s))}
+                      </ul>
+                    </>
+                  )}
+                </div>
+              </Disclosure>
               {open > 0 && (
                 <div className="lg-impfollow">
                   <p className="lg-maplabel" id="imp-follow">
-                    When should the companies you already emailed come back to your queue?
+                    When do you want to follow up with the {open.toLocaleString("en-US")} you already contacted?
                   </p>
                   <LedgerMenu
                     block
                     hideLabel
-                    label="When the companies you already emailed come back to your queue"
+                    label="When to follow up with the companies you already contacted"
                     value={String(followUpDays(mapping))}
                     options={FOLLOW_UP_CHOICES}
                     onChange={(value) => !disabled && apply({ ...mapping, followUpDays: Number(value) })}
                   />
-                  <p className="lg-hint">Contacted, Replied and In conversation rows get this follow-up date, so the backlog shows up in the queue instead of sitting undated.</p>
+                  <p className="lg-hint">They show up in your queue that day.</p>
                 </div>
               )}
             </>
