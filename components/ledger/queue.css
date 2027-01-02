@@ -427,6 +427,45 @@
     max-width: 720px;
     padding-top: 4px;
   }
+  /* What the queue will look like, in the space beside the steps. Only where there is room for both. */
+  .lg-firstrun-pic {
+    display: none;
+  }
+  @media (min-width: 1100px) {
+    .lg-firstrun-wrap {
+      display: grid;
+      grid-template-columns: minmax(0, 720px) minmax(300px, 1fr);
+      gap: 40px;
+      align-items: start;
+    }
+    .lg-firstrun-pic {
+      display: block;
+      max-width: 480px;
+      padding: 20px;
+      border: 1px solid var(--rule);
+      background: var(--moss-wash);
+    }
+  }
+  .lg-firstrun-picname {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 12px;
+    font-family: var(--font-display);
+    font-size: var(--fs-4);
+  }
+  .lg-firstrun-picname span {
+    color: var(--ink-2);
+    font-family: var(--font-sans);
+    font-size: var(--fs-1);
+  }
+  .lg-firstrun-piccard {
+    padding: 2px 16px;
+    border-radius: 4px;
+    background: #fffdf8;
+    box-shadow: 0 16px 32px -20px rgb(31 27 20 / 0.5);
+  }
   .lg-firstrun-title {
     outline: none;
   }

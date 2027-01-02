@@ -59,9 +59,28 @@ export function EmptyState({
 
 // ----- Ask Coppice, with AI off or not available -----
 
+// Three made-up companies that are due, as the queue would show them. Also beside a new club's first steps.
+export function DueRows() {
+  return (
+    <ul className="lg-duerows">
+      {SCREENS.ask.questions[0].rows.map((row) => (
+        <li key={row.name}>
+          <span className="lg-duerows-co">
+            <b>{row.name}</b>
+            <small>
+              <HourglassIcon size={13} /> {row.note}
+            </small>
+          </span>
+          {"held" in row ? <em>{row.held} has it</em> : <em className="lg-duerows-claim">{SCREENS.ask.claim}</em>}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 // One question and its answer, the same ones the landing page plays.
 function AskPreview() {
-  const { ask, answer, rows } = SCREENS.ask.questions[0];
+  const { ask, answer } = SCREENS.ask.questions[0];
   return (
     <div className="lg-askpic">
       <p className="lg-askpic-you">{ask}</p>
@@ -71,19 +90,7 @@ function AskPreview() {
         </span>
         <div className="lg-askpic-card">
           <p className="lg-askpic-say">{answer}</p>
-          <ul>
-            {rows.map((row) => (
-              <li key={row.name}>
-                <span className="lg-askpic-co">
-                  <b>{row.name}</b>
-                  <small>
-                    <HourglassIcon size={13} /> {row.note}
-                  </small>
-                </span>
-                {"held" in row ? <em>{row.held} has it</em> : <em className="lg-askpic-claim">{SCREENS.ask.claim}</em>}
-              </li>
-            ))}
-          </ul>
+          <DueRows />
         </div>
       </div>
     </div>
