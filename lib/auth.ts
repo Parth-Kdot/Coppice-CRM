@@ -1,3 +1,4 @@
+import "@/preview/env"; // review copies only; stays first
 import { betterAuth } from "better-auth";
 import { APIError, createAuthMiddleware, getSessionFromCtx } from "better-auth/api";
 import { prismaAdapter } from "better-auth/adapters/prisma";
