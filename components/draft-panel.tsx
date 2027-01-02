@@ -4,7 +4,7 @@ import Link from "next/link";
 import { type Ref, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { AiRefusal } from "@/components/ledger/ai-refusal";
 import { AiWait, useStoppable, type WaitStep } from "@/components/ledger/ai-wait";
-import { DemoAiNote, useInDemo } from "@/components/ledger/demo-note";
+import { DemoAiNote } from "@/components/ledger/demo-note";
 import { AiDraftIcon, CheckIcon, CopyLinkIcon, ExternalIcon } from "@/components/ledger/icons";
 import { ChipGroup, type ChipOption } from "@/components/ledger/chips";
 import { ClaimCheck } from "@/components/ledger/draft-check";
