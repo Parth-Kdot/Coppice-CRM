@@ -14,12 +14,11 @@ const anchor = (area: string) => area.toLowerCase().replace(/[^a-z]+/g, "-");
 
 // The summary at the top, for someone who reads only this.
 const IN_SHORT: [string, string][] = [
-  ["Landing page", "Every note you gave is done. The video plays by itself, each problem sits beside its fix, and the board, emails, Ask and Time Capsule move and point at one thing at a time."],
-  ["Words", "Captions, disclaimers and AI small print are cut on every page. An asterisk holds the one line about AI."],
-  ["AI providers", "Named once, on the Privacy page. Free tiers are not mentioned anywhere."],
-  ["Demo", "It is “Try the demo” everywhere. Nobody is told to go back to something they haven't seen."],
-  ["Stats", "Opens with the email that gets the most replies. The table and the math are folded."],
-  ["Time Capsule", "Real cards from your year at the top, and handoff steps that unlock in order."],
+  ["Import", "Coppice says where it put each company and asks only about the ones it couldn't place."],
+  ["Empty pages", "Ask Coppice and the Time Capsule show a sharp drawn example. The screenshots are gone."],
+  ["Wording", "Sample text in boxes starts with “e.g.”, and notices about AI companies are off every screen except Privacy."],
+  ["Queue", "“Needs an owner” sits above “Up for grabs”."],
+  ["Not changed yet", "The first page of a new club is waiting for your pick."],
 ];
 
 // Every entry of the manifest by area, the unseen ones included.
@@ -31,7 +30,7 @@ export default async function ChangesPage({ searchParams }: PageProps<"/changes"
 
   return (
     <main id="main" className="rv-page rv-page-wide">
-      <h1 className="rv-h1">What changed after your review</h1>
+      <h1 className="rv-h1">What changed in round two</h1>
       {end && (
         <p className="rv-warn" role="status">
           That was the last page with changes.

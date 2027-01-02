@@ -28,7 +28,7 @@ async function walk(width) {
 
   await page.goto(`${BASE}/preview-start`);
   const t = Date.now();
-  await Promise.all([page.waitForURL((url) => url.pathname === "/"), page.getByRole("button", { name: "Start the review" }).click()]);
+  await Promise.all([page.waitForURL((url) => !url.pathname.startsWith("/preview-start")), page.getByRole("button", { name: "Start the review" }).click()]);
   console.log(`\n== ${width}: clubs opened in ${Date.now() - t} ms`);
 
   const onWalk = new Set();
