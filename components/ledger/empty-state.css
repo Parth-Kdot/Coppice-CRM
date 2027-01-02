@@ -3,7 +3,7 @@
      unlocks it on the left, a small picture of it with data on the right; stacked on a phone. */
   .lg-blank {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(240px, 400px);
+    grid-template-columns: minmax(0, 1fr) minmax(240px, 440px);
     gap: 24px 36px;
     align-items: center;
     margin-top: 20px;
@@ -49,36 +49,107 @@
     margin-top: 8px;
   }
 
-  /* The picture: a framed screenshot, cut off at a fixed height, or a small drawn example. */
+  /* The picture: a small example of the page, drawn in HTML and shown whole. */
   .lg-blank-preview {
     min-width: 0;
     margin: 0;
   }
   .lg-blank-frame {
-    max-height: 280px;
     overflow: hidden;
     border: 1px solid var(--rule);
     background: var(--paper);
     box-shadow: 3px 3px 0 var(--rule);
   }
-  .lg-blank-shot {
-    display: block;
-    width: 100%;
-    height: auto;
+  /* The Time Capsule's cards on the dark of its own page. */
+  .lg-blank-deck {
+    overflow: hidden;
+    padding: 12px 0;
+    background: #1f1a12;
   }
-  .lg-blank-cards {
+
+  /* Ask Coppice: a question and its answer, as a chat. */
+  .lg-askpic {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 8px;
-    padding: 10px;
+    gap: 14px;
+    padding: 20px;
+    background: var(--moss-wash);
   }
-  .lg-blank-cards .lg-blank-shot {
-    border: 1px solid var(--rule);
+  .lg-askpic-you {
+    justify-self: end;
+    padding: 8px 16px;
+    border-radius: 18px 18px 4px 18px;
+    background: var(--ink);
+    color: #fff;
+    font-size: var(--fs-2);
   }
-  @media (max-width: 860px) {
-    .lg-blank-frame {
-      max-height: 200px;
-    }
+  .lg-askpic-reply {
+    display: grid;
+    grid-template-columns: 32px minmax(0, 1fr);
+    gap: 10px;
+    align-items: start;
+  }
+  .lg-askpic-who {
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    border-radius: 999px;
+    background: var(--moss);
+    color: #fff;
+  }
+  .lg-askpic-card {
+    padding: 14px 16px 6px;
+    border-radius: 4px 18px 18px;
+    background: #fffdf8;
+    box-shadow: 0 16px 32px -20px rgb(31 27 20 / 0.5);
+  }
+  .lg-askpic-say {
+    font-family: var(--font-display);
+    font-size: var(--fs-4);
+    line-height: 1.25;
+  }
+  .lg-askpic ul {
+    margin-top: 6px;
+    list-style: none;
+  }
+  .lg-askpic li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 9px 0;
+  }
+  .lg-askpic li + li {
+    border-top: 1px solid var(--rule);
+  }
+  .lg-askpic-co {
+    min-width: 0;
+  }
+  .lg-askpic-co b {
+    display: block;
+    font-size: var(--fs-2);
+    font-weight: 600;
+    line-height: 1.3;
+  }
+  .lg-askpic-co small {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    color: var(--rust);
+    font-size: var(--fs-1);
+  }
+  .lg-askpic em {
+    flex: none;
+    padding: 4px 12px;
+    border-radius: 3px;
+    background: var(--paper-2);
+    font-size: var(--fs-1);
+    font-style: normal;
+    font-weight: 600;
+  }
+  .lg-askpic .lg-askpic-claim {
+    background: var(--moss);
+    color: #fff;
   }
 
   /* Drawn examples (Stats, the fact sheet). */

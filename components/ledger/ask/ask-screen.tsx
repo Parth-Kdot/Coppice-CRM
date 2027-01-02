@@ -22,7 +22,7 @@ import type { ActionCard, CopilotAnswer, Entry, FilterChip, Starter, TurnView } 
 // The longest question the server takes (COPILOT_QUESTION_MAX in lib/validation.ts).
 const QUESTION_MAX = 500;
 // Short enough to show whole in the box at phone width.
-const PLACEHOLDER = "Who's overdue?";
+const PLACEHOLDER = "e.g. Who's overdue?";
 const STOPPED = "You stopped waiting for this one. Ask it again whenever you like.";
 const UNREACHABLE = "Coppice couldn't reach the server just now. Nothing was changed. Try again.";
 

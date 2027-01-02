@@ -186,17 +186,7 @@
   .lg-aiform > .lg-btn + .lg-saved-slot {
     margin-top: -6px;
   }
-  /* AI assistants (MCP): the privacy line, the connection steps and the server address. */
-  .lg-mcp-privacy {
-    display: flex;
-    align-items: flex-start;
-    gap: 8px;
-    margin-top: 12px;
-  }
-  .lg-mcp-privacy svg {
-    flex: none;
-    margin-top: 3px;
-  }
+  /* AI assistants (MCP): the connection steps and the server address. */
   .lg-mcp-steps {
     display: grid;
     gap: 8px;

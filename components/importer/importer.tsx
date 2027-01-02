@@ -530,12 +530,12 @@ export function CsvImporter({ workspaceId, preview, run, smart, demo = false, st
   const nextGroup = warnedGroup ?? open.find((g) => g.key === current) ?? open[0];
   const checks: ImportCheck[] = [
     ...(view.headerUnsure ? [{ key: "header", label: "Choose the row that has your column names.", done: false, required: true, go: showHeaderRow, goLabel: "Choose" }] : []),
-    ...(noStatuses ? [{ key: "status-column", label: "Choose another status column, or none: this one can't be read as stages.", done: false, required: true, go: showStatus, goLabel: "Choose" }] : []),
+    ...(noStatuses ? [{ key: "status-column", label: "Pick another column for where each company stands, or none.", done: false, required: true, go: showStatus, goLabel: "Choose" }] : []),
     ...(view.statuses.some((v) => !v.aside)
       ? [
           {
             key: "statuses",
-            label: unread > 0 ? `Choose a stage for ${unread === 1 ? "1 status" : `${formatCount(unread)} statuses`} Coppice could not read.` : "Every status has a stage.",
+            label: unread > 0 ? `Say where ${unread === 1 ? "1 answer" : `${formatCount(unread)} answers`} from your sheet should go.` : "Every company has a place on the board.",
             done: unread === 0,
             required: true,
             go: showStatus,

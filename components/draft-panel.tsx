@@ -123,7 +123,6 @@ export function DraftPanel(props: Props) {
   const [kind, setKind] = useState<DraftKind>(props.hasOutreach ? "FOLLOW_UP" : "FIRST_TOUCH");
   // The template picked in "Base it on" (nothing at first), so the running experiment's "Use it" can pick one.
   const [baseOn, setBaseOn] = useState("");
-  const inDemo = useInDemo();
   const limitReached = props.usage.used >= props.usage.limit;
   // The server refuses the 41st draft of the day too; this says so before the click.
   const dailyReached = props.daily.used >= props.daily.limit;
@@ -196,14 +195,8 @@ export function DraftPanel(props: Props) {
             className="lg-textarea"
             rows={3}
             maxLength={DRAFT_NOTE_MAX}
-            placeholder="Mention the career fair"
-            aria-describedby={inDemo ? undefined : `${id}-note-hint`}
+            placeholder="e.g. mention the career fair"
           />
-          {!inDemo && (
-            <p id={`${id}-note-hint`} className="lg-hint lg-draft-private">
-              Goes to AI. Leave out names and emails.
-            </p>
-          )}
         </div>
         <div className="lg-draftgo">
           <button ref={draftButton} type="submit" disabled={pending || limitReached || dailyReached} className="lg-btn lg-btn-primary">

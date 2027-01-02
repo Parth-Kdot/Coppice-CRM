@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { WarningIcon } from "@/components/ledger/icons";
 import { LedgerMenu } from "@/components/ledger/ledger-menu";
@@ -115,13 +114,7 @@ export function SmartColumns({ smart, actions, view, pending }: { smart: SmartSt
         <span>Read my messy notes</span>
       </label>
       <p className="lg-hint lg-smart-say">Turns notes like &ldquo;emailed 3/2, try again in Aug&rdquo; into stages and dates. You check every one.</p>
-      {/* Said before the switch, because turning it on sends the headers and names at once. */}
-      <p className="lg-hint lg-smart-cost">
-        This sends column names, company names and industries to AI now. Your notes go only when you press Read. Uses AI credits.{" "}
-        <Link href="/privacy#every-detail-by-feature" className="lg-link">
-          How we handle your data
-        </Link>
-      </p>
+      <p className="lg-hint lg-smart-cost">Uses AI credits.</p>
       {smart.on && !options.groq && (
         <p className="lg-error" role="status">
           <WarningIcon size={16} />

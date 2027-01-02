@@ -182,7 +182,7 @@ export const GUIDE: GuideTopic[] = [
     body: [
       `AI is off until an owner turns it on in Settings. A new workspace may use ${DEFAULT_AI_LIMIT} AI credits in ${AI_WINDOW_DAYS} days, and an owner can change that from 0 to ${AI_LIMIT_MAX}. One credit is one request that reached the AI: an answer Coppice couldn't use still uses a credit, but a request that timed out or found the AI busy doesn't.`,
       `Each person also has limits for 24 hours: ${DAILY_DRAFTS_PER_PERSON} drafts, ${DAILY_BRIEFS_PER_PERSON} research briefs and ${DAILY_COPILOT_PER_PERSON} questions to Ask Coppice. Owners get ${DAILY_SCOUT_RUNS_PER_PERSON} Prospect Scout runs. A request that never reached the AI doesn't count against the person, and neither does a Scout run that couldn't read any page.`,
-      "While AI is on, the text a feature needs goes to outside AI companies, with email addresses and phone numbers hidden first. Names you type can still get through, so leave them out. The Privacy page lists what each feature sends.",
+      "The Privacy page lists what each feature sends.",
     ],
   },
   {

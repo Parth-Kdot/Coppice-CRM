@@ -107,7 +107,7 @@ describe("what people are told about agents", () => {
     expect(agentsReadme).toMatch(/cannot (change members|invite)/);
     expect(agentsReadme).toMatch(/cannot\s+delete\s+contacts, facts or uploaded packets/);
     expect(settingsSource).toContain("It can&apos;t delete contacts or facts, or change members and settings.");
-    expect(settingsSource).toContain("Your agent&apos;s AI company sees what it reads, including contact names and emails.");
+    expect(settingsSource).not.toMatch(/AI compan(y|ies)/);
     expect(agentsGuide).toContain("It cannot delete contacts, facts or uploaded packets.");
     expect(agentsGuide).toContain("It cannot change members, roles, invitations, the claim window, the AI settings or the agents switch.");
     // The README names what really asks first.
