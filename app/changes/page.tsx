@@ -18,7 +18,7 @@ const IN_SHORT: [string, string][] = [
   ["Empty pages", "Ask Coppice and the Time Capsule show a sharp drawn example. The screenshots are gone."],
   ["Wording", "Sample text in boxes starts with “e.g.”, and notices about AI companies are gone from the app. The Privacy page and Terms still cover it."],
   ["Queue", "“Needs an owner” sits above “Up for grabs”."],
-  ["Not changed yet", "The first page of a new club is waiting for your pick."],
+  ["New club", "A sample queue fills the empty side of the first page."],
 ];
 
 // Every entry of the manifest by area, the unseen ones included.

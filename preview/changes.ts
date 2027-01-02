@@ -51,6 +51,7 @@ function area(name: string, common: Common, entries: ({ id: string; kind: Change
 
 export const CHANGES: Change[] = [
   ...area("Your second round of notes", { route: IMPORT, club: "samples" }, [
+    { id: "first-queue", kind: "changed", route: HOME, club: "empty", selector: ".lg-firstrun-pic", title: "A new club's first page (your note 1)", detail: "The layout you picked: steps stay on the left, and a sample queue fills the empty side. Phones and narrow windows show the steps alone.", click: [".lg-tour-welcome .lg-tour-quiet"] },
     { id: "draft-eg", kind: "changed", route: COMPANY, club: "demo", selector: ".lg-draftnote", title: "“e.g.” in the box (your note 2)", detail: "Every text box with sample text now starts it with “e.g.”: this one, facts, websites, invites, Ask and Ask past boards.", click: [".lg-tour-welcome .lg-tour-quiet"] },
     { id: "facts-eg", kind: "changed", route: "/[workspaceId]/facts", club: "busy", selector: "#facts-new", title: "“e.g.” here too (your note 2)", detail: "The sample fact reads as a sample.", click: [".lg-factadd .lg-disc-summary"] },
     { id: "imp-stand", kind: "changed", selector: "#imp-stage-set", title: "Where does each company stand? (your note 3)", detail: "Replaces “What does each status mean?”. Coppice says where it put everyone and asks only about answers it couldn't place. The full list is under “Something's wrong? Change it”.", click: ["sheet"], walk: true },
