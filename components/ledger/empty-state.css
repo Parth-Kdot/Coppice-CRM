@@ -108,37 +108,37 @@
     font-size: var(--fs-4);
     line-height: 1.25;
   }
-  .lg-askpic ul {
+  .lg-duerows {
     margin-top: 6px;
     list-style: none;
   }
-  .lg-askpic li {
+  .lg-duerows li {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 12px;
     padding: 9px 0;
   }
-  .lg-askpic li + li {
+  .lg-duerows li + li {
     border-top: 1px solid var(--rule);
   }
-  .lg-askpic-co {
+  .lg-duerows-co {
     min-width: 0;
   }
-  .lg-askpic-co b {
+  .lg-duerows-co b {
     display: block;
     font-size: var(--fs-2);
     font-weight: 600;
     line-height: 1.3;
   }
-  .lg-askpic-co small {
+  .lg-duerows-co small {
     display: inline-flex;
     align-items: center;
     gap: 4px;
     color: var(--rust);
     font-size: var(--fs-1);
   }
-  .lg-askpic em {
+  .lg-duerows em {
     flex: none;
     padding: 4px 12px;
     border-radius: 3px;
@@ -147,7 +147,7 @@
     font-style: normal;
     font-weight: 600;
   }
-  .lg-askpic .lg-askpic-claim {
+  .lg-duerows .lg-duerows-claim {
     background: var(--moss);
     color: #fff;
   }

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { SAMPLE_COUNT } from "@/lib/import-sample";
+import { DueRows } from "./empty-state";
 import { CheckIcon } from "./icons";
 
 // The queue of a workspace with no companies yet (its heading is the page's h1). An empty queue with zero tiles says nothing about
@@ -13,6 +14,20 @@ import { CheckIcon } from "./icons";
 // Agents and AI are left for later (the tour and Settings offer them): one job on day one.
 // The onboarding tour starts here (data-tour firstrun, firstrun-import, firstrun-add, firstrun-invite;
 // also firstrun-sample). A link under the steps offers it too.
+
+// What the page turns into, beside the steps on a wide screen. A picture only, so it is hidden from screen readers.
+function QueuePicture() {
+  return (
+    <div className="lg-firstrun-pic" aria-hidden="true">
+      <p className="lg-firstrun-picname">
+        Your queue, once they&apos;re in <span>Example</span>
+      </p>
+      <div className="lg-firstrun-piccard">
+        <DueRows />
+      </div>
+    </div>
+  );
+}
 
 type StepAction = { href: string; label: string; tour: string; primary?: boolean };
 type Step = { n: number; title: string; body: string; actions: StepAction[]; done: boolean };
@@ -56,6 +71,7 @@ export function FirstRun({ workspaceId, owner, invited, toured = false, hadSampl
           {sample}
           {tour}
         </section>
+        <QueuePicture />
       </div>
     );
   }
@@ -115,6 +131,7 @@ export function FirstRun({ workspaceId, owner, invited, toured = false, hadSampl
         </ol>
         {tour}
       </section>
+      <QueuePicture />
     </div>
   );
 }
