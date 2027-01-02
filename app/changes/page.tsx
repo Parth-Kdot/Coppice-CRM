@@ -16,7 +16,7 @@ const anchor = (area: string) => area.toLowerCase().replace(/[^a-z]+/g, "-");
 const IN_SHORT: [string, string][] = [
   ["Import", "Coppice says where it put each company and asks only about the ones it couldn't place."],
   ["Empty pages", "Ask Coppice and the Time Capsule show a sharp drawn example. The screenshots are gone."],
-  ["Wording", "Sample text in boxes starts with “e.g.”, and notices about AI companies are off every screen except Privacy."],
+  ["Wording", "Sample text in boxes starts with “e.g.”, and notices about AI companies are gone from the app. The Privacy page and Terms still cover it."],
   ["Queue", "“Needs an owner” sits above “Up for grabs”."],
   ["Not changed yet", "The first page of a new club is waiting for your pick."],
 ];
