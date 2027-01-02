@@ -146,8 +146,7 @@ export function BriefPanel(props: Props) {
               {pending ? "Reading... (up to a few minutes)" : "Research who to contact"}
             </button>
             <p className="lg-hint">
-              Coppice fetches only the ticked pages, skips any whose robots.txt says no, and masks emails and phone numbers before
-              Google&apos;s AI reads them. Uses two AI credits.
+              Coppice reads only the ticked pages and skips any that don&apos;t allow it. Uses two AI credits.
             </p>
           </div>
           {limitLeft < 2 && (
