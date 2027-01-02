@@ -187,6 +187,7 @@ export default async function ConsentPage({ searchParams }: PageProps<"/oauth/co
                 ))}
               </dl>
               <p>
+                It can read company notes, the values a change replaced in the last hour, outreach, facts and templates.
                 If you allow changes, it acts as you and every change it makes is listed in Settings for the whole workspace (lines about who is leaving show to owners only).
                 Claims, outreach and stage moves are also marked &ldquo;via agent&rdquo; in the history.
               </p>
